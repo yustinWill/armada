@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="stok.html" data-title="Stok & HPP">
+<main>
+  <div id="pnote"></div>
+  <div id="minus"></div>
+  <div id="kpi"></div>
+  <div class="card">
+    <p class="sub">HPP rata-rata bergerak: stok awal + pembelian − penjualan. Klik barang untuk kartu stoknya.</p>
+    <div id="list"></div>
+  </div>
+  <p class="muted">Catatan mock: penjualan per barang hanya dari penjualan terakhir yang ada di contoh, jadi qty di sini lebih tinggi dari stok sebenarnya. Min. stok di sheet kosong; mock memakai 12.</p>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id);
+  $('pnote').innerHTML = K.periodNote();
+  const rows = K.stock();
+  const minus = rows.filter(r => r.qty < 0);
+  if (minus.length) $('minus').innerHTML = `<div class="notice warn"><b>${minus.length} barang stok minus:</b> terjual lebih banyak dari stok yang tercatat masuk. Catat pembelian yang belum masuk atau lakukan stok opname. ${minus.map(r => `<a href="kartu-stok.html?item=${encodeURIComponent(r.code)}">${Mock.esc(r.label)}</a>`).join(', ')}</div>`;
+  const order = { Minus: 0, Habis: 1, Rendah: 2, Cukup: 3 };
+  Mock.kpis($('kpi'), [
+    ['Nilai stok (HPP)', Mock.rp(rows.reduce((s, r) => s + r.value, 0)), `${Mock.n(rows.length)} barang`],
+    ['Stok rendah', Mock.n(rows.filter(r => r.status[0] === 'Rendah').length), 'di bawah min. stok'],
+    ['Habis / minus', Mock.n(rows.filter(r => r.qty <= 0).length), 'perlu dibeli atau dicek'],
+  ]);
+  Mock.table($('list'), {
+    rows: rows.map(r => ({ ...r, rank: order[r.status[0]] })), sort: 'rank',
+    tools: '<button class="btn sm" onclick="Mock.toast(\'Ekspor Excel (mock)\')">Excel</button><button class="btn sm" onclick="Mock.toast(\'Ekspor PDF (mock)\')">PDF</button>',
+    cols: [
+      { key: 'label', label: 'Barang', fmt: (v, r) => `<a href="kartu-stok.html?item=${encodeURIComponent(r.code)}">${Mock.esc(v)}</a>` },
+      { key: 'qty', label: 'Qty (pcs)', num: true, fmt: v => Mock.n(v) },
+      { key: 'min', label: 'Min.', num: true },
+      { key: 'avg', label: 'HPP rata-rata', num: true, fmt: Mock.rp },
+      { key: 'value', label: 'Nilai', num: true, fmt: Mock.rp, total: true },
+      { key: 'sell', label: 'Harga jual', num: true, fmt: Mock.rp },
+      { key: 'rank', label: 'Status', fmt: (v, r) => Mock.chip(...r.status) + (r.avg > r.sell ? ' ' + Mock.chip('HPP > jual', 'bad') : '') },
+    ],
+  });
+});
+</script>
+</body>
+</html>

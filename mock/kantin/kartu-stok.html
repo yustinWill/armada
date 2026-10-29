@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="kartu-stok.html" data-title="Kartu Stok">
+<main>
+  <div id="pnote"></div>
+  <div class="toolbar">
+    <label for="pick" class="muted">Barang</label>
+    <select id="pick" class="grow"></select>
+  </div>
+  <div id="warn"></div>
+  <div id="kpi"></div>
+  <div class="card">
+    <p class="sub">Masuk dihitung pada harga beli per pcs; HPP rata-rata = (nilai lama + nilai masuk) ÷ (qty lama + qty masuk). Keluar memakai HPP rata-rata saat itu.</p>
+    <div id="card"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id);
+  $('pnote').innerHTML = K.periodNote();
+  const code = new URLSearchParams(location.search).get('item') || 'BR-PROF-BESAR';
+  $('pick').innerHTML = K.items.map(i => `<option value="${Mock.esc(i.code)}" ${i.code === code ? 'selected' : ''}>${Mock.esc(i.label)}</option>`).join('');
+  $('pick').onchange = e => { location.search = '?item=' + encodeURIComponent(e.target.value); };
+  const i = K.item[code];
+  if (!i) { $('warn').innerHTML = '<div class="notice warn">Barang tidak ditemukan.</div>'; return; }
+  const rows = K.card(code), last = rows[rows.length - 1];
+  const notes = [];
+  if (last.qty < 0) notes.push(`Stok minus ${Mock.n(last.qty)} pcs: penjualan melebihi stok yang tercatat. Catat pembelian yang belum masuk atau lakukan stok opname.`);
+  if (i.buy > i.sell) notes.push(i.per > 1 ? `Harga beli di master ${Mock.rp(i.buy)} per ${i.packUnit} isi ${i.per}, jadi ${Mock.rp(i.unitBuy)}/pcs.` : `Harga beli ${Mock.rp(i.buy)} lebih tinggi dari harga jual ${Mock.rp(i.sell)}. Cek harga atau isi per pak di Barang.`);
+  $('warn').innerHTML = notes.map(n => `<div class="notice warn">${n}</div>`).join('');
+  Mock.kpis($('kpi'), [
+    ['Qty akhir', Mock.n(last.qty) + ' pcs', `min. ${Mock.n(i.min)}`],
+    ['HPP rata-rata', Mock.rp(last.avg), `harga jual ${Mock.rp(i.sell)}`],
+    ['Nilai stok', Mock.rp(Math.max(0, last.qty) * last.avg)],
+    ['HPP terjual', Mock.rp(rows.reduce((s, r) => s + r.outCost, 0)), `${Mock.n(rows.reduce((s, r) => s + r.out, 0))} pcs keluar`],
+  ]);
+  Mock.table($('card'), {
+    rows: rows.map((r, n) => ({ ...r, n })), sort: 'n',
+    tools: '<button class="btn sm" onclick="Mock.toast(\'Ekspor Excel (mock)\')">Excel</button><button class="btn sm" onclick="Mock.toast(\'Ekspor PDF (mock)\')">PDF</button>',
+    cols: [
+      { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'ref', label: 'No. bukti' },
+      { key: 'note', label: 'Keterangan' },
+      { key: 'in', label: 'Masuk', num: true, fmt: v => v ? Mock.n(v) : '', total: true },
+      { key: 'cost', label: 'Harga masuk', num: true, fmt: v => v ? Mock.rp(v) : '' },
+      { key: 'out', label: 'Keluar', num: true, fmt: v => v ? Mock.n(v) : '', total: true },
+      { key: 'qty', label: 'Saldo qty', num: true, fmt: v => v < 0 ? Mock.chip(Mock.n(v), 'bad') : Mock.n(v) },
+      { key: 'avg', label: 'HPP rata-rata', num: true, fmt: Mock.rp },
+      { key: 'value', label: 'Nilai', num: true, fmt: Mock.rp },
+    ],
+  });
+});
+</script>
+</body>
+</html>

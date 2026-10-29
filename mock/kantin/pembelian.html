@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  .lines td input, .lines td select { width: 100%; min-width: 5rem; }
+  .lines td:first-child input { min-width: 16rem; }
+  .notice summary { cursor: pointer; }
+  .lines td.n input { width: 6rem; text-align: right; }
+  .lines th, .lines td { padding-left: var(--ar-space-2); padding-right: var(--ar-space-2); }
+  .lines th:first-child, .lines td:first-child { padding-left: var(--ar-space-5); }
+  .lines small { display: block; color: var(--ar-muted); font-size: var(--ar-text-2xs); }
+  .lines .x { border: 0; background: none; cursor: pointer; color: var(--ar-muted); font-size: var(--ar-text-lg); }
+  .totals { display: flex; justify-content: flex-end; gap: var(--ar-space-6); margin-top: var(--ar-space-3); font-variant-numeric: tabular-nums; }
+  .totals b { font-size: var(--ar-text-lg); }
+  .actions { display: flex; gap: var(--ar-space-2); justify-content: flex-end; margin-top: var(--ar-space-4); }
+</style>
+</head>
+<body data-page="pembelian.html" data-title="Pembelian">
+<main>
+  <div id="pnote"></div>
+  <div id="flags"></div>
+  <div class="card">
+    <h2>Faktur pembelian baru</h2>
+    <p class="sub">Stok masuk saat disimpan. Harga beli per satuan beli (pcs, pak, dus); sistem mengubahnya ke HPP per pcs.</p>
+    <div class="form">
+      <div class="field"><label>No. faktur</label><input value="PB-2609-0004" readonly></div>
+      <div class="field"><label for="date">Tanggal</label><input id="date" type="date" value="2026-09-30"></div>
+      <div class="field"><label for="sup">Pemasok</label><select id="sup"></select></div>
+      <div class="field"><label for="pay">Pembayaran</label><select id="pay"><option value="c">Tunai</option><option value="h">Kredit (utang usaha)</option></select></div>
+    </div>
+    <div class="table-wrap" style="margin-top: var(--ar-space-4)">
+      <table class="lines">
+        <thead><tr><th style="width: 30%">Barang</th><th>Satuan beli</th><th class="num">Isi (pcs)</th><th class="num">Qty</th><th class="num">Harga / satuan</th><th class="num">Masuk (pcs)</th><th class="num">HPP / pcs</th><th class="num">Subtotal</th><th></th></tr></thead>
+        <tbody id="lines"></tbody>
+      </table>
+    </div>
+    <datalist id="items"></datalist>
+    <button class="btn sm" id="addline" type="button" style="margin-top: var(--ar-space-3)">+ Baris</button>
+    <div class="totals"><span class="muted" id="pcs"></span><span>Total <b id="total"></b></span></div>
+    <div class="actions"><button class="btn primary" id="save" type="button">Simpan pembelian</button></div>
+  </div>
+  <div class="card">
+    <h2>Pembelian periode ini</h2>
+    <div id="hist"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id);
+  $('pnote').innerHTML = K.periodNote();
+  $('sup').innerHTML = Mock.D.kantin.suppliers.map(([c, n]) => `<option value="${c}">${Mock.esc(Mock.label(c, n))}</option>`).join('');
+  $('items').innerHTML = K.items.map(i => `<option value="${Mock.esc(i.label)}">`).join('');
+
+  /* items in the master whose sheet buy price is above the sell price */
+  const flagged = K.items.filter(i => i.buy > i.sell);
+  $('flags').innerHTML = `<details class="notice warn"><summary><b>${flagged.length} barang di master punya harga beli > harga jual.</b> Di sheet, harga beli per pak/dus sedangkan harga jual per pcs.</summary>Isi kolom <b>Isi (pcs)</b> supaya HPP per pcs benar:
+    ${flagged.map(i => `<br>${Mock.esc(i.label)}: beli ${Mock.rp(i.buy)}, jual ${Mock.rp(i.sell)}${i.per > 1 ? ` → per ${i.packUnit} isi ${i.per} = ${Mock.rp(i.unitBuy)}/pcs ✓` : ' → isi belum diketahui, cek harganya'}`).join('')}</details>`;
+
+  // example lines: one bought per pack, one per carton, one per piece
+  let lines = [
+    { code: 'BR-SPRTE', unit: 'pak', per: 2, qty: 6, price: 8000 },
+    { code: 'BR-OKY-JERUK', unit: 'dus', per: 24, qty: 2, price: 20000 },
+    { code: 'BR-PINBOLT', unit: 'pcs', per: 1, qty: 10, price: 29000 },
+  ];
+  const code = text => { const t = text.trim().toUpperCase(); const c = (t.match(/^\[([^\]]+)\]/) || [])[1] || t; return K.item[c] ? c : (K.items.filter(i => i.name.includes(t)).length === 1 ? K.items.find(i => i.name.includes(t)).code : ''); };
+
+  const draw = () => {
+    $('lines').innerHTML = lines.map((l, n) => {
+      const i = l.code && K.item[l.code], pcs = l.qty * l.per, unitCost = l.per ? l.price / l.per : 0;
+      const over = i && unitCost > i.sell;
+      return `<tr>
+        <td><input list="items" value="${i ? Mock.esc(i.label) : ''}" data-n="${n}" data-k="code" placeholder="Kode / nama barang" aria-label="Barang"></td>
+        <td><select data-n="${n}" data-k="unit" aria-label="Satuan beli">${['pcs', 'pak', 'dus', 'slop'].map(u => `<option ${u === l.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
+        <td class="num n"><input type="number" min="1" value="${l.per}" data-n="${n}" data-k="per" aria-label="Isi per satuan" ${l.unit === 'pcs' ? 'readonly' : ''}></td>
+        <td class="num n"><input type="number" min="0" value="${l.qty}" data-n="${n}" data-k="qty" aria-label="Qty"></td>
+        <td class="num n"><input type="number" min="0" value="${l.price}" data-n="${n}" data-k="price" aria-label="Harga per satuan"></td>
+        <td class="num">${Mock.n(pcs)}</td>
+        <td class="num">${Mock.rp(unitCost)} ${over ? Mock.chip('> jual', 'bad') : ''}<small>${i ? 'jual ' + Mock.rp(i.sell) : ''}</small></td>
+        <td class="num">${Mock.rp(l.qty * l.price)}</td>
+        <td><button class="x" data-del="${n}" aria-label="Hapus baris">×</button></td></tr>` +
+        (over ? `<tr><td colspan="9"><div class="notice warn">HPP ${Mock.rp(unitCost)}/pcs lebih tinggi dari harga jual ${Mock.rp(i.sell)}. Harga ini per pak/dus? Ganti satuan beli dan isi, atau perbaiki harga jual di Barang.</div></td></tr>` : '');
+    }).join('');
+    $('total').textContent = Mock.rp(lines.reduce((s, l) => s + l.qty * l.price, 0));
+    $('pcs').textContent = `${lines.length} baris · ${Mock.n(lines.reduce((s, l) => s + l.qty * l.per, 0))} pcs masuk stok`;
+  };
+  $('lines').addEventListener('change', e => {
+    const { n, k } = e.target.dataset;
+    if (n == null) return;
+    const l = lines[n];
+    if (k === 'code') {
+      l.code = code(e.target.value);
+      if (!l.code) Mock.toast('Barang tidak ditemukan. Pilih dari daftar.');
+      else { const i = K.item[l.code]; Object.assign(l, { unit: i.per > 1 ? i.packUnit : 'pcs', per: i.per, price: i.buy }); }
+    } else if (k === 'unit') { l.unit = e.target.value; if (l.unit === 'pcs') l.per = 1; }
+    else l[k] = Math.max(k === 'per' ? 1 : 0, +e.target.value || 0);
+    draw();
+  });
+  $('lines').addEventListener('click', e => { const n = e.target.dataset.del; if (n != null) { lines.splice(n, 1); draw(); } });
+  $('addline').onclick = () => { lines.push({ code: '', unit: 'pcs', per: 1, qty: 1, price: 0 }); draw(); $('lines').querySelector('tr:last-child input').focus(); };
+  $('save').onclick = () => {
+    if (lines.some(l => !l.code)) { Mock.toast('Ada baris tanpa barang.'); return; }
+    Mock.toast('Tersimpan (mock) · PB-2609-0004 · stok bertambah');
+  };
+  draw();
+
+  /* history grouped by invoice */
+  const inv = {};
+  K.purchases.forEach(p => {
+    const r = inv[p.invoice] ??= { invoice: p.invoice, date: p.date, supplier: p.supplier, pay: p.pay, lines: 0, pcs: 0, total: 0, items: [] };
+    r.lines++; r.pcs += p.qty; r.total += p.qty * p.buy; r.items.push(K.item[p.itemCode].name);
+  });
+  Mock.table($('hist'), {
+    rows: Object.values(inv), sort: 'invoice', desc: true,
+    tools: '<button class="btn sm" onclick="Mock.toast(\'Ekspor Excel (mock)\')">Excel</button><button class="btn sm" onclick="Mock.toast(\'Ekspor PDF (mock)\')">PDF</button>',
+    cols: [
+      { key: 'invoice', label: 'No. faktur' },
+      { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'supplier', label: 'Pemasok', fmt: v => Mock.esc(Mock.label(v, K.supplierName(v))) },
+      { key: 'items', label: 'Barang', fmt: v => Mock.esc(v.join(', ')) },
+      { key: 'pay', label: 'Bayar', fmt: K.payChip },
+      { key: 'pcs', label: 'Pcs', num: true, total: true },
+      { key: 'total', label: 'Total', num: true, fmt: Mock.rp, total: true },
+    ],
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  .pl td:first-child { padding-left: calc(var(--ar-space-5) + var(--ar-space-4)); }
+  .pl tr.grp td { font-weight: 600; padding-left: var(--ar-space-5); background: var(--ar-bg); }
+  .pl tr.tot td { font-weight: 600; border-top: 1px solid var(--ar-line); padding-left: var(--ar-space-5); }
+  .pl tr.net td { font-size: var(--ar-text-lg); }
+</style>
+</head>
+<body data-page="laba-rugi.html" data-title="Laba Rugi">
+<main>
+  <div id="pnote"></div>
+  <div id="kpi"></div>
+  <div class="card">
+    <div class="toolbar"><h2 class="grow" style="margin: 0">Laba rugi kantin</h2><button class="btn sm" onclick="Mock.toast('Ekspor Excel (mock)')">Excel</button><button class="btn sm" onclick="Mock.toast('Ekspor PDF (mock)')">PDF</button></div>
+    <p class="sub" id="span"></p>
+    <div class="table-wrap"><table class="pl"><thead><tr><th>Akun</th><th class="num">Jumlah</th><th class="num">% penjualan</th></tr></thead><tbody id="pl"></tbody></table></div>
+  </div>
+  <div class="card">
+    <h2>Per hari</h2>
+    <div id="days"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id);
+  $('pnote').innerHTML = K.periodNote();
+  const p = Mock.D.periods.find(x => x.id === K.PERIOD);
+  const sales = K.daily.reduce((s, r) => s + r.amount, 0), hpp = K.daily.reduce((s, r) => s + r.hpp, 0);
+  const pay = K.STAFF_PAY.reduce((s, r) => s + r[2], 0), gross = sales - hpp, net = gross - pay;
+  $('span').textContent = `${Mock.date(p.from)} – ${Mock.date(p.to)} · ${Mock.n(K.daily.reduce((s, r) => s + r.sales, 0))} penjualan`;
+  Mock.kpis($('kpi'), [
+    ['Penjualan', Mock.rp(sales)],
+    ['Laba kotor', Mock.rp(gross), `margin ${Mock.pct(gross / sales, 1)}`],
+    ['Gaji staf', Mock.rp(pay), 'angka mock'],
+    ['Laba bersih', Mock.rp(net), Mock.chip(net >= 0 ? 'untung' : 'rugi', net >= 0 ? 'ok' : 'bad')],
+  ]);
+  const row = (cls, name, v) => `<tr class="${cls}"><td>${name}</td><td class="num">${Mock.rp(v)}</td><td class="num">${Mock.pct(v / sales, 1)}</td></tr>`;
+  $('pl').innerHTML =
+    '<tr class="grp"><td colspan="3">Pendapatan</td></tr>' + row('', 'Penjualan kantin', sales) + row('tot', 'Total pendapatan', sales) +
+    '<tr class="grp"><td colspan="3">Harga pokok penjualan</td></tr>' + row('', 'HPP barang dagang (rata-rata)', hpp) + row('tot', 'Total HPP', hpp) +
+    row('tot', 'Laba kotor', gross) +
+    '<tr class="grp"><td colspan="3">Beban</td></tr>' + K.STAFF_PAY.map(([c, role, v]) => row('', `Gaji ${Mock.esc(role)} · ${Mock.esc(Mock.label(c))}`, v)).join('') + row('tot', 'Total beban', pay) +
+    row('tot net', 'Laba bersih', net);
+  Mock.table($('days'), {
+    rows: K.daily.map(r => ({ ...r, margin: r.amount - r.hpp })), sort: 'date',
+    cols: [
+      { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'sales', label: 'Penjualan', num: true, total: true },
+      { key: 'amount', label: 'Omzet', num: true, fmt: Mock.rp, total: true },
+      { key: 'hpp', label: 'HPP', num: true, fmt: Mock.rp, total: true },
+      { key: 'margin', label: 'Laba kotor', num: true, fmt: Mock.rp, total: true },
+      { key: 'pct', label: 'Margin', num: true, fmt: (v, r) => r.amount ? Mock.pct(r.margin / r.amount, 1) : '' },
+    ],
+  });
+});
+</script>
+</body>
+</html>
