@@ -1,0 +1,35 @@
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from '@/components/ui/combobox'
+import type { Option } from '@/types'
+
+/** A searchable picker for "[CODE] Name" options; value is the option's value (an id). */
+export function Pick({ options, value, onChange, placeholder, invalid }: {
+  options: Option[]
+  value: Option['value'] | null | undefined
+  onChange: (value: Option['value'] | null) => void
+  placeholder?: string
+  invalid?: boolean
+}) {
+  const selected = options.find(o => String(o.value) === String(value ?? '')) ?? null
+
+  return (
+    <Combobox
+      items={options}
+      value={selected}
+      onValueChange={(o: Option | null) => onChange(o?.value ?? null)}
+      itemToStringLabel={(o: Option) => o.label}
+      isItemEqualToValue={(a: Option, b: Option) => a.value === b.value}
+    >
+      <ComboboxInput placeholder={placeholder ?? 'Cari…'} aria-invalid={invalid || undefined} className="w-full" />
+      <ComboboxContent>
+        <ComboboxEmpty>Tidak ditemukan.</ComboboxEmpty>
+        <ComboboxList>
+          {(o: Option) => (
+            <ComboboxItem key={o.value} value={o}>
+              {o.label}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  )
+}

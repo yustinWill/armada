@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Company;
+use Illuminate\Support\Facades\Route;
+
+/**
+ * The top-bar menu of a company. An item whose new page exists links to it; the rest still open the old Filament
+ * page (/app/...) until they move, so nothing disappears during the switch to the new UI.
+ */
+class Navigation
+{
+    private const MENUS = [
+        Company::HAULING => [
+            'Harian' => [['Surat Tugas & Ritase', 'hauling.trips.index', 'surat-tugas'], ['Klaim Solar', null, 'klaim-solar'], ['Biaya Lain', null, 'biaya']],
+            'Periode' => [['Slip Sopir', null, 'slip-sopir'], ['Settlement Mitra', null, 'settlement-mitra'], ['Tagihan Pelanggan', null, 'tagihan']],
+            'Laporan' => [['Laba per Truk', null, 'laba-truk'], ['Sopir', null, 'laporan-sopir'], ['Rute', null, 'laporan-rute']],
+            'Master' => [['Truk', null, 'truk'], ['Rute & Upah', null, 'rute'], ['Pit & Pelabuhan', null, 'pit-pelabuhan'], ['Tarif Pelanggan', null, 'tarif'], ['Kontak', null, 'kontak']],
+            'Pengaturan' => [['Pengaturan Hauling', null, 'pengaturan-hauling'], ['Periode', null, 'periode']],
+        ],
+        Company::WORKSHOP => [
+            'Harian' => [['Work Order', null, 'work-order'], ['Papan Mekanik', null, 'papan-mekanik']],
+            'Persediaan' => [['Barang & Stok', null, 'barang'], ['Pembelian', null, 'pembelian'], ['Stok Opname', null, 'stok-opname']],
+            'Periode' => [['Komisi Mekanik', null, 'komisi'], ['Piutang', null, 'piutang']],
+            'Master' => [['Kendaraan', null, 'kendaraan'], ['Mekanik', null, 'mekanik'], ['Kontak', null, 'kontak']],
+            'Pengaturan' => [['Periode', null, 'periode']],
+        ],
+        Company::KANTIN => [
+            'Harian' => [['Kasir', null, 'kasir'], ['Penjualan', null, 'penjualan']],
+            'Persediaan' => [['Barang & Stok', null, 'barang'], ['Pembelian', null, 'pembelian']],
+            'Laporan' => [['Siapa Berutang', null, 'siapa-berutang'], ['Laba Rugi', null, 'laba-rugi']],
+            'Master' => [['Kontak', null, 'kontak']],
+            'Pengaturan' => [['Periode', null, 'periode']],
+        ],
+    ];
+
+    /** @return array<int, array{group: string, items: array<int, array{label: string, href: string, legacy: bool}>}> */
+    public static function for(Company $company): array
+    {
+        return collect(self::MENUS[$company->code] ?? [])->map(fn ($items, $group) => [
+            'group' => $group,
+            'items' => collect($items)->map(fn ($i) => [
+                'label' => $i[0],
+                'href' => $i[1] && Route::has($i[1]) ? route($i[1], ['company' => $company->code]) : url("/app/{$company->code}/{$i[2]}"),
+                'legacy' => ! ($i[1] && Route::has($i[1])),
+            ])->all(),
+        ])->values()->all();
+    }
+}

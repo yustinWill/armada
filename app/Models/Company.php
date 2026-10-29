@@ -19,6 +19,9 @@ class Company extends Model implements HasName
 
     public const KANTIN = 'KT';
 
+    /** Container key of the company in the URL of the current request (bound by UseCompany). */
+    public const CURRENT = 'company.current';
+
     public function getFilamentName(): string
     {
         return $this->name;

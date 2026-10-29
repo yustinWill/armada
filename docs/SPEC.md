@@ -46,13 +46,9 @@ Permissions use route names checked against Spatie, like riyo's `AuthorizeRoute`
   - Minimum stock and low-stock flags (already in the workshop sheet).
 - **GL:** each document posts its journal automatically (riyo's `AccountingJournalService` rules: balanced per call, leaf accounts only, period lock, inactivate-and-repost to edit). System accounts come from a per-company mapping, never from hard-coded COA codes. Reports read only the GL or the documents, never a stored balance.
 - **Numbering:** `<PREFIX>-{YY}{MM}-{NNNN}` per company, drawn inside the save transaction.
-- **UI:** **Filament** (user, 2026-10-30, after rejecting the plain static mock's look). Bahasa Indonesia. Pickers read `[CODE] Name`. Dense forms, compact lists with search and filters, and Excel/PDF export on every report.
-  - Two panels: **`/owner`** (no tenant, reads all companies) and **`/app`** (Filament tenancy, one company at a time, for the hauling, workshop and kantin admins).
-  - Screens that don't fit a resource are custom Filament pages: the kasir, the mechanic board and the Surat Tugas print.
-
-## 3. Hauling
-
-### Masters
+- **UI:** **Inertia + React + shadcn/ui** (user, 2026-10-30, chose design B in a side-by-side comparison with a restyled Filament and Tabler; see `design/` on branch `proto/compare`). Bahasa Indonesia. Pickers read `[CODE] Name` and are searchable. Top navigation, dense tables with search and filters.
+  - Pages live under `/{HL|WS|KT}/...`, one company at a time; the owner switches company from the top bar.
+  - The earlier Filament screens stay at `/app` until each page has moved, then Filament is removed.
 - **Truck:**
   - Code (e.g. AL 08), plate, type, ownership **Own / Partner** (+ partner contact), purchase or lease start.
   - Leasing (monthly instalment, tenor, remaining), DP owed, other loans.

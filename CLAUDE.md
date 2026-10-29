@@ -3,20 +3,33 @@
 armada runs one owner's three companies: **HL** hauling (pit-to-port trucks), **WS** Bengkel WSTA (spare parts + service, mechanic commission) and **KT** kantin (staff canteen, often paid by deduction from pay). The spec, decisions and open questions are in `docs/SPEC.md`. It is a separate app from riyo; riyo's *logic* is copied where useful, never its tables or pages.
 
 ## Stack
-- Laravel 13, **Filament 5** (Livewire 4, Tailwind; its CSS/JS are prebuilt, so no `npm` step), PHP 8.3+.
+- Laravel 13, PHP 8.3+. **The UI is moving from Filament 5 to Inertia 3 + React 19 + shadcn/ui** (user, 2026-10-30, after a design comparison; `design/` on branch `proto/compare`).
+  - New pages: `/{HL|WS|KT}/...` (Inertia, `resources/js/`). Old pages: Filament at `/app/{HL|WS|KT}/...` and `/owner`, until each moves; then Filament is removed.
+  - Front end: TypeScript, Tailwind 4, shadcn/ui in the `base-nova` style (Base UI, not Radix: triggers take `render={<Button/>}`, not `asChild`), lucide icons, recharts, sonner toasts, Ziggy `route()`.
+  - Build with Node 22+ (`npm ci && npm run build`); npm 10 on Node 20 crashes resolving the tree.
 - sqlite locally and in tests (`database/database.sqlite`, tests use `:memory:`). Production will be MySQL 8: keep SQL portable (window functions are fine on both).
 - Bahasa only: `config/app.php` hard-codes `locale => 'id'` and `Asia/Jakarta`.
 
 ## Run
 ```bash
 composer install && cp .env.example .env && php artisan key:generate
+npm ci && npm run build           # the React front end (public/build is not committed); `npm run dev` while editing
 touch database/database.sqlite && php artisan migrate:fresh --seed
-php artisan serve --port=8091     # http://127.0.0.1:8091 -> /app
-php artisan test                  # PanelSmokeTest renders every page of both panels for every company
+php artisan serve --port=8091     # http://127.0.0.1:8091 -> /masuk -> /{company}
+php artisan test                  # incl. PanelSmokeTest (every old Filament page) and tests/Feature/Ui (new pages)
+npx tsc --noEmit                  # type-check the front end
 ```
-Logins are `BaseSeeder::LOGINS` (password `password`): `owner@armada.test` (both panels, all companies), `hauling@`, `bengkel@`, `kantin@armada.test` (their own company in /app).
+Logins are `BaseSeeder::LOGINS` (password `password`): `owner@armada.test` (all companies), `hauling@`, `bengkel@`, `kantin@armada.test` (their own company).
 
-## Panels
+## New UI (Inertia + shadcn)
+- **Company in the URL:** `routes/web.php` wraps every page in `/{company:code}` with `UseCompany`, which 404s a company the user may not open, binds it as `Company::CURRENT`, and sets the URL default (so `route('x')` needs no company). It runs **before** route-model binding (`bootstrap/app.php`), so `{trip}` is looked up within the company and another company's id is a 404.
+- **Scoping is automatic:** `BelongsToCompany` adds a global scope and fills `company_id` on create while `Company::CURRENT` is bound. Cross-company code (slips netting every company's potong, the owner's figures) uses `withoutGlobalScopes()`. Validation still needs company-scoped rules: `Rule::exists('trucks', 'id')->where('company_id', $company->id)`.
+- **Routes per area:** `routes/app/<area>.php`, required inside the company group; names `<area>.<entity>.<action>`.
+- **Shared props** (`HandleInertiaRequests`): `auth.user`, `companies`, `company`, `nav` (`App\Support\Navigation`: an item whose route exists links to the new page, otherwise to its old `/app/...` page), `flash.success|error` (shown as toasts by `AppLayout`).
+- **Building blocks** (`resources/js/`): `layouts/app-layout.tsx` (top bar, title, actions; `active` = menu group), `components/data-table.tsx` + `App\Support\TableQuery` (server search/sort/paging via the query string), `components/pick.tsx` (searchable `[CODE] Name` combobox), `components/field.tsx` (label + error), `lib/format.ts` (`rp`, `jt`, `num`, `pct`, `today`).
+- **Moving a page:** a controller in `app/Http/Controllers/<Area>/` rendering `pages/<area>/<entity>/index.tsx`; inline `$request->validate()` with Bahasa attribute names; actions `back()->with('success', '…')`; business rules stay in the models/services (e.g. `Trip::issue`); add the route name to `Navigation`; a test in `tests/Feature/Ui/` using `assertInertia`. `pages/hauling/trips/index.tsx` is the reference (table, tabs, create/edit dialog, a small action dialog, confirm).
+
+## Old UI (Filament, until each page moves)
 - **`/app/{HL|WS|KT}`**: `AppPanelProvider`, Filament tenancy on `Company` (slug = `code`). Records are scoped and get `company_id` on create through their `company()` relation (`App\Models\Concerns\BelongsToCompany`). Nothing needs to be listed on `Company`.
 - **`/owner`**: `OwnerPanelProvider`, no tenant, reads every company. Only `is_owner` users.
 - Both take their look from `App\Providers\Filament\Brand`. Discovery is recursive, so a new resource, page or widget file needs no registration.
@@ -26,8 +39,8 @@ The base (branch `proto/base`) owns the shared parts. Each perspective works onl
 
 | Owner | Paths |
 |---|---|
-| base | `app/Models/*.php` (top level), `app/Services/{Stock,Numbers}.php`, `app/Filament/App/Resources/Shared/`, `app/Filament/Concerns/`, `app/Providers/`, `database/migrations/*_core_*`, `database/seeders/{Base,Database}Seeder.php`, `sample.json` |
-| hauling | `app/Models/Hauling/`, `app/Services/Hauling/`, `app/Filament/App/{Resources,Pages,Widgets}/Hauling/`, `resources/views/filament/hauling/`, `database/migrations/*_hauling_*`, `database/seeders/HaulingSeeder.php`, `tests/Feature/Hauling/` |
+| base | `app/Models/*.php` (top level), `app/Models/Concerns/`, `app/Services/{Stock,Numbers}.php`, `app/Http/Middleware/`, `app/Support/`, `routes/web.php`, `resources/js/{app.tsx,layouts,components,lib,types}`, `resources/css/`, `app/Filament/App/Resources/Shared/`, `app/Filament/Concerns/`, `app/Providers/`, `database/migrations/*_core_*`, `database/seeders/{Base,Database}Seeder.php`, `sample.json` |
+| hauling | `app/Models/Hauling/`, `app/Services/Hauling/`, `app/Http/Controllers/Hauling/`, `routes/app/hauling.php`, `resources/js/pages/hauling/`, `app/Filament/App/{Resources,Pages,Widgets}/Hauling/`, `resources/views/filament/hauling/`, `database/migrations/*_hauling_*`, `database/seeders/HaulingSeeder.php`, `tests/Feature/Hauling/`, `tests/Feature/Ui/Hauling*` |
 | workshop | the same with `Workshop` |
 | kantin | the same with `Kantin` |
 | owner | `app/Filament/Owner/`, `resources/views/filament/owner/`, `database/seeders/OwnerSeeder.php`, `tests/Feature/Owner/` |

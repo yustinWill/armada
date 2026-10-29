@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Http\Controllers\Hauling;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Contact;
+use App\Models\Hauling\Rate;
+use App\Models\Hauling\Route;
+use App\Models\Hauling\Setting;
+use App\Models\Hauling\Trip;
+use App\Models\Hauling\Truck;
+use App\Models\Hauling\Wage;
+use App\Services\Hauling\Periods;
+use App\Support\TableQuery;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+
+/**
+ * Surat Tugas & Ritase: issue a Surat Tugas (the driver gets the advance), print it, then enter the weighbridge
+ * results when the truck is back; the trip then earns its income (Trip::issue / Trip::snapshot / Trip saving).
+ */
+class TripController extends Controller
+{
+    public function index(Request $request, Company $company)
+    {
+        $tab = in_array($request->query('tab'), ['open', 'done', 'all'], true) ? $request->query('tab') : 'open';
+        $period = $request->filled('period') ? Periods::find($request->query('period')) : null;
+        $query = Trip::with('truck', 'driver', 'route', 'customer')
+            ->when($tab !== 'all', fn ($q) => $q->where('status', $tab))
+            ->when($period, fn ($q) => $q->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]));
+
+        return Inertia::render('hauling/trips/index', [
+            'trips' => TableQuery::paginate($query, $request, ['number', 'do_number', 'truck.code', 'driver.name', 'route.code', 'customer.name'], ['date', 'number', 'income', 'destination_kg'], 'date')
+                ->through(fn (Trip $t) => [
+                    'id' => $t->id, 'number' => $t->number, 'date' => $t->date->toDateString(), 'dateLabel' => $t->date->translatedFormat('j M'),
+                    'truckId' => $t->truck_id, 'truck' => $t->truck->code, 'driverId' => $t->driver_id, 'driver' => $t->driver->name,
+                    'routeId' => $t->route_id, 'route' => $t->route->code, 'customerId' => $t->customer_id, 'customer' => $t->customer->name,
+                    'doNumber' => $t->do_number, 'status' => $t->status, 'pitKg' => $t->pit_kg, 'destinationKg' => $t->destination_kg,
+                    'shrink' => $t->shrinkPct(), 'shrinkTolerance' => $t->shrink_tolerance_pct, 'shrinkOver' => $t->isShrinkOver(),
+                    'advance' => $t->advance, 'income' => $t->income,
+                ]),
+            'counts' => Trip::selectRaw("SUM(status = 'open') open, SUM(status = 'done') done, COUNT(*) total")->first(),
+            'filters' => ['tab' => $tab, 'q' => $request->query('q', ''), 'period' => $request->query('period'), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
+            'periods' => collect(Periods::options())->map(fn ($label, $id) => ['value' => (string) $id, 'label' => $label])->values(),
+            'options' => fn () => $this->options($company),
+        ]);
+    }
+
+    /** Everything the Surat Tugas form picks from, and what it needs to preview wage, advance and contract. */
+    private function options(Company $company): array
+    {
+        return [
+            'advancePct' => Setting::for($company->id)->advance_pct,
+            'trucks' => Truck::with('partner')->where('active', true)->orderBy('code')->get()->map(fn ($t) => ['value' => $t->id, 'label' => $t->label]),
+            'drivers' => Contact::role('driver')->orderBy('code')->get()->map(fn ($c) => ['value' => $c->id, 'label' => $c->label]),
+            'customers' => Contact::role('customer')->orderBy('code')->get()->map(fn ($c) => ['value' => $c->id, 'label' => $c->label]),
+            'routes' => Route::with('origin', 'destination')->orderBy('code')->get()
+                ->map(fn ($r) => ['value' => $r->id, 'label' => $r->label, 'km' => $r->km, 'standardLiters' => $r->standard_liters, 'defaultWage' => $r->default_wage]),
+            'wages' => Wage::whereIn('route_id', Route::pluck('id'))->get()->map(fn ($w) => ['truck' => $w->truck_id, 'route' => $w->route_id, 'amount' => $w->amount]),
+            'rates' => Rate::orderBy('valid_from')->get()->map(fn ($r) => [
+                'customer' => $r->customer_id, 'from' => $r->valid_from->toDateString(), 'rate' => $r->rate_ton_km, 'basis' => Rate::BASES[$r->weight_basis],
+            ]),
+        ];
+    }
+
+    private function validated(Request $request, Company $company): array
+    {
+        $own = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $company->id);
+
+        return $request->validate([
+            'date' => ['required', 'date'],
+            'truck_id' => ['required', $own('trucks')],
+            'driver_id' => ['required', Rule::exists('contacts', 'id')->where('is_driver', true)],
+            'route_id' => ['required', $own('hauling_routes')],
+            'customer_id' => ['required', Rule::exists('contacts', 'id')->where('is_customer', true)],
+            'do_number' => ['nullable', 'string', 'max:50'],
+        ], [], ['date' => 'tanggal', 'truck_id' => 'truk', 'driver_id' => 'sopir', 'route_id' => 'rute', 'customer_id' => 'pelanggan', 'do_number' => 'no. DO']);
+    }
+
+    public function store(Request $request, Company $company)
+    {
+        $trip = Trip::issue($this->validated($request, $company));
+
+        return back()->with('success', "Surat tugas {$trip->number} dibuat. Uang jalan Rp ".number_format($trip->advance, 0, ',', '.').'.');
+    }
+
+    public function update(Request $request, Company $company, Trip $trip)
+    {
+        abort_unless($trip->status === 'open', 409, 'Hanya surat tugas yang belum selesai yang bisa diubah.');
+        $data = $this->validated($request, $company);
+        $trip->update($data + Trip::snapshot($data));
+
+        return back()->with('success', "Surat tugas {$trip->number} diperbarui.");
+    }
+
+    public function weigh(Request $request, Company $company, Trip $trip)
+    {
+        abort_unless($trip->status === 'open', 409, 'Timbangan surat tugas ini sudah diisi.');
+        $trip->update($request->validate([
+            'pit_kg' => ['required', 'numeric', 'min:1'],
+            'destination_kg' => ['required', 'numeric', 'min:1'],
+        ], [], ['pit_kg' => 'netto tambang', 'destination_kg' => 'netto tujuan']));
+
+        return back()->with('success', "Timbangan {$trip->number} tersimpan; pendapatan Rp ".number_format($trip->income, 0, ',', '.').'.');
+    }
+
+    public function cancel(Company $company, Trip $trip)
+    {
+        abort_unless($trip->status === 'open', 409);
+        $trip->update(['status' => 'cancelled']);
+
+        return back()->with('success', "Surat tugas {$trip->number} dibatalkan. Uang jalan harus dikembalikan sopir.");
+    }
+
+    public function print(Company $company, Trip $trip)
+    {
+        $trip->load('truck.partner', 'driver', 'route.origin', 'route.destination', 'customer');
+
+        return Inertia::render('hauling/trips/print', ['trip' => [
+            'number' => $trip->number, 'date' => $trip->date->translatedFormat('j F Y'), 'company' => $company->name,
+            'driver' => $trip->driver->label, 'truck' => $trip->truck->label, 'plate' => $trip->truck->plate,
+            'route' => "{$trip->route->origin->name} → {$trip->route->destination->name}", 'km' => $trip->km,
+            'customer' => $trip->customer->name, 'doNumber' => $trip->do_number, 'standardLiters' => $trip->standard_liters,
+            'wage' => $trip->wage, 'advance' => $trip->advance, 'pitKg' => $trip->pit_kg, 'destinationKg' => $trip->destination_kg,
+        ]]);
+    }
+}
