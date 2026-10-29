@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="piutang.html" data-title="Piutang & Hutang">
+<main>
+  <div class="toolbar"><div class="seg" id="side"></div><span class="muted" id="asof"></span></div>
+  <div id="kpi"></div>
+  <div class="card">
+    <h2 id="ttl"></h2>
+    <p class="sub">Layout umur Mekari: per kontak, faktur di bawahnya. Klik baris kontak untuk melipat. Baris <span class="chip info">antarperusahaan</span> adalah tagihan bengkel ke hauling (servis truk sendiri dan solar WSTA); kedua sisinya selalu sama dan dieliminasi di laporan konsolidasi.</p>
+    <div id="aging"></div>
+  </div>
+  <p class="muted">Potongan (belanja kantin dan servis truk mitra yang dibayar potong) tidak masuk sini: lihat <a href="potongan.html">Potongan</a>.</p>
+</main>
+<script>
+Mock.ready(() => {
+  const O = Owner, c = Mock.company();
+  let side = new URLSearchParams(location.search).get('s') === 'AP' ? 'AP' : 'AR';
+  document.getElementById('asof').textContent = `Per ${Mock.date(O.ASOF)} · termin ${O.TERMS} hari (asumsi mock)`;
+  const all = O.arap().filter(r => c === 'ALL' || r.company === c);
+  const draw = () => {
+    document.getElementById('side').innerHTML = [['AR', 'Piutang'], ['AP', 'Hutang']].map(([k, l]) => `<button class="btn sm ${side === k ? 'on' : ''}" data-s="${k}">${l}</button>`).join('');
+    const rows = all.filter(r => r.side === side).map(r => ({ ...r, ...Object.fromEntries(O.AGES.map(([, test], i) => ['a' + i, test(r.late) ? r.open : 0])) }));
+    const word = side === 'AR' ? 'Piutang' : 'Hutang';
+    document.getElementById('ttl').textContent = `Umur ${word.toLowerCase()} · ${c === 'ALL' ? 'semua perusahaan' : O.co(c).name}`;
+    const late = rows.filter(r => r.late > 0), ic = rows.filter(r => r.ic);
+    Mock.kpis(document.getElementById('kpi'), [
+      [`${word} terbuka`, Mock.rp(O.sum(rows, 'open')), `${rows.length} faktur`],
+      ['Lewat jatuh tempo', Mock.rp(O.sum(late, 'open')), `${late.length} faktur`],
+      ['Antarperusahaan', Mock.rp(O.sum(ic, 'open')), 'Bengkel ↔ Hauling'],
+      ['> 30 hari', Mock.rp(O.sum(rows.filter(r => r.late > 30), 'open')), 'perlu ditagih / dibayar'],
+    ]);
+    const groups = {};
+    rows.sort((a, b) => a.due < b.due ? -1 : 1).forEach(r => {
+      const key = `${r.contactLabel} · ${O.co(r.company).short}`;
+      (groups[key] ||= { label: key, html: `${Mock.esc(r.contactLabel)} <span class="muted">· ${side === 'AR' ? 'piutang' : 'hutang'} ${Mock.esc(O.co(r.company).short)}</span> ${r.ic ? Mock.chip('antarperusahaan', 'info') : ''}`, rows: [] }).rows.push(r);
+    });
+    O.groupTable(document.getElementById('aging'), {
+      groups: Object.values(groups).sort((a, b) => O.sum(b.rows, 'open') - O.sum(a.rows, 'open')),
+      tools: O.exportTools,
+      cols: [
+        { key: 'doc', label: 'Kontak / faktur', fmt: (v, r) => `${Mock.esc(v)} ${r.note ? `<span class="muted">${Mock.esc(r.note)}</span>` : ''} ${r.paid ? Mock.chip('dibayar sebagian', 'info') : ''}` },
+        { key: 'date', label: 'Tanggal', fmt: Mock.date },
+        { key: 'due', label: 'Jatuh tempo', fmt: (v, r) => `${Mock.date(v)} ${r.late > 0 ? Mock.chip(r.late + ' hari', r.late > 30 ? 'bad' : 'warn') : ''}` },
+        { key: 'amount', label: 'Nilai', num: true, fmt: Mock.rp },
+        ...O.AGES.map(([l], i) => ({ key: 'a' + i, label: l, num: true, fmt: v => v ? Mock.rp(v) : '<span class="muted">–</span>' })),
+        { key: 'open', label: 'Sisa', num: true, fmt: Mock.rp },
+      ],
+    });
+  };
+  document.getElementById('side').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { side = b.dataset.s; draw(); } });
+  draw();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  .pnl td:first-child { padding-left: calc(var(--ar-space-5) + var(--ar-space-4)); }
+  .pnl tr.head td { padding-left: var(--ar-space-5); font-weight: 600; color: var(--ar-ink); background: var(--ar-hover); }
+  .pnl tr.tot td { font-weight: 600; border-top: 1px solid var(--ar-line); }
+  .pnl tr.big td { padding-left: var(--ar-space-5); font-weight: 600; font-size: var(--ar-text-lg); border-top: 2px solid var(--ar-line-strong); }
+  .pnl th.elim, .pnl td.elim { color: var(--ar-info-fg); }
+</style>
+</head>
+<body data-page="laba-rugi.html" data-title="Laba Rugi Bulanan">
+<main>
+  <div class="toolbar"><div class="seg" id="months"></div><span class="grow"></span><span id="tools"></span></div>
+  <div class="card">
+    <h2 id="ttl"></h2>
+    <p class="sub" id="sub"></p>
+    <div class="table-wrap"><table class="pnl" id="pnl"></table></div>
+  </div>
+  <div id="notes"></div>
+  <div class="notice">Data contoh: Sep 2026 hanya berisi periode 2 (13–30 Sep), Okt 2026 hanya periode 1. Sheet bengkel dan kantin baru ada untuk Sep. "–" = belum ada di data (HPP solar, gaji staf).</div>
+</main>
+<script>
+Mock.ready(() => {
+  const O = Owner, c = Mock.company();
+  document.getElementById('tools').innerHTML = O.exportTools;
+  let ym = (O.MONTHS.find(([m]) => Mock.period().startsWith(m)) || O.MONTHS[0])[0];
+  const SECTIONS = [['pendapatan', 'Pendapatan', 'Total Pendapatan'], ['hpp', 'Beban Pokok Pendapatan', 'Total Beban Pokok Pendapatan'], ['beban', 'Beban Operasional', 'Total Beban Operasional']];
+  const cell = v => v ? O.signed(v) : '<span class="muted">–</span>';
+
+  // cols: [{label, data: {section: [[label, v]]}, cls}] -> Mekari layout rows, one column per entry
+  const render = cols => {
+    const labels = Object.fromEntries(SECTIONS.map(([k]) => [k, [...new Set(cols.flatMap(col => col.data[k].map(([l]) => l)))]]));
+    const val = (col, k, l) => col.data[k].find(([x]) => x === l)?.[1] || 0;
+    const tot = (col, k) => O.sum(col.data[k], ([, v]) => v);
+    const row = (cls, label, f) => `<tr class="${cls}"><td>${label}</td>${cols.map(col => `<td class="num ${col.cls || ''}">${f(col)}</td>`).join('')}</tr>`;
+    let html = `<thead><tr><th></th>${cols.map(col => `<th class="num ${col.cls || ''}">${Mock.esc(col.label)}</th>`).join('')}</tr></thead><tbody>`;
+    SECTIONS.forEach(([k, head, total], i) => {
+      html += row('head', head, () => '') + labels[k].map(l => row('', Mock.esc(l), col => cell(val(col, k, l)))).join('') + row('tot', total, col => O.signed(tot(col, k)));
+      if (i === 1) html += row('big', 'Laba Kotor', col => O.signed(tot(col, 'pendapatan') - tot(col, 'hpp')));
+    });
+    html += row('big', 'Laba Bersih', col => O.signed(tot(col, 'pendapatan') - tot(col, 'hpp') - tot(col, 'beban'))) + '</tbody>';
+    document.getElementById('pnl').innerHTML = html;
+  };
+
+  if (c === 'ALL') {
+    const draw = () => {
+      document.getElementById('months').innerHTML = O.MONTHS.map(([m, l]) => `<button class="btn sm ${m === ym ? 'on' : ''}" data-m="${m}">${l}</button>`).join('');
+      const label = O.MONTHS.find(([m]) => m === ym)[1];
+      document.getElementById('ttl').textContent = `Konsolidasi · ${label}`;
+      const ic = O.intercompany(ym);
+      const parts = ['HL', 'WS', 'KT'].map(id => ({ label: O.co(id).short, data: O.pnl(id, ym) }));
+      const elim = { label: 'Eliminasi', cls: 'elim', data: {
+        pendapatan: [['Penjualan sparepart', -ic.parts], ['Jasa servis', -ic.services], ['Penjualan solar ke Hauling', -ic.fuel]],
+        hpp: [['Solar', -ic.fuel], ['Biaya bengkel', -(ic.parts + ic.services)]],
+        beban: [],
+      } };
+      const cons = { label: 'Konsolidasi', data: Object.fromEntries(SECTIONS.map(([k]) => {
+        const ls = [...new Set([...parts, elim].flatMap(col => col.data[k].map(([l]) => l)))];
+        return [k, ls.map(l => [l, O.sum([...parts, elim], col => col.data[k].find(([x]) => x === l)?.[1] || 0)])];
+      })) };
+      render([...parts, elim, cons]);
+      document.getElementById('sub').innerHTML = `Antarperusahaan <b>${Mock.rp(ic.total)}</b> dieliminasi: servis dan sparepart bengkel untuk truk sendiri (${Mock.rp(ic.parts + ic.services)}) dan solar WSTA ke truk hauling (${Mock.rp(ic.fuel)}). Pendapatan bengkel dan biaya hauling turun dengan jumlah yang sama, jadi laba konsolidasi tidak berubah; hanya penjualan dan biaya di dalam grup yang dihapus.`;
+      const n = [];
+      if (ic.parts + ic.services && Math.abs(ic.hlWorkshop - ic.parts - ic.services) > 1)
+        n.unshift(`<div class="notice warn">Data contoh tidak cocok: biaya bengkel truk sendiri di Laba per Truk ${Mock.rp(ic.hlWorkshop)} (rekap sparepart Sep), sedangkan work order bengkel ke truk sendiri hanya ${Mock.rp(ic.parts + ic.services)}. Di aplikasi keduanya satu dokumen, jadi selalu sama.</div>`);
+      document.getElementById('notes').innerHTML = n.join('');
+    };
+    document.getElementById('months').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { ym = b.dataset.m; draw(); } });
+    draw();
+  } else {
+    document.getElementById('ttl').textContent = O.co(c).name;
+    document.getElementById('sub').textContent = 'Per bulan, layout laba rugi Mekari. Pilih "Semua perusahaan" di kiri atas untuk konsolidasi dengan eliminasi antarperusahaan.';
+    const cols = O.MONTHS.map(([m, l]) => ({ label: l, data: O.pnl(c, m) }));
+    cols.push({ label: 'Total', data: Object.fromEntries(SECTIONS.map(([k]) => [k, cols[0].data[k].map(([l], i) => [l, O.sum(cols, col => col.data[k][i][1])])])) });
+    render(cols);
+    if (c === 'HL') document.getElementById('notes').innerHTML = '<div class="notice">Bagian mitra = laba (atau rugi) truk mitra yang menjadi hak mitra lewat settlement; rugi mitra dibawa ke periode berikut, bukan beban Hauling.</div>';
+  }
+});
+</script>
+</body>
+</html>

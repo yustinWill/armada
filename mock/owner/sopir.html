@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="sopir.html" data-title="Produktivitas Sopir">
+<main>
+  <div id="kpi"></div>
+  <div class="notice warn" id="shrink"></div>
+  <div class="card">
+    <h2>Sopir · <span id="per"></span></h2>
+    <p class="sub">Kontribusi = pendapatan − upah − solar (harga pelabuhan / WSTA). Peringkat dari kontribusi per rit, minimal 5 rit. Selisih solar di atas toleransi ditandai.</p>
+    <div id="drivers"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const O = Owner, H = Mock.D.hauling, pid = Mock.period();
+  const ids = Mock.D.periods.map(p => p.id), prevId = ids[ids.indexOf(pid) - 1];
+  document.getElementById('shrink').textContent = `Susut belum bisa dihitung: data contoh hanya punya berat tujuan, belum berat pit. Di aplikasi, rit dengan susut di atas toleransi ${Mock.pct(H.shrinkTolerancePct, 1)} ditandai per sopir di sini.`;
+  document.getElementById('per').textContent = O.periodShort(pid);
+  // ponytail: driver contribution is computed here; lift to Mock.calc.driverPL once hauling's driver report needs the same figure
+  const make = id => Mock.rows(H.aggCols, H.byDriver).filter(r => r.period === id).map(r => {
+    const fuel = r.fuelPortL * H.fuelPrice.port + r.fuelWstaL * H.fuelPrice.wsta, fuelL = r.fuelPortL + r.fuelWstaL;
+    const contrib = r.income - r.driverWage - fuel;
+    return { driver: r.key, trips: r.trips, tonnes: r.kg / 1000, income: r.income, wage: r.driverWage, fuel, contrib,
+      perTrip: r.income / r.trips, contribPerTrip: contrib / r.trips, fuelL, expectedL: r.expectedL, fuelVar: (fuelL - r.expectedL) / r.expectedL };
+  });
+  const rows = make(pid), prev = Object.fromEntries((prevId ? make(prevId) : []).map(r => [r.driver, r]));
+  const ranked = rows.filter(r => r.trips >= 5).sort((a, b) => b.contribPerTrip - a.contribPerTrip);
+  rows.forEach(r => { r.rank = ranked.indexOf(r) + 1 || 999; r.prevPerTrip = prev[r.driver]?.contribPerTrip ?? null; });
+  const tol = H.fuelTolerancePct, over = rows.filter(r => r.fuelVar > tol);
+  const sum = O.sum;
+  Mock.kpis(document.getElementById('kpi'), [
+    ['Sopir aktif', Mock.n(rows.length), `${Mock.n(sum(rows, 'trips'))} rit`],
+    ['Pendapatan per rit', Mock.rp(sum(rows, 'income') / sum(rows, 'trips')), 'rata-rata semua sopir'],
+    ['Terbaik per rit', ranked[0] ? Mock.esc(Mock.name(ranked[0].driver)) : '–', ranked[0] ? `${Mock.rp(ranked[0].contribPerTrip)} kontribusi/rit` : ''],
+    ['Solar di atas toleransi', `${over.length} sopir`, `toleransi ${Mock.pct(tol)} dari standar rute`],
+  ]);
+  Mock.table(document.getElementById('drivers'), {
+    rows, sort: 'rank', tools: O.exportTools,
+    cols: [
+      { key: 'rank', label: '#', num: true, fmt: v => v < 999 ? v : '<span class="muted">–</span>' },
+      { key: 'driver', label: 'Sopir', fmt: v => Mock.esc(Mock.label(v)) },
+      { key: 'trips', label: 'Rit', num: true, total: true },
+      { key: 'tonnes', label: 'Ton', num: true, total: true, fmt: v => Mock.n(v, 1) },
+      { key: 'income', label: 'Pendapatan', num: true, total: true, fmt: Mock.rp },
+      { key: 'perTrip', label: 'Pendapatan/rit', num: true, fmt: Mock.rp },
+      { key: 'wage', label: 'Upah', num: true, total: true, fmt: Mock.rp },
+      { key: 'contribPerTrip', label: 'Kontribusi/rit', num: true, fmt: O.signed },
+      { key: 'prevPerTrip', label: 'Periode lalu', num: true, fmt: (v, r) => v == null ? '<span class="muted">–</span>' : (r.contribPerTrip != null ? O.trendCell(r.contribPerTrip - v) : '') },
+      { key: 'fuelVar', label: 'Selisih solar', num: true, fmt: (v, r) => `${Mock.chip((v > 0 ? '+' : '') + Mock.pct(v, 1), v > tol ? 'warn' : 'ok')} <span class="muted">${Mock.n(r.fuelL - r.expectedL)} L</span>` },
+      { key: 'shrink', label: 'Susut', fmt: () => '<span class="muted">–</span>' },
+    ],
+  });
+});
+</script>
+</body>
+</html>

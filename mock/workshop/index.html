@@ -3,23 +3,83 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>armada mock</title>
-<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
-<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
 </head>
 <body data-page="index.html" data-title="Dasbor">
 <main>
-  <div class="notice">Halaman awal dari mock/base. Worktree mock/workshop menggantinya dengan dasbor yang sebenarnya.</div>
+  <div class="head-row">
+    <span class="muted" id="today"></span>
+    <span style="margin-left:auto"></span>
+    <a class="btn primary" href="work-order.html#baru">+ Work Order baru</a>
+  </div>
   <div id="kpi"></div>
+  <div id="hpp-note" style="margin-bottom:var(--ar-space-4)"></div>
+  <div class="grid two">
+    <div class="card"><div class="head-row"><h2>Di bengkel sekarang</h2><a href="papan-mekanik.html">Papan mekanik →</a></div><div id="now"></div></div>
+    <div class="card"><div class="head-row"><h2>Selesai hari ini</h2><a href="work-order.html">Semua WO →</a></div><div id="done"></div></div>
+    <div class="card"><div class="head-row"><h2>Stok perlu perhatian</h2><a href="stok.html">Stok & HPP →</a></div><div id="low"></div></div>
+    <div class="card"><div class="head-row"><h2>Tagihan belum lunas</h2><a href="piutang.html">Piutang & Hutang →</a></div><div id="bills"></div></div>
+  </div>
 </main>
 <script>
 Mock.ready(() => {
-  const D = Mock.D;
-  const k = {
-    hauling: () => { const pl = Mock.calc.truckPL(Mock.period()); return [['Rit periode ini', Mock.n(pl.reduce((s, r) => s + r.trips, 0))], ['Truk', Mock.n(D.hauling.trucks.length)], ['Rute', Mock.n(D.hauling.routes.length)]]; },
-    workshop: () => { const l = Mock.rows(D.workshop.lineCols, D.workshop.lines); return [['Baris penjualan (contoh)', Mock.n(l.length)], ['Penjualan', Mock.rp(l.reduce((s, r) => s + r.qty * r.price, 0))], ['Mekanik', Mock.n(D.workshop.mechanics.length)]]; },
-    kantin: () => { const d = Mock.rows(D.kantin.dailyCols, D.kantin.daily); return [['Transaksi Sep P2', Mock.n(d.reduce((s, r) => s + r.sales, 0))], ['Penjualan', Mock.rp(d.reduce((s, r) => s + r.amount, 0))], ['Barang', Mock.n(D.kantin.items.length)]]; },
-  }['workshop']();
-  Mock.kpis(document.getElementById('kpi'), k);
+  const $ = id => document.getElementById(id);
+  const doneToday = WS.invoices.filter(v => v.date === WS.today);
+  const working = WS.open.filter(o => o.mechanics.length);
+  const low = WS.stock.filter(s => s.low).sort((a, b) => a.qty - b.qty);
+  const arLeft = WS.ar.reduce((s, r) => s + r.left, 0), apLeft = WS.ap.reduce((s, r) => s + r.left, 0);
+  const sales = WS.invoices.reduce((s, v) => s + v.total, 0);
+  const known = WS.invoices.reduce((s, v) => s + v.hppKnownSales, 0), hpp = WS.invoices.reduce((s, v) => s + v.hpp, 0);
+  const services = WS.invoices.reduce((s, v) => s + v.services, 0);
+  const partLines = WS.lines.filter(l => !l.service), missing = partLines.filter(l => l.hpp == null);
+
+  $('today').textContent = `Hari ini (contoh): ${Mock.date(WS.today)} · ${WS.period.label}`;
+  Mock.kpis($('kpi'), [
+    ['Di bengkel sekarang', Mock.n(WS.open.length), `${working.length} dikerjakan · ${WS.open.length - working.length} menunggu`],
+    ['Pekerjaan hari ini', Mock.n(doneToday.length + WS.open.length), `${doneToday.length} selesai · ${WS.open.length} berjalan`],
+    ['Stok menipis / habis', Mock.n(low.length), `${low.filter(s => s.qty < 0).length} barang stoknya minus`],
+    ['Piutang belum lunas', Mock.rp(arLeft), `Hutang ke pemasok ${Mock.rp(apLeft)}`],
+    ['Penjualan periode', Mock.rp(sales), `${WS.invoices.length} WO · jasa ${Mock.rp(services)}`],
+    ['Margin barang', known ? Mock.pct((known - hpp) / known, 1) : '–', `dari ${Mock.rp(known)} penjualan yang HPP-nya ada`],
+  ]);
+  $('hpp-note').innerHTML = `<div class="notice warn" style="margin-top:var(--ar-space-4)"><b>HPP belum ada</b> untuk ${missing.length} dari ${partLines.length} baris barang terjual
+    (${Mock.rp(missing.reduce((s, l) => s + l.amount, 0))} penjualan). Margin di atas hanya dari barang yang punya harga beli.
+    HPP lengkap setelah saldo awal stok diisi dengan harga dan pembelian masuk. <a href="stok.html#hpp">Lihat barangnya →</a></div>`;
+
+  Mock.table($('now'), {
+    search: false, rows: WS.open.map(o => ({ ...o, status: o.mechanics.length ? 1 : 0 })), cols: [
+      { key: 'vehicle', label: 'Kendaraan', fmt: v => `<b>${Mock.esc(v)}</b>` },
+      { key: 'complaint', label: 'Keluhan' },
+      { key: 'in', label: 'Masuk', fmt: v => v.slice(11) },
+      { key: 'status', label: 'Mekanik', fmt: (v, r) => v ? r.mechanics.map(m => Mock.esc(Mock.name(m))).join(', ') : Mock.chip('Menunggu', 'warn') },
+    ],
+  });
+  Mock.table($('done'), {
+    search: false, rows: doneToday, cols: [
+      { key: 'invoice', label: 'No', fmt: v => `<a href="work-order.html#${v}">${v}</a>` },
+      { key: 'vehicle', label: 'Kendaraan' },
+      { key: 'pay', label: 'Bayar', fmt: v => WS.pay(v) },
+      { key: 'total', label: 'Total', num: 1, fmt: Mock.rp, total: 1 },
+    ],
+  });
+  Mock.table($('low'), {
+    search: false, rows: low.slice(0, 8), cols: [
+      { key: 'code', label: 'Barang', fmt: (v, r) => `<a href="kartu-stok.html?item=${encodeURIComponent(v)}">${Mock.esc(Mock.label(v, r.name))}</a>` },
+      { key: 'qty', label: 'Stok', num: 1, fmt: v => Mock.n(v) },
+      { key: 'min', label: 'Min', num: 1, fmt: v => Mock.n(v) },
+      { key: 'status', label: '', fmt: v => Mock.chip(...v) },
+    ],
+  });
+  $('low').insertAdjacentHTML('beforeend', low.length > 8 ? `<p class="muted">+${low.length - 8} barang lagi di <a href="stok.html#menipis">Stok & HPP</a>.</p>` : '');
+  const by = (list, b) => list.filter(r => r.bucket === b).reduce((s, r) => s + r.left, 0);
+  Mock.table($('bills'), {
+    search: false, rows: [...WS.buckets, 'Settlement'].map(b => ({ b, ar: by(WS.ar, b), ap: by(WS.ap, b) })).filter(r => r.ar || r.ap), cols: [
+      { key: 'b', label: `Umur per ${Mock.date(WS.asOf)}`, fmt: v => v === 'Settlement' ? 'Potong (settlement berikut)' : v },
+      { key: 'ar', label: 'Piutang', num: 1, fmt: Mock.rp, total: 1 },
+      { key: 'ap', label: 'Hutang', num: 1, fmt: Mock.rp, total: 1 },
+    ],
+  });
 });
 </script>
 </body>

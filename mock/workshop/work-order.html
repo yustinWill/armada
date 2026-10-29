@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  #wo[hidden] { display: none; }
+  .mechs { display: flex; flex-wrap: wrap; gap: var(--ar-space-2); }
+  .mechs label { display: inline-flex; align-items: center; gap: var(--ar-space-1); padding: 0 var(--ar-space-3); height: var(--ar-control-h); border: 1px solid var(--ar-line-field); border-radius: var(--ar-radius); cursor: pointer; color: var(--ar-ink); font-size: var(--ar-text-md); }
+  .mechs label:has(input:checked) { background: var(--ar-accent-soft); border-color: var(--ar-accent); }
+  .mechs small { color: var(--ar-muted); }
+  .lines h3 { font-size: var(--ar-text-md); font-weight: 600; margin: var(--ar-space-5) 0 var(--ar-space-2); }
+  .lines td select { max-width: 22rem; }
+  .lines .mini { display: flex; gap: var(--ar-space-2); flex-wrap: wrap; }
+  .lines .mini label { display: inline-flex; gap: 4px; align-items: center; }
+  .summary { position: sticky; bottom: 0; background: var(--ar-panel); border-top: 1px solid var(--ar-line); margin: var(--ar-space-5) calc(var(--ar-space-5) * -1) calc(var(--ar-space-5) * -1); padding: var(--ar-space-3) var(--ar-space-5); border-radius: 0 0 var(--ar-radius-panel) var(--ar-radius-panel); display: flex; flex-wrap: wrap; gap: var(--ar-space-5); align-items: center; }
+  .summary .k { color: var(--ar-muted); font-size: var(--ar-text-xs); }
+  .summary .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .summary .btns { margin-left: auto; display: flex; gap: var(--ar-space-2); }
+</style>
+</head>
+<body data-page="work-order.html" data-title="Work Order">
+<main>
+  <div class="card" id="wo" hidden></div>
+  <div class="card">
+    <div class="head-row"><h2>Sedang berjalan</h2><a class="btn primary" href="#baru">+ Work Order baru</a></div>
+    <div id="running"></div>
+  </div>
+  <div class="card">
+    <h2>Work order selesai</h2>
+    <p class="sub">Dikelompokkan per faktur. Klik baris faktur untuk melihat barang dan jasanya.</p>
+    <div id="list"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const esc = Mock.esc, $ = s => document.querySelector(s);
+  const stockOf = Object.fromEntries(WS.stock.map(s => [s.code, s]));
+  const parts = WS.items.filter(i => !i.service), services = WS.items.filter(i => i.service);
+  const busy = Object.fromEntries(WS.open.flatMap(o => o.mechanics.map(m => [m, o.vehicle])));
+  const hppCell = (hpp, qty, amount) => hpp == null ? Mock.chip('HPP belum ada', 'warn') : Mock.rp(hpp);
+  const marginOf = l => l.hpp == null ? null : l.qty * l.price - l.qty * l.hpp;
+
+  /* the running jobs */
+  Mock.table($('#running'), {
+    search: false, rows: WS.open, cols: [
+      { key: 'invoice', label: 'No', fmt: v => `<a href="#${v}">${v}</a>` },
+      { key: 'vehicle', label: 'Kendaraan', fmt: v => esc(WS.vehicle[v].label) },
+      { key: 'complaint', label: 'Keluhan' },
+      { key: 'in', label: 'Masuk', fmt: v => Mock.date(v.slice(0, 10)) + ' ' + v.slice(11) },
+      { key: 'mechanics', label: 'Mekanik', fmt: v => v.length ? v.map(m => esc(Mock.label(m))).join(', ') : Mock.chip('Menunggu mekanik', 'warn') },
+    ],
+  });
+
+  /* the finished list, grouped by invoice */
+  const rows = WS.invoices.flatMap(v => v.lines.map(l => ({ ...l, margin: marginOf(l), head: v })));
+  WS.groupTable($('#list'), {
+    rows, group: r => r.invoice, tools: WS.exportTools,
+    cols: [
+      { key: 'itemCode', label: 'Faktur / Barang & jasa', fmt: v => esc(WS.itemLabel(v)) },
+      { key: 'vehicle', label: 'Kendaraan', fmt: () => '' },
+      { key: 'date', label: 'Keluar', fmt: () => '' },
+      { key: 'mechanics', label: 'Mekanik', fmt: (v, r) => r.mech.map(m => esc(Mock.name(m))).join(', ') },
+      { key: 'qty', label: 'Qty', num: 1, fmt: v => Mock.n(v) },
+      { key: 'price', label: 'Harga', num: 1, fmt: Mock.rp },
+      { key: 'amount', label: 'Jumlah', num: 1, fmt: Mock.rp, total: 1 },
+      { key: 'margin', label: 'Margin barang', num: 1, fmt: (v, r) => r.service ? '' : v == null ? (r.itemCode ? Mock.chip('HPP belum ada', 'warn') : '') : Mock.rp(v), total: 1 },
+      { key: 'pay', label: 'Bayar', fmt: () => '' },
+    ],
+    head: (k, rs) => {
+      const v = rs[0].head;
+      return {
+        itemCode: `<a href="#${k}">${k}</a>`, vehicle: esc(v.vehicle), date: Mock.date(v.date),
+        mechanics: v.mech.map(m => esc(Mock.name(m))).join(', '), qty: '', price: '',
+        margin: v.hppMissing ? `${Mock.rp(v.hppKnownSales - v.hpp)} ${Mock.chip(v.hppMissing + ' tanpa HPP', 'warn')}` : Mock.rp(v.parts - v.hpp),
+        pay: WS.pay(v.pay),
+      };
+    },
+  });
+
+  /* the form */
+  let wo;
+  const blank = () => ({ invoice: 'TA-26167', vehicle: '', driver: '', in: WS.today + 'T' + new Date().toTimeString().slice(0, 5), out: '', complaint: '', mechanics: [], pay: 'h', parts: [], svc: [], status: 'Baru' });
+  const fromInvoice = v => ({
+    invoice: v.invoice, vehicle: v.vehicle, driver: WS.vehicle[v.vehicle].driver, in: v.inDate + 'T08:00', out: v.outDate + 'T16:00',
+    complaint: '', mechanics: v.mech, pay: v.pay, status: 'Selesai',
+    parts: v.lines.filter(l => !l.service).map(l => ({ code: l.itemCode, qty: l.qty, price: l.price, hpp: l.hpp })),
+    svc: v.lines.filter(l => l.service).map(l => ({ code: l.itemCode, qty: l.qty, price: l.price, mech: l.mech })),
+  });
+  const fromOpen = o => ({ ...blank(), ...o, mechanics: [...o.mechanics], status: o.mechanics.length ? 'Dikerjakan' : 'Menunggu' });
+
+  const open = id => {
+    const v = WS.invoices.find(x => x.invoice === id), o = WS.open.find(x => x.invoice === id);
+    wo = id === 'baru' ? blank() : v ? fromInvoice(v) : o ? fromOpen(o) : null;
+    $('#wo').hidden = !wo;
+    if (!wo) return;
+    draw();
+    $('#wo').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const opts = (list, val, label) => list.map(x => `<option value="${esc(x.code ?? x)}" ${(x.code ?? x) === val ? 'selected' : ''}>${esc(label(x))}</option>`).join('');
+  const notice = () => {
+    const v = WS.vehicle[wo.vehicle];
+    if (!v) return '';
+    const c = v.customer;
+    if (c.kind === 'ic') return `<div class="notice"><b>Truk hauling.</b> Saat WO diselesaikan, sistem otomatis membuat tagihan ke ${esc(Mock.label('HL', 'Armada Hauling'))} sebesar total WO dan menandai biayanya ke truk <b>${esc(v.code)}</b> (masuk P&L truk).</div>`;
+    if (c.kind === 'potong') return `<div class="notice"><b>Truk mitra ${esc(c.name)}.</b> Saat WO diselesaikan, tagihan otomatis dibuat ke ${esc(Mock.label('HL', 'Armada Hauling'))}, ditandai ke truk <b>${esc(v.code)}</b>, dan dibayar <b>potong</b> dari settlement ${esc(c.name)} periode berikut.</div>`;
+    return `<div class="notice">Pelanggan luar: faktur atas nama ${esc(Mock.label(c.code, c.name))}.</div>`;
+  };
+
+  const draw = () => {
+    const ro = wo.status === 'Selesai';
+    $('#wo').innerHTML = `
+      <div class="head-row"><h2>${wo.status === 'Baru' ? 'Work order baru' : 'Work order ' + esc(wo.invoice)}</h2>
+        ${Mock.chip(wo.status, { Selesai: 'ok', Dikerjakan: 'info', Menunggu: 'warn', Baru: '' }[wo.status])}
+        <a href="#" class="btn sm" id="close">Tutup</a></div>
+      ${ro ? '<div class="notice">WO ini sudah selesai dan sudah diposting. Mengubahnya = batalkan lalu posting ulang (seperti riyo).</div>' : ''}
+      <div class="form">
+        <div class="field"><label>No WO</label><input value="${esc(wo.invoice)}" readonly></div>
+        <div class="field"><label>Kendaraan</label><div style="display:flex;gap:var(--ar-space-2)"><select id="f-vehicle" style="flex:1"><option value="">Pilih kendaraan…</option>${opts(WS.vehicles, wo.vehicle, v => v.label)}</select><button class="btn" id="add-vehicle" title="Kendaraan baru">+</button></div></div>
+        <div class="field"><label>Sopir</label><select id="f-driver"><option value="">–</option>${opts(WS.drivers, wo.driver, d => Mock.label(d))}</select></div>
+        <div class="field"><label>Pembayaran</label><select id="f-pay">${[['c', 'Tunai'], ['h', 'Kredit (piutang)'], ['p', 'Potong (settlement / slip gaji)']].map(([k, l]) => `<option value="${k}" ${k === wo.pay ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>Masuk</label><input type="datetime-local" id="f-in" value="${wo.in}"></div>
+        <div class="field"><label>Keluar</label><input type="datetime-local" id="f-out" value="${wo.out}"><span class="hint">Kosong = masih di bengkel</span></div>
+        <div class="field wide"><label>Mekanik</label><div class="mechs">${WS.mechanics.map(m => `<label><input type="checkbox" value="${m}" ${wo.mechanics.includes(m) ? 'checked' : ''}> ${esc(Mock.label(m))}${busy[m] && !wo.mechanics.includes(m) ? ` <small>· di ${esc(busy[m])}</small>` : ''}</label>`).join('')}</div></div>
+        <div class="field full"><label>Keluhan</label><textarea id="f-complaint" rows="2" placeholder="${ro ? 'Tidak dicatat di sheet Lark' : 'Mis. rem bunyi, ban bocor'}">${esc(wo.complaint)}</textarea></div>
+      </div>
+      <div id="v-notice" style="margin-top:var(--ar-space-4)">${notice()}</div>
+      <div class="lines">
+        <h3>Barang</h3>
+        <div class="table-wrap"><table><thead><tr><th>Barang</th><th class="num">Stok</th><th class="num">Qty</th><th class="num">Harga jual</th><th class="num">Jumlah</th><th class="num">HPP rata²</th><th class="num">Margin</th><th></th></tr></thead><tbody id="parts"></tbody></table></div>
+        <button class="btn sm" id="add-part">+ Barang</button>
+        <h3>Jasa</h3>
+        <div class="table-wrap"><table><thead><tr><th>Jasa</th><th>Mekanik (bagi rata)</th><th class="num">Qty</th><th class="num">Fee</th><th class="num">Jumlah</th><th class="num">Bagian mekanik ${Mock.pct(WS.split.mechanic)}</th><th></th></tr></thead><tbody id="svc"></tbody></table></div>
+        <button class="btn sm" id="add-svc">+ Jasa</button>
+      </div>
+      <div class="summary" id="sum"></div>`;
+    drawLines();
+  };
+
+  const drawLines = () => {
+    $('#parts').innerHTML = wo.parts.map((p, i) => {
+      const s = stockOf[p.code];
+      return `<tr data-i="${i}" data-t="parts">
+        <td><select data-f="code"><option value="">Pilih barang…</option>${opts(parts, p.code, x => Mock.label(x.code, x.name))}</select></td>
+        <td class="num">${s ? Mock.n(s.qty) + (s.qty < (wo.status === 'Selesai' ? 0 : p.qty) ? ' ' + Mock.chip(s.qty <= 0 ? 'stok ' + s.status[0].toLowerCase() : 'kurang', 'bad') : '') : ''}</td>
+        <td class="num"><input class="num" data-f="qty" type="number" min="0" step="any" value="${p.qty}" style="width:5rem"></td>
+        <td class="num"><input class="num" data-f="price" type="number" min="0" value="${p.price}"></td>
+        <td class="num" data-c="amt"></td>
+        <td class="num">${p.code ? hppCell(p.hpp) : ''}</td>
+        <td class="num" data-c="mg"></td>
+        <td><button class="btn sm" data-del title="Hapus baris">×</button></td></tr>`;
+    }).join('') || '<tr><td colspan="8" class="muted">Belum ada barang.</td></tr>';
+    const pick = wo.mechanics.length ? wo.mechanics : WS.mechanics;
+    $('#svc').innerHTML = wo.svc.map((p, i) => `<tr data-i="${i}" data-t="svc">
+        <td><select data-f="code"><option value="">Pilih jasa…</option>${opts(services, p.code, x => Mock.label(x.code, x.name))}</select></td>
+        <td><div class="mini">${pick.map(m => `<label><input type="checkbox" data-m="${m}" ${p.mech.includes(m) ? 'checked' : ''}>${esc(Mock.name(m).split(' ')[0])}</label>`).join('')}</div></td>
+        <td class="num"><input class="num" data-f="qty" type="number" min="0" value="${p.qty}" style="width:5rem"></td>
+        <td class="num"><input class="num" data-f="price" type="number" min="0" value="${p.price}"></td>
+        <td class="num" data-c="amt"></td>
+        <td class="num" data-c="share"></td>
+        <td><button class="btn sm" data-del title="Hapus baris">×</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Belum ada jasa.</td></tr>';
+    if (wo.status === 'Selesai') $('#wo').querySelectorAll('.form input, .form select, .form textarea, .form button, .lines input, .lines select, .lines button').forEach(x => x.disabled = true);
+    calc();
+  };
+
+  const calc = () => {
+    let pt = 0, st = 0, hpp = 0, known = 0, missing = 0;
+    wo.parts.forEach((p, i) => {
+      const amt = p.qty * p.price, tr = $(`#parts tr[data-i="${i}"]`);
+      pt += amt;
+      if (p.hpp != null) { hpp += p.qty * p.hpp; known += amt; } else if (p.code) missing++;
+      tr.querySelector('[data-c=amt]').textContent = Mock.rp(amt);
+      tr.querySelector('[data-c=mg]').innerHTML = !p.code ? '' : p.hpp == null ? '<span class="muted">–</span>' : `${Mock.rp(amt - p.qty * p.hpp)} <span class="muted">${amt ? Mock.pct((amt - p.qty * p.hpp) / amt) : ''}</span>`;
+    });
+    wo.svc.forEach((p, i) => {
+      const amt = p.qty * p.price, tr = $(`#svc tr[data-i="${i}"]`);
+      st += amt;
+      tr.querySelector('[data-c=amt]').textContent = Mock.rp(amt);
+      tr.querySelector('[data-c=share]').innerHTML = p.mech.length ? p.mech.map(m => `${esc(Mock.name(m).split(' ')[0])} ${Mock.rp(amt * WS.split.mechanic / p.mech.length)}`).join('<br>') : Mock.chip('pilih mekanik', 'warn');
+    });
+    const v = WS.vehicle[wo.vehicle], ro = wo.status === 'Selesai';
+    $('#sum').innerHTML = `
+      <div><div class="k">Barang</div><div class="v">${Mock.rp(pt)}</div></div>
+      <div><div class="k">Jasa</div><div class="v">${Mock.rp(st)}</div></div>
+      <div><div class="k">Total</div><div class="v">${Mock.rp(pt + st)}</div></div>
+      <div><div class="k">Margin barang</div><div class="v">${Mock.rp(known - hpp)}</div></div>
+      ${missing ? `<div>${Mock.chip(missing + ' barang HPP belum ada', 'warn')}</div>` : ''}
+      <div class="btns">${ro ? '<button class="btn" data-toast="Cetak faktur (mock)">Cetak faktur</button>' : `<button class="btn" id="draft">Simpan draf</button><button class="btn primary" id="finish">Selesaikan WO</button>`}</div>`;
+    $('#finish') && ($('#finish').onclick = () => {
+      if (!v) return Mock.toast('Pilih kendaraan dulu.');
+      if (!wo.mechanics.length) return Mock.toast('Pilih mekanik dulu.');
+      if (!wo.parts.length && !wo.svc.length) return Mock.toast('Tambahkan barang atau jasa.');
+      const ic = v.customer.kind !== 'ext' ? ` Tagihan ke Armada Hauling dibuat dan ditandai ke truk ${v.code}.` : '';
+      Mock.toast(`WO ${wo.invoice} selesai (mock): faktur ${Mock.rp(pt + st)}, stok keluar, kerja mekanik tercatat.${ic}`);
+    });
+    $('#draft') && ($('#draft').onclick = () => Mock.toast('Draf tersimpan (mock)'));
+  };
+
+  /* form events */
+  $('#wo').addEventListener('change', e => {
+    const t = e.target, tr = t.closest('tr[data-i]');
+    if (t.id === 'f-vehicle') {
+      wo.vehicle = t.value;
+      const v = WS.vehicle[t.value];
+      if (v) { wo.driver = v.driver; if (v.customer.kind === 'potong') wo.pay = 'p'; else if (wo.pay === 'p') wo.pay = 'h'; }
+      return draw();
+    }
+    if (t.id === 'f-driver') wo.driver = t.value;
+    if (t.id === 'f-pay') wo.pay = t.value;
+    if (t.id === 'f-in') wo.in = t.value;
+    if (t.id === 'f-out') wo.out = t.value;
+    if (t.id === 'f-complaint') wo.complaint = t.value;
+    if (t.closest('.mechs')) {
+      wo.mechanics = [...$('#wo').querySelectorAll('.mechs input:checked')].map(x => x.value);
+      wo.svc.forEach(s => s.mech = s.mech.filter(m => wo.mechanics.includes(m)).length ? s.mech.filter(m => wo.mechanics.includes(m)) : [...wo.mechanics]);
+      return drawLines();
+    }
+    if (tr && t.dataset.f === 'code') {
+      const line = wo[tr.dataset.t][tr.dataset.i], it = WS.item[t.value];
+      line.code = t.value;
+      line.price = it ? it.sell : 0;
+      if (tr.dataset.t === 'parts') line.hpp = stockOf[t.value]?.avg ?? null;
+      return drawLines();
+    }
+    if (tr && t.dataset.m) {
+      wo.svc[tr.dataset.i].mech = [...tr.querySelectorAll('[data-m]:checked')].map(x => x.dataset.m);
+      calc();
+    }
+  });
+  $('#wo').addEventListener('input', e => {
+    const t = e.target, tr = t.closest('tr[data-i]');
+    if (tr && (t.dataset.f === 'qty' || t.dataset.f === 'price')) { wo[tr.dataset.t][tr.dataset.i][t.dataset.f] = +t.value || 0; calc(); }
+  });
+  $('#wo').addEventListener('click', e => {
+    const t = e.target;
+    if (t.id === 'close') { e.preventDefault(); history.replaceState(null, '', location.pathname); $('#wo').hidden = true; return; }
+    if (t.id === 'add-part') { wo.parts.push({ code: '', qty: 1, price: 0, hpp: null }); drawLines(); }
+    if (t.id === 'add-svc') { wo.svc.push({ code: '', qty: 1, price: 0, mech: [...wo.mechanics] }); drawLines(); }
+    if (t.matches('[data-del]')) { const tr = t.closest('tr'); wo[tr.dataset.t].splice(tr.dataset.i, 1); drawLines(); }
+    if (t.id === 'add-vehicle') {
+      e.preventDefault();
+      WS.dialog('Kendaraan baru', `<div class="form" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label>Kode / plat</label><input name="code" required placeholder="KT 1234 XY"></div>
+        <div class="field"><label>Jenis</label><select name="type"><option>Eksternal</option><option>Franchise</option><option>Internal</option></select></div>
+        <div class="field full"><label>Pemilik</label><input name="owner" placeholder="Nama pelanggan"></div></div>`, {
+        onSave: f => {
+          const code = f.code.value.trim().toUpperCase();
+          if (!code) return;
+          const v = { code, type: f.type.value, owner: f.owner.value, driver: '', customer: { code: code, name: f.owner.value || code, kind: 'ext' } };
+          v.label = Mock.label(code, `${v.type} · ${v.owner || 'tanpa pemilik'}`);
+          WS.vehicles.push(v); WS.vehicle[code] = v; wo.vehicle = code;
+          draw();
+          Mock.toast(`Kendaraan ${code} ditambahkan (mock)`);
+        },
+      });
+    }
+  });
+
+  const route = () => open(decodeURIComponent(location.hash.slice(1)));
+  addEventListener('hashchange', route);
+  route();
+});
+</script>
+</body>
+</html>

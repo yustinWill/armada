@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="master-sopir.html" data-title="Data Sopir">
+<main>
+  <div class="card">
+    <div class="toolbar"><h2 class="grow" style="margin:0">Sopir</h2><button class="btn primary" id="add">+ Sopir baru</button></div>
+    <p class="sub">Sopir tidak login; admin mencatat semuanya. Upah per rit ada di Rute &amp; Upah. No HP dikarang untuk mock.</p>
+    <div id="list"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id), agg = Mock.rows(H.X.aggCols, H.X.byDriver);
+  const rows = H.drivers.map((c, i) => {
+    const mine = agg.filter(r => r.key === c), now = mine.find(r => r.period === H.period.id);
+    return { code: c, name: Mock.name(c), phone: `0812-${5500 + i * 37}-${String(1000 + i * 211).slice(-4)}`, trips: now ? now.trips : 0, all: mine.reduce((s, r) => s + r.trips, 0) };
+  });
+  const form = r => `<div class="form">
+      <div class="field"><label>Kode</label><input value="${r.code}" readonly></div>
+      <div class="field wide"><label>Nama</label><input value="${Mock.esc(r.name || '')}" required></div>
+      <div class="field"><label>No HP</label><input value="${r.phone || ''}"></div>
+      <div class="field"><label>Status</label><select><option>Aktif</option><option>Tidak aktif</option></select></div>
+      <div class="field wide"><label>Juga sebagai</label><span class="hint">Kontak yang sama bisa jadi pelanggan kantin; potongan kantin masuk ke slipnya.</span></div>
+    </div>`;
+  Mock.table($('list'), {
+    rows, sort: 'code', tools: H.exportBtns, rowAttr: r => `data-c="${r.code}" style="cursor:pointer"`,
+    cols: [
+      { key: 'code', label: 'Sopir', fmt: (v, r) => v ? Mock.esc(Mock.label(v, r.name)) : '' },
+      { key: 'phone', label: 'No HP' },
+      { key: 'trips', label: 'Rit periode ini', num: true, total: true },
+      { key: 'all', label: 'Rit di data', num: true, total: true },
+      { key: 'status', label: 'Status', fmt: (v, r) => r.code ? (r.all ? Mock.chip('Aktif', 'ok') : Mock.chip('Aktif · belum ada rit', 'warn')) : '' },
+    ],
+  });
+  $('list').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-c]');
+    if (tr) H.dialog(`Ubah ${Mock.label(tr.dataset.c)}`, form(rows.find(r => r.code === tr.dataset.c)), () => Mock.toast('Sopir tersimpan (mock)'));
+  });
+  $('add').onclick = () => H.dialog('Sopir baru', form({ code: 'D-' + String(rows.length + 1).padStart(2, '0') }), () => Mock.toast('Sopir baru tersimpan (mock)'));
+});
+</script>
+</body>
+</html>

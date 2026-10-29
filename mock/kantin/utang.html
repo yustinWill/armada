@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  tr.detail td { background: var(--ar-bg); white-space: normal; color: var(--ar-ink-2); font-size: var(--ar-text-xs); }
+  tr.detail div { padding-left: var(--ar-space-4); }
+  tbody tr[data-code] { cursor: pointer; }
+</style>
+</head>
+<body data-page="utang.html" data-title="Siapa Berutang">
+<main>
+  <div id="pnote"></div>
+  <div id="kpi"></div>
+  <div class="card">
+    <p class="sub">Kredit menunggu dibayar tunai. Potong gaji otomatis dipotong di slip berikutnya orang itu. Klik nama untuk melihat nota.</p>
+    <div id="list"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id);
+  $('pnote').innerHTML = K.periodNote();
+  const rows = K.debts().map(d => ({ ...d, slip: d.potong ? K.nextSlip(d.kind) : '' }));
+  const sum = (k, f = () => true) => rows.filter(f).reduce((s, r) => s + r[k], 0);
+  Mock.kpis($('kpi'), [
+    ['Total piutang', Mock.rp(sum('total')), `${Mock.n(rows.length)} orang`],
+    ['Kredit belum dibayar', Mock.rp(sum('kredit'))],
+    ['Potong gaji', Mock.rp(sum('potong')), `di ${Mock.esc(K.nextSlip('Staf').replace('Slip gaji ', ''))}`],
+    ['Dari staf', Mock.rp(sum('total', r => r.kind === 'Staf')), `dari supir ${Mock.rp(sum('total', r => r.kind === 'Supir'))}`],
+  ]);
+  const open = new Set();
+  const t = Mock.table($('list'), {
+    rows, sort: 'total', desc: true,
+    tools: '<button class="btn sm" onclick="Mock.toast(\'Ekspor Excel (mock)\')">Excel</button><button class="btn sm" onclick="Mock.toast(\'Ekspor PDF (mock)\')">PDF</button>',
+    rowAttr: r => `data-code="${r.code}"`,
+    cols: [
+      { key: 'label', label: 'Nama', fmt: (v, r) => `${open.has(r.code) ? '▾' : '▸'} ${Mock.esc(v)}` },
+      { key: 'kind', label: 'Jenis', fmt: v => Mock.chip(v, v === 'Supir' ? 'info' : '') },
+      { key: 'count', label: 'Nota', num: true },
+      { key: 'kredit', label: 'Kredit', num: true, fmt: v => v ? Mock.rp(v) : '–', total: true },
+      { key: 'potong', label: 'Potong gaji', num: true, fmt: v => v ? Mock.rp(v) : '–', total: true },
+      { key: 'total', label: 'Total', num: true, fmt: Mock.rp, total: true },
+      { key: 'slip', label: 'Dipotong di', fmt: v => v ? Mock.esc(v) : '<span class="muted">–</span>' },
+    ],
+  });
+  /* expand a person's notes under their row (re-drawn after every sort/search) */
+  const expand = () => $('list').querySelectorAll('tbody tr[data-code]').forEach(tr => {
+    if (!open.has(tr.dataset.code)) return;
+    const d = rows.find(r => r.code === tr.dataset.code);
+    tr.insertAdjacentHTML('afterend', `<tr class="detail"><td colspan="7"><div>${d.sales.map(s =>
+      `${Mock.esc(s.no)} · ${Mock.date(s.date)} · ${K.payChip(s.pay)} · ${Mock.esc(s.lines.map(l => `${K.item[l.code].name} ×${l.qty}`).join(', '))} · <b>${Mock.rp(s.total)}</b>`).join('<br>')}
+      ${d.kredit ? `<br><button class="btn sm" style="margin-top: var(--ar-space-2)" onclick="Mock.toast('Pelunasan kredit ${Mock.esc(d.label)} tersimpan (mock)')">Terima pelunasan ${Mock.rp(d.kredit)}</button>` : ''}</div></td></tr>`);
+  });
+  $('list').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-code]');
+    if (!tr) return;
+    open.has(tr.dataset.code) ? open.delete(tr.dataset.code) : open.add(tr.dataset.code);
+    t.set(rows);
+    expand();
+  });
+  $('list').addEventListener('input', () => expand());
+  $('list').addEventListener('click', e => { if (e.target.closest('th')) expand(); });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="piutang.html" data-title="Piutang & Hutang">
+<main>
+  <div class="head-row"><div class="seg" id="seg"></div><span class="muted" id="asof"></span></div>
+  <div id="kpi"></div>
+  <div class="card"><h2 id="aging-title"></h2><p class="sub">Format umur Mekari: dihitung dari jatuh tempo. Kredit = 30 hari dari tanggal faktur.</p><div id="aging"></div></div>
+  <div class="card"><h2>Per faktur</h2><p class="sub">Dikelompokkan per kontak, dengan cicilan yang sudah dibayar.</p><div id="detail"></div></div>
+</main>
+<script>
+Mock.ready(() => {
+  const esc = Mock.esc, $ = s => document.querySelector(s);
+  $('#asof').textContent = `Umur per ${Mock.date(WS.asOf)}`;
+  const contact = r => r.customer ? Mock.label(r.customer.code, r.customer.name) : Mock.label(r.supplier, WS.supplier[r.supplier]?.name);
+  const kindChip = r => r.customer?.kind === 'ic' ? Mock.chip('antar-perusahaan', 'info') : r.pay === 'p' ? Mock.chip('potong', 'warn') : '';
+  const ageChip = r => !r.left ? Mock.chip('Lunas', 'ok') : r.due == null ? Mock.chip('Settlement berikut', 'warn') : r.overdue > 0 ? Mock.chip(`lewat ${r.overdue} hari`, r.overdue > 30 ? 'bad' : 'warn') : Mock.chip(`${-r.overdue} hari lagi`, '');
+  const cols = ['Belum jatuh tempo', ...WS.buckets.slice(1)];
+  let side = location.hash === '#hutang' ? 'ap' : 'ar';
+
+  const detail = WS.groupTable($('#detail'), {
+    rows: [], group: r => contact(r), tools: WS.exportTools,
+    cols: [
+      { key: 'invoice', label: 'Kontak / Faktur', fmt: (v, r) => (r.vehicle ? `<a href="work-order.html#${v}">${v}</a> · ${esc(r.vehicle)}` : esc(v)) + (r.opening ? ' ' + Mock.chip('saldo awal', '') : '') },
+      { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'due', label: 'Jatuh tempo', fmt: v => v ? Mock.date(v) : '–' },
+      { key: 'total', label: 'Total', num: 1, fmt: Mock.rp, total: 1 },
+      { key: 'paid', label: 'Dibayar', num: 1, fmt: (v, r) => v ? `${Mock.rp(v)}${r.payments ? ` <span class="muted">(${r.payments.length}× cicilan)</span>` : ''}` : r.invoice ? '<span class="muted">–</span>' : Mock.rp(0), total: 1 },
+      { key: 'left', label: 'Sisa', num: 1, fmt: Mock.rp, total: 1 },
+      { key: 'overdue', label: 'Umur', fmt: (v, r) => ageChip(r) },
+      { key: 'act', label: '', fmt: (v, r) => r.left ? `<button class="btn sm" data-pay="${r.invoice}">Catat bayar</button>` : '' },
+    ],
+    head: (k, rs) => ({ invoice: `${esc(k)} ${kindChip(rs[0])}`, date: '', due: '', overdue: '', act: '' }),
+  });
+
+  const draw = () => {
+    const list = side === 'ar' ? WS.ar : WS.ap, open = list.filter(r => r.left);
+    $('#seg').innerHTML = [['ar', 'Piutang (pelanggan)'], ['ap', 'Hutang (pemasok)']].map(([k, l]) => `<button class="${k === side ? 'on' : ''}" data-s="${k}">${l}</button>`).join('');
+    $('#aging-title').textContent = side === 'ar' ? 'Umur piutang per pelanggan' : 'Umur hutang per pemasok';
+    const sum = f => open.filter(f).reduce((s, r) => s + r.left, 0);
+    Mock.kpis($('#kpi'), [
+      [side === 'ar' ? 'Piutang belum lunas' : 'Hutang belum lunas', Mock.rp(sum(() => true)), `${open.length} faktur`],
+      ['Sudah lewat jatuh tempo', Mock.rp(sum(r => r.overdue > 0)), `${open.filter(r => r.overdue > 0).length} faktur`],
+      ...(side === 'ar' ? [
+        ['Antar-perusahaan (Hauling)', Mock.rp(sum(r => r.customer.kind === 'ic')), 'ditagih otomatis dari WO truk hauling'],
+        ['Potong (settlement mitra)', Mock.rp(sum(r => r.pay === 'p')), 'dipotong di settlement periode berikut'],
+      ] : [['Sudah dicicil', Mock.rp(list.reduce((s, r) => s + r.paid, 0)), `${list.filter(r => r.payments.length).length} faktur`]]),
+    ]);
+    const by = {};
+    open.forEach(r => { const k = contact(r); (by[k] ||= { contact: k, first: r, Settlement: 0, total: 0, ...Object.fromEntries(cols.map(c => [c, 0])) }); by[k][r.bucket] += r.left; by[k].total += r.left; });
+    $('#aging').replaceWith(Object.assign(document.createElement('div'), { id: 'aging' })); // fresh element: Mock.table binds its sort listener per call
+    const ac = [{ key: 'contact', label: side === 'ar' ? 'Pelanggan' : 'Pemasok', fmt: (v, r) => esc(v) + ' ' + kindChip(r.first || {}) },
+      ...cols.map(c => ({ key: c, label: c, num: 1, fmt: v => v ? Mock.rp(v) : '<span class="muted">–</span>', total: 1 })),
+      ...(side === 'ar' ? [{ key: 'Settlement', label: 'Potong', num: 1, fmt: v => v ? Mock.rp(v) : '<span class="muted">–</span>', total: 1 }] : []),
+      { key: 'total', label: 'Total', num: 1, fmt: v => `<b>${Mock.rp(v)}</b>`, total: 1 }];
+    Mock.table($('#aging'), { rows: Object.values(by), search: false, sort: 'total', desc: true, cols: ac });
+    detail.set(list.slice().sort((a, b) => contact(a).localeCompare(contact(b)) || (a.date < b.date ? -1 : 1)));
+  };
+
+  $('#seg').addEventListener('click', e => { if (e.target.dataset.s) { side = e.target.dataset.s; history.replaceState(null, '', side === 'ap' ? '#hutang' : '#'); draw(); } });
+  document.addEventListener('click', e => {
+    const inv = e.target.dataset.pay;
+    if (!inv) return;
+    const r = (side === 'ar' ? WS.ar : WS.ap).find(x => x.invoice === inv);
+    WS.dialog(`${side === 'ar' ? 'Terima' : 'Bayar'} cicilan ke-${r.payments.length + 1} · ${inv}`, `
+      ${r.payments.length ? `<p class="muted">Sudah dibayar: ${r.payments.map((p, i) => `ke-${i + 1} ${Mock.date(p[0])} ${Mock.rp(p[1])}`).join(' · ')}</p>` : ''}
+      <div class="form" style="grid-template-columns:1fr 1fr 1fr">
+        <div class="field"><label>Tanggal</label><input type="date" name="d" value="${WS.asOf}"></div>
+        <div class="field"><label>Jumlah (sisa ${Mock.rp(r.left)})</label><input type="number" name="amt" min="1" max="${r.left}" value="${r.left}"></div>
+        <div class="field"><label>Lewat</label><select name="via"><option>Kas</option><option>Bank</option>${r.pay === 'p' || side === 'ap' ? '<option>Potong (offset)</option>' : ''}</select></div>
+      </div>`, { onSave: f => Mock.toast(`Cicilan ke-${r.payments.length + 1} ${Mock.rp(+f.amt.value)} tercatat (mock)`) });
+  });
+  draw();
+});
+</script>
+</body>
+</html>

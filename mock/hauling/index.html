@@ -4,22 +4,59 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>armada mock</title>
 <link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
-<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script>
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
 </head>
 <body data-page="index.html" data-title="Dasbor">
 <main>
-  <div class="notice">Halaman awal dari mock/base. Worktree mock/hauling menggantinya dengan dasbor yang sebenarnya.</div>
-  <div id="kpi"></div>
+  <div id="kpi-day"></div>
+  <div id="kpi-todo"></div>
+  <div class="grid two">
+    <div class="card"><h2>Truk menganggur hari ini</h2><p class="sub" id="idle-sub"></p><div id="idle"></div></div>
+    <div class="card"><h2>Klaim solar menunggu</h2><p class="sub">Selisih dari standar rute. Toleransi <span id="ftol"></span>.</p><div id="claims"></div></div>
+  </div>
+  <div class="card"><h2>Rit per hari</h2><p class="sub">Dari rincian rit di data contoh.</p><div id="perday"></div></div>
 </main>
 <script>
 Mock.ready(() => {
-  const D = Mock.D;
-  const k = {
-    hauling: () => { const pl = Mock.calc.truckPL(Mock.period()); return [['Rit periode ini', Mock.n(pl.reduce((s, r) => s + r.trips, 0))], ['Truk', Mock.n(D.hauling.trucks.length)], ['Rute', Mock.n(D.hauling.routes.length)]]; },
-    workshop: () => { const l = Mock.rows(D.workshop.lineCols, D.workshop.lines); return [['Baris penjualan (contoh)', Mock.n(l.length)], ['Penjualan', Mock.rp(l.reduce((s, r) => s + r.qty * r.price, 0))], ['Mekanik', Mock.n(D.workshop.mechanics.length)]]; },
-    kantin: () => { const d = Mock.rows(D.kantin.dailyCols, D.kantin.daily); return [['Transaksi Sep P2', Mock.n(d.reduce((s, r) => s + r.sales, 0))], ['Penjualan', Mock.rp(d.reduce((s, r) => s + r.amount, 0))], ['Barang', Mock.n(D.kantin.items.length)]]; },
-  }['hauling']();
-  Mock.kpis(document.getElementById('kpi'), k);
+  const pl = Mock.calc.truckPL(H.period.id);
+  const today = H.trips.filter(t => t.date === H.today);
+  const idle = H.trucks.filter(t => !today.some(x => x.truck === t.code));
+  const waiting = H.claims.filter(c => c.status === 'Menunggu');
+  const over = H.trips.filter(t => H.inPeriod(t.date) && t.over);
+  const unpaid = H.invoices.filter(i => i.left > 0);
+  const sum = (l, k) => l.reduce((s, r) => s + r[k], 0);
+
+  Mock.kpis(document.getElementById('kpi-day'), [
+    ['Rit hari ini', Mock.n(today.length), `${Mock.date(H.today)}, hari terakhir di data contoh`],
+    ['Rit periode ini', Mock.n(sum(pl, 'trips')), `${Mock.n(sum(pl, 'tonnes'), 0)} t · ${pl.length} truk jalan`],
+    ['Truk menganggur hari ini', `${idle.length} <span class="muted">/ ${H.trucks.length}</span>`, 'Tanpa rit tercatat hari ini'],
+    ['Pendapatan periode ini', Mock.rp(sum(pl, 'income')), `Laba ${Mock.rp(sum(pl, 'profit'))}`],
+  ]);
+  Mock.kpis(document.getElementById('kpi-todo'), [
+    ['Klaim solar menunggu', `<a href="klaim-solar.html">${waiting.length}</a>`, `${Mock.rp(sum(waiting, 'rp'))} · ${waiting.filter(c => c.over).length} di atas toleransi`],
+    ['Rit di atas toleransi susut', `<a href="perjalanan.html">${over.length}</a>`, H.inPeriod(H.today) ? 'Ditandai saja, tanpa potong upah' : 'Rincian rit periode ini tidak ada di data contoh'],
+    ['Tagihan pelanggan belum lunas', `<a href="tagihan.html">${Mock.rp(sum(unpaid, 'left'))}</a>`, `${unpaid.length} tagihan`],
+  ]);
+
+  document.getElementById('idle-sub').textContent = `${Mock.date(H.today)}. Yang jalan: ${[...new Set(today.map(t => t.truck))].join(', ') || '–'}.`;
+  document.getElementById('idle').innerHTML = idle.map(t => Mock.chip(t.code + (t.own ? '' : ' · mitra'), t.own ? '' : 'info')).join(' ');
+  document.getElementById('ftol').textContent = Mock.pct(H.X.fuelTolerancePct);
+  Mock.table(document.getElementById('claims'), {
+    search: false, rows: waiting, sort: 'date', desc: true,
+    cols: [
+      { key: 'no', label: 'No', fmt: v => `<a href="klaim-solar.html">${v}</a>` },
+      { key: 'truck', label: 'Truk' },
+      { key: 'driver', label: 'Sopir', fmt: v => Mock.esc(Mock.label(v)) },
+      { key: 'claimedL', label: 'Liter', num: true, fmt: (v, r) => `${Mock.n(v)} / ${Mock.n(r.expectedL)}` },
+      { key: 'var', label: 'Selisih', num: true, fmt: (v, r) => Mock.chip((v > 0 ? '+' : '') + H.pct(v), r.over ? 'bad' : 'ok') },
+    ],
+  });
+
+  const days = Object.entries(H.trips.filter(t => H.inPeriod(t.date)).reduce((m, t) => (m[t.date] = (m[t.date] || 0) + 1, m), {}));
+  const max = Math.max(1, ...days.map(d => d[1]));
+  document.getElementById('perday').innerHTML = days.length ? `<div class="table-wrap"><table><tbody>${days.map(([d, n]) =>
+    `<tr><td>${Mock.date(d)}</td><td class="num">${n} rit</td><td style="width:60%">${Mock.bar(n / max)}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="notice">Rincian rit untuk periode ini tidak ada di data contoh (hanya 70 rit terakhir, 15–27 Okt). Total per truk ada di Laba per Truk.</div>';
 });
 </script>
 </body>

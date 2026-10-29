@@ -4,22 +4,79 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>armada mock</title>
 <link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
-<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script>
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  .head { display: flex; align-items: baseline; gap: var(--ar-space-3); margin-bottom: var(--ar-space-3); }
+  .head h2 { margin: 0 auto 0 0; }
+  .card table td.bar-cell { width: 40%; }
+</style>
 </head>
 <body data-page="index.html" data-title="Dasbor">
 <main>
-  <div class="notice">Halaman awal dari mock/base. Worktree mock/kantin menggantinya dengan dasbor yang sebenarnya.</div>
+  <div id="pnote"></div>
+  <div class="toolbar"><span class="muted grow" id="today"></span><a class="btn primary" href="kasir.html">Buka Kasir</a></div>
   <div id="kpi"></div>
+  <div class="grid two">
+    <div class="card"><div class="head"><h2>Penjualan per hari</h2><a href="laba-rugi.html">Laba rugi →</a></div><div id="days"></div></div>
+    <div class="card"><div class="head"><h2>Siapa berutang</h2><a href="utang.html">Semua →</a></div><div id="debts"></div></div>
+    <div class="card"><div class="head"><h2>Barang terlaris</h2></div><p class="sub">Dari penjualan terakhir yang ada di contoh.</p><div id="top"></div></div>
+    <div class="card"><div class="head"><h2>Stok rendah</h2><a href="stok.html">Stok & HPP →</a></div><div id="low"></div></div>
+  </div>
 </main>
 <script>
 Mock.ready(() => {
-  const D = Mock.D;
-  const k = {
-    hauling: () => { const pl = Mock.calc.truckPL(Mock.period()); return [['Rit periode ini', Mock.n(pl.reduce((s, r) => s + r.trips, 0))], ['Truk', Mock.n(D.hauling.trucks.length)], ['Rute', Mock.n(D.hauling.routes.length)]]; },
-    workshop: () => { const l = Mock.rows(D.workshop.lineCols, D.workshop.lines); return [['Baris penjualan (contoh)', Mock.n(l.length)], ['Penjualan', Mock.rp(l.reduce((s, r) => s + r.qty * r.price, 0))], ['Mekanik', Mock.n(D.workshop.mechanics.length)]]; },
-    kantin: () => { const d = Mock.rows(D.kantin.dailyCols, D.kantin.daily); return [['Transaksi Sep P2', Mock.n(d.reduce((s, r) => s + r.sales, 0))], ['Penjualan', Mock.rp(d.reduce((s, r) => s + r.amount, 0))], ['Barang', Mock.n(D.kantin.items.length)]]; },
-  }['kantin']();
-  Mock.kpis(document.getElementById('kpi'), k);
+  const $ = id => document.getElementById(id);
+  $('pnote').innerHTML = K.periodNote();
+  const d = K.daily, today = d[d.length - 1];
+  const sum = k => d.reduce((s, r) => s + r[k], 0);
+  const sales = sum('amount'), hpp = sum('hpp');
+  const debts = K.debts(), owed = debts.reduce((s, r) => s + r.total, 0);
+  $('today').textContent = `Hari ini di mock: ${Mock.date(today.date)}`;
+  Mock.kpis($('kpi'), [
+    ['Penjualan hari ini', Mock.rp(today.amount), `${Mock.n(today.sales)} transaksi`],
+    ['Laba kotor hari ini', Mock.rp(today.amount - today.hpp), `HPP ${Mock.rp(today.hpp)} · margin ${Mock.pct((today.amount - today.hpp) / today.amount, 1)}`],
+    ['Penjualan periode', Mock.rp(sales), `${Mock.n(sum('sales'))} transaksi · ${d.length} hari`],
+    ['Laba kotor periode', Mock.rp(sales - hpp), `HPP ${Mock.rp(hpp)} · margin ${Mock.pct((sales - hpp) / sales, 1)}`],
+    ['Piutang staf & supir', Mock.rp(owed), `${Mock.n(debts.length)} orang · <a href="utang.html">lihat</a>`],
+  ]);
+
+  const max = Math.max(...d.map(r => r.amount));
+  Mock.table($('days'), {
+    rows: d, sort: 'date', desc: true, search: false,
+    cols: [
+      { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'sales', label: 'Trx', num: true },
+      { key: 'amount', label: 'Omzet', num: true, fmt: Mock.rp },
+      { key: 'bar', label: '', fmt: (v, r) => Mock.bar(r.amount / max) },
+      { key: 'margin', label: 'Margin', num: true, fmt: (v, r) => Mock.pct((r.amount - r.hpp) / r.amount) },
+    ],
+  });
+  Mock.table($('debts'), {
+    rows: debts, sort: 'total', desc: true, search: false,
+    cols: [
+      { key: 'label', label: 'Nama', fmt: (v, r) => `${Mock.esc(v)} ${Mock.chip(r.kind, r.kind === 'Supir' ? 'info' : '')}` },
+      { key: 'kredit', label: 'Kredit', num: true, fmt: v => v ? Mock.rp(v) : '–', total: true },
+      { key: 'potong', label: 'Potong gaji', num: true, fmt: v => v ? Mock.rp(v) : '–', total: true },
+    ],
+  });
+  const top = {};
+  K.sales.forEach(s => s.lines.forEach(l => { const t = top[l.code] ??= { code: l.code, label: K.item[l.code].label, qty: 0, amount: 0 }; t.qty += l.qty; t.amount += l.amount; }));
+  Mock.table($('top'), {
+    rows: Object.values(top).sort((a, b) => b.amount - a.amount).slice(0, 8), sort: 'amount', desc: true, search: false,
+    cols: [
+      { key: 'label', label: 'Barang' },
+      { key: 'qty', label: 'Qty', num: true },
+      { key: 'amount', label: 'Omzet', num: true, fmt: Mock.rp },
+    ],
+  });
+  Mock.table($('low'), {
+    rows: K.stock().filter(r => r.qty < r.min).sort((a, b) => a.qty - b.qty).slice(0, 10), sort: 'qty', search: false,
+    cols: [
+      { key: 'label', label: 'Barang', fmt: (v, r) => `<a href="kartu-stok.html?item=${encodeURIComponent(r.code)}">${Mock.esc(v)}</a>` },
+      { key: 'qty', label: 'Qty', num: true, fmt: v => Mock.n(v) },
+      { key: 'status', label: 'Status', fmt: v => Mock.chip(...v) },
+    ],
+  });
 });
 </script>
 </body>

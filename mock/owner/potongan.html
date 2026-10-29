@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="potongan.html" data-title="Potongan">
+<main>
+  <div id="kpi"></div>
+  <div class="card">
+    <h2>Buku potongan</h2>
+    <p class="sub">Faktur yang dibayar <b>potong</b> jadi piutang atas orang atau mitra, lalu dinetto otomatis di slip gaji atau settlement mitra berikutnya, lintas perusahaan. Per orang/mitra: siapa berutang ke perusahaan mana, dan slip mana yang menettonya.</p>
+    <div id="ledger"></div>
+  </div>
+  <div class="notice" id="note"></div>
+</main>
+<script>
+Mock.ready(() => {
+  const O = Owner, c = Mock.company();
+  // a company sees a row if it is owed the money or runs the slip that nets it
+  const rows = O.potongan().filter(r => c === 'ALL' || r.company === c || r.nettedBy === c)
+    .map(r => ({ ...r, done: r.settled ? r.amount : 0, open: r.settled ? 0 : r.amount }));
+  const open = rows.filter(r => r.open);
+  Mock.kpis(document.getElementById('kpi'), [
+    ['Total potongan', Mock.rp(O.sum(rows, 'amount')), `${rows.length} faktur · ${new Set(rows.map(r => r.debtor)).size} orang/mitra`],
+    ['Sudah dinetto', Mock.rp(O.sum(rows, 'done')), 'di slip gaji / settlement'],
+    ['Masih terbuka', Mock.rp(O.sum(open, 'open')), open.length ? `${new Set(open.map(r => r.debtor)).size} mitra: settlement-nya minus, dibawa ke periode berikut` : 'semua sudah dinetto'],
+  ]);
+  const groups = {};
+  rows.sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => {
+    (groups[r.debtor] ||= { label: r.debtorLabel, html: `${Mock.esc(r.debtorLabel)} ${Mock.chip(r.kind, r.kind === 'Mitra truk' ? 'info' : '')}`, rows: [] }).rows.push(r);
+  });
+  O.groupTable(document.getElementById('ledger'), {
+    groups: Object.values(groups).sort((a, b) => O.sum(b.rows, 'amount') - O.sum(a.rows, 'amount')),
+    tools: O.exportTools,
+    cols: [
+      { key: 'doc', label: 'Orang / faktur', fmt: (v, r) => `${Mock.esc(v)} <span class="muted">${Mock.esc(r.note)}</span>` },
+      { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'company', label: 'Berutang ke', fmt: v => Mock.esc(O.co(v).name) },
+      { key: 'status', label: 'Status', fmt: (v, r) => Mock.chip(v, r.settled ? 'ok' : 'warn') },
+      { key: 'amount', label: 'Nilai', num: true, fmt: Mock.rp },
+      { key: 'open', label: 'Terbuka', num: true, fmt: v => v ? Mock.rp(v) : '<span class="muted">–</span>' },
+      { key: 'nettedIn', label: 'Dinetto di', fmt: (v, r) => `${Mock.esc(v)} <span class="muted">(${Mock.esc(O.co(r.nettedBy).short)})</span> ${r.nettedBy !== r.company ? Mock.chip('lintas perusahaan', 'info') : ''}` },
+    ],
+  });
+  document.getElementById('note').innerHTML = 'Data contoh: potongan kantin hanya dari 30 transaksi terakhir (30 Sep), dan bengkel dari sheet Sep periode 2. ' +
+    'Kasus ketiga di spesifikasi, pelanggan membayar tagihan hauling dengan sparepart yang ia pasok (offset piutang–hutang), belum ada contohnya di sheet.';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>.occ { display: flex; align-items: center; gap: var(--ar-space-2); } .neg { color: var(--ar-bad-fg); }</style>
+</head>
+<body data-page="laba-truk.html" data-title="Laba per Truk">
+<main>
+  <div id="kpi"></div>
+  <div class="card">
+    <div class="toolbar"><input type="search" id="q" class="grow" placeholder="Cari truk atau mitra…" aria-label="Cari"><span id="tools"></span></div>
+    <div id="idle"></div>
+    <details open><summary>Truk sendiri <span class="muted" id="own-sum"></span></summary><div id="own" style="margin-top:var(--ar-space-3)"></div></details>
+    <details open style="margin-top:var(--ar-space-5)"><summary>Truk mitra <span class="muted" id="par-sum"></span></summary><div id="par" style="margin-top:var(--ar-space-3)"></div></details>
+    <p class="muted" style="margin-top:var(--ar-space-4)">Sumber: Mock.calc.truckPL, sama dengan dasbor pemilik. Sinyal: rugi sejak awal data = pertimbangkan jual; rugi periode ini atau okupansi di bawah 40% = pantau.</p>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id), P = H.period, sum = (l, k) => l.reduce((s, r) => s + r[k], 0);
+  const idx = H.D.periods.indexOf(P), prev = idx > 0 ? Mock.calc.truckPL(H.D.periods[idx - 1].id) : [];
+  const life = H.D.periods.slice(0, idx + 1).flatMap(p => Mock.calc.truckPL(p.id));
+  const pl = Mock.calc.truckPL(P.id).map(r => {
+    const lifetime = sum(life.filter(x => x.truck === r.truck), 'profit'), before = prev.find(x => x.truck === r.truck);
+    const signal = lifetime < 0 ? ['Pertimbangkan jual', 'bad'] : r.profit < 0 || r.occupancy < 0.4 ? ['Pantau', 'warn'] : ['Pertahankan', 'ok'];
+    return { ...r, lifetime, trend: before ? r.profit - before.profit : null, signal, partner: r.partner || '' };
+  });
+  $('tools').innerHTML = H.exportBtns;
+  Mock.kpis($('kpi'), [
+    ['Pendapatan', Mock.rp(sum(pl, 'income')), `${Mock.n(sum(pl, 'trips'))} rit · ${Mock.n(sum(pl, 'tonnes'), 0)} t`],
+    ['Laba truk', Mock.rp(sum(pl, 'profit')), `Marjin ${Mock.pct(sum(pl, 'profit') / sum(pl, 'income'), 1)}`],
+    ['Okupansi rata-rata', Mock.pct(sum(pl, 'occupancy') / pl.length), 'Hari dengan rit ÷ hari periode'],
+    ['Perlu perhatian', Mock.n(pl.filter(r => r.signal[1] !== 'ok').length), 'Truk dengan sinyal pantau atau jual'],
+  ]);
+  const idle = H.trucks.filter(t => !pl.some(r => r.truck === t.code));
+  $('idle').innerHTML = idle.length ? `<div class="notice warn">Tanpa rit periode ini: ${idle.map(t => `${t.code}${t.own ? '' : ` (mitra, leasing ${Mock.rp(t.leasingPerPeriod)} tetap jalan)`}`).join(', ')}.</div>` : '';
+
+  const money = v => v < 0 ? `<span class="neg">${Mock.rp(v)}</span>` : Mock.rp(v);
+  const cols = partner => [
+    { key: 'truck', label: 'Truk', fmt: (v, r) => v ? `<strong>${Mock.esc(v)}</strong>${r.partner ? ` <span class="muted">${Mock.esc(r.partner)}</span>` : ''}` : '' },
+    { key: 'trips', label: 'Rit', num: true, total: true },
+    { key: 'tonnes', label: 'Ton', num: true, total: true, fmt: v => Mock.n(v, 1) },
+    { key: 'occupancy', label: 'Okupansi', fmt: (v, r) => r.truck ? `<span class="occ">${Mock.bar(v)} ${Mock.pct(v)}</span>` : '' },
+    { key: 'income', label: 'Pendapatan', num: true, total: true, fmt: money },
+    { key: 'driverWage', label: 'Sopir', num: true, total: true, fmt: Mock.rp },
+    { key: 'fuel', label: 'Solar', num: true, total: true, fmt: Mock.rp },
+    { key: 'workshop', label: 'Bengkel', num: true, total: true, fmt: Mock.rp },
+    { key: 'leasing', label: 'Leasing', num: true, total: true, fmt: Mock.rp },
+    { key: 'profit', label: 'Laba', num: true, total: true, fmt: money },
+    ...(partner ? [{ key: 'carried', label: 'Rugi lalu', num: true, total: true, fmt: money }, { key: 'net', label: 'Bersih', num: true, total: true, fmt: money }] : []),
+    { key: 'fuelVar', label: 'Solar vs std', num: true, fmt: (v, r) => r.truck ? Mock.chip((v > 0 ? '+' : '') + H.pct(v, 0), v > H.X.fuelTolerancePct ? 'bad' : 'ok') : '' },
+    { key: 'lifetime', label: 'Sejak awal', num: true, total: true, fmt: money },
+    { key: 'trend', label: 'Tren', num: true, fmt: (v, r) => !r.truck ? '' : v == null ? '<span class="muted">–</span>' : `${v >= 0 ? '▲' : '▼'} ${money(v)}` },
+    { key: 'signal', label: 'Sinyal', fmt: v => v ? Mock.chip(v[0], v[1]) : '' },
+  ];
+  const own = pl.filter(r => r.own), par = pl.filter(r => !r.own);
+  const tOwn = Mock.table($('own'), { search: false, rows: own, sort: 'profit', desc: true, cols: cols(false) });
+  const tPar = Mock.table($('par'), { search: false, rows: par, sort: 'net', desc: true, cols: cols(true) });
+  const sums = () => {
+    $('own-sum').textContent = `${own.length} truk · laba ${Mock.rp(sum(own, 'profit'))}`;
+    $('par-sum').textContent = `${par.length} truk · bersih ${Mock.rp(sum(par, 'net'))}`;
+  };
+  sums();
+  $('q').oninput = e => {
+    const q = e.target.value.toLowerCase(), f = l => l.filter(r => (r.truck + ' ' + r.partner).toLowerCase().includes(q));
+    tOwn.set(f(own)); tPar.set(f(par));
+  };
+});
+</script>
+</body>
+</html>

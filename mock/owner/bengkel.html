@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="bengkel.html" data-title="Bengkel WSTA">
+<main>
+  <div id="body"></div>
+  <div class="card">
+    <h2>Buka di admin bengkel</h2>
+    <p><a href="../workshop/work-order.html">Work order</a> · <a href="../workshop/stok.html">Stok & HPP</a> · <a href="../workshop/komisi.html">Komisi mekanik</a> · <a href="../workshop/papan-mekanik.html">Papan mekanik</a> · <a href="../workshop/piutang.html">Piutang & hutang</a></p>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const O = Owner, D = Mock.D, pid = Mock.period(), s = O.workshop(pid), el = document.getElementById('body');
+  if (!s) { el.innerHTML = `<div class="notice">Sheet bengkel untuk ${O.periodShort(pid)} belum ada di data contoh. Pilih Sep periode 2 di kanan atas.</div>`; return; }
+  el.innerHTML = `<div id="kpi"></div>
+    <div class="notice warn">${s.itemsNoBuy} dari ${s.itemCount} barang belum punya harga beli. HPP ${s.noCostLines} baris penjualan (${Mock.rp(s.noCostAmount)}) belum terhitung, jadi margin di bawah terlalu tinggi. HPP solar WSTA juga belum ada.</div>
+    ${s.commission > s.services * D.workshop.split.mechanic ? `<div class="notice warn">Komisi mekanik ${Mock.rp(s.commission)} diambil dari rekap mekanik seluruh sheet, setara jasa ${Mock.rp(s.commission / D.workshop.split.mechanic)}. Baris work order di data contoh hanya memuat jasa ${Mock.rp(s.services)}, jadi penjualan di sini kurang dari aslinya.</div>` : ''}
+    <div class="grid two">
+      <div class="card"><h2>Penjualan per kendaraan</h2><p class="sub">Truk sendiri = tagihan antarperusahaan ke Hauling. Truk mitra dibayar potong lewat settlement.</p><div id="veh"></div></div>
+      <div class="card"><h2>Mekanik</h2><p class="sub">Bagian mekanik ${Mock.pct(D.workshop.split.mechanic)} dari jasa. Gaji pokok belum ada di data contoh.</p><div id="mech"></div></div>
+    </div>`;
+  Mock.kpis(document.getElementById('kpi'), [
+    ['Penjualan', Mock.rp(s.sales), `sparepart ${Mock.rp(s.parts)} · jasa ${Mock.rp(s.services)} · solar ${Mock.rp(s.fuelToHauling)}`],
+    ['HPP (yang diketahui)', Mock.rp(s.hpp), 'rata-rata tertimbang'],
+    ['Margin', Mock.rp(s.margin), Mock.pct(s.margin / s.sales, 1) + ' dari penjualan'],
+    ['Komisi mekanik', Mock.rp(s.commission), 'gaji staf: belum ada di data'],
+    ['Nilai stok (perkiraan)', Mock.rp(s.stock), 'awal + beli − HPP, hanya barang ber-harga beli'],
+  ]);
+  const by = {};
+  O.wsLines.forEach(l => { const r = (by[l.vehicle] ||= { vehicle: l.vehicle, parts: 0, services: 0, jobs: new Set() }); r[l.service ? 'services' : 'parts'] += l.amount; r.jobs.add(l.invoice); });
+  const fuelRow = s.fuelToHauling ? [{ vehicle: 'Solar WSTA', parts: s.fuelToHauling, services: 0, jobs: new Set(), fuel: true }] : [];
+  Mock.table(document.getElementById('veh'), {
+    rows: [...Object.values(by), ...fuelRow].map(r => ({ ...r, n: r.jobs.size, total: r.parts + r.services, kind: r.fuel || O.isOwnTruck(r.vehicle) ? 'own' : O.isPartnerTruck(r.vehicle) ? 'partner' : 'ext' })),
+    sort: 'total', desc: true, tools: O.exportTools,
+    cols: [
+      { key: 'vehicle', label: 'Kendaraan', fmt: (v, r) => `${r.fuel ? Mock.esc(v) : O.truckLink(v)} ${r.kind === 'own' ? Mock.chip('antarperusahaan', 'info') : r.kind === 'partner' ? Mock.chip(O.truck[v].partner + ' · potong', 'warn') : ''}` },
+      { key: 'n', label: 'WO', num: true },
+      { key: 'parts', label: 'Sparepart', num: true, total: true, fmt: Mock.rp },
+      { key: 'services', label: 'Jasa', num: true, total: true, fmt: Mock.rp },
+      { key: 'total', label: 'Total', num: true, total: true, fmt: Mock.rp },
+    ],
+  });
+  Mock.table(document.getElementById('mech'), {
+    rows: Mock.rows(D.workshop.mechanicAggCols, D.workshop.mechanicAgg), sort: 'feeShare', desc: true, search: false,
+    cols: [
+      { key: 'code', label: 'Mekanik', fmt: v => Mock.esc(Mock.label(v)) },
+      { key: 'serviceLines', label: 'Baris jasa', num: true, total: true },
+      { key: 'daysWorked', label: 'Hari kerja', num: true },
+      { key: 'feeShare', label: 'Komisi', num: true, total: true, fmt: Mock.rp },
+    ],
+  });
+});
+</script>
+</body>
+</html>

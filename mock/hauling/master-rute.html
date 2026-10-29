@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="master-rute.html" data-title="Rute &amp; Upah">
+<main>
+  <div class="card">
+    <div class="toolbar"><h2 class="grow" style="margin:0">Rute</h2><button class="btn primary" id="add">+ Rute baru</button></div>
+    <p class="sub">Kode rute RTS-&lt;tambang&gt;-&lt;pelabuhan&gt;. Liter standar dipakai untuk memeriksa klaim solar.</p>
+    <div id="routes"></div>
+  </div>
+  <div class="card">
+    <h2>Tabel upah sopir per rit</h2>
+    <p class="sub">Rute × truk. Uang jalan = <span id="adv"></span> dari angka ini. Klik sel untuk mengubah.</p>
+    <div id="wages"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id), X = H.X, codes = Object.keys(H.routes);
+  $('adv').textContent = Mock.pct(X.advancePct);
+  const routeForm = r => `<div class="form">
+      <div class="field"><label>Kode</label><input value="${r.code || ''}" placeholder="RTS-06-PLB" required></div>
+      <div class="field"><label>Tambang</label><select>${X.pits.map(([c, n]) => `<option ${c === r.pit ? 'selected' : ''}>${Mock.esc(Mock.label(c, n))}</option>`).join('')}</select></div>
+      <div class="field"><label>Pelabuhan</label><select>${X.ports.map(([c, n]) => `<option>${Mock.esc(Mock.label(c, n))}</option>`).join('')}</select></div>
+      <div class="field"><label>Jarak (km)</label><input type="number" value="${r.km || ''}"></div>
+      <div class="field"><label>Liter standar</label><input type="number" value="${r.standardLiters || ''}"></div>
+    </div>`;
+  Mock.table($('routes'), {
+    rows: Object.values(H.routes), sort: 'code', tools: H.exportBtns, rowAttr: r => `data-r="${r.code}" style="cursor:pointer"`,
+    cols: [
+      { key: 'code', label: 'Kode' },
+      { key: 'pit', label: 'Tambang', fmt: v => Mock.esc(Mock.label(v, H.pits[v])) },
+      { key: 'port', label: 'Pelabuhan', fmt: () => Mock.esc(Mock.label('PB-01', H.ports['PB-01'])) },
+      { key: 'km', label: 'Jarak km', num: true },
+      { key: 'standardLiters', label: 'Liter standar', num: true },
+      { key: 'customer', label: 'Pelanggan', fmt: (v, r) => Mock.esc(H.L.customer(H.custOf(r.code))) },
+    ],
+  });
+  $('routes').addEventListener('click', e => { const tr = e.target.closest('tr[data-r]'); if (tr) H.dialog(`Ubah ${tr.dataset.r}`, routeForm(H.routes[tr.dataset.r]), () => Mock.toast('Rute tersimpan (mock)')); });
+  $('add').onclick = () => H.dialog('Rute baru', routeForm({}), () => Mock.toast('Rute baru tersimpan (mock)'));
+
+  const rows = H.trucks.map(t => Object.fromEntries([['truck', t.code], ...codes.map(c => [c, H.wage(t.code, c)])]));
+  const missing = rows.reduce((s, r) => s + codes.filter(c => !r[c]).length, 0);
+  Mock.table($('wages'), {
+    rows, sort: 'truck', tools: (missing ? Mock.chip(`${missing} sel kosong`, 'warn') : '') + H.exportBtns,
+    cols: [{ key: 'truck', label: 'Truk' }, ...codes.map(c => ({ key: c, label: c, num: true, fmt: (v, r) => !r.truck ? '' : v ? `<a href="#" data-w="${r.truck}|${c}">${Mock.rp(v)}</a>` : `<a href="#" data-w="${r.truck}|${c}">${Mock.chip('belum ada', 'warn')}</a>` }))],
+  });
+  $('wages').addEventListener('click', e => {
+    const a = e.target.closest('[data-w]');
+    if (!a) return;
+    e.preventDefault();
+    const [truck, route] = a.dataset.w.split('|'), w = H.wage(truck, route);
+    H.dialog(`Upah ${truck} · ${route}`, `<div class="form"><div class="field wide"><label>Upah per rit</label><input type="number" value="${w}" step="1000"></div><div class="field wide"><label>Uang jalan (${Mock.pct(X.advancePct)})</label><input value="${Mock.rp(w * X.advancePct)}" readonly></div><div class="field full"><label>Berlaku mulai</label><input type="date" value="${H.today}"></div></div>`, () => Mock.toast('Upah tersimpan (mock)'));
+  });
+});
+</script>
+</body>
+</html>

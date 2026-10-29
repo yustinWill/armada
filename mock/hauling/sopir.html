@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="sopir.html" data-title="Laporan Sopir">
+<main>
+  <div id="kpi"></div>
+  <div class="card"><h2>Per sopir</h2><p class="sub">Semua rit periode ini. Tanda susut hanya dari rit yang ada rinciannya di data contoh.</p><div id="list"></div></div>
+</main>
+<script>
+Mock.ready(() => {
+  const X = H.X, P = H.period, tol = X.fuelTolerancePct, sum = (l, k) => l.reduce((s, r) => s + r[k], 0);
+  const rows = Mock.rows(X.aggCols, X.byDriver).filter(r => r.period === P.id).map(r => {
+    const trips = H.trips.filter(t => t.driver === r.key && H.inPeriod(t.date)), used = r.fuelPortL + r.fuelWstaL;
+    return { driver: r.key, trips: r.trips, tonnes: r.kg / 1000, income: r.income, wage: r.driverWage, perTrip: r.income / r.trips,
+      used, std: r.expectedL, fuelVar: (used - r.expectedL) / r.expectedL, fuelRp: H.fuelRp(r.fuelPortL, r.fuelWstaL),
+      sample: trips.length, flags: trips.filter(t => t.over).length };
+  });
+  Mock.kpis(document.getElementById('kpi'), [
+    ['Sopir aktif', Mock.n(rows.length), `${Mock.n(sum(rows, 'trips'))} rit`],
+    ['Pendapatan dihasilkan', Mock.rp(sum(rows, 'income')), `Upah ${Mock.rp(sum(rows, 'wage'))}`],
+    ['Solar di atas toleransi', Mock.n(rows.filter(r => r.fuelVar > tol).length) + ' sopir', `Toleransi ${Mock.pct(tol)}`],
+    ['Rit dengan susut lebih', Mock.n(sum(rows, 'flags')), 'Dari rit di data contoh'],
+  ]);
+  Mock.table(document.getElementById('list'), {
+    rows, sort: 'income', desc: true, tools: H.exportBtns,
+    cols: [
+      { key: 'driver', label: 'Sopir', fmt: v => v ? `<a href="slip-sopir.html?sopir=${v}">${Mock.esc(H.L.driver(v))}</a>` : '' },
+      { key: 'trips', label: 'Rit', num: true, total: true },
+      { key: 'tonnes', label: 'Ton', num: true, total: true, fmt: v => Mock.n(v, 1) },
+      { key: 'income', label: 'Pendapatan', num: true, total: true, fmt: Mock.rp },
+      { key: 'perTrip', label: 'Per rit', num: true, fmt: v => v ? Mock.rp(v) : '' },
+      { key: 'wage', label: 'Upah', num: true, total: true, fmt: Mock.rp },
+      { key: 'used', label: 'Solar L', num: true, total: true, fmt: v => Mock.n(v) },
+      { key: 'std', label: 'Standar L', num: true, total: true, fmt: v => Mock.n(v) },
+      { key: 'fuelVar', label: 'Selisih', num: true, fmt: (v, r) => r.driver ? Mock.chip((v > 0 ? '+' : '') + H.pct(v, 0), v > tol ? 'bad' : 'ok') : '' },
+      { key: 'fuelRp', label: 'Solar Rp', num: true, total: true, fmt: Mock.rp },
+      { key: 'flags', label: 'Susut lebih', num: true, total: true, fmt: (v, r) => r.driver ? (r.sample ? (v ? Mock.chip(`${v} / ${r.sample} rit`, 'warn') : `0 / ${r.sample}`) : '<span class="muted">–</span>') : Mock.n(v) },
+    ],
+  });
+});
+</script>
+</body>
+</html>

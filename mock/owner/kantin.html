@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="kantin.html" data-title="Kantin">
+<main>
+  <div id="body"></div>
+  <div class="card">
+    <h2>Buka di admin kantin</h2>
+    <p><a href="../kantin/kasir.html">Kasir</a> · <a href="../kantin/stok.html">Stok & HPP</a> · <a href="../kantin/utang.html">Siapa berutang</a> · <a href="../kantin/laba-rugi.html">Laba rugi</a></p>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const O = Owner, D = Mock.D, pid = Mock.period(), s = O.kantin(pid), el = document.getElementById('body');
+  if (!s) { el.innerHTML = `<div class="notice">Sheet kantin untuk ${O.periodShort(pid)} belum ada di data contoh. Pilih Sep periode 2 di kanan atas.</div>`; return; }
+  el.innerHTML = `<div id="kpi"></div>
+    ${s.buyOverSell.length ? `<div class="notice warn">${s.buyOverSell.length} barang harga belinya di atas harga jual (beli per pak, jual per pcs). Nilai stok dan HPP-nya baru benar setelah ada konversi satuan.</div>` : ''}
+    <div class="card"><h2>Penjualan harian</h2><p class="sub">Margin per hari = penjualan − HPP.</p><div id="chart"></div><div id="daily"></div></div>`;
+  Mock.kpis(document.getElementById('kpi'), [
+    ['Penjualan', Mock.rp(s.sales), `${Mock.n(s.tx)} transaksi · ${s.days} hari`],
+    ['HPP', Mock.rp(s.hpp), 'rata-rata tertimbang'],
+    ['Margin', Mock.rp(s.margin), Mock.pct(s.margin / s.sales, 1) + ' dari penjualan'],
+    ['Gaji staf', '–', 'belum ada di data contoh'],
+    ['Nilai stok (perkiraan)', Mock.rp(s.stock), 'awal + beli − HPP'],
+  ]);
+  const daily = Mock.rows(D.kantin.dailyCols, D.kantin.daily).map(r => ({ ...r, margin: r.amount - r.hpp, pct: (r.amount - r.hpp) / r.amount }));
+  // simple column chart: sales with the HPP part shaded
+  const w = 640, h = 120, bw = w / daily.length, max = Math.max(...daily.map(r => r.amount));
+  document.getElementById('chart').innerHTML = `<svg viewBox="0 0 ${w} ${h + 16}" width="100%" style="max-width:${w}px;font-size:10px" role="img" aria-label="Penjualan harian kantin">
+    ${daily.map((r, i) => { const x = i * bw + 2, ys = h - r.amount / max * h, yh = h - r.hpp / max * h; return `<g><title>${Mock.date(r.date)}: penjualan ${Mock.rp(r.amount)}, HPP ${Mock.rp(r.hpp)}</title><rect x="${x}" y="${ys}" width="${bw - 4}" height="${h - ys}" rx="2" fill="var(--ar-accent)"/><rect x="${x}" y="${yh}" width="${bw - 4}" height="${h - yh}" rx="2" fill="var(--ar-line-strong)"/><text x="${x + (bw - 4) / 2}" y="${h + 12}" text-anchor="middle" fill="var(--ar-muted)">${r.date.slice(8)}</text></g>`; }).join('')}
+  </svg><p class="muted">Abu-abu = HPP, hijau di atasnya = margin.</p>`;
+  Mock.table(document.getElementById('daily'), {
+    rows: daily, sort: 'date', tools: O.exportTools,
+    cols: [
+      { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'sales', label: 'Transaksi', num: true, total: true },
+      { key: 'amount', label: 'Penjualan', num: true, total: true, fmt: Mock.rp },
+      { key: 'hpp', label: 'HPP', num: true, total: true, fmt: Mock.rp },
+      { key: 'margin', label: 'Margin', num: true, total: true, fmt: Mock.rp },
+      { key: 'pct', label: 'Margin %', num: true, fmt: v => Mock.pct(v, 1) },
+    ],
+  });
+});
+</script>
+</body>
+</html>

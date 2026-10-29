@@ -4,41 +4,111 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>armada mock</title>
 <link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
-<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script>
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
 </head>
 <body data-page="index.html" data-title="Ringkasan">
 <main>
   <div id="kpi"></div>
-  <div class="card">
-    <h2>Laba per truk</h2>
-    <p class="sub">Pendapatan − upah sopir − solar − bengkel − leasing. Truk mitra membawa rugi periode lalu.</p>
-    <div id="trucks"></div>
-  </div>
+  <div class="grid" id="att"></div>
+  <div class="card" id="below"></div>
 </main>
 <script>
 Mock.ready(() => {
-  const pl = Mock.calc.truckPL(Mock.period());
-  const sum = k => pl.reduce((s, r) => s + r[k], 0);
-  Mock.kpis(document.getElementById('kpi'), [
-    ['Pendapatan hauling', Mock.rp(sum('income')), `${Mock.n(sum('trips'))} rit · ${Mock.n(sum('tonnes'), 1)} ton`],
-    ['Laba hauling', Mock.rp(sum('profit')), `${pl.filter(r => r.profit < 0).length} truk rugi`],
-    ['Okupansi rata-rata', Mock.pct(sum('occupancy') / (pl.length || 1)), 'hari jalan ÷ hari periode'],
-    ['Selisih solar', Mock.pct((sum('fuelL') - sum('expectedL')) / (sum('expectedL') || 1), 1), 'aktual vs standar rute'],
-  ]);
-  Mock.table(document.getElementById('trucks'), {
-    rows: pl, sort: 'profit',
-    cols: [
-      { key: 'truck', label: 'Truk', fmt: (v, r) => `${Mock.esc(v)} ${r.own ? '' : Mock.chip(r.partner, 'info')}` },
-      { key: 'trips', label: 'Rit', num: true, total: true },
-      { key: 'income', label: 'Pendapatan', num: true, total: true, fmt: Mock.rp },
-      { key: 'driverWage', label: 'Upah sopir', num: true, total: true, fmt: Mock.rp },
-      { key: 'fuel', label: 'Solar', num: true, total: true, fmt: Mock.rp },
-      { key: 'workshop', label: 'Bengkel', num: true, total: true, fmt: Mock.rp },
-      { key: 'leasing', label: 'Leasing', num: true, total: true, fmt: Mock.rp },
-      { key: 'profit', label: 'Laba', num: true, total: true, fmt: Mock.rp },
-      { key: 'occupancy', label: 'Okupansi', fmt: v => `${Mock.bar(v)} <span class="muted">${Mock.pct(v)}</span>` },
+  const pid = Mock.period(), c = Mock.company(), O = Owner;
+  const pl = O.pl[pid], sum = O.sum, ap = O.arap();
+  const open = (co, side) => ap.filter(r => r.side === side && (co === 'ALL' || r.company === co));
+  const overdue = co => open(co, 'AR').filter(r => r.late > 0);
+  const ws = O.workshop(pid), kt = O.kantin(pid);
+  const noData = '–', missing = 'sheet baru ada untuk Sep periode 2';
+  const ar = co => `${Mock.rp(sum(open(co, 'AR'), 'open'))}`, arNote = co => `${Mock.rp(sum(overdue(co), 'open'))} lewat jatuh tempo`;
+
+  // KPIs per company
+  const hlProfit = sum(pl, 'profit');
+  const k = {
+    ALL: [
+      ['Pendapatan 3 perusahaan', Mock.rp(sum(pl, 'income') + (ws?.sales || 0) + (kt?.sales || 0)), 'sebelum eliminasi antarperusahaan'],
+      ['Laba hauling', Mock.rp(hlProfit), `${pl.filter(r => r.profit < 0).length} truk rugi`],
+      ['Margin bengkel + kantin', ws ? Mock.rp(ws.margin + kt.margin) : noData, ws ? 'penjualan − HPP' : missing],
+      ['Piutang terbuka', ar('ALL'), arNote('ALL')],
     ],
-  });
+    HL: [
+      ['Pendapatan hauling', Mock.rp(sum(pl, 'income')), `${Mock.n(sum(pl, 'trips'))} rit · ${Mock.n(sum(pl, 'tonnes'), 1)} ton`],
+      ['Laba hauling', Mock.rp(hlProfit), `${pl.filter(r => r.profit < 0).length} truk rugi`],
+      ['Okupansi rata-rata', Mock.pct(sum(pl, 'occupancy') / (pl.length || 1)), 'hari jalan ÷ hari periode'],
+      ['Selisih solar', Mock.pct((sum(pl, 'fuelL') - sum(pl, 'expectedL')) / (sum(pl, 'expectedL') || 1), 1), 'aktual vs standar rute'],
+    ],
+    WS: [
+      ['Penjualan bengkel', ws ? Mock.rp(ws.sales) : noData, ws ? `termasuk solar ke Hauling ${Mock.rp(ws.fuelToHauling)}` : missing],
+      ['Margin', ws ? Mock.rp(ws.margin) : noData, ws ? `${ws.noCostLines} baris tanpa HPP` : ''],
+      ['Komisi mekanik', ws ? Mock.rp(ws.commission) : noData, 'bagian mekanik 60% jasa'],
+      ['Piutang terbuka', ar('WS'), arNote('WS')],
+    ],
+    KT: [
+      ['Penjualan kantin', kt ? Mock.rp(kt.sales) : noData, kt ? `${Mock.n(kt.tx)} transaksi · ${kt.days} hari` : missing],
+      ['Margin', kt ? Mock.rp(kt.margin) : noData, kt ? Mock.pct(kt.margin / kt.sales, 1) + ' dari penjualan' : ''],
+      ['Nilai stok (perkiraan)', kt ? Mock.rp(kt.stock) : noData, 'awal + beli − HPP'],
+      ['Piutang terbuka', ar('KT'), arNote('KT')],
+    ],
+  }[c];
+  Mock.kpis(document.getElementById('kpi'), k);
+
+  // the three things to look at first
+  const list = (items, empty) => items.length ? `<ul>${items.join('')}</ul>` : `<p class="muted">${empty}</p>`;
+  const li = (left, right) => `<li><span>${left}</span><span class="num">${right}</span></li>`;
+  const cards = [];
+  if (c === 'ALL' || c === 'HL') {
+    const loss = pl.filter(r => r.profit < 0).sort((a, b) => a.profit - b.profit);
+    cards.push(['Truk rugi', loss.length, 'bad', list(loss.map(r => li(`${O.truckLink(r.truck)} ${r.own ? '' : Mock.chip(r.partner, 'info')}`, Mock.rp(r.profit))), 'Tidak ada truk rugi.'), 'truk.html']);
+    const tol = Mock.D.hauling.fuelTolerancePct;
+    const fuel = pl.filter(r => r.fuelVar > tol).sort((a, b) => b.fuelVar - a.fuelVar);
+    cards.push([`Solar di atas toleransi ${Mock.pct(tol)}`, fuel.length, 'warn',
+      list(fuel.slice(0, 6).map(r => li(O.truckLink(r.truck), `+${Mock.pct(r.fuelVar, 1)} · ${Mock.n(r.fuelL - r.expectedL)} L`)), 'Semua dalam toleransi.') +
+      (fuel.length > 6 ? `<p class="muted">+${fuel.length - 6} truk lagi</p>` : ''), 'truk.html']);
+  }
+  if (c === 'WS' && ws) cards.push(['Barang tanpa harga beli', ws.itemsNoBuy, 'warn', `<p>${ws.itemsNoBuy} dari ${ws.itemCount} barang belum punya harga beli, jadi HPP ${ws.noCostLines} baris penjualan (${Mock.rp(ws.noCostAmount)}) belum bisa dihitung.</p>`, 'bengkel.html']);
+  if (c === 'KT' && kt) cards.push(['Harga beli > harga jual', kt.buyOverSell.length, 'warn', list(kt.buyOverSell.slice(0, 6).map(i => li(Mock.label(i.code, i.name), `${Mock.rp(i.buy)} / ${Mock.rp(i.sell)}`)), '–') + '<p class="muted">Beli per pak, jual per pcs: perlu konversi satuan.</p>', 'kantin.html']);
+  const late = overdue(c).sort((a, b) => b.late - a.late);
+  const byContact = {};
+  late.forEach(r => { const key = r.company + '|' + r.contactLabel; (byContact[key] ||= { ...r, open: 0, n: 0 }); byContact[key].open += r.open; byContact[key].n++; byContact[key].late = Math.max(byContact[key].late, r.late); });
+  cards.push(['Piutang lewat jatuh tempo', Mock.rp(sum(late, 'open')), 'bad',
+    list(Object.values(byContact).sort((a, b) => b.open - a.open).map(r => li(`${Mock.esc(r.contactLabel)} ${r.ic ? Mock.chip('antarperusahaan', 'info') : ''}<br><span class="muted">${O.co(r.company).short} · ${r.n} faktur · s.d. ${r.late} hari</span>`, Mock.rp(r.open))), 'Tidak ada piutang lewat jatuh tempo.'), 'piutang.html']);
+  document.getElementById('att').innerHTML = cards.map(([t, n, kind, body, href]) =>
+    `<div class="card att"><h2>${Mock.esc(t)} ${Mock.chip(String(n), kind)}</h2>${body}<p><a href="${href}">Lihat detail →</a></p></div>`).join('');
+
+  // below: per company (all) or the truck snapshot (hauling)
+  const below = document.getElementById('below');
+  if (c === 'ALL') {
+    const rows = ['HL', 'WS', 'KT'].map(id => {
+      const s = id === 'HL' ? { sales: sum(pl, 'income'), margin: hlProfit } : id === 'WS' ? ws : kt;
+      return { co: id, name: O.co(id).name, sales: s?.sales ?? 0, margin: s?.margin ?? 0, ar: sum(open(id, 'AR'), 'open'), ap: sum(open(id, 'AP'), 'open') };
+    });
+    below.innerHTML = `<h2>Per perusahaan · ${O.periodShort(pid)}</h2><p class="sub">Hauling: laba setelah upah, solar, bengkel dan leasing. Bengkel dan kantin: penjualan − HPP.${ws ? '' : ' Sheet bengkel dan kantin baru ada untuk Sep periode 2.'}</p><div></div>`;
+    Mock.table(below.lastElementChild, {
+      rows, search: false,
+      cols: [
+        { key: 'name', label: 'Perusahaan', fmt: (v, r) => `<a href="${{ HL: 'truk.html', WS: 'bengkel.html', KT: 'kantin.html' }[r.co]}">${Mock.esc(v)}</a>` },
+        { key: 'sales', label: 'Pendapatan', num: true, total: true, fmt: Mock.rp },
+        { key: 'margin', label: 'Laba / margin', num: true, total: true, fmt: O.signed },
+        { key: 'ar', label: 'Piutang terbuka', num: true, fmt: Mock.rp },
+        { key: 'ap', label: 'Hutang terbuka', num: true, fmt: Mock.rp },
+      ],
+    });
+  } else if (c === 'HL') {
+    below.innerHTML = '<h2>Laba per truk</h2><p class="sub">Pendapatan − upah sopir − solar − bengkel − leasing. Klik truk untuk rinciannya.</p><div></div>';
+    Mock.table(below.lastElementChild, {
+      rows: pl, sort: 'profit',
+      cols: [
+        { key: 'truck', label: 'Truk', fmt: (v, r) => `${O.truckLink(v)} ${r.own ? '' : Mock.chip(r.partner, 'info')}` },
+        { key: 'trips', label: 'Rit', num: true, total: true },
+        { key: 'income', label: 'Pendapatan', num: true, total: true, fmt: Mock.rp },
+        { key: 'profit', label: 'Laba', num: true, total: true, fmt: O.signed },
+        { key: 'occupancy', label: 'Okupansi', fmt: v => `${Mock.bar(v)} <span class="muted">${Mock.pct(v)}</span>` },
+      ],
+    });
+  } else {
+    const page = c === 'WS' ? 'bengkel.html' : 'kantin.html';
+    below.innerHTML = `<h2>${Mock.esc(O.co(c).name)}</h2><p>Ringkasan periode lengkap ada di <a href="${page}">${c === 'WS' ? 'Bengkel' : 'Kantin'}</a>; laba rugi bulanan di <a href="laba-rugi.html">Laba Rugi Bulanan</a>.</p>`;
+  }
 });
 </script>
 </body>

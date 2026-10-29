@@ -1,0 +1,30 @@
+/* Workshop-only pieces shared by several pages: grouped tables, dialogs, small layout helpers. */
+/* app.css's `.card + .card` margin also hits cards inside a .grid and staggers the row (lift to mock/base) */
+.grid > .card + .card { margin-top: 0; }
+table.grouped tr.grp td { background: var(--ar-line-soft); font-weight: 500; cursor: pointer; }
+table.grouped tr.grp td:first-child::before { content: '▸'; display: inline-block; width: 1rem; color: var(--ar-muted); }
+table.grouped tr.grp.open td:first-child::before { content: '▾'; }
+table.grouped tr.sub td:first-child { padding-left: calc(var(--ar-space-5) + 1rem); }
+
+.ws-dialog { border: 1px solid var(--ar-line); border-radius: var(--ar-radius-panel); background: var(--ar-panel); color: var(--ar-ink); padding: var(--ar-space-5); width: min(40rem, calc(100vw - 2rem)); box-shadow: var(--ar-shadow-2); }
+.ws-dialog.wide { width: min(56rem, calc(100vw - 2rem)); }
+.ws-dialog::backdrop { background: rgb(0 0 0 / .35); }
+.ws-dialog h2 { font-size: var(--ar-text-lg); margin-bottom: var(--ar-space-4); }
+.ws-dialog .btns { display: flex; gap: var(--ar-space-2); justify-content: flex-end; margin-top: var(--ar-space-5); }
+
+.row-actions { display: flex; gap: var(--ar-space-2); justify-content: flex-end; flex-wrap: wrap; margin-top: var(--ar-space-4); }
+.head-row { display: flex; align-items: center; gap: var(--ar-space-2); flex-wrap: wrap; margin-bottom: var(--ar-space-3); }
+.head-row h2 { margin: 0 auto 0 0 !important; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--ar-line-soft); border-radius: var(--ar-radius); }
+.seg button { border: 0; background: none; padding: 0 var(--ar-space-3); height: calc(var(--ar-control-h-sm) - 4px); border-radius: calc(var(--ar-radius) - 2px); cursor: pointer; color: var(--ar-ink-2); }
+.seg button.on { background: var(--ar-panel); color: var(--ar-ink); box-shadow: var(--ar-shadow-1); font-weight: 500; }
+td input, td select { height: var(--ar-control-h-sm); }
+td input.num { text-align: right; width: 7rem; }
+.bad-text { color: var(--ar-bad-fg); }
+
+@media print {
+  .side, .topbar, .no-print, .toast { display: none !important; }
+  .shell { display: block; }
+  .main { padding: 0; }
+  .card { border: 0; padding: 0; }
+}

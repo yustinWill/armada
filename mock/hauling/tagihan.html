@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>tr.pick { cursor: pointer; }</style>
+</head>
+<body data-page="tagihan.html" data-title="Tagihan Pelanggan">
+<main>
+  <div id="kpi"></div>
+  <div class="card">
+    <div class="toolbar"><h2 class="grow" style="margin:0">Tagihan</h2><button class="btn primary" id="make">Buat tagihan periode ini</button></div>
+    <p class="sub">Satu tagihan per pelanggan per periode, dari semua rit periode itu. Klik baris untuk rincian.</p>
+    <div id="list"></div>
+  </div>
+  <div class="card" id="detail"></div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id), inv = H.invoices, sum = (l, k) => l.reduce((s, r) => s + r[k], 0);
+  const open = inv.filter(i => i.left > 0), late = open.filter(i => i.due < H.today);
+  Mock.kpis($('kpi'), [
+    ['Belum lunas', Mock.rp(sum(open, 'left')), `${open.length} tagihan`],
+    ['Lewat jatuh tempo', Mock.rp(sum(late, 'left')), late.length ? `${late.length} tagihan` : 'Tidak ada'],
+    ['Diterima (transfer)', Mock.rp(sum(inv, 'paid')), 'Semua periode di data'],
+    ['Lewat potong (offset)', Mock.rp(sum(inv, 'potong')), 'Dibayar dengan tagihan pemasok pelanggan'],
+  ]);
+  const chip = v => Mock.chip(v, { Lunas: 'ok', Sebagian: 'warn', 'Belum dibayar': 'bad' }[v]);
+
+  const detail = no => {
+    const i = inv.find(x => x.no === no);
+    $('detail').innerHTML = `
+      <div class="toolbar"><h2 class="grow" style="margin:0">${i.no} · ${Mock.esc(H.L.customer(i.customer))}</h2>${chip(i.status)}<button class="btn sm" onclick="print()">Cetak</button><button class="btn primary sm" id="pay" ${i.left ? '' : 'disabled'}>Catat pembayaran</button></div>
+      <p class="sub">${Mock.esc(i.periodLabel)} · tanggal ${Mock.date(i.date)} · jatuh tempo ${Mock.date(i.due)} · basis berat: ${H.BASIS[H.rateCard[i.customer].basis].toLowerCase()}</p>
+      <div id="d-lines"></div>
+      <h2 style="margin-top:var(--ar-space-5)">Pembayaran</h2>
+      <div id="d-pays"></div>`;
+    Mock.table($('d-lines'), {
+      search: false, rows: i.lines.map(r => ({ ...r, km: H.routes[r.key].km, tonnes: r.kg / 1000 })),
+      cols: [
+        { key: 'key', label: 'Rute', fmt: v => Mock.esc(H.L.route(v)) },
+        { key: 'trips', label: 'Rit', num: true, total: true },
+        { key: 'tonnes', label: 'Ton', num: true, total: true, fmt: v => Mock.n(v, 2) },
+        { key: 'km', label: 'Km', num: true },
+        { key: 'rate', label: 'Tarif/ton-km', num: true, fmt: () => Mock.rp(H.X.rateTonKm[i.period]) },
+        { key: 'income', label: 'Jumlah', num: true, total: true, fmt: Mock.rp },
+      ],
+    });
+    Mock.table($('d-pays'), {
+      search: false, rows: [...i.pays, { date: '', how: 'Sisa', amount: i.left, note: '' }],
+      cols: [
+        { key: 'date', label: 'Tanggal', fmt: v => v ? Mock.date(v) : '' },
+        { key: 'how', label: 'Cara', fmt: v => v === 'Potong' ? Mock.chip('Potong', 'info') : v === 'Sisa' ? '<strong>Sisa tagihan</strong>' : Mock.esc(v) },
+        { key: 'note', label: 'Keterangan' },
+        { key: 'amount', label: 'Jumlah', num: true, fmt: (v, r) => r.how === 'Sisa' ? `<strong>${Mock.rp(v)}</strong>` : Mock.rp(v) },
+      ],
+    });
+    $('pay').onclick = () => H.dialog(`Pembayaran ${i.no}`, `
+      <div class="form">
+        <div class="field"><label>Tanggal</label><input type="date" value="${H.today}"></div>
+        <div class="field"><label>Cara</label><select id="p-how"><option>Transfer</option><option>Tunai</option><option value="Potong">Potong (offset tagihan pemasok)</option></select></div>
+        <div class="field"><label>Jumlah</label><input type="number" id="p-amt" value="${Math.round(i.left)}" max="${Math.round(i.left)}"></div>
+        <div class="field"><label>Cicilan ke</label><input value="${i.pays.filter(p => p.how !== 'Potong').length + 1}" readonly></div>
+        <div class="field full"><label>Keterangan</label><input placeholder="mis. no referensi transfer"></div>
+      </div>`, d => Mock.toast(`${d.querySelector('#p-how').value} ${Mock.rp(+d.querySelector('#p-amt').value)} untuk ${i.no} tersimpan (mock)`));
+  };
+
+  Mock.table($('list'), {
+    rows: inv, sort: 'no', desc: true, tools: H.exportBtns, rowAttr: r => `class="pick" data-no="${r.no}"`,
+    cols: [
+      { key: 'no', label: 'No' }, { key: 'customer', label: 'Pelanggan', fmt: v => Mock.esc(H.L.customer(v)) },
+      { key: 'periodLabel', label: 'Periode' }, { key: 'due', label: 'Jatuh tempo', fmt: (v, r) => r.no ? (r.left && v < H.today ? Mock.chip(Mock.date(v), 'bad') : Mock.date(v)) : '' },
+      { key: 'trips', label: 'Rit', num: true, total: true },
+      { key: 'tonnes', label: 'Ton', num: true, total: true, fmt: v => Mock.n(v, 1) },
+      { key: 'amount', label: 'Tagihan', num: true, total: true, fmt: Mock.rp },
+      { key: 'paid', label: 'Dibayar', num: true, total: true, fmt: Mock.rp },
+      { key: 'potong', label: 'Potong', num: true, total: true, fmt: Mock.rp },
+      { key: 'left', label: 'Sisa', num: true, total: true, fmt: Mock.rp },
+      { key: 'status', label: 'Status', fmt: v => v ? chip(v) : '' },
+    ],
+  });
+  $('list').addEventListener('click', e => { const tr = e.target.closest('tr[data-no]'); if (tr) { detail(tr.dataset.no); $('detail').scrollIntoView({ behavior: 'smooth' }); } });
+  $('make').onclick = () => Mock.toast(`Tagihan ${H.period.label.split(' · ')[0]} dibuat per pelanggan dari rit yang belum ditagih (mock)`);
+  detail((inv.find(i => i.potong) || inv[0]).no);
+});
+</script>
+</body>
+</html>

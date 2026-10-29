@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="kartu-stok.html" data-title="Kartu Stok">
+<main>
+  <div class="toolbar">
+    <label class="muted" for="item">Barang</label>
+    <select id="item" class="grow" style="max-width:32rem"></select>
+    <a class="btn" href="stok.html">← Stok & HPP</a>
+  </div>
+  <div id="kpi"></div>
+  <div id="notes" style="margin-bottom:var(--ar-space-4)"></div>
+  <div class="card"><h2>Mutasi</h2><p class="sub">Masuk menghitung ulang HPP rata-rata; keluar memakai HPP rata-rata saat itu.</p><div id="moves"></div></div>
+</main>
+<script>
+Mock.ready(() => {
+  const esc = Mock.esc, $ = s => document.querySelector(s);
+  const byCode = Object.fromEntries(WS.stock.map(s => [s.code, s]));
+  let code = new URLSearchParams(location.search).get('item');
+  if (!byCode[code]) code = 'BR-BAN-11-TAHU-GLDN-CRWN';
+  $('#item').innerHTML = WS.stock.map(s => `<option value="${esc(s.code)}" ${s.code === code ? 'selected' : ''}>${esc(Mock.label(s.code, s.name))}${s.moves.length > 1 ? ` · ${s.moves.length - 1} mutasi` : ''}</option>`).join('');
+
+  const t = Mock.table($('#moves'), {
+    rows: [], tools: WS.exportTools,
+    cols: [
+      { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'doc', label: 'Dokumen', fmt: v => /^TA-/.test(v) ? `<a href="work-order.html#${v}">${v}</a>` : esc(v) },
+      { key: 'note', label: 'Keterangan' },
+      { key: 'qin', label: 'Masuk', num: 1, fmt: v => v ? Mock.n(v) : '', total: 1 },
+      { key: 'qout', label: 'Keluar', num: 1, fmt: v => v ? Mock.n(v) : '', total: 1 },
+      { key: 'unit', label: 'Harga / HPP unit', num: 1, fmt: (v, r) => r.date ? (v == null ? Mock.chip('HPP belum ada', 'warn') : Mock.rp(v) + (r.guess ? ' ' + Mock.chip('dipakai utk stok lama', 'info') : '')) : '' },
+      { key: 'qty', label: 'Saldo', num: 1, fmt: (v, r) => r.date ? (v < 0 ? `<span class="bad-text">${Mock.n(v)}</span>` : Mock.n(v)) : '' },
+      { key: 'avg', label: 'HPP rata²', num: 1, fmt: (v, r) => r.date ? (v == null ? '<span class="muted">–</span>' : Mock.rp(v)) : '' },
+      { key: 'value', label: 'Nilai saldo', num: 1, fmt: (v, r) => r.date ? (v == null ? '<span class="muted">–</span>' : Mock.rp(v)) : '' },
+    ],
+  });
+
+  const draw = () => {
+    const s = byCode[code], m = s.moves.map(x => ({ ...x, unit: x.qin ? x.cost : x.hpp }));
+    history.replaceState(null, '', '?item=' + encodeURIComponent(code));
+    Mock.kpis($('#kpi'), [
+      ['Saldo akhir', Mock.n(s.qty), s.min ? `min ${Mock.n(s.min)} · ${s.status[0]}` : s.status[0]],
+      ['HPP rata²', s.avg == null ? '–' : Mock.rp(s.avg), s.avg == null ? 'belum ada harga beli' : 'rata-rata bergerak'],
+      ['Nilai saldo', s.value == null ? '–' : Mock.rp(s.value), ''],
+      ['Harga jual', s.sell ? Mock.rp(s.sell) : '–', s.sell && s.avg ? `margin ${Mock.pct((s.sell - s.avg) / s.sell)}` : ''],
+    ]);
+    const notes = [];
+    if (s.noHpp) notes.push(`<div class="notice warn"><b>HPP belum ada.</b> Saldo awal tidak punya harga dan belum ada pembelian, jadi penjualan barang ini keluar tanpa HPP dan margin-nya belum bisa dihitung.</div>`);
+    if (m.some(x => x.guess)) notes.push(`<div class="notice">Saldo awal tidak punya harga, jadi harga pembelian pertama dipakai juga untuk stok lama. Saat impor, saldo awal harus diisi dengan harganya.</div>`);
+    if (m.some(x => x.qty < 0)) notes.push(`<div class="notice warn"><b>Saldo minus.</b> Keluar lebih banyak dari saldo awal + pembelian. Cek saldo awal atau pembelian yang belum dicatat.</div>`);
+    $('#notes').innerHTML = notes.length ? '<div style="margin-top:var(--ar-space-4)">' + notes.join('') + '</div>' : '';
+    t.set(m);
+  };
+  $('#item').onchange = e => { code = e.target.value; draw(); };
+  draw();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="opname.html" data-title="Stok Opname">
+<main>
+  <div class="card">
+    <div class="form">
+      <div class="field"><label>No opname</label><input value="OP-2609-0001" readonly></div>
+      <div class="field"><label>Tanggal hitung</label><input type="date" value=""></div>
+      <div class="field wide"><label>Dihitung oleh</label><input placeholder="Mis. admin gudang + 1 mekanik"></div>
+    </div>
+  </div>
+  <div id="kpi"></div>
+  <div class="card">
+    <div class="head-row"><h2>Hitung fisik</h2><span class="muted">Kosongkan barang yang tidak dihitung.</span></div>
+    <div id="list"></div>
+    <div id="warn"></div>
+    <div class="row-actions"><button class="btn" data-toast="Draf opname tersimpan (mock)">Simpan draf</button><button class="btn primary" id="post">Posting penyesuaian</button></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const esc = Mock.esc, $ = s => document.querySelector(s);
+  document.querySelector('input[type=date]').value = WS.today;
+  /* MOCK-ONLY: a few counts already typed in */
+  const count = { 'BR-OLI-MSN': 250, 'BR-BAN-DLM-11': 39, 'BR-KARET-SHOCKBAKER': 0, 'BR-SOLAR': 528, 'BR-FILTER-OLI': 14, 'BR-BAN-11-TAHU-GLDN-CRWN': 21 };
+  const S = WS.stock.slice().sort((a, b) => (b.moves.length > 1) - (a.moves.length > 1) || a.name.localeCompare(b.name));
+  const diff = s => count[s.code] == null || count[s.code] === '' ? null : count[s.code] - s.qty;
+  const diffCell = s => { const d = diff(s); return d == null ? '' : d === 0 ? Mock.chip('cocok', 'ok') : `<span class="${d < 0 ? 'bad-text' : ''}">${d > 0 ? '+' : ''}${Mock.n(d)}</span>`; };
+  const valCell = s => { const d = diff(s); return !d ? '' : s.avg == null ? Mock.chip('HPP belum ada', 'warn') : Mock.rp(d * s.avg); };
+
+  Mock.table($('#list'), {
+    rows: S, tools: WS.exportTools,
+    rowAttr: r => `data-code="${esc(r.code)}"`,
+    cols: [
+      { key: 'code', label: 'Barang', fmt: (v, r) => esc(Mock.label(v, r.name)) },
+      { key: 'qty', label: 'Stok sistem', num: 1, fmt: v => v < 0 ? `<span class="bad-text">${Mock.n(v)}</span>` : Mock.n(v) },
+      { key: 'count', label: 'Hitung fisik', num: 1, fmt: (v, r) => `<input class="num" type="number" min="0" step="any" data-count value="${count[r.code] ?? ''}" style="width:6rem" aria-label="Hitung fisik">` },
+      { key: 'diff', label: 'Selisih', num: 1, fmt: (v, r) => `<span data-diff>${diffCell(r)}</span>` },
+      { key: 'avg', label: 'HPP rata²', num: 1, fmt: v => v == null ? '<span class="muted">–</span>' : Mock.rp(v) },
+      { key: 'val', label: 'Nilai selisih', num: 1, fmt: (v, r) => `<span data-val>${valCell(r)}</span>` },
+    ],
+  });
+
+  const sum = () => {
+    const counted = S.filter(s => diff(s) != null), off = counted.filter(s => diff(s));
+    const val = off.reduce((t, s) => t + (s.avg == null ? 0 : diff(s) * s.avg), 0);
+    Mock.kpis($('#kpi'), [
+      ['Dihitung', `${counted.length} / ${S.length}`, 'barang'],
+      ['Ada selisih', Mock.n(off.length), `${off.filter(s => diff(s) < 0).length} kurang · ${off.filter(s => diff(s) > 0).length} lebih`],
+      ['Nilai selisih', Mock.rp(val), val < 0 ? 'stok hilang / susut' : 'stok lebih'],
+    ]);
+    const noHpp = off.filter(s => s.avg == null);
+    $('#warn').innerHTML = noHpp.length ? `<div class="notice warn" style="margin-top:var(--ar-space-4)"><b>HPP belum ada</b> untuk ${noHpp.map(s => esc(s.name)).join(', ')}: selisihnya tidak bernilai sampai harga beli diisi.</div>` : '';
+  };
+  $('#list').addEventListener('input', e => {
+    if (!e.target.matches('[data-count]')) return;
+    const tr = e.target.closest('tr'), s = S.find(x => x.code === tr.dataset.code);
+    count[s.code] = e.target.value === '' ? null : +e.target.value;
+    tr.querySelector('[data-diff]').innerHTML = diffCell(s);
+    tr.querySelector('[data-val]').innerHTML = valCell(s);
+    sum();
+  });
+  $('#post').onclick = () => Mock.toast(`Penyesuaian diposting (mock): ${S.filter(s => diff(s)).length} barang, pada HPP rata-rata.`);
+  sum();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="barang.html" data-title="Barang & Jasa">
+<main>
+  <div class="card">
+    <div class="head-row"><h2>Barang & jasa</h2><div class="seg" id="seg"></div><button class="btn primary" id="add">+ Tambah</button></div>
+    <p class="sub">Contoh dari sheet. Saat go-live diimpor sekitar 945 barang dan 300 jasa. Kode BR- = barang (pakai stok), SV- = jasa (pakai mekanik).</p>
+    <div id="list"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const esc = Mock.esc, $ = s => document.querySelector(s);
+  const stockOf = Object.fromEntries(WS.stock.map(s => [s.code, s]));
+  const rows = () => WS.items.filter(i => view === 'all' || (view === 'svc') === i.service).map(i => ({ ...i, kind: i.service ? 'Jasa' : 'Barang', qty: stockOf[i.code]?.qty }));
+  let view = 'all';
+  const t = Mock.table($('#list'), {
+    rows: [], sort: 'code', tools: WS.exportTools,
+    cols: [
+      { key: 'code', label: 'Barang / jasa', fmt: (v, r) => r.service ? esc(Mock.label(v, r.name)) : `<a href="kartu-stok.html?item=${encodeURIComponent(v)}">${esc(Mock.label(v, r.name))}</a>` },
+      { key: 'kind', label: 'Jenis', fmt: v => Mock.chip(v, v === 'Jasa' ? 'info' : '') },
+      { key: 'buy', label: 'Harga beli terakhir', num: 1, fmt: (v, r) => r.service ? '' : v ? Mock.rp(v) : Mock.chip('kosong', 'warn') },
+      { key: 'sell', label: 'Harga jual / fee', num: 1, fmt: v => v ? Mock.rp(v) : Mock.chip('kosong', 'warn') },
+      { key: 'min', label: 'Min stok', num: 1, fmt: (v, r) => r.service ? '' : Mock.n(stockOf[r.code].min) },
+      { key: 'qty', label: 'Stok', num: 1, fmt: (v, r) => r.service ? '' : Mock.n(v) },
+    ],
+  });
+  const draw = () => {
+    $('#seg').innerHTML = [['all', 'Semua'], ['part', 'Barang'], ['svc', 'Jasa']].map(([k, l]) => `<button class="${k === view ? 'on' : ''}" data-v="${k}">${l}</button>`).join('');
+    t.set(rows());
+  };
+  $('#seg').addEventListener('click', e => { if (e.target.dataset.v) { view = e.target.dataset.v; draw(); } });
+  $('#add').onclick = () => WS.dialog('Barang / jasa baru', `<div class="form" style="grid-template-columns:1fr 1fr">
+      <div class="field"><label>Jenis</label><select name="kind"><option value="BR">Barang (pakai stok)</option><option value="SV">Jasa (pakai mekanik)</option></select></div>
+      <div class="field"><label>Kode</label><input name="code" placeholder="BR-… / SV-…"><span class="hint">Unik, tanpa beda spasi / huruf besar</span></div>
+      <div class="field full"><label>Nama</label><input name="nama"></div>
+      <div class="field"><label>Satuan</label><input name="unit" value="PCS"></div>
+      <div class="field"><label>Harga jual / fee</label><input type="number" name="sell" min="0"></div>
+      <div class="field"><label>Min stok</label><input type="number" name="min" min="0" value="0"></div></div>`,
+    { onSave: f => Mock.toast(`${f.code.value || 'Barang'} tersimpan (mock)`) });
+  draw();
+});
+</script>
+</body>
+</html>
