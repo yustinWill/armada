@@ -208,3 +208,13 @@ Permissions use route names checked against Spatie, like riyo's `AuthorizeRoute`
 3. Does the hauling customer pay on the **destination weight** for every current customer, so the rate card defaults are right?
 4. The fuel price per liter in Master Harga Liter is Rp 25,525. Is that a per-liter price, or does it include something else?
 5. Should a truck's **lifetime** start at purchase (needing a purchase price and history) or at go-live?
+6. **Fuel is about 27% above the route standard liters** across all trucks in Sept–Oct. Are the standards too low (one-way only, or old trucks), or is this the leakage to catch? The default 10% tolerance would flag most claims.
+
+## 12. Data issues found in the Lark sheets (the importer must catch them)
+
+- Periods overrun: "Oktober periode 1" holds trips to 27 Oct, and "Periode 2" starts 13 Sep.
+- The same truck is typed two ways (`HRN12` / `HRN 12`). Codes need a trimmed, case-insensitive unique check.
+- A September sale is dated 2026-10-30. Dates outside the import period get refused, row by row.
+- Kantin items with buy price > sell price: buy per pack, sell per piece. Items need a **unit conversion** (pack → piece).
+- Most workshop parts have **no buy price**. Average HPP starts only from the opening stock count with a cost, and from purchases after that.
+- The workshop's "Harga Service" column holds the line price for parts too. Mechanics are attached only to service (`SV-`) lines.

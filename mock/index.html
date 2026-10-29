@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/app.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('mock.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}</script>
+</head>
+<body>
+<main class="main" style="max-width: 48rem; margin: 0 auto;">
+  <div class="topbar"><h1>armada · mock</h1></div>
+  <p class="muted">Mock klik untuk tiga usaha (hauling, bengkel, kantin). Pilih sudut pandang. Data contoh diambil dari sheet Lark Sep–Okt 2026; nama orang dan perusahaan disamarkan. Tidak ada yang tersimpan.</p>
+  <div class="grid two">
+    <a class="card" href="owner/index.html"><h2>Pemilik</h2><p class="muted">Laba per truk, sopir dan rute; okupansi; piutang semua perusahaan.</p></a>
+    <a class="card" href="hauling/index.html"><h2>Admin Hauling</h2><p class="muted">Surat tugas, perjalanan dan timbangan, klaim solar, slip sopir, settlement mitra.</p></a>
+    <a class="card" href="workshop/index.html"><h2>Admin Bengkel</h2><p class="muted">Work order, papan mekanik, stok dan HPP rata-rata, komisi mekanik.</p></a>
+    <a class="card" href="kantin/index.html"><h2>Admin Kantin</h2><p class="muted">Kasir cepat, stok dan HPP, siapa berutang (potong gaji).</p></a>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script>
+</head>
+<body data-page="index.html" data-title="Dasbor">
+<main>
+  <div class="notice">Halaman awal dari mock/base. Worktree mock/workshop menggantinya dengan dasbor yang sebenarnya.</div>
+  <div id="kpi"></div>
+</main>
+<script>
+Mock.ready(() => {
+  const D = Mock.D;
+  const k = {
+    hauling: () => { const pl = Mock.calc.truckPL(Mock.period()); return [['Rit periode ini', Mock.n(pl.reduce((s, r) => s + r.trips, 0))], ['Truk', Mock.n(D.hauling.trucks.length)], ['Rute', Mock.n(D.hauling.routes.length)]]; },
+    workshop: () => { const l = Mock.rows(D.workshop.lineCols, D.workshop.lines); return [['Baris penjualan (contoh)', Mock.n(l.length)], ['Penjualan', Mock.rp(l.reduce((s, r) => s + r.qty * r.price, 0))], ['Mekanik', Mock.n(D.workshop.mechanics.length)]]; },
+    kantin: () => { const d = Mock.rows(D.kantin.dailyCols, D.kantin.daily); return [['Transaksi Sep P2', Mock.n(d.reduce((s, r) => s + r.sales, 0))], ['Penjualan', Mock.rp(d.reduce((s, r) => s + r.amount, 0))], ['Barang', Mock.n(D.kantin.items.length)]]; },
+  }['workshop']();
+  Mock.kpis(document.getElementById('kpi'), k);
+});
+</script>
+</body>
+</html>

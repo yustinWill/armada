@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script>
+</head>
+<body data-page="index.html" data-title="Ringkasan">
+<main>
+  <div id="kpi"></div>
+  <div class="card">
+    <h2>Laba per truk</h2>
+    <p class="sub">Pendapatan − upah sopir − solar − bengkel − leasing. Truk mitra membawa rugi periode lalu.</p>
+    <div id="trucks"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const pl = Mock.calc.truckPL(Mock.period());
+  const sum = k => pl.reduce((s, r) => s + r[k], 0);
+  Mock.kpis(document.getElementById('kpi'), [
+    ['Pendapatan hauling', Mock.rp(sum('income')), `${Mock.n(sum('trips'))} rit · ${Mock.n(sum('tonnes'), 1)} ton`],
+    ['Laba hauling', Mock.rp(sum('profit')), `${pl.filter(r => r.profit < 0).length} truk rugi`],
+    ['Okupansi rata-rata', Mock.pct(sum('occupancy') / (pl.length || 1)), 'hari jalan ÷ hari periode'],
+    ['Selisih solar', Mock.pct((sum('fuelL') - sum('expectedL')) / (sum('expectedL') || 1), 1), 'aktual vs standar rute'],
+  ]);
+  Mock.table(document.getElementById('trucks'), {
+    rows: pl, sort: 'profit',
+    cols: [
+      { key: 'truck', label: 'Truk', fmt: (v, r) => `${Mock.esc(v)} ${r.own ? '' : Mock.chip(r.partner, 'info')}` },
+      { key: 'trips', label: 'Rit', num: true, total: true },
+      { key: 'income', label: 'Pendapatan', num: true, total: true, fmt: Mock.rp },
+      { key: 'driverWage', label: 'Upah sopir', num: true, total: true, fmt: Mock.rp },
+      { key: 'fuel', label: 'Solar', num: true, total: true, fmt: Mock.rp },
+      { key: 'workshop', label: 'Bengkel', num: true, total: true, fmt: Mock.rp },
+      { key: 'leasing', label: 'Leasing', num: true, total: true, fmt: Mock.rp },
+      { key: 'profit', label: 'Laba', num: true, total: true, fmt: Mock.rp },
+      { key: 'occupancy', label: 'Okupansi', fmt: v => `${Mock.bar(v)} <span class="muted">${Mock.pct(v)}</span>` },
+    ],
+  });
+});
+</script>
+</body>
+</html>

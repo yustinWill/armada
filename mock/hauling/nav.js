@@ -1,0 +1,26 @@
+// Hauling admin. A page listed as 'todo' shows greyed until its file exists; drop the 'todo' when you build it.
+Mock.nav = {
+  title: 'Admin Hauling',
+  company: 'HL',
+  items: [
+    ['index.html', 'Dasbor'],
+    'Harian',
+    ['surat-tugas.html', 'Surat Tugas', 'todo'],
+    ['perjalanan.html', 'Perjalanan & Timbangan', 'todo'],
+    ['klaim-solar.html', 'Klaim Solar', 'todo'],
+    ['biaya.html', 'Biaya Lain', 'todo'],
+    'Periode',
+    ['slip-sopir.html', 'Slip Sopir', 'todo'],
+    ['settlement.html', 'Settlement Mitra', 'todo'],
+    ['tagihan.html', 'Tagihan Pelanggan', 'todo'],
+    'Laporan',
+    ['laba-truk.html', 'Laba per Truk', 'todo'],
+    ['sopir.html', 'Sopir', 'todo'],
+    ['rute.html', 'Rute', 'todo'],
+    'Master',
+    ['truk.html', 'Truk', 'todo'],
+    ['master-sopir.html', 'Data Sopir', 'todo'],
+    ['master-rute.html', 'Rute & Upah', 'todo'],
+    ['tarif.html', 'Tarif Pelanggan', 'todo'],
+  ],
+};
