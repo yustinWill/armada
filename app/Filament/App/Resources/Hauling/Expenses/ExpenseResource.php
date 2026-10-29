@@ -87,7 +87,11 @@ class ExpenseResource extends Resource
                 SelectFilter::make('kind')->label('Jenis')->options(Expense::KINDS),
                 SelectFilter::make('truck_id')->label('Truk')->relationship('truck', 'code')->searchable()->preload(),
             ])
-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+            // a Bengkel WSTA job's bill follows its work order (WorkshopBilling); change it there
+            ->recordActions([
+                EditAction::make()->hidden(fn (Expense $record) => $record->work_order_id !== null),
+                DeleteAction::make()->hidden(fn (Expense $record) => $record->work_order_id !== null),
+            ]);
     }
 
     public static function create(array $data): Expense

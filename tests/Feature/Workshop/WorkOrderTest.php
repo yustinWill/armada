@@ -5,6 +5,8 @@ namespace Tests\Feature\Workshop;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Deduction;
+use App\Models\Hauling\Expense;
+use App\Models\Hauling\Truck;
 use App\Models\Item;
 use App\Models\Period;
 use App\Models\Workshop\Opname;
@@ -29,6 +31,10 @@ class WorkOrderTest extends TestCase
     {
         parent::setUp();
         $this->ws = Company::create(['code' => 'WS', 'name' => 'Bengkel', 'short' => 'Bengkel']);
+        $hl = Company::create(['code' => 'HL', 'name' => 'Hauling', 'short' => 'Hauling']);
+        foreach (['AL 01', 'HRN 12'] as $code) {
+            Truck::create(['company_id' => $hl->id, 'code' => $code]); // the hauling trucks internal vehicles are billed to
+        }
         $this->part = Item::create(['company_id' => $this->ws->id, 'code' => 'BR-X', 'name' => 'Oli', 'kind' => 'part']);
         $this->service = Item::create(['company_id' => $this->ws->id, 'code' => 'SV-X', 'name' => 'Servis', 'kind' => 'service']);
         Stock::post($this->part, '2026-09-01', 10, 1000, 'opening');
@@ -89,25 +95,53 @@ class WorkOrderTest extends TestCase
         $this->assertTrue(Commissions::forPeriod($period)[$a->id]['posted']);
     }
 
-    public function test_a_potong_job_writes_one_deduction_against_the_partner(): void
+    public function test_a_partner_truck_is_billed_to_hauling_never_potong_and_an_outside_customer_can_pay_potong(): void
     {
         $partner = Contact::create(['code' => 'MTR-A', 'name' => 'Mitra A', 'is_partner' => true]);
         $truck = Vehicle::create(['company_id' => $this->ws->id, 'code' => 'HRN 12', 'type' => 'internal', 'contact_id' => $partner->id]);
-        $wo = $this->order(['payment' => 'potong'], $truck);
+        $wo = $this->order(['payment' => 'potong'], $truck); // even if someone picks potong
         $wo->lines()->create(['item_id' => $this->part->id, 'qty' => 2, 'price' => 3000]);
-        $wo->post();
         $wo->post();
 
         $this->assertSame('partner', $wo->billing);
-        $d = Deduction::sole();
-        $this->assertSame($partner->id, $d->contact_id);
-        $this->assertSame($this->ws->id, $d->company_id);
-        $this->assertSame(6000.0, $d->amount);
-        $this->assertNull($wo->fresh()->due_on);
+        $this->assertSame(0, Deduction::count(), 'the partner bears it through truck P&L in the settlement, not twice');
+        $this->assertSame(6000.0, Expense::sole()->amount);
+        $this->assertSame('HRN 12', Expense::sole()->truck->code);
 
-        $wo->update(['payment' => 'credit']);
-        $wo->post();
+        $driver = Contact::create(['code' => 'D-01', 'name' => 'Sopir', 'is_driver' => true]);
+        $car = Vehicle::create(['company_id' => $this->ws->id, 'code' => 'KT 1 AB', 'type' => 'external', 'contact_id' => $driver->id]);
+        $private = $this->order(['number' => 'WO-2', 'payment' => 'potong'], $car);
+        $private->lines()->create(['item_id' => $this->part->id, 'qty' => 1, 'price' => 3000]);
+        $private->post();
+        $private->post();
+        $this->assertSame(3000.0, Deduction::sole()->amount);
+        $this->assertSame($driver->id, Deduction::sole()->contact_id);
+
+        $private->update(['payment' => 'credit']);
+        $private->post();
         $this->assertSame(0, Deduction::count(), 'switching away from potong drops the open row');
+    }
+
+    public function test_an_own_trucks_finished_job_is_its_hauling_expense_and_follows_edits(): void
+    {
+        $wo = $this->order(['out_at' => null]);
+        $wo->lines()->create(['item_id' => $this->part->id, 'qty' => 1, 'price' => 5000]);
+        $wo->post();
+        $this->assertSame(0, Expense::count(), 'nothing is billed while the truck is in the workshop');
+
+        $wo->update(['out_at' => '2026-09-06 16:00']);
+        $wo->post();
+        $expense = Expense::sole();
+        $this->assertSame(['workshop', 5000.0, '2026-09-06'], [$expense->kind, $expense->amount, $expense->date->toDateString()]);
+        $this->assertSame($wo->id, $expense->work_order_id);
+
+        $wo->lines()->create(['item_id' => $this->service->id, 'qty' => 1, 'price' => 20000]);
+        $wo->post();
+        $this->assertSame(25000.0, Expense::sole()->amount, 'an edit updates the same expense');
+
+        $wo->update(['out_at' => null]);
+        $wo->post();
+        $this->assertSame(0, Expense::count(), 'reopened: the bill is withdrawn');
     }
 
     public function test_an_own_hauling_truck_is_billed_to_hauling(): void

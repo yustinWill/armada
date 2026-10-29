@@ -97,8 +97,8 @@ class WorkOrderResource extends Resource
                     ->searchable(['code'])->preload()->live()
                     ->afterStateUpdated(function ($state, Set $set) {
                         $v = Vehicle::find($state);
-                        $set('contact_id', $v?->contact_id);
-                        $set('payment', $v?->isPartnerTruck() ? 'potong' : 'credit');
+                        $set('contact_id', $v?->type === 'internal' ? null : $v?->contact_id); // a hauling truck is billed to Hauling
+                        $set('payment', 'credit');
                     })
                     ->createOptionForm(VehicleResource::fields())
                     ->createOptionUsing(fn (array $data) => Vehicle::create($data + ['company_id' => Filament::getTenant()->id])->id),
@@ -122,7 +122,7 @@ class WorkOrderResource extends Resource
                 Textarea::make('complaint')->label('Keluhan')->rows(2)->columnSpanFull()->placeholder('Mis. rem bunyi, ban bocor'),
                 Callout::make(fn (Get $get) => Vehicle::find($get('vehicle_id'))?->isPartnerTruck() ? 'Truk mitra hauling' : 'Truk Armada Hauling')
                     ->description(fn (Get $get) => Vehicle::find($get('vehicle_id'))?->isPartnerTruck()
-                        ? 'Antar-perusahaan: biayanya masuk P&L truk ini dan dibayar potong dari settlement mitra periode berikut.'
+                        ? 'Antar-perusahaan: ditagihkan ke '.Vehicle::HAULING.' sebagai biaya truk ini; mitra menanggungnya lewat laba truk di settlement.'
                         : 'Antar-perusahaan: faktur ini ditagihkan ke '.Vehicle::HAULING.' dan ditandai ke truk ini (masuk P&L truk).')
                     ->info()->columnSpanFull()
                     ->visible(fn (Get $get) => Vehicle::find($get('vehicle_id'))?->type === 'internal'),
@@ -203,7 +203,7 @@ class WorkOrderResource extends Resource
                 Callout::make(fn (WorkOrder $record) => WorkOrder::BILLINGS[$record->billing])
                     ->description(fn (WorkOrder $record) => $record->billing === 'hauling'
                         ? 'Ditagihkan ke '.Vehicle::HAULING." dan ditandai ke truk {$record->vehicle->code} (masuk P&L truk)."
-                        : "Truk mitra: dibayar potong oleh {$record->bill_to} di settlement periode berikut; biayanya masuk P&L truk {$record->vehicle->code}.")
+                        : 'Ditagihkan ke '.Vehicle::HAULING." sebagai biaya truk {$record->vehicle->code}; mitra {$record->vehicle->owner?->name} menanggungnya lewat laba truk di settlement.")
                     ->info()->columnSpanFull()->visible(fn (WorkOrder $record) => $record->billing !== 'customer'),
             ]),
             Section::make('Barang')->columnSpanFull()->visible(fn (WorkOrder $record) => $record->partLines->isNotEmpty())->schema([
