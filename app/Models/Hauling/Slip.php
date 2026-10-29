@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Models\Hauling;
+
+use App\Models\Concerns\BelongsToCompany;
+use App\Models\Contact;
+use App\Models\Deduction;
+use App\Models\Period;
+use App\Services\Numbers;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * A driver's period pay: wages of the period's finished trips − the advances paid at departure
+ * − every open potong of the driver (canteen, workshop, fuel excess, any company), which it settles.
+ */
+#[Unguarded]
+#[Table('hauling_slips')]
+class Slip extends Model
+{
+    use BelongsToCompany;
+
+    protected function casts(): array
+    {
+        return ['wages' => 'float', 'advances' => 'float', 'deductions' => 'float', 'net' => 'float', 'paid_at' => 'datetime'];
+    }
+
+    /** Slips for every driver with unslipped finished trips in the period; returns how many were made. */
+    public static function generate(Period $period): int
+    {
+        return DB::transaction(function () use ($period) {
+            $trips = Trip::withoutGlobalScopes()->where('company_id', $period->company_id)->where('status', 'done')
+                ->whereNull('slip_id')->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get()->groupBy('driver_id');
+            $made = 0;
+            foreach ($trips as $driverId => $list) {
+                if (static::where('period_id', $period->id)->where('driver_id', $driverId)->exists()) {
+                    continue; // ponytail: a late trip after the slip stays unslipped; shown on the slip page
+                }
+                $open = Deduction::withoutGlobalScopes()->open()->where('contact_id', $driverId)->get();
+                $slip = static::create([
+                    'company_id' => $period->company_id, 'period_id' => $period->id, 'driver_id' => $driverId,
+                    'number' => Numbers::next(self::class, $period->company_id, 'SS', $period->ends_on),
+                    'trip_count' => $list->count(), 'wages' => $list->sum('wage'), 'advances' => $list->sum('advance'),
+                    'deductions' => $open->sum('amount'),
+                    'net' => $list->sum('wage') - $list->sum('advance') - $open->sum('amount'),
+                ]);
+                Trip::whereIn('id', $list->pluck('id'))->update(['slip_id' => $slip->id]);
+                Deduction::withoutGlobalScopes()->whereIn('id', $open->pluck('id'))->update(['settled_at' => now(), 'settled_by' => "slip:{$slip->id}"]);
+                $made++;
+            }
+
+            return $made;
+        });
+    }
+
+    public function period(): BelongsTo
+    {
+        return $this->belongsTo(Period::class);
+    }
+
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'driver_id');
+    }
+
+    public function trips(): HasMany
+    {
+        return $this->hasMany(Trip::class);
+    }
+
+    public function settledDeductions(): HasMany
+    {
+        return $this->hasMany(Deduction::class, 'contact_id', 'driver_id')->withoutGlobalScopes()->where('settled_by', "slip:{$this->id}");
+    }
+}

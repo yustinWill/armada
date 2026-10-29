@@ -46,7 +46,9 @@ Permissions use route names checked against Spatie, like riyo's `AuthorizeRoute`
   - Minimum stock and low-stock flags (already in the workshop sheet).
 - **GL:** each document posts its journal automatically (riyo's `AccountingJournalService` rules: balanced per call, leaf accounts only, period lock, inactivate-and-repost to edit). System accounts come from a per-company mapping, never from hard-coded COA codes. Reports read only the GL or the documents, never a stored balance.
 - **Numbering:** `<PREFIX>-{YY}{MM}-{NNNN}` per company, drawn inside the save transaction.
-- **UI:** Bahasa Indonesia. Pickers read `[CODE] Name`. Dense forms, compact lists with search, and Excel/PDF export on every report. The look of the riyo redesign (inset layout, warm neutrals).
+- **UI:** **Filament** (user, 2026-10-30, after rejecting the plain static mock's look). Bahasa Indonesia. Pickers read `[CODE] Name`. Dense forms, compact lists with search and filters, and Excel/PDF export on every report.
+  - Two panels: **`/owner`** (no tenant, reads all companies) and **`/app`** (Filament tenancy, one company at a time, for the hauling, workshop and kantin admins).
+  - Screens that don't fit a resource are custom Filament pages: the kasir, the mechanic board and the Surat Tugas print.
 
 ## 3. Hauling
 
@@ -169,7 +171,8 @@ Permissions use route names checked against Spatie, like riyo's `AuthorizeRoute`
 
 ## 9. Codebase
 
-**A new git repo with a fresh Laravel 12 app on riyo's stack** (PHP 8.2, MySQL 8, Blade + Bootstrap 5 with the riyo redesign styles, Spatie permissions). It copies riyo's *logic*, not its tables or migrations.
+**A new git repo with a fresh Laravel app and Filament** (Livewire and Tailwind, Spatie permissions, MySQL 8 in production). It copies riyo's *logic*, not its tables, migrations or Blade/jQuery pages.
+- Before 2026-10-30 the plan was Blade + Bootstrap like riyo. The user switched to Filament for a better UI and faster CRUD.
 
 | Option | Cost / risk |
 |---|---|
@@ -187,7 +190,7 @@ Permissions use route names checked against Spatie, like riyo's `AuthorizeRoute`
 
 | Phase | Output | Length |
 |---|---|---|
-| 0. Mock UI | Static clickable HTML. Sample data shaped from the Sept/Oct Lark sheets, anonymized. One shared shell plus 4 perspectives: **Owner**, **Hauling admin**, **Workshop admin**, **Kantin admin**. | 1–2 weeks |
+| 0. Prototype | A clickable **Filament** prototype on the anonymized Sept/Oct sample data, with 4 perspectives: **Owner**, **Hauling admin**, **Workshop admin**, **Kantin admin**. Its masters and screens grow into the real app. The static `mock/` (2026-10-29) stays as the reference for screens and numbers. | 1–2 weeks |
 | 1. Foundation + Workshop | Repo, auth and roles, companies, contacts, periods, inventory and average HPP, GL, the workshop end to end, the parts import. **Workshop first because the stock re-keying is the most urgent pain.** | 3–4 weeks |
 | 2. Hauling | Masters, surat tugas, trips and weights, fuel claims, driver pay, partner settlement, truck/driver/route reports, intercompany billing | 3–4 weeks |
 | 3. Kantin + owner dashboards | Cashier entry, potong on pay slips, all-companies dashboards | 1–2 weeks |
@@ -208,7 +211,8 @@ Permissions use route names checked against Spatie, like riyo's `AuthorizeRoute`
 3. Does the hauling customer pay on the **destination weight** for every current customer, so the rate card defaults are right?
 4. The fuel price per liter in Master Harga Liter is Rp 25,525. Is that a per-liter price, or does it include something else?
 5. Should a truck's **lifetime** start at purchase (needing a purchase price and history) or at go-live?
-6. **Fuel is about 27% above the route standard liters** across all trucks in Sept–Oct. Are the standards too low (one-way only, or old trucks), or is this the leakage to catch? The default 10% tolerance would flag most claims.
+6. ~~**Fuel is about 27% above the route standard liters** across all trucks in Sept–Oct.~~ **Decided 2026-10-30: recalibrate.** The standards were stale (the overrun was nearly uniform across trucks and drivers). Each route's standard is reset to its actual average per trip (the "Kalibrasi standar solar" button on Rute & Upah, `FuelStandards::calibrate`). The 10% tolerance then flags real outliers. Trips already issued keep their old standard.
+   - After recalibrating, some trucks still run about 40% over on the same routes (AL 03, AL 81). Open: is that the truck (model, age), which would call for a standard per truck model, or the driver?
 
 ## 12. Data issues found in the Lark sheets (the importer must catch them)
 
