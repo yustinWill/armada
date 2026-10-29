@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  #form[hidden] { display: none; }
+  .lines h3 { font-size: var(--ar-text-md); font-weight: 600; margin: var(--ar-space-5) 0 var(--ar-space-2); }
+  .lines td select { max-width: 22rem; }
+  .total-row { display: flex; justify-content: flex-end; align-items: center; gap: var(--ar-space-4); margin-top: var(--ar-space-4); }
+  .total-row b { font-size: var(--ar-text-num); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body data-page="pembelian.html" data-title="Pembelian">
+<main>
+  <div class="head-row"><span class="muted">Faktur pembelian langsung menambah stok dan menghitung ulang HPP rata-rata.</span><span style="margin-left:auto"></span><button class="btn primary" id="new">+ Pembelian baru</button></div>
+  <div class="card" id="form" hidden></div>
+  <div id="kpi"></div>
+  <div class="card"><h2>Faktur pembelian</h2><p class="sub">Dikelompokkan per faktur. Klik baris faktur untuk melihat barangnya.</p><div id="list"></div></div>
+</main>
+<script>
+Mock.ready(() => {
+  const esc = Mock.esc, $ = s => document.querySelector(s);
+  const stockOf = Object.fromEntries(WS.stock.map(s => [s.code, s]));
+  const apOf = Object.fromEntries(WS.ap.map(a => [a.invoice, a]));
+  const docs = WS.purchaseDocs;
+  const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
+  const supLabel = c => Mock.label(c, WS.supplier[c]?.name) + (WS.supplier[c]?.type === 'WSB' ? ' ' + Mock.chip('WSB', 'info') : '');
+
+  Mock.kpis($('#kpi'), [
+    ['Pembelian periode', Mock.rp(sum(docs, d => d.total)), `${docs.length} faktur`],
+    ['Tunai', Mock.rp(sum(docs.filter(d => d.pay === 'c'), d => d.total)), ''],
+    ['Kredit', Mock.rp(sum(docs.filter(d => d.pay === 'h'), d => d.total)), `sisa hutang ${Mock.rp(sum(docs.filter(d => d.pay === 'h'), d => apOf[d.invoice].left))}`],
+    ['Pemasok', Mock.n(new Set(docs.map(d => d.supplier)).size), 'WSB: arti tipe ini masih perlu dikonfirmasi'],
+  ]);
+
+  WS.groupTable($('#list'), {
+    rows: docs.sort((a, b) => a.date < b.date ? 1 : -1).flatMap(d => d.lines.map(l => ({ ...l, doc: d }))),
+    group: r => r.invoice, tools: WS.exportTools,
+    cols: [
+      { key: 'itemCode', label: 'Faktur / Barang', fmt: v => esc(WS.itemLabel(v)) },
+      { key: 'supplier', label: 'Pemasok', fmt: () => '' },
+      { key: 'date', label: 'Tanggal', fmt: () => '' },
+      { key: 'qty', label: 'Qty', num: 1, fmt: v => Mock.n(v) },
+      { key: 'buy', label: 'Harga beli', num: 1, fmt: Mock.rp },
+      { key: 'amount', label: 'Jumlah', num: 1, fmt: Mock.rp, total: 1 },
+      { key: 'pay', label: 'Bayar', fmt: () => '' },
+      { key: 'due', label: 'Status', fmt: () => '' },
+    ],
+    head: (k, rs) => {
+      const d = rs[0].doc, a = apOf[k];
+      return {
+        itemCode: esc(k), supplier: supLabel(d.supplier), date: Mock.date(d.date), qty: '', buy: '', pay: WS.pay(d.pay),
+        due: d.pay === 'c' ? Mock.chip('Lunas', 'ok') : !a.left ? Mock.chip('Lunas', 'ok')
+          : `${a.payments.length ? Mock.chip(`cicilan ke-${a.payments.length}`, 'info') + ' ' : ''}sisa ${Mock.rp(a.left)} · ${a.overdue > 0 ? `<span class="bad-text">lewat ${a.overdue} hari</span>` : 'jatuh tempo ' + Mock.date(a.due)}`,
+      };
+    },
+  });
+
+  /* the form */
+  let f;
+  const opts = (list, val, label) => list.map(x => `<option value="${esc(x.code)}" ${x.code === val ? 'selected' : ''}>${esc(label(x))}</option>`).join('');
+  const parts = WS.items.filter(i => !i.service);
+  $('#new').onclick = () => {
+    f = { supplier: '', no: '', date: WS.today, pay: 'h', due: WS.addDays(WS.today, 30), n: 1, lines: [{ code: '', qty: 1, buy: 0 }] };
+    $('#form').hidden = false;
+    draw();
+    $('#form').scrollIntoView({ behavior: 'smooth' });
+  };
+  const draw = () => {
+    $('#form').innerHTML = `<div class="head-row"><h2>Pembelian baru</h2><button class="btn sm" id="close">Tutup</button></div>
+      <div class="form">
+        <div class="field"><label>Pemasok</label><div style="display:flex;gap:var(--ar-space-2)"><select id="f-sup" style="flex:1"><option value="">Pilih pemasok…</option>${opts(WS.suppliers, f.supplier, s => Mock.label(s.code, s.name) + (s.type === 'WSB' ? ' · WSB' : ''))}</select><button class="btn" id="add-sup" title="Pemasok baru">+</button></div></div>
+        <div class="field"><label>No faktur pemasok</label><input id="f-no" value="${esc(f.no)}" placeholder="Mis. ENJAO09120"></div>
+        <div class="field"><label>Tanggal</label><input type="date" id="f-date" value="${f.date}"></div>
+        <div class="field"><label>Pembayaran</label><select id="f-pay">${[['c', 'Tunai'], ['h', 'Kredit (cicilan)'], ['p', 'Potong (offset piutang pemasok)']].map(([k, l]) => `<option value="${k}" ${k === f.pay ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        ${f.pay === 'h' ? `<div class="field"><label>Jatuh tempo</label><input type="date" id="f-due" value="${f.due}"></div>
+        <div class="field"><label>Jumlah cicilan</label><input type="number" id="f-n" min="1" max="12" value="${f.n}"><span class="hint">1 = sekali bayar</span></div>` : ''}
+      </div>
+      ${f.pay === 'p' ? '<div class="notice" style="margin-top:var(--ar-space-4)"><b>Potong:</b> hutang ke pemasok ini langsung dioffset dengan piutangnya (pemasok yang juga pelanggan). Sisanya tetap jadi hutang.</div>' : ''}
+      <div class="lines">
+        <h3>Barang</h3>
+        <div class="table-wrap"><table><thead><tr><th>Barang</th><th class="num">Stok</th><th class="num">Qty</th><th class="num">Harga beli</th><th class="num">Jumlah</th><th class="num">HPP rata² sekarang → sesudah</th><th></th></tr></thead><tbody id="lines"></tbody></table></div>
+        <button class="btn sm" id="add-line">+ Barang</button>
+      </div>
+      <div id="sched"></div>
+      <div class="total-row"><span class="muted">Total</span><b id="total"></b><button class="btn primary" id="save">Simpan pembelian</button></div>`;
+    $('#lines').innerHTML = f.lines.map((l, i) => `<tr data-i="${i}">
+      <td><select data-f="code"><option value="">Pilih barang…</option>${opts(parts, l.code, x => Mock.label(x.code, x.name))}</select></td>
+      <td class="num">${l.code ? Mock.n(stockOf[l.code].qty) : ''}</td>
+      <td class="num"><input class="num" type="number" min="0" data-f="qty" value="${l.qty}" style="width:5rem"></td>
+      <td class="num"><input class="num" type="number" min="0" data-f="buy" value="${l.buy}"></td>
+      <td class="num" data-c="amt"></td><td class="num" data-c="avg"></td>
+      <td><button class="btn sm" data-del>×</button></td></tr>`).join('');
+    calc();
+  };
+  const calc = () => {
+    let total = 0;
+    f.lines.forEach((l, i) => {
+      const tr = $(`#lines tr[data-i="${i}"]`), s = stockOf[l.code], amt = l.qty * l.buy;
+      total += amt;
+      tr.querySelector('[data-c=amt]').textContent = Mock.rp(amt);
+      if (!s) return tr.querySelector('[data-c=avg]').textContent = '';
+      const after = s.avg == null || s.qty <= 0 ? l.buy : (s.qty * s.avg + amt) / (s.qty + l.qty);
+      tr.querySelector('[data-c=avg]').innerHTML = (s.avg == null ? Mock.chip('HPP belum ada', 'warn') : Mock.rp(s.avg)) + ' → ' + (l.buy ? `<b>${Mock.rp(after)}</b>` : '–') +
+        (s.avg == null && s.qty > 0 && l.buy ? `<br><span class="hint muted">${Mock.n(s.qty)} stok lama belum punya harga: ikut harga ini</span>` : '');
+    });
+    $('#total').textContent = Mock.rp(total);
+    $('#sched').innerHTML = f.pay === 'h' && f.n > 1 && total ? `<h3 style="font-size:var(--ar-text-md);margin:var(--ar-space-5) 0 var(--ar-space-2)">Jadwal cicilan</h3><div class="table-wrap"><table><thead><tr><th>Cicilan</th><th>Jatuh tempo</th><th class="num">Jumlah</th></tr></thead><tbody>${
+      Array.from({ length: f.n }, (_, k) => `<tr><td>ke-${k + 1}</td><td>${Mock.date(WS.addDays(f.due, 30 * k))}</td><td class="num">${Mock.rp(k < f.n - 1 ? Math.round(total / f.n) : total - Math.round(total / f.n) * (f.n - 1))}</td></tr>`).join('')}</tbody></table></div>` : '';
+  };
+  $('#form').addEventListener('change', e => {
+    const t = e.target, tr = t.closest('tr[data-i]');
+    if (t.id === 'f-sup') f.supplier = t.value;
+    if (t.id === 'f-no') f.no = t.value;
+    if (t.id === 'f-date') f.date = t.value;
+    if (t.id === 'f-due') f.due = t.value;
+    if (t.id === 'f-pay') { f.pay = t.value; draw(); }
+    if (tr && t.dataset.f === 'code') { f.lines[tr.dataset.i].code = t.value; f.lines[tr.dataset.i].buy = WS.item[t.value]?.buy || 0; draw(); }
+  });
+  $('#form').addEventListener('input', e => {
+    const t = e.target, tr = t.closest('tr[data-i]');
+    if (t.id === 'f-n') { f.n = Math.max(1, Math.min(12, +t.value || 1)); calc(); }
+    if (tr && t.dataset.f !== 'code') { f.lines[tr.dataset.i][t.dataset.f] = +t.value || 0; calc(); }
+  });
+  $('#form').addEventListener('click', e => {
+    const t = e.target;
+    if (t.id === 'close') $('#form').hidden = true;
+    if (t.id === 'add-line') { f.lines.push({ code: '', qty: 1, buy: 0 }); draw(); }
+    if (t.matches('[data-del]')) { f.lines.splice(t.closest('tr').dataset.i, 1); draw(); }
+    if (t.id === 'save') {
+      if (!f.supplier || !f.lines.some(l => l.code && l.qty)) return Mock.toast('Pilih pemasok dan isi barangnya.');
+      Mock.toast(`Pembelian tersimpan (mock): stok masuk, HPP rata-rata dihitung ulang${f.pay === 'h' ? `, hutang ${f.n}× cicilan` : ''}.`);
+      $('#form').hidden = true;
+    }
+    if (t.id === 'add-sup') {
+      WS.dialog('Pemasok baru', `<div class="form" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label>Nama</label><input name="nama" required></div>
+        <div class="field"><label>Tipe</label><select name="type"><option>External</option><option>WSB</option></select></div>
+        <div class="field full"><label><input type="checkbox" name="cust"> Juga pelanggan (boleh dibayar potong)</label></div></div>`, {
+        onSave: fm => {
+          const s = { code: 'SUP-' + String(WS.suppliers.length + 1).padStart(2, '0'), name: fm.nama.value || 'Pemasok baru', type: fm.type.value };
+          WS.suppliers.push(s); WS.supplier[s.code] = s; f.supplier = s.code; draw();
+          Mock.toast(`Pemasok ${Mock.label(s.code, s.name)} ditambahkan (mock)`);
+        },
+      });
+    }
+  });
+});
+</script>
+</body>
+</html>

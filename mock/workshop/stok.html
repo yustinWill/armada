@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="stok.html" data-title="Stok & HPP">
+<main>
+  <div id="kpi"></div>
+  <div id="notes" style="margin-bottom:var(--ar-space-4)"></div>
+  <div class="card">
+    <div class="head-row"><h2>Stok per barang</h2><div class="seg" id="seg"></div></div>
+    <p class="sub">HPP = rata-rata bergerak di akhir periode. Klik barang untuk melihat kartu stoknya.</p>
+    <div id="list"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const esc = Mock.esc, $ = s => document.querySelector(s);
+  const S = WS.stock;
+  const noHpp = S.filter(s => s.noHpp && s.qty > 0), minus = S.filter(s => s.qty < 0);
+  Mock.kpis($('#kpi'), [
+    ['Nilai stok (HPP)', Mock.rp(S.reduce((s, x) => s + (x.value || 0), 0)), `${S.filter(s => s.value).length} barang yang punya HPP`],
+    ['Barang', Mock.n(S.length), `${S.filter(s => s.qty > 0).length} ada stoknya`],
+    ['Perlu perhatian', Mock.n(S.filter(s => s.low).length), `${minus.length} minus · ${S.filter(s => s.qty === 0).length} habis · ${S.filter(s => s.status[0] === 'Menipis').length} menipis`],
+    ['HPP belum ada', Mock.n(noHpp.length), 'barang dengan stok tapi tanpa harga beli'],
+  ]);
+  $('#notes').innerHTML = `<div class="notice warn" style="margin-top:var(--ar-space-4)"><b>HPP belum ada</b> untuk ${noHpp.length} barang (stoknya ${Mock.n(noHpp.reduce((s, x) => s + Math.max(0, x.qty), 0))} unit tidak bernilai).
+      Sheet Lark tidak mencatat harga beli; nilai stok baru benar setelah saldo awal diisi dengan harga atau pembelian masuk.</div>
+    <div class="notice warn"><b>Stok minus</b> pada ${minus.length} barang: terjual lebih banyak dari saldo awal + pembelian. Biasanya saldo awal kurang atau pembelian belum dicatat. Cek lewat Stok Opname.</div>`;
+
+  const order = { Minus: 0, Habis: 1, Menipis: 2, Aman: 3 };
+  const views = { semua: ['Semua', () => true], menipis: ['Perlu perhatian', s => s.low], hpp: ['HPP belum ada', s => s.noHpp] };
+  let view = views[location.hash.slice(1)] ? location.hash.slice(1) : 'semua';
+  const rows = () => S.filter(views[view][1]).sort((a, b) => order[a.status[0]] - order[b.status[0]] || a.name.localeCompare(b.name));
+  const t = WS.groupTable($('#list'), {
+    rows: rows(), group: r => r.status[0], expanded: true, tools: WS.exportTools,
+    cols: [
+      { key: 'code', label: 'Barang', fmt: (v, r) => `<a href="kartu-stok.html?item=${encodeURIComponent(v)}">${esc(Mock.label(v, r.name))}</a>` },
+      { key: 'qty', label: 'Stok', num: 1, fmt: v => Mock.n(v), total: 1 },
+      { key: 'min', label: 'Min', num: 1, fmt: v => v ? Mock.n(v) : '<span class="muted">–</span>' },
+      { key: 'avg', label: 'HPP rata²', num: 1, fmt: v => v == null ? Mock.chip('HPP belum ada', 'warn') : Mock.rp(v) },
+      { key: 'value', label: 'Nilai', num: 1, fmt: v => v == null ? '<span class="muted">–</span>' : Mock.rp(v), total: 1 },
+      { key: 'sell', label: 'Harga jual', num: 1, fmt: v => v ? Mock.rp(v) : Mock.chip('kosong', 'warn') },
+      { key: 'status', label: 'Status', fmt: v => Mock.chip(...v) },
+    ],
+    head: (k, rs) => ({ code: `${Mock.chip(k, rs[0].status[1])} <span class="muted">${rs.length} barang</span>`, min: '', avg: '', sell: '', status: '' }),
+  });
+  const seg = () => $('#seg').innerHTML = Object.entries(views).map(([k, [l]]) => `<button class="${k === view ? 'on' : ''}" data-v="${k}">${l}</button>`).join('');
+  $('#seg').addEventListener('click', e => { if (e.target.dataset.v) { view = e.target.dataset.v; seg(); t.set(rows()); } });
+  seg();
+});
+</script>
+</body>
+</html>

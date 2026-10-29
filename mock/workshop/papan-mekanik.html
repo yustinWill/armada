@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  .board { display: grid; gap: var(--ar-space-4); grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+  .mech { display: flex; flex-direction: column; gap: var(--ar-space-3); }
+  .mech.busy { border-color: var(--ar-accent); }
+  .mech .top { display: flex; align-items: center; gap: var(--ar-space-2); }
+  .mech .top b { margin-right: auto; }
+  .mech .veh { font-size: var(--ar-text-num); font-weight: 600; line-height: var(--ar-leading-tight); }
+  .mech .idle { color: var(--ar-muted); font-size: var(--ar-text-num); line-height: var(--ar-leading-tight); }
+  .mech .act { display: flex; gap: var(--ar-space-2); margin-top: auto; }
+  .mech .act select { flex: 1; }
+  .mech .occ { display: flex; align-items: center; gap: var(--ar-space-2); font-size: var(--ar-text-xs); color: var(--ar-muted); }
+  .mech .occ .bar { flex: 1; }
+  .waiting .item { display: flex; gap: var(--ar-space-3); align-items: center; padding: var(--ar-space-3) 0; border-bottom: 1px solid var(--ar-line-soft); flex-wrap: wrap; }
+  .waiting .item:last-child { border-bottom: 0; }
+  .waiting .item > div { flex: 1; min-width: 10rem; }
+</style>
+</head>
+<body data-page="papan-mekanik.html" data-title="Papan Mekanik">
+<main>
+  <div class="head-row"><span class="muted" id="today"></span><span style="margin-left:auto"></span><a class="btn primary" href="work-order.html#baru">+ Kendaraan masuk (WO baru)</a></div>
+  <div id="kpi"></div>
+  <div class="card waiting"><h2>Kendaraan menunggu</h2><div id="waiting"></div></div>
+  <div class="board" id="board" style="margin-top:var(--ar-space-4)"></div>
+  <div class="card">
+    <div class="head-row"><h2>Log kerja</h2><div class="seg" id="who"></div></div>
+    <p class="sub" id="log-sub"></p>
+    <div id="log"></div>
+  </div>
+  <div class="card">
+    <h2>Okupansi periode</h2>
+    <p class="sub">Okupansi = hari ada pekerjaan ÷ hari dalam periode. Angka dari rekap periode penuh di sheet.</p>
+    <div id="occ"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const esc = Mock.esc, $ = s => document.querySelector(s);
+  const open = WS.open.map(o => ({ ...o, mechanics: [...o.mechanics] }));
+  const doneToday = Object.fromEntries(WS.mechanics.map(m => [m, [...new Set(WS.jobs.filter(j => j.mech === m && j.date === WS.today).map(j => j.vehicle))]]));
+  const occ = m => (WS.agg[m]?.daysWorked || 0) / WS.periodDays;
+  const since = t => t.slice(11);
+  const first = m => esc(Mock.name(m).split(' ')[0]);
+  $('#today').textContent = `Hari ini (contoh): ${Mock.date(WS.today)} · ${WS.period.label}`;
+
+  const draw = () => {
+    const current = m => open.find(o => o.mechanics.includes(m));
+    const waiting = open.filter(o => !o.mechanics.length);
+    const idle = WS.mechanics.filter(m => !current(m));
+    Mock.kpis($('#kpi'), [
+      ['Mekanik sibuk', `${WS.mechanics.length - idle.length} / ${WS.mechanics.length}`, idle.length ? 'Idle: ' + idle.map(first).join(', ') : 'Semua sedang bekerja'],
+      ['Kendaraan menunggu', Mock.n(waiting.length), waiting.length ? 'Paling lama sejak ' + since(waiting[0].in) : 'Tidak ada antrean'],
+      ['Selesai hari ini', Mock.n(Object.values(doneToday).flat().length), 'pekerjaan jasa'],
+      ['Okupansi rata-rata', Mock.pct(WS.mechanics.reduce((s, m) => s + occ(m), 0) / WS.mechanics.length), WS.period.label.split(' · ')[0]],
+    ]);
+
+    $('#waiting').innerHTML = waiting.map(o => `<div class="item">
+        <div><b>${esc(o.vehicle)}</b> · ${esc(o.complaint)}<br><span class="muted">${esc(o.invoice)} · masuk ${since(o.in)}</span></div>
+        <select data-wo="${o.invoice}" aria-label="Pilih mekanik"><option value="">Tugaskan ke…</option>${WS.mechanics.map(m => `<option value="${m}">${esc(Mock.label(m))}${current(m) ? ' · sibuk' : ' · idle'}</option>`).join('')}</select>
+        <button class="btn primary sm" data-assign="${o.invoice}">Tugaskan</button></div>`).join('') || '<p class="muted">Tidak ada kendaraan menunggu.</p>';
+
+    $('#board').innerHTML = WS.mechanics.map(m => {
+      const c = current(m), done = doneToday[m];
+      return `<div class="card mech ${c ? 'busy' : ''}">
+        <div class="top"><b>${esc(Mock.label(m))}</b>${c ? Mock.chip('Sibuk', 'info') : Mock.chip('Idle', 'ok')}</div>
+        ${c ? `<div><div class="veh">${esc(c.vehicle)}</div><div>${esc(c.complaint)}</div><div class="muted"><a href="work-order.html#${c.invoice}">${c.invoice}</a> · sejak ${since(c.in)}${c.mechanics.length > 1 ? ' · bersama ' + c.mechanics.filter(x => x !== m).map(first).join(', ') : ''}</div></div>`
+          : `<div class="idle">Idle</div>`}
+        <div class="muted">Hari ini: ${done.length + (c ? 1 : 0)} pekerjaan${done.length ? ' · selesai ' + done.map(esc).join(', ') : ''}</div>
+        <div class="occ">Okupansi ${Mock.pct(occ(m))} ${Mock.bar(occ(m))}</div>
+        <div class="act">${c ? `<button class="btn sm" data-done="${m}">Selesai</button><a class="btn sm" href="work-order.html#${c.invoice}">Buka WO</a>`
+          : waiting.length ? `<select data-mech="${m}" aria-label="Kendaraan">${waiting.map(o => `<option value="${o.invoice}">${esc(o.vehicle)}</option>`).join('')}</select><button class="btn primary sm" data-take="${m}">Ambil</button>` : '<span class="muted">Tidak ada antrean</span>'}</div>
+      </div>`;
+    }).join('');
+  };
+
+  document.addEventListener('click', e => {
+    const t = e.target;
+    if (t.dataset.assign) {
+      const m = document.querySelector(`select[data-wo="${t.dataset.assign}"]`).value;
+      if (!m) return Mock.toast('Pilih mekaniknya dulu.');
+      open.find(o => o.invoice === t.dataset.assign).mechanics.push(m);
+      Mock.toast(`${Mock.name(m)} ditugaskan (mock)`); draw();
+    }
+    if (t.dataset.take) {
+      const wo = document.querySelector(`select[data-mech="${t.dataset.take}"]`).value;
+      open.find(o => o.invoice === wo).mechanics.push(t.dataset.take);
+      Mock.toast(`${Mock.name(t.dataset.take)} mengerjakan ${open.find(o => o.invoice === wo).vehicle} (mock)`); draw();
+    }
+    if (t.dataset.done) {
+      const m = t.dataset.done, c = open.find(o => o.mechanics.includes(m));
+      c.mechanics = c.mechanics.filter(x => x !== m);
+      doneToday[m].push(c.vehicle);
+      if (!c.mechanics.length) open.splice(open.indexOf(c), 1);
+      Mock.toast(`${c.vehicle}: bagian ${Mock.name(m)} selesai. Lengkapi barang & jasa di WO ${c.invoice}.`); draw();
+    }
+  });
+
+  /* work log per mechanic */
+  let who = WS.mechanics[0];
+  const log = () => {
+    $('#who').innerHTML = WS.mechanics.map(m => `<button class="${m === who ? 'on' : ''}" data-who="${m}">${first(m)}</button>`).join('');
+    const a = WS.agg[who];
+    $('#log-sub').textContent = `${Mock.label(who)} · rekap periode penuh: ${a.serviceLines} jasa, ${a.daysWorked} hari kerja, bagian ${Mock.rp(a.feeShare)}. Baris di bawah: contoh 24–30 Sep.`;
+    Mock.table($('#log'), {
+      rows: WS.jobs.filter(j => j.mech === who).map(j => ({ ...j, mine: j.fee * j.share * WS.split.mechanic })), sort: 'date', desc: true, tools: WS.exportTools,
+      cols: [
+        { key: 'date', label: 'Tanggal', fmt: Mock.date },
+        { key: 'invoice', label: 'WO', fmt: v => `<a href="work-order.html#${v}">${v}</a>` },
+        { key: 'vehicle', label: 'Kendaraan' },
+        { key: 'item', label: 'Jasa', fmt: v => esc(WS.itemLabel(v)) },
+        { key: 'days', label: 'Durasi', fmt: v => v > 1 ? v + ' hari' : '1 hari' },
+        { key: 'shared', label: 'Bersama', fmt: (v, r) => v ? r.line.mech.filter(x => x !== who).map(first).join(', ') : '' },
+        { key: 'fee', label: 'Fee jasa', num: 1, fmt: Mock.rp, total: 1 },
+        { key: 'mine', label: `Bagian ${Mock.pct(WS.split.mechanic)}`, num: 1, fmt: Mock.rp, total: 1 },
+      ],
+    });
+  };
+  $('#who').addEventListener('click', e => { if (e.target.dataset.who) { who = e.target.dataset.who; log(); } });
+
+  Mock.table($('#occ'), {
+    search: false, sort: 'occ', desc: true,
+    rows: WS.mechanics.map(m => ({ code: m, ...WS.agg[m], occ: occ(m) })),
+    cols: [
+      { key: 'code', label: 'Mekanik', fmt: v => esc(Mock.label(v)) },
+      { key: 'daysWorked', label: 'Hari kerja', num: 1, fmt: v => `${v} / ${WS.periodDays}` },
+      { key: 'occ', label: 'Okupansi', fmt: v => `<div style="display:flex;gap:8px;align-items:center">${Mock.bar(v)} ${Mock.pct(v)}</div>` },
+      { key: 'serviceLines', label: 'Jasa', num: 1, total: 1 },
+      { key: 'feeShare', label: 'Bagian fee', num: 1, fmt: Mock.rp, total: 1 },
+    ],
+  });
+
+  draw();
+  log();
+});
+</script>
+</body>
+</html>

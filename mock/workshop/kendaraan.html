@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="kendaraan.html" data-title="Kendaraan">
+<main>
+  <div class="card">
+    <div class="head-row"><h2>Kendaraan</h2><button class="btn primary" id="add">+ Kendaraan</button></div>
+    <p class="sub">Internal = truk Armada Hauling (tagihan WO otomatis ke Hauling; truk mitra dibayar potong). Eksternal dan Franchise = pelanggan luar. Sekitar 94 kendaraan saat go-live.</p>
+    <div id="list"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const esc = Mock.esc, $ = s => document.querySelector(s);
+  const kind = { ic: ['Hauling', 'info'], potong: ['Mitra · potong', 'warn'], ext: ['Pelanggan luar', ''] };
+  const draw = () => Mock.table($('#list'), {
+    sort: 'code', tools: WS.exportTools,
+    rows: WS.vehicles.map(v => {
+      const inv = WS.invoices.filter(i => i.vehicle === v.code);
+      return { ...v, bill: v.customer.name, wo: inv.length, spend: inv.reduce((s, i) => s + i.total, 0), now: WS.open.find(o => o.vehicle === v.code) };
+    }),
+    cols: [
+      { key: 'code', label: 'Kendaraan', fmt: v => `<b>${esc(v)}</b>` },
+      { key: 'type', label: 'Jenis', fmt: v => Mock.chip(v, v === 'Internal' ? 'info' : '') },
+      { key: 'bill', label: 'Ditagih ke', fmt: (v, r) => `${esc(Mock.label(r.customer.code, v))} ${Mock.chip(...kind[r.customer.kind])}` },
+      { key: 'driver', label: 'Sopir terakhir', fmt: v => v ? esc(Mock.label(v)) : '<span class="muted">–</span>' },
+      { key: 'now', label: 'Sekarang', fmt: v => v ? `<a href="work-order.html#${v.invoice}">${Mock.chip('di bengkel', 'warn')}</a>` : '' },
+      { key: 'wo', label: 'WO periode', num: 1, total: 1 },
+      { key: 'spend', label: 'Belanja periode', num: 1, fmt: Mock.rp, total: 1 },
+    ],
+  });
+  $('#add').onclick = () => WS.dialog('Kendaraan baru', `<div class="form" style="grid-template-columns:1fr 1fr">
+      <div class="field"><label>Kode / plat</label><input name="code" required placeholder="KT 1234 XY"><span class="hint">Spasi & huruf besar diseragamkan (HRN12 = HRN 12)</span></div>
+      <div class="field"><label>Jenis</label><select name="type"><option>Eksternal</option><option>Franchise</option><option>Internal</option></select></div>
+      <div class="field full"><label>Pemilik</label><select name="owner">${[['HL', 'Armada Hauling'], ...Mock.D.hauling.customers].map(([c, n]) => `<option>${esc(Mock.label(c, n))}</option>`).join('')}</select></div></div>`, {
+    onSave: f => {
+      const code = f.code.value.trim().toUpperCase().replace(/^([A-Z]+)\s*(\d)/, '$1 $2');
+      if (WS.vehicle[code]) return Mock.toast(`${code} sudah ada.`);
+      Mock.toast(`Kendaraan ${code} tersimpan (mock)`);
+    },
+  });
+  draw();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="local.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  .slip table td { white-space: normal; }
+  .slip .net td { font-weight: 600; font-size: var(--ar-text-lg); border-top: 1px solid var(--ar-line); }
+  .slip .meta { display: flex; justify-content: space-between; color: var(--ar-muted); margin-bottom: var(--ar-space-3); }
+  .slip .sign { display: flex; justify-content: space-between; margin-top: var(--ar-space-7); color: var(--ar-muted); }
+  @media print { body:has(dialog[open]) .shell { display: none; } .ws-dialog { border: 0; box-shadow: none; width: 100%; } .ws-dialog .btns { display: none; } }
+</style>
+</head>
+<body data-page="komisi.html" data-title="Komisi Mekanik">
+<main>
+  <div id="kpi"></div>
+  <div class="card">
+    <div class="head-row"><h2>Slip komisi periode</h2><button class="btn primary" id="post">Posting semua slip</button></div>
+    <p class="sub" id="rule"></p>
+    <div id="list"></div>
+  </div>
+  <div class="card">
+    <h2>Jasa dikerjakan bersama</h2>
+    <p class="sub">Bagian dibagi rata. Ubah persennya bila satu mekanik mengerjakan lebih banyak; total per baris harus 100%.</p>
+    <div id="shared"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const esc = Mock.esc, $ = s => document.querySelector(s);
+  const share = WS.split.mechanic;
+  const sharedLines = WS.lines.filter(l => l.service && l.mech.length > 1);
+  const pct = Object.fromEntries(sharedLines.map(l => [l.i, Object.fromEntries(l.mech.map(m => [m, 100 / l.mech.length]))]));
+  /* moving a shared job's split away from even changes each mechanic's fee share by the difference */
+  const adjust = m => sharedLines.reduce((s, l) => s + (pct[l.i][m] != null ? (pct[l.i][m] / 100 - 1 / l.mech.length) * l.amount * share : 0), 0);
+  const slip = m => {
+    const a = WS.agg[m], ded = WS.deduct[m] || [], adj = adjust(m);
+    const fee = a.feeShare + adj, cut = ded.reduce((s, d) => s + d[1], 0);
+    return { code: m, base: WS.base[m], lines: a.serviceLines, fee, adj, cut, ded, net: WS.base[m] + fee - cut };
+  };
+
+  $('#rule').textContent = `Bersih = gaji pokok + ${Mock.pct(share)} × fee jasa yang dikerjakan − potongan (kantin, kasbon, dll). Angka fee dari rekap ${WS.period.label}.`;
+  const t = Mock.table($('#list'), {
+    rows: [], search: true, tools: WS.exportTools,
+    cols: [
+      { key: 'code', label: 'Mekanik', fmt: v => esc(Mock.label(v)) },
+      { key: 'base', label: 'Gaji pokok', num: 1, fmt: Mock.rp, total: 1 },
+      { key: 'lines', label: 'Jasa', num: 1, total: 1 },
+      { key: 'fee', label: `Bagian fee ${Mock.pct(share)}`, num: 1, fmt: (v, r) => Mock.rp(v) + (r.adj ? ` <span class="muted">(${r.adj > 0 ? '+' : ''}${Mock.n(r.adj)})</span>` : ''), total: 1 },
+      { key: 'cut', label: 'Potongan', num: 1, fmt: v => v ? '−' + Mock.rp(v) : '<span class="muted">–</span>', total: 1 },
+      { key: 'net', label: 'Bersih', num: 1, fmt: v => `<b>${Mock.rp(v)}</b>`, total: 1 },
+      { key: 'slip', label: '', fmt: (v, r) => r.code ? `<button class="btn sm" data-slip="${r.code}">Slip</button>` : '' },
+    ],
+  });
+  const draw = () => {
+    const rows = WS.mechanics.map(slip);
+    t.set(rows);
+    Mock.kpis($('#kpi'), [
+      ['Total dibayar', Mock.rp(rows.reduce((s, r) => s + r.net, 0)), `${rows.length} mekanik`],
+      ['Bagian fee mekanik', Mock.rp(rows.reduce((s, r) => s + r.fee, 0)), `${Mock.pct(share)} dari fee jasa`],
+      ['Bagian bengkel', Mock.rp(rows.reduce((s, r) => s + r.fee, 0) / share * WS.split.workshop), `${Mock.pct(WS.split.workshop)} dari fee jasa`],
+      ['Potongan', Mock.rp(rows.reduce((s, r) => s + r.cut, 0)), 'kantin, kasbon'],
+    ]);
+  };
+
+  $('#shared').innerHTML = `<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>WO</th><th>Jasa</th><th class="num">Fee</th><th>Bagian per mekanik</th></tr></thead><tbody>${sharedLines.map(l => `<tr>
+    <td>${Mock.date(l.date)}</td><td><a href="work-order.html#${l.invoice}">${l.invoice}</a> · ${esc(l.vehicle)}</td><td>${esc(WS.itemLabel(l.itemCode))}</td><td class="num">${Mock.rp(l.amount)}</td>
+    <td>${l.mech.map(m => `<label style="margin-right:var(--ar-space-3)">${esc(Mock.name(m).split(' ')[0])} <input class="num" type="number" min="0" max="100" data-line="${l.i}" data-m="${m}" value="${pct[l.i][m]}" style="width:4.5rem">%</label>`).join('')} <span data-chk="${l.i}"></span></td></tr>`).join('')}</tbody></table></div>`;
+  $('#shared').addEventListener('input', e => {
+    const x = e.target;
+    if (!x.dataset.line) return;
+    pct[x.dataset.line][x.dataset.m] = +x.value || 0;
+    const tot = Object.values(pct[x.dataset.line]).reduce((s, v) => s + v, 0);
+    document.querySelector(`[data-chk="${x.dataset.line}"]`).innerHTML = Math.abs(tot - 100) > .01 ? Mock.chip(`total ${Mock.n(tot)}%`, 'bad') : Mock.chip('100%', 'ok');
+    draw();
+  });
+
+  document.addEventListener('click', e => {
+    const m = e.target.dataset.slip;
+    if (!m) return;
+    const s = slip(m), p = WS.period;
+    WS.dialog('Slip komisi mekanik', `<div class="slip">
+      <div class="meta"><span><b style="color:var(--ar-ink)">Bengkel WSTA</b><br>${esc(p.label)}</span><span style="text-align:right">${esc(Mock.label(m))}<br>Dicetak ${Mock.date(WS.today)}</span></div>
+      <table><tbody>
+        <tr><td>Gaji pokok</td><td class="num">${Mock.rp(s.base)}</td></tr>
+        <tr><td>Bagian jasa ${Mock.pct(share)} · ${s.lines} jasa, ${WS.agg[m].daysWorked} hari kerja</td><td class="num">${Mock.rp(s.fee - s.adj)}</td></tr>
+        ${s.adj ? `<tr><td>Penyesuaian bagi hasil jasa bersama</td><td class="num">${Mock.rp(s.adj)}</td></tr>` : ''}
+        ${s.ded.map(d => `<tr><td>Potongan: ${esc(d[0])}</td><td class="num">−${Mock.rp(d[1])}</td></tr>`).join('')}
+        <tr class="net"><td>Diterima</td><td class="num">${Mock.rp(s.net)}</td></tr>
+      </tbody></table>
+      <div class="sign"><span>Admin bengkel</span><span>${esc(Mock.name(m))}</span></div></div>`,
+      { save: false, extra: '<button class="btn" type="button" onclick="print()">Cetak</button>' });
+  });
+  $('#post').onclick = () => Mock.toast('Slip diposting (mock): beban gaji & komisi, potongan menutup piutang kantin/kasbon.');
+  draw();
+});
+</script>
+</body>
+</html>
