@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="rute.html" data-title="Rute">
+<main>
+  <div id="kpi"></div>
+  <div class="card">
+    <h2>Per rute · <span id="per"></span></h2>
+    <p class="sub">Laba/rit = (pendapatan − upah sopir − solar) ÷ rit. Belum termasuk bengkel dan leasing, karena itu melekat ke truk, bukan rute.</p>
+    <div id="routes"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const O = Owner, D = Mock.D, H = D.hauling, pid = Mock.period();
+  const ids = D.periods.map(p => p.id), prevId = ids[ids.indexOf(pid) - 1];
+  document.getElementById('per').textContent = O.periodShort(pid);
+  const route = Object.fromEntries(Mock.rows(H.routeCols, H.routes).map(r => [r.code, r]));
+  const pit = Object.fromEntries(H.pits), port = H.ports[0][1];
+  // ponytail: route profit is computed here; lift to Mock.calc.routePL once hauling's route report needs the same figure
+  const make = id => Mock.rows(H.aggCols, H.byRoute).filter(r => r.period === id).map(r => {
+    const m = route[r.key], fuelL = r.fuelPortL + r.fuelWstaL, fuel = r.fuelPortL * H.fuelPrice.port + r.fuelWstaL * H.fuelPrice.wsta;
+    return { route: r.key, name: `${pit[m.pit]} → ${port}`, km: m.km, std: m.standardLiters, trips: r.trips, tonnes: r.kg / 1000, income: r.income, wage: r.driverWage, fuel,
+      incomePerTrip: r.income / r.trips, fuelLPerTrip: fuelL / r.trips, fuelPerTrip: fuel / r.trips, profit: r.income - r.driverWage - fuel, profitPerTrip: (r.income - r.driverWage - fuel) / r.trips };
+  });
+  const rows = make(pid), prev = Object.fromEntries((prevId ? make(prevId) : []).map(r => [r.route, r]));
+  rows.forEach(r => { r.prevPerTrip = prev[r.route]?.profitPerTrip ?? null; });
+  const best = rows.slice().sort((a, b) => b.profitPerTrip - a.profitPerTrip)[0];
+  const unused = Object.keys(route).filter(c => !rows.some(r => r.route === c));
+  Mock.kpis(document.getElementById('kpi'), [
+    ['Rute dipakai', `${rows.length} dari ${Object.keys(route).length}`, unused.length ? `tidak dipakai: ${unused.join(', ')}` : 'semua dipakai'],
+    ['Laba/rit terbaik', best ? Mock.rp(best.profitPerTrip) : '–', best ? Mock.esc(Mock.label(best.route, best.name)) : ''],
+    ['Laba/rit rata-rata', Mock.rp(O.sum(rows, 'profit') / (O.sum(rows, 'trips') || 1)), `${Mock.n(O.sum(rows, 'trips'))} rit`],
+  ]);
+  Mock.table(document.getElementById('routes'), {
+    rows, sort: 'profitPerTrip', desc: true, tools: O.exportTools,
+    cols: [
+      { key: 'route', label: 'Rute', fmt: (v, r) => Mock.esc(Mock.label(v, r.name)) },
+      { key: 'km', label: 'Km', num: true },
+      { key: 'trips', label: 'Rit', num: true, total: true },
+      { key: 'tonnes', label: 'Ton', num: true, total: true, fmt: v => Mock.n(v, 1) },
+      { key: 'income', label: 'Pendapatan', num: true, total: true, fmt: Mock.rp },
+      { key: 'incomePerTrip', label: 'Pendapatan/rit', num: true, fmt: Mock.rp },
+      { key: 'fuelLPerTrip', label: 'Solar L/rit', num: true, fmt: (v, r) => `${Mock.n(v, 1)} <span class="muted">/ ${r.std}</span> ${v > r.std * (1 + H.fuelTolerancePct) ? Mock.chip('+' + Mock.pct(v / r.std - 1), 'warn') : ''}` },
+      { key: 'fuelPerTrip', label: 'Solar Rp/rit', num: true, fmt: Mock.rp },
+      { key: 'profitPerTrip', label: 'Laba/rit', num: true, fmt: O.signed },
+      { key: 'prevPerTrip', label: 'vs periode lalu', num: true, fmt: (v, r) => v == null ? '<span class="muted">–</span>' : O.trendCell(r.profitPerTrip - v) },
+      { key: 'profit', label: 'Laba', num: true, total: true, fmt: O.signed },
+    ],
+  });
+});
+</script>
+</body>
+</html>

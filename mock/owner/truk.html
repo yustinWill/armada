@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  .pl td:first-child { color: var(--ar-ink-2); }
+  .pl tr.sum td { font-weight: 600; border-top: 1px solid var(--ar-line); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--ar-space-3) var(--ar-space-5); margin: 0; }
+  .facts dt { color: var(--ar-muted); font-size: var(--ar-text-xs); }
+  .facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body data-page="truk.html" data-title="Laba per Truk">
+<main>
+  <div id="list">
+    <div id="kpi"></div>
+    <div class="notice warn" id="idle" hidden></div>
+    <div class="card">
+      <h2>Laba per truk, dua periode</h2>
+      <p class="sub">Sumber: <code>Mock.calc.truckPL</code>, sama dengan admin hauling. Sinyal dari laba kumulatif dan tren periode terakhir. Kumulatif dihitung sejak data pertama (Sep periode 2).</p>
+      <div id="chart"></div>
+    </div>
+    <div class="card"><div id="trucks"></div></div>
+  </div>
+  <div id="detail" hidden></div>
+</main>
+<script>
+Mock.ready(() => {
+  const O = Owner, D = Mock.D, pid = Mock.period();
+  const ids = D.periods.map(p => p.id), short = ids.map(O.periodShort), tiny = short.map(x => x.replace('periode ', 'P'));
+  const all = O.trucks();
+  const t = new URLSearchParams(location.search).get('t');
+  if (t) return detail(all.find(r => r.truck === t), t);
+
+  const cur = r => r.by[pid] || {};
+  const count = k => all.filter(r => r.kind === k).length;
+  Mock.kpis(document.getElementById('kpi'), [
+    ['Laba hauling kumulatif', Mock.rp(O.sum(all, 'lifetime')), short.join(' + ')],
+    ['Pertahankan', Mock.n(count('ok')), 'laba kumulatif, tren baik'],
+    ['Pantau', Mock.n(count('warn')), 'rugi terakhir atau laba turun tajam'],
+    ['Jual / lepas', Mock.n(count('bad')), 'rugi kumulatif dan tidak membaik'],
+  ]);
+
+  const idle = O.idleTrucks(pid);
+  if (idle.length) {
+    const el = document.getElementById('idle');
+    el.hidden = false;
+    el.innerHTML = `<b>${idle.length} truk tidak jalan</b> di ${O.periodShort(pid)}: ${idle.map(c => {
+      const tr = O.truck[c];
+      return `${Mock.esc(c)}${tr.leasingPerPeriod ? ` (leasing ${Mock.rp(tr.leasingPerPeriod)}/periode tetap berjalan)` : ''}`;
+    }).join(', ')}. Truk tanpa rit belum muncul di laba per truk.`;
+  }
+
+  const sorted = all.slice().sort((a, b) => a.lifetime - b.lifetime);
+  document.getElementById('chart').innerHTML = O.hbars(sorted.map(r => ({ label: r.truck, values: r.profits })), short);
+
+  Mock.table(document.getElementById('trucks'), {
+    rows: all.map(r => ({ ...r, ...Object.fromEntries(ids.flatMap((id, i) => [['inc' + i, r.by[id]?.income || 0], ['pr' + i, r.by[id]?.profit || 0]])), occ: cur(r).occupancy || 0, fv: cur(r).fuelVar || 0 })),
+    sort: 'lifetime',
+    tools: O.exportTools,
+    cols: [
+      { key: 'truck', label: 'Truk', fmt: (v, r) => `${O.truckLink(v)} ${r.own ? '' : Mock.chip(r.partner, 'info')}` },
+      { key: 'signal', label: 'Sinyal', fmt: (v, r) => Mock.chip(v, r.kind) },
+      { key: 'lifetime', label: 'Kumulatif', num: true, total: true, fmt: O.signed },
+      ...ids.map((id, i) => ({ key: 'pr' + i, label: `Laba ${tiny[i]}`, num: true, total: true, fmt: O.signed })),
+      { key: 'trend', label: 'Tren', num: true, fmt: O.trendCell },
+      { key: 'occ', label: `Okupansi ${tiny[ids.indexOf(pid)]}`, fmt: v => `${Mock.bar(v)} <span class="muted">${Mock.pct(v)}</span>` },
+      { key: 'fv', label: `Solar ${tiny[ids.indexOf(pid)]}`, num: true, fmt: v => Mock.chip((v > 0 ? '+' : '') + Mock.pct(v, 1), v > D.hauling.fuelTolerancePct ? 'warn' : 'ok') },
+      ...ids.map((id, i) => ({ key: 'inc' + i, label: `Pendapatan ${tiny[i]}`, num: true, total: true, fmt: Mock.rp })),
+      { key: 'reason', label: 'Alasan sinyal', fmt: v => `<span class="muted">${Mock.esc(v)}</span>` },
+    ],
+  });
+
+  function detail(r, code) {
+    document.getElementById('list').hidden = true;
+    const el = document.getElementById('detail');
+    el.hidden = false;
+    document.querySelector('.topbar h1').textContent = `Truk ${code}`;
+    if (!r) { el.innerHTML = `<div class="notice warn">Truk ${Mock.esc(code)} belum punya rit di data contoh.</div><p><a href="truk.html">← Semua truk</a></p>`; return; }
+    const tr = O.truck[code];
+    const lines = [['Pendapatan', 'income'], ['Upah sopir', 'driverWage', -1], ['Solar', 'fuel', -1], ['Bengkel', 'workshop', -1], ['Leasing', 'leasing', -1]];
+    const cell = (id, k, sign = 1) => r.by[id] ? Mock.rp(sign * r.by[id][k]) : '<span class="muted">–</span>';
+    const ops = [['Rit', 'trips', v => Mock.n(v)], ['Ton', 'tonnes', v => Mock.n(v, 1)], ['Hari jalan', 'activeDays', v => Mock.n(v)], ['Okupansi', 'occupancy', v => Mock.pct(v)],
+      ['Solar aktual (L)', 'fuelL', v => Mock.n(v)], ['Solar standar (L)', 'expectedL', v => Mock.n(v)], ['Selisih solar', 'fuelVar', v => Mock.chip((v > 0 ? '+' : '') + Mock.pct(v, 1), v > D.hauling.fuelTolerancePct ? 'warn' : 'ok')]];
+    const trips = Mock.rows(D.hauling.tripCols, D.hauling.trips).filter(x => x.truck === code);
+    const jobs = O.wsLines.filter(l => l.vehicle === code);
+    el.innerHTML = `
+      <p class="crumb"><a href="truk.html">← Semua truk</a></p>
+      <div class="card">
+        <h2>${Mock.esc(code)} ${r.own ? Mock.chip('Milik sendiri') : Mock.chip('Mitra: ' + r.partner, 'info')} ${Mock.chip(r.signal, r.kind)}</h2>
+        <p class="sub">${Mock.esc(r.reason)}.</p>
+        <dl class="facts">
+          <div><dt>Laba kumulatif</dt><dd>${O.signed(r.lifetime)}</dd></div>
+          <div><dt>Tren periode terakhir</dt><dd>${O.trendCell(r.trend)}</dd></div>
+          <div><dt>Sisa leasing</dt><dd>${Mock.rp(tr.leasingLeft)}${tr.leasingPerPeriod ? ` <span class="muted">· ${Mock.rp(tr.leasingPerPeriod)}/periode</span>` : ''}</dd></div>
+          <div><dt>Sisa DP</dt><dd>${Mock.rp(tr.dpLeft)}</dd></div>
+        </dl>
+      </div>
+      <div class="card">
+        <h2>Laba rugi truk</h2>
+        <div class="table-wrap"><table class="pl">
+          <thead><tr><th></th>${short.map(s => `<th class="num">${s}</th>`).join('')}<th class="num">Kumulatif</th></tr></thead>
+          <tbody>
+            ${lines.map(([l, k, s]) => `<tr><td>${l}</td>${ids.map(id => `<td class="num">${cell(id, k, s)}</td>`).join('')}<td class="num">${Mock.rp((s || 1) * O.sum(ids, id => r.by[id]?.[k] || 0))}</td></tr>`).join('')}
+            <tr class="sum"><td>Laba</td>${ids.map(id => `<td class="num">${r.by[id] ? O.signed(r.by[id].profit) : '–'}</td>`).join('')}<td class="num">${O.signed(r.lifetime)}</td></tr>
+            ${r.own ? '' : `<tr><td>Rugi dibawa dari periode lalu</td>${ids.map(id => `<td class="num">${r.by[id] ? Mock.rp(r.by[id].carried) : '–'}</td>`).join('')}<td></td></tr>
+            <tr class="sum"><td>Hasil settlement mitra</td>${ids.map(id => `<td class="num">${r.by[id] ? O.signed(r.by[id].net) : '–'}</td>`).join('')}<td></td></tr>`}
+          </tbody>
+          <tbody>
+            <tr><td colspan="${ids.length + 2}" class="muted">Operasional</td></tr>
+            ${ops.map(([l, k, f]) => `<tr><td>${l}</td>${ids.map(id => `<td class="num">${r.by[id] ? f(r.by[id][k]) : '–'}</td>`).join('')}<td></td></tr>`).join('')}
+          </tbody>
+        </table></div>
+      </div>
+      <div class="grid two">
+        <div class="card"><h2>Rit terakhir</h2><p class="sub">Hanya 70 rit terakhir yang ada sebagai baris di data contoh.</p><div id="trips"></div></div>
+        <div class="card"><h2>Pekerjaan bengkel</h2><p class="sub">Baris work order WSTA untuk truk ini (Sep periode 2). <a href="../workshop/work-order.html">Buka di admin bengkel →</a></p><div id="jobs"></div></div>
+      </div>`;
+    Mock.table(el.querySelector('#trips'), {
+      rows: trips, sort: 'date', desc: true, search: false,
+      cols: [
+        { key: 'date', label: 'Tanggal', fmt: Mock.date },
+        { key: 'driver', label: 'Sopir', fmt: v => Mock.esc(Mock.label(v)) },
+        { key: 'route', label: 'Rute' },
+        { key: 'kgDestination', label: 'Ton tujuan', num: true, fmt: v => Mock.n(v / 1000, 2) },
+      ],
+    });
+    Mock.table(el.querySelector('#jobs'), {
+      rows: jobs, sort: 'date', search: false,
+      cols: [
+        { key: 'invoice', label: 'WO' },
+        { key: 'itemCode', label: 'Barang / jasa' },
+        { key: 'amount', label: 'Nilai', num: true, total: true, fmt: Mock.rp },
+        { key: 'pay', label: 'Bayar', fmt: v => ({ c: Mock.chip('tunai'), h: Mock.chip('kredit', 'info'), p: Mock.chip('potong', 'warn') })[v] },
+      ],
+    });
+  }
+});
+</script>
+</body>
+</html>
