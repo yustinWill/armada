@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
 use App\Services\Stock;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
@@ -19,7 +20,7 @@ class Purchase extends Model
 
     protected function casts(): array
     {
-        return ['date' => 'date', 'due_on' => 'date', 'total' => 'float'];
+        return ['date' => Day::class, 'due_on' => Day::class, 'total' => 'float'];
     }
 
     public function contact(): BelongsTo

@@ -26,6 +26,7 @@ class StockTest extends TestCase
         $this->assertSame(15.0, $item->onHand());
         $this->assertSame(1500.0, $item->averageCost());
         $this->assertSame(1000.0, $item->averageCost('2026-09-02'));
+        $this->assertSame(1500.0, $item->averageCost('2026-09-05')); // the same day's purchase counts
 
         Stock::unpost('purchase', 1);
         $this->assertSame(5.0, $item->onHand());

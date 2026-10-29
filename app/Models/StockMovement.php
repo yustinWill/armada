@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
@@ -23,7 +24,7 @@ class StockMovement extends Model
 
     protected function casts(): array
     {
-        return ['date' => 'date', 'qty' => 'float', 'unit_cost' => 'float', 'value' => 'float'];
+        return ['date' => Day::class, 'qty' => 'float', 'unit_cost' => 'float', 'value' => 'float'];
     }
 
     public function item(): BelongsTo
