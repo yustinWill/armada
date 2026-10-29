@@ -10,6 +10,7 @@ use App\Models\Hauling\Invoice;
 use App\Models\Hauling\InvoicePayment;
 use App\Models\Hauling\Settlement;
 use App\Models\Hauling\Slip;
+use App\Services\Hauling\FuelStandards;
 use App\Services\Hauling\TruckProfit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -44,6 +45,20 @@ class PeriodCloseTest extends TestCase
         $this->assertSame('deducted', $claim->status);
         $this->assertSame(200000.0, Deduction::sole()->amount);
         $this->assertSame($this->driver->id, Deduction::sole()->contact_id);
+    }
+
+    public function test_calibration_sets_the_route_standard_to_the_liters_trips_actually_used(): void
+    {
+        $this->world();
+        $this->claim($this->own->id, '2026-09-10', 60, [$this->trip($this->own, '2026-09-10')]);
+        $this->claim($this->own->id, '2026-09-11', 110, [$this->trip($this->own, '2026-09-11'), $this->trip($this->own, '2026-09-11')]);
+        $issued = $this->trip($this->own, '2026-09-12'); // no claim: not counted
+
+        $changes = FuelStandards::calibrate($this->hl->id, '2026-09-01', '2026-09-30');
+
+        $this->assertSame(['old' => 50.0, 'new' => 57.0, 'trips' => 3], $changes['R1']); // (60 + 110) / 3
+        $this->assertSame(57.0, $this->route->fresh()->standard_liters);
+        $this->assertSame(50.0, $issued->fresh()->standard_liters); // history keeps its standard
     }
 
     public function test_truck_profit_and_the_slip_net_wages_advances_and_every_open_potong(): void

@@ -61,11 +61,15 @@ class HaulingSeeder extends Seeder
         $places = Place::where('company_id', $this->hl->id)->pluck('id', 'code');
         $wageRows = BaseSeeder::rows($H['wageCols'], $H['wages']);
 
+        // standard liters recalibrated to what the sheet's trips actually used (user, 2026-10-30; see FuelStandards)
+        $used = collect(BaseSeeder::rows($H['aggCols'], $H['byRoute']))->groupBy('key')
+            ->map(fn ($rows) => $rows->sum(fn ($r) => $r['fuelPortL'] + $r['fuelWstaL']) / max(1, $rows->sum('expectedL')));
         foreach (BaseSeeder::rows($H['routeCols'], $H['routes']) as $r) {
             $wages = collect($wageRows)->where('route', $r['code'])->pluck('wagePerTrip');
             Route::create($c + [
                 'code' => $r['code'], 'origin_id' => $places[$r['pit']], 'destination_id' => $places[$H['ports'][0][0]],
-                'km' => $r['km'], 'standard_liters' => $r['standardLiters'], 'default_wage' => round($wages->avg() ?? 0, -3),
+                'km' => $r['km'], 'standard_liters' => round($r['standardLiters'] * ($used[$r['code']] ?? 1)),
+                'default_wage' => round($wages->avg() ?? 0, -3),
             ]);
         }
         $routes = Route::where('company_id', $this->hl->id)->get()->keyBy('code');
@@ -167,12 +171,7 @@ class HaulingSeeder extends Seeder
         return $rows;
     }
 
-    /**
-     * One claim per truck, driver and day. Recent ones still wait; older ones were approved, except the extreme
-     * (over 50% above standard), whose excess was deducted. Fuel runs ~27% over the routes' standards, so deducting
-     * everything above the 10% tolerance would wipe out most slips: whether the standards or the claims are wrong
-     * is open question 1 in docs/SPEC.md.
-     */
+    /** One claim per truck, driver and day; recent ones still wait, older over-tolerance ones had their excess deducted. */
     private function fuelClaims(array $made, Setting $setting): void
     {
         foreach (collect($made)->groupBy(fn ($m) => $m['trip']->date->toDateString().'|'.$m['trip']->truck_id.'|'.$m['trip']->driver_id) as $group) {
@@ -189,7 +188,7 @@ class HaulingSeeder extends Seeder
             if ($date >= '2026-10-23' || ($over && $date >= '2026-10-18')) {
                 continue; // pending
             }
-            $claim->variance() > 0.5 ? $claim->deductExcess($setting->fuel_tolerance_pct) : $claim->update(['status' => 'approved']);
+            $over ? $claim->deductExcess($setting->fuel_tolerance_pct) : $claim->update(['status' => 'approved']);
         }
     }
 
