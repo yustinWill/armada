@@ -2,24 +2,16 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
+    /** The base first; each perspective adds its own seeder file and needs no edit here. */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $this->call(BaseSeeder::class);
+        foreach (['Hauling', 'Workshop', 'Kantin', 'Owner'] as $perspective) {
+            class_exists($seeder = "Database\\Seeders\\{$perspective}Seeder") && $this->call($seeder);
+        }
     }
 }
