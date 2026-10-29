@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="rute.html" data-title="Laporan Rute">
+<main>
+  <div class="card"><h2>Per rute</h2><p class="sub">Semua rit periode ini. Laba per rit = pendapatan − upah sopir − solar (sebelum bengkel dan leasing, yang melekat ke truk).</p><div id="list"></div></div>
+</main>
+<script>
+Mock.ready(() => {
+  const X = H.X, P = H.period;
+  const rows = Mock.rows(X.aggCols, X.byRoute).filter(r => r.period === P.id).map(r => {
+    const route = H.routes[r.key], fuelRp = H.fuelRp(r.fuelPortL, r.fuelWstaL), used = r.fuelPortL + r.fuelWstaL;
+    return { route: r.key, km: route.km, trips: r.trips, tonnes: r.kg / 1000, income: r.income, wage: r.driverWage, fuelRp,
+      incomeTrip: r.income / r.trips, fuelTrip: used / r.trips, std: route.standardLiters, fuelRpTrip: fuelRp / r.trips,
+      profit: r.income - r.driverWage - fuelRp, profitTrip: (r.income - r.driverWage - fuelRp) / r.trips };
+  });
+  const per = v => v ? Mock.rp(v) : '';
+  Mock.table(document.getElementById('list'), {
+    rows, sort: 'trips', desc: true, tools: H.exportBtns,
+    cols: [
+      { key: 'route', label: 'Rute', fmt: v => v ? Mock.esc(H.L.route(v)) : '' },
+      { key: 'trips', label: 'Rit', num: true, total: true },
+      { key: 'tonnes', label: 'Ton', num: true, total: true, fmt: v => Mock.n(v, 1) },
+      { key: 'income', label: 'Pendapatan', num: true, total: true, fmt: Mock.rp },
+      { key: 'incomeTrip', label: 'Pendapatan/rit', num: true, fmt: per },
+      { key: 'fuelTrip', label: 'Solar L/rit', num: true, fmt: (v, r) => r.route ? `${Mock.n(v, 1)} ${Mock.chip('std ' + r.std, v > r.std * (1 + X.fuelTolerancePct) ? 'bad' : 'ok')}` : '' },
+      { key: 'fuelRpTrip', label: 'Solar Rp/rit', num: true, fmt: per },
+      { key: 'wage', label: 'Upah', num: true, total: true, fmt: Mock.rp },
+      { key: 'profit', label: 'Laba', num: true, total: true, fmt: Mock.rp },
+      { key: 'profitTrip', label: 'Laba/rit', num: true, fmt: per },
+    ],
+  });
+});
+</script>
+</body>
+</html>

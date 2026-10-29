@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  .letter { max-width: 42rem; margin: 0 auto; padding: var(--ar-space-6); border: 1px dashed var(--ar-line-strong); border-radius: var(--ar-radius); }
+  .letter header { display: flex; justify-content: space-between; border-bottom: 2px solid var(--ar-ink); padding-bottom: var(--ar-space-3); margin-bottom: var(--ar-space-4); }
+  .letter h3 { font-size: var(--ar-text-lg); text-align: center; margin-bottom: var(--ar-space-4); letter-spacing: .05em; }
+  .letter table td { padding: var(--ar-space-1) 0; border: 0; white-space: normal; }
+  .letter table td:first-child { width: 11rem; color: var(--ar-muted); }
+  .letter .sign { display: grid; grid-template-columns: 1fr 1fr 1fr; text-align: center; margin-top: var(--ar-space-7); gap: var(--ar-space-4); }
+  .letter .sign div { padding-top: 4rem; border-bottom: 1px solid var(--ar-ink-2); }
+  @media print { .letter { border: 0; max-width: none; } }
+</style>
+</head>
+<body data-page="surat-tugas.html" data-title="Surat Tugas">
+<main>
+  <div class="card noprint">
+    <h2>Surat tugas baru</h2>
+    <form class="form" id="f">
+      <div class="field"><label for="date">Tanggal</label><input type="date" id="date"></div>
+      <div class="field wide"><label for="truck">Truk</label><select id="truck"></select></div>
+      <div class="field"><label for="driver">Sopir</label><select id="driver"></select><a href="#" id="add-driver" class="hint">+ Sopir baru</a></div>
+      <div class="field wide"><label for="route">Rute</label><select id="route"></select></div>
+      <div class="field wide"><label for="customer">Pelanggan</label><select id="customer"></select><span class="hint">Terisi dari tarif rute; boleh diganti.</span></div>
+      <div class="field"><label for="do">No DO</label><input id="do" placeholder="mis. 9184"></div>
+      <div class="field"><label for="skb">No SKB</label><input id="skb" placeholder="mis. SKB/10/5203"></div>
+    </form>
+    <div class="calc" id="calc"></div>
+    <div class="toolbar" style="margin:var(--ar-space-5) 0 0"><span class="grow muted" id="warn"></span><button class="btn primary" id="save">Simpan &amp; cetak</button></div>
+  </div>
+  <div class="card">
+    <div class="toolbar noprint"><h2 class="grow" style="margin:0">Pratinjau surat</h2><button class="btn sm" onclick="print()">Cetak</button></div>
+    <div class="letter" id="letter"></div>
+  </div>
+  <div class="card noprint"><h2>Surat tugas periode ini</h2><div id="list"></div></div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id), X = H.X;
+  const active = H.trucks.map(t => t.code), routes = Object.keys(H.routes), custs = Object.keys(H.customers);
+  let drivers = H.drivers.slice(), stNo = H.openST.length ? H.openST[H.openST.length - 1].st.replace(/\d{4}$/, n => String(+n + 1).padStart(4, '0')) : 'ST-2610-0001';
+  $('date').value = H.today;
+  $('truck').innerHTML = '<option value="">Pilih truk…</option>' + H.options(active, H.L.truck);
+  const fillDrivers = v => $('driver').innerHTML = '<option value="">Pilih sopir…</option>' + H.options(drivers, H.L.driver, v);
+  fillDrivers();
+  $('route').innerHTML = '<option value="">Pilih rute…</option>' + H.options(routes, H.L.route);
+  $('customer').innerHTML = '<option value="">Pilih pelanggan…</option>' + H.options(custs, H.L.customer);
+
+  const draw = () => {
+    const truck = $('truck').value, route = $('route').value, r = H.routes[route];
+    const wage = truck && route ? H.wage(truck, route) : 0, adv = wage * X.advancePct;
+    $('calc').innerHTML = [
+      ['Upah rit (tabel upah)', truck && route ? (wage ? Mock.rp(wage) : Mock.chip('Belum ada di tabel upah', 'warn')) : '–'],
+      [`Uang jalan (${Mock.pct(X.advancePct)} × upah)`, wage ? Mock.rp(adv) : '–'],
+      ['Jarak', r ? r.km + ' km' : '–'],
+      ['Solar standar', r ? r.standardLiters + ' L' : '–'],
+    ].map(([l, v]) => `<div class="field"><label>${l}</label><div class="v">${v}</div></div>`).join('');
+    const busy = H.openST.find(s => s.truck === truck && s.date === $('date').value);
+    $('warn').innerHTML = busy ? Mock.chip(`${truck} sudah punya ${busy.st} hari ini, belum kembali`, 'warn') : '';
+    const v = (id, label) => $(id).value ? Mock.esc(label ? label($(id).value) : $(id).value) : '<span class="muted">…</span>';
+    $('letter').innerHTML = `
+      <header><div><strong>${Mock.esc(H.D.companies[0].name)}</strong><br><span class="muted">Jasa angkutan batu bara</span></div><div style="text-align:right">No. <strong>${stNo}</strong><br>${Mock.date($('date').value)}</div></header>
+      <h3>SURAT TUGAS</h3>
+      <p>Dengan ini menugaskan sopir di bawah untuk mengangkut batu bara sesuai rincian berikut.</p>
+      <table><tbody>
+        <tr><td>Sopir</td><td>${v('driver', H.L.driver)}</td></tr>
+        <tr><td>Truk</td><td>${truck ? Mock.esc(`${truck} · ${H.info(truck).plate} · ${H.info(truck).type}`) : '<span class="muted">…</span>'}</td></tr>
+        <tr><td>Rute</td><td>${v('route', H.L.route)}</td></tr>
+        <tr><td>Pelanggan</td><td>${v('customer', H.L.customer)}</td></tr>
+        <tr><td>No DO / No SKB</td><td>${v('do')} / ${v('skb')}</td></tr>
+        <tr><td>Uang jalan diterima</td><td><strong>${wage ? Mock.rp(adv) : '…'}</strong></td></tr>
+      </tbody></table>
+      <p class="muted">Timbang di tambang dan di tujuan. Serahkan tiket timbang dan nota solar ke admin saat kembali.</p>
+      <div class="sign"><div>Admin</div><div>Sopir</div><div>Petugas timbang</div></div>`;
+  };
+  $('route').onchange = () => { if ($('route').value) $('customer').value = H.custOf($('route').value); draw(); };
+  $('f').oninput = draw;
+  draw();
+
+  $('add-driver').onclick = e => {
+    e.preventDefault();
+    const code = 'D-' + String(drivers.length + 1).padStart(2, '0');
+    H.dialog('Sopir baru', `<div class="form"><div class="field"><label>Kode</label><input value="${code}" readonly></div><div class="field wide"><label>Nama</label><input id="dn" required></div><div class="field"><label>No HP</label><input placeholder="08…"></div></div>`, d => {
+      Mock.D.people[code] = d.querySelector('#dn').value;
+      drivers.push(code); fillDrivers(code); draw();
+      Mock.toast(`Sopir ${Mock.label(code)} tersimpan (mock)`);
+    });
+  };
+  $('save').onclick = () => {
+    const miss = ['truck', 'driver', 'route', 'customer', 'do'].filter(id => !$(id).value);
+    if (miss.length) return Mock.toast('Lengkapi dulu: ' + miss.map(id => document.querySelector(`label[for=${id}]`).textContent).join(', '));
+    Mock.toast(`${stNo} tersimpan (mock). Uang jalan dicatat sebagai uang muka sopir.`);
+    setTimeout(print, 300);
+  };
+
+  const rows = [...H.openST.map(s => ({ ...s, status: 'Di jalan' })), ...H.trips.map(t => ({ ...t, advance: t.advance, status: 'Selesai' }))].filter(s => H.inPeriod(s.date));
+  Mock.table($('list'), {
+    rows, sort: 'st', desc: true, tools: H.exportBtns,
+    cols: [
+      { key: 'st', label: 'No' }, { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'truck', label: 'Truk' }, { key: 'driver', label: 'Sopir', fmt: v => Mock.esc(H.L.driver(v)) },
+      { key: 'route', label: 'Rute' }, { key: 'customer', label: 'Pelanggan', fmt: v => Mock.esc(H.L.customer(v)) },
+      { key: 'doNo', label: 'DO' }, { key: 'skb', label: 'SKB' },
+      { key: 'advance', label: 'Uang jalan', num: true, total: true, fmt: Mock.rp },
+      { key: 'status', label: 'Status', fmt: v => Mock.chip(v, v === 'Selesai' ? 'ok' : 'info') },
+    ],
+  });
+});
+</script>
+</body>
+</html>

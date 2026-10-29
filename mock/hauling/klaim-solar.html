@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  .trips-pick { display: flex; flex-direction: column; gap: var(--ar-space-1); max-height: 12rem; overflow-y: auto; border: 1px solid var(--ar-line); border-radius: var(--ar-radius); padding: var(--ar-space-2) var(--ar-space-3); }
+  .acts { display: flex; gap: var(--ar-space-1); }
+</style>
+</head>
+<body data-page="klaim-solar.html" data-title="Klaim Solar">
+<main>
+  <div id="kpi"></div>
+  <div id="honest"></div>
+  <div class="card">
+    <div class="toolbar"><h2 class="grow" style="margin:0">Klaim periode ini</h2><button class="btn primary" id="new">+ Klaim baru</button></div>
+    <p class="sub" id="sub"></p>
+    <div id="list"></div>
+  </div>
+  <div class="grid two">
+    <div class="card"><h2>Selisih per sopir</h2><p class="sub">Semua rit periode ini dan sejak awal data. Ini catatan kejujuran.</p><div id="by-driver"></div></div>
+    <div class="card"><h2>Selisih per truk</h2><p class="sub">Dari Laba per Truk (Mock.calc.truckPL).</p><div id="by-truck"></div></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id), X = H.X, tol = X.fuelTolerancePct, sum = (l, k) => l.reduce((s, r) => s + r[k], 0);
+  const varChip = v => Mock.chip((v > 0 ? '+' : '') + H.pct(v), v > tol ? 'bad' : v > 0 ? 'warn' : 'ok');
+  const claims = H.claims.filter(c => H.inPeriod(c.date));
+  const pl = Mock.calc.truckPL(H.period.id);
+  const usedL = sum(pl, 'fuelL'), stdL = sum(pl, 'expectedL'), sampleVar = claims.length ? (sum(claims, 'claimedL') - sum(claims, 'expectedL')) / sum(claims, 'expectedL') : 0;
+
+  const kpis = () => Mock.kpis($('kpi'), [
+    ['Menunggu persetujuan', Mock.n(claims.filter(c => c.status === 'Menunggu').length), Mock.rp(sum(claims.filter(c => c.status === 'Menunggu'), 'rp'))],
+    ['Di atas toleransi', Mock.n(claims.filter(c => c.over).length), `Toleransi ${Mock.pct(tol)} dari standar rute`],
+    ['Solar periode ini vs standar', varChip((usedL - stdL) / stdL), `${Mock.n(usedL)} L dipakai, standar ${Mock.n(stdL)} L`],
+    ['Klaim di data contoh vs standar', claims.length ? varChip(sampleVar) : '–', `${claims.length} klaim dari 70 rit terakhir`],
+  ]);
+  kpis();
+  $('honest').innerHTML = `<div class="notice warn">Seluruh rit periode ini memakai solar <strong>${H.pct((usedL - stdL) / stdL)} di atas standar rute</strong> (${Mock.n(usedL - stdL)} L ≈ ${Mock.rp((usedL - stdL) * X.fuelPrice.port)}). Klaim per rit di data contoh hanya ${H.pct(sampleVar)} di atas standar, jadi sebagian besar selisih ada di rit lain atau standar rutenya terlalu rendah. Perlu dicek bersama pemilik sebelum toleransi ${Mock.pct(tol)} dipakai untuk memotong.</div>`;
+  $('sub').textContent = claims.length ? 'Satu klaim bisa mencakup beberapa rit. Liter standar = jumlah liter standar rute tiap rit.' : '';
+
+  const act = (c, kind) => {
+    if (kind === 'ok') { c.status = 'Disetujui'; Mock.toast(`${c.no} disetujui: ${Mock.n(c.claimedL)} L, ${Mock.rp(c.rp)} (mock)`); }
+    if (kind === 'cut') { const l = Math.floor(c.expectedL * (1 + tol)); c.status = 'Dipotong'; Mock.toast(`${c.no} dipotong ke ${l} L (standar + ${Mock.pct(tol)}): ${Mock.rp(c.rp * l / c.claimedL)}. Selisih ${c.claimedL - l} L dicatat ke ${Mock.label(c.driver)} (mock)`); }
+    if (kind === 'no') { c.status = 'Ditolak'; Mock.toast(`${c.no} ditolak (mock)`); }
+    t.set(claims); kpis();
+  };
+  const t = Mock.table($('list'), {
+    rows: claims, sort: 'no', desc: true, tools: H.exportBtns,
+    rowAttr: r => `data-no="${r.no}"`,
+    cols: [
+      { key: 'no', label: 'No' }, { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'truck', label: 'Truk' }, { key: 'driver', label: 'Sopir', fmt: v => Mock.esc(H.L.driver(v)) },
+      { key: 'trips', label: 'Rit', fmt: v => `${v.length} · ${[...new Set(v.map(x => x.route.slice(0, 6)))].join(', ')}` },
+      { key: 'place', label: 'Tempat isi' },
+      { key: 'expectedL', label: 'Standar L', num: true, total: true, fmt: v => Mock.n(v) },
+      { key: 'claimedL', label: 'Diklaim L', num: true, total: true, fmt: v => Mock.n(v) },
+      { key: 'var', label: 'Selisih', num: true, fmt: (v, r) => r.no ? varChip(v) : '' },
+      { key: 'rp', label: 'Rp', num: true, total: true, fmt: Mock.rp },
+      { key: 'status', label: 'Status', fmt: v => v ? Mock.chip(v, { Menunggu: 'info', Disetujui: 'ok', Dipotong: 'warn', Ditolak: 'bad' }[v]) : '' },
+      { key: 'act', label: '', fmt: (v, r) => r.status === 'Menunggu' ? `<span class="acts"><button class="btn sm" data-act="ok">Setujui</button>${r.over ? '<button class="btn sm" data-act="cut">Potong</button>' : ''}<button class="btn sm" data-act="no">Tolak</button></span>` : '' },
+    ],
+  });
+  $('list').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (b) act(claims.find(c => c.no === b.closest('tr').dataset.no), b.dataset.act);
+  });
+
+  /* running variance: this period and everything in the data */
+  const agg = Mock.rows(X.aggCols, X.byDriver), upto = H.D.periods.slice(0, H.D.periods.indexOf(H.period) + 1).map(p => p.id);
+  const drivers = agg.filter(r => r.period === H.period.id).map(r => {
+    const life = agg.filter(x => x.key === r.key && upto.includes(x.period)), lu = life.reduce((s, x) => s + x.fuelPortL + x.fuelWstaL, 0), le = sum(life, 'expectedL');
+    const used = r.fuelPortL + r.fuelWstaL;
+    return { driver: r.key, trips: r.trips, used, std: r.expectedL, diff: used - r.expectedL, v: (used - r.expectedL) / r.expectedL, life: (lu - le) / le };
+  });
+  const varCols = first => [first,
+    { key: 'used', label: 'Dipakai L', num: true, total: true, fmt: v => Mock.n(v) },
+    { key: 'std', label: 'Standar L', num: true, total: true, fmt: v => Mock.n(v) },
+    { key: 'diff', label: 'Selisih L', num: true, total: true, fmt: v => Mock.n(v) },
+    { key: 'v', label: 'Periode', num: true, fmt: (v, r) => r.std ? varChip(v) : '' },
+    { key: 'life', label: 'Sejak awal', num: true, fmt: (v, r) => r.std ? varChip(v) : '' },
+  ];
+  Mock.table($('by-driver'), { rows: drivers, sort: 'v', desc: true, cols: varCols({ key: 'driver', label: 'Sopir', fmt: v => Mock.esc(H.L.driver(v)) }) });
+  const life = upto.flatMap(id => Mock.calc.truckPL(id));
+  Mock.table($('by-truck'), {
+    sort: 'v', desc: true, cols: varCols({ key: 'truck', label: 'Truk' }),
+    rows: pl.map(r => {
+      const l = life.filter(x => x.truck === r.truck), lu = sum(l, 'fuelL'), le = sum(l, 'expectedL');
+      return { truck: r.truck, used: r.fuelL, std: r.expectedL, diff: r.fuelL - r.expectedL, v: r.fuelVar, life: (lu - le) / le };
+    }),
+  });
+
+  /* new claim */
+  $('new').onclick = () => {
+    const d = H.dialog('Klaim solar baru', `
+      <div class="form">
+        <div class="field wide"><label>Truk</label><select id="c-truck">${H.options(H.trucks.map(t => t.code), H.L.truck, 'AL 10')}</select></div>
+        <div class="field wide"><label>Sopir</label><select id="c-driver">${H.options(H.drivers, H.L.driver, 'D-13')}</select></div>
+        <div class="field full"><label>Rit yang dicakup</label><div class="trips-pick" id="c-trips"></div></div>
+        <div class="field"><label>Tempat isi</label><select id="c-place"><option value="port">Pelabuhan · ${Mock.rp(X.fuelPrice.port)}/L</option><option value="wsta">WSTA · ${Mock.rp(X.fuelPrice.wsta)}/L</option></select></div>
+        <div class="field"><label>Liter diklaim</label><input type="number" id="c-l" min="0" value="130"></div>
+        <div class="field"><label>Rp di nota</label><input type="number" id="c-rp" min="0"></div>
+        <div class="field"><label>Foto nota</label><input type="file" accept="image/*"></div>
+      </div>
+      <div class="calc" id="c-calc"></div><div id="c-flag" style="margin-top:var(--ar-space-3)"></div>`, () => Mock.toast('Klaim tersimpan, menunggu persetujuan (mock)'));
+    const q = id => d.querySelector('#' + id);
+    const pickTrips = () => {
+      const list = H.trips.filter(x => x.truck === q('c-truck').value).slice(-6);
+      q('c-trips').innerHTML = list.length ? list.map((x, i) => `<label><input type="checkbox" value="${x.no}" ${i >= list.length - 2 ? 'checked' : ''}> ${Mock.esc(`[${x.no}] ${Mock.date(x.date)} · ${x.route} · ${x.standardL} L standar`)}</label>`).join('') : '<span class="muted">Tidak ada rit untuk truk ini di data contoh.</span>';
+    };
+    const calc = () => {
+      const picked = [...d.querySelectorAll('#c-trips input:checked')].map(i => H.trips.find(x => x.no === i.value));
+      const exp = picked.reduce((s, x) => s + x.standardL, 0), l = +q('c-l').value || 0, price = X.fuelPrice[q('c-place').value];
+      if (document.activeElement !== q('c-rp')) q('c-rp').value = l * price;
+      const v = exp ? (l - exp) / exp : 0;
+      q('c-calc').innerHTML = [['Rit', picked.length], ['Standar', exp + ' L'], ['Selisih', exp ? `${l - exp} L · ${varChip(v)}` : '–'], ['Rp/L di nota', l ? Mock.rp(q('c-rp').value / l) : '–']]
+        .map(([a, b]) => `<div class="field"><label>${a}</label><div class="v">${b}</div></div>`).join('');
+      q('c-flag').innerHTML = exp && v > tol ? `<div class="notice warn">${H.pct(v)} di atas standar (toleransi ${Mock.pct(tol)}). Klaim akan masuk antrean persetujuan dengan tanda.</div>` : '';
+    };
+    q('c-truck').onchange = () => { pickTrips(); calc(); };
+    d.querySelector('form').oninput = calc;
+    pickTrips(); calc();
+  };
+});
+</script>
+</body>
+</html>

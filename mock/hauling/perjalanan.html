@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="perjalanan.html" data-title="Perjalanan &amp; Timbangan">
+<main>
+  <div class="card">
+    <h2>Catat hasil timbangan</h2>
+    <p class="sub">Pilih surat tugas yang sudah kembali, lalu isi tiket timbang tambang dan tujuan.</p>
+    <form class="form" id="f">
+      <div class="field wide"><label for="st">Surat tugas</label><select id="st"></select></div>
+      <div class="field wide"><label>Truk · sopir · rute · pelanggan</label><div id="stinfo" class="muted" style="padding-top:var(--ar-space-2)"></div></div>
+      <div class="field"><label for="pg">Tambang: bruto (kg)</label><input type="number" id="pg" min="0" step="10"></div>
+      <div class="field"><label for="pt">Tambang: tara (kg)</label><input type="number" id="pt" min="0" step="10"></div>
+      <div class="field"><label for="dg">Tujuan: bruto (kg)</label><input type="number" id="dg" min="0" step="10"></div>
+      <div class="field"><label for="dt">Tujuan: tara (kg)</label><input type="number" id="dt" min="0" step="10"></div>
+    </form>
+    <div class="calc" id="calc"></div>
+    <div id="flag" style="margin-top:var(--ar-space-4)"></div>
+    <div class="toolbar" style="margin:var(--ar-space-4) 0 0"><span class="grow muted" id="formula"></span><button class="btn primary" id="save">Simpan rit</button></div>
+  </div>
+  <div class="card">
+    <h2>Rit periode ini</h2>
+    <p class="sub" id="sub"></p>
+    <div id="list"></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id), X = H.X;
+  const st = () => H.openST.find(s => s.st === $('st').value);
+  $('st').innerHTML = H.openST.map(s => `<option value="${s.st}">${Mock.esc(`[${s.st}] ${s.truck} · ${Mock.name(s.driver)} · DO ${s.doNo}`)}</option>`).join('');
+  const fill = () => {
+    const s = st(), tare = H.info(s.truck).tare;
+    $('stinfo').innerHTML = Mock.esc(`${s.truck} · ${H.L.driver(s.driver)} · ${s.route} · ${H.L.customer(s.customer)}`);
+    const i = H.openST.indexOf(s), pit = [29080, 28650, 27310][i], dest = [28900, 28560, 27240][i]; // example tickets, editable
+    $('pt').value = tare; $('dt').value = tare + 10; $('pg').value = pit + tare; $('dg').value = dest + tare + 10;
+  };
+  const draw = () => {
+    const s = st(), r = H.routes[s.route], rc = H.rateCard[s.customer], rate = X.rateTonKm[H.period.id] || 0;
+    const pitNet = (+$('pg').value || 0) - (+$('pt').value || 0), destNet = (+$('dg').value || 0) - (+$('dt').value || 0);
+    const ready = $('pg').value && $('dg').value, shrink = pitNet - destNet, pct = pitNet > 0 ? shrink / pitNet : 0;
+    const billedKg = H.billed(rc.basis, pitNet, destNet), income = r.km * rate * billedKg / 1000;
+    $('calc').innerHTML = [
+      ['Netto tambang', ready ? H.kg(pitNet) : '–'], ['Netto tujuan', ready ? H.kg(destNet) : '–'],
+      ['Susut', ready ? `${H.kg(shrink)} · ${H.pct(pct, 2)}` : '–'], ['Toleransi pelanggan', H.pct(rc.tol, 1)],
+      ['Basis berat', H.BASIS[rc.basis]], ['Tonase ditagih', ready ? H.t(billedKg / 1000) : '–'],
+      ['Pendapatan', ready ? Mock.rp(income) : '–'], ['Upah sopir', Mock.rp(H.wage(s.truck, s.route))],
+    ].map(([l, v]) => `<div class="field"><label>${l}</label><div class="v">${v}</div></div>`).join('');
+    $('flag').innerHTML = !ready ? '' : destNet <= 0 || pitNet <= 0 ? '<div class="notice warn">Bruto harus lebih besar dari tara.</div>'
+      : shrink < 0 ? `<div class="notice warn">Netto tujuan lebih berat dari tambang (${H.kg(-shrink)}). Cek tiket timbang.</div>`
+      : pct > rc.tol ? `<div class="notice warn">Susut ${H.pct(pct, 2)} di atas toleransi ${H.pct(rc.tol, 1)}. Rit ini ditandai; upah sopir tidak dipotong (v1).</div>`
+      : `<div class="notice">Susut ${H.pct(pct, 2)}, dalam toleransi.</div>`;
+    $('formula').textContent = ready ? `${r.km} km × ${Mock.rp(rate)}/ton-km × ${H.t(billedKg / 1000)} = ${Mock.rp(income)}` : '';
+  };
+  $('st').onchange = () => { fill(); draw(); };
+  $('f').oninput = draw;
+  fill(); draw();
+  $('save').onclick = () => $('pg').value && $('dg').value ? Mock.toast(`Rit ${st().st} tersimpan (mock)`) : Mock.toast('Isi bruto tambang dan tujuan dulu.');
+
+  const rows = H.trips.filter(t => H.inPeriod(t.date));
+  $('sub').innerHTML = rows.length
+    ? `${rows.length} rit dari data contoh (hanya 70 rit terakhir). ${rows.filter(t => t.over).length} rit di atas toleransi susut. Berat tambang dikarang untuk mock: sheet hanya punya satu berat.`
+    : '<span class="notice warn" style="display:block">Rincian rit periode ini tidak ada di data contoh (hanya 70 rit terakhir, 15–27 Okt). Total per truk ada di Laba per Truk.</span>';
+  Mock.table($('list'), {
+    rows, sort: 'no', desc: true, tools: H.exportBtns,
+    cols: [
+      { key: 'no', label: 'No' }, { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'truck', label: 'Truk' }, { key: 'driver', label: 'Sopir', fmt: v => Mock.esc(H.L.driver(v)) },
+      { key: 'route', label: 'Rute' }, { key: 'customer', label: 'Pelanggan', fmt: v => Mock.esc(H.L.customer(v)) },
+      { key: 'doNo', label: 'DO' },
+      { key: 'pitNet', label: 'Netto tambang', num: true, total: true, fmt: v => Mock.n(v) },
+      { key: 'destNet', label: 'Netto tujuan', num: true, total: true, fmt: v => Mock.n(v) },
+      { key: 'shrinkKg', label: 'Susut kg', num: true, total: true, fmt: v => Mock.n(v) },
+      { key: 'shrinkPct', label: 'Susut %', num: true, fmt: (v, r) => r.no ? Mock.chip(H.pct(v, 2), r.over ? 'warn' : 'ok') : '' },
+      { key: 'billedKg', label: 'Ton ditagih', num: true, total: true, fmt: v => Mock.n(v / 1000, 2) },
+      { key: 'income', label: 'Pendapatan', num: true, total: true, fmt: Mock.rp },
+    ],
+  });
+});
+</script>
+</body>
+</html>

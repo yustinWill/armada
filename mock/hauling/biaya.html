@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="biaya.html" data-title="Biaya Lain">
+<main>
+  <div class="card">
+    <h2>Catat biaya tak terduga</h2>
+    <p class="sub">Tol, tilang, ban di jalan, derek. Ditandai ke truk, dan ke rit bila ada. Masuk ke laba truk dan settlement mitra.</p>
+    <form class="form" id="f">
+      <div class="field"><label for="date">Tanggal</label><input type="date" id="date"></div>
+      <div class="field"><label for="truck">Truk</label><select id="truck"></select></div>
+      <div class="field wide"><label for="trip">Rit (opsional)</label><select id="trip"></select></div>
+      <div class="field"><label for="kind">Jenis</label><select id="kind"><option>Tol</option><option>Tilang</option><option>Ban di jalan</option><option>Tambal ban</option><option>Parkir</option><option>Derek</option><option>Lainnya</option></select></div>
+      <div class="field"><label for="amount">Jumlah (Rp)</label><input type="number" id="amount" min="0" step="1000"></div>
+      <div class="field wide"><label for="note">Keterangan</label><input id="note" placeholder="mis. ban belakang pecah di KM 32"></div>
+    </form>
+    <div class="toolbar" style="margin:var(--ar-space-4) 0 0"><span class="grow"></span><button class="btn primary" id="save">Simpan biaya</button></div>
+  </div>
+  <div class="card"><h2>Biaya periode ini</h2><div id="list"></div></div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id);
+  $('date').value = H.today;
+  $('truck').innerHTML = H.options(H.trucks.map(t => t.code), H.L.truck, 'BR 02');
+  const trips = () => $('trip').innerHTML = '<option value="">Tanpa rit</option>' + H.trips.filter(t => t.truck === $('truck').value).slice(-8).reverse()
+    .map(t => `<option value="${t.doNo}">${Mock.esc(`[${t.no}] ${Mock.date(t.date)} · DO ${t.doNo} · ${t.route}`)}</option>`).join('');
+  $('truck').onchange = trips;
+  trips();
+  $('save').onclick = () => +$('amount').value > 0 ? Mock.toast(`Biaya ${$('kind').value} ${Mock.rp(+$('amount').value)} untuk ${$('truck').value} tersimpan (mock)`) : Mock.toast('Isi jumlah dulu.');
+
+  Mock.table($('list'), {
+    rows: H.biaya.filter(b => H.inPeriod(b.date)), sort: 'date', desc: true, tools: H.exportBtns,
+    cols: [
+      { key: 'no', label: 'No' }, { key: 'date', label: 'Tanggal', fmt: Mock.date },
+      { key: 'truck', label: 'Truk', fmt: v => Mock.esc(v ?? '') + (v && !H.truckBy[v].own ? ' ' + Mock.chip('mitra', 'info') : '') },
+      { key: 'doNo', label: 'Rit', fmt: v => v ? `DO ${Mock.esc(v)}` : '<span class="muted">–</span>' },
+      { key: 'kind', label: 'Jenis' }, { key: 'note', label: 'Keterangan' },
+      { key: 'amount', label: 'Jumlah', num: true, total: true, fmt: Mock.rp },
+    ],
+  });
+});
+</script>
+</body>
+</html>

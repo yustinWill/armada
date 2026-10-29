@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+</head>
+<body data-page="tarif.html" data-title="Tarif Pelanggan">
+<main>
+  <div class="card">
+    <div class="toolbar"><h2 class="grow" style="margin:0">Tarif per pelanggan dan rute</h2><button class="btn primary" id="save">Simpan perubahan</button></div>
+    <p class="sub">Pendapatan rit = jarak × tarif (Rp/ton-km) × tonase ditagih. Basis berat menentukan tonase mana yang ditagih.</p>
+    <div id="list"></div>
+  </div>
+  <div class="card">
+    <h2>Pengaturan hauling</h2>
+    <form class="form">
+      <div class="field"><label>Uang jalan (% upah rit)</label><input type="number" id="adv" step="1"></div>
+      <div class="field"><label>Toleransi solar (%)</label><input type="number" id="ftol" step="1"></div>
+      <div class="field"><label>Solar pelabuhan (Rp/L)</label><input type="number" id="fp"></div>
+      <div class="field"><label>Solar WSTA (Rp/L)</label><input type="number" id="fw"><span class="hint">Isi di WSTA = penjualan antarperusahaan.</span></div>
+      <div class="field"><label>Berlaku mulai</label><input type="date" id="eff"></div>
+    </form>
+    <div class="toolbar" style="margin:var(--ar-space-4) 0 0"><span class="grow"></span><button class="btn" id="save2">Simpan pengaturan</button></div>
+  </div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id), X = H.X, rate = X.rateTonKm[H.period.id];
+  const rows = Object.keys(H.routes).map(r => ({ customer: H.custOf(r), route: r, km: H.routes[r].km, rate, ...H.rateCard[H.custOf(r)] }));
+  const basisSel = v => `<select aria-label="Basis berat">${Object.entries(H.BASIS).map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  Mock.table($('list'), {
+    rows, sort: 'customer', tools: H.exportBtns,
+    cols: [
+      { key: 'customer', label: 'Pelanggan', fmt: v => Mock.esc(H.L.customer(v)) },
+      { key: 'route', label: 'Rute', fmt: v => Mock.esc(H.L.route(v)) },
+      { key: 'rate', label: 'Tarif Rp/ton-km', num: true, fmt: v => `<input type="number" value="${v}" style="width:7rem;text-align:right" aria-label="Tarif">` },
+      { key: 'basis', label: 'Basis berat', fmt: basisSel },
+      { key: 'tol', label: 'Toleransi susut %', num: true, fmt: v => `<input type="number" value="${v * 100}" step="0.1" style="width:5rem;text-align:right" aria-label="Toleransi susut">` },
+      { key: 'eg', label: 'Contoh 28 t', num: true, fmt: (v, r) => Mock.rp(r.km * r.rate * 28) },
+    ],
+  });
+  $('adv').value = X.advancePct * 100; $('ftol').value = X.fuelTolerancePct * 100;
+  $('fp').value = X.fuelPrice.port; $('fw').value = X.fuelPrice.wsta; $('eff').value = H.period.from;
+  $('save').onclick = () => Mock.toast('Tarif tersimpan (mock). Rit baru memakai tarif ini; rit lama tidak berubah.');
+  $('save2').onclick = () => Mock.toast('Pengaturan tersimpan (mock)');
+});
+</script>
+</body>
+</html>

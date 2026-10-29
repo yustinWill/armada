@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>
+  .slip { max-width: 40rem; }
+  .slip header { display: flex; justify-content: space-between; gap: var(--ar-space-4); border-bottom: 2px solid var(--ar-ink); padding-bottom: var(--ar-space-3); margin-bottom: var(--ar-space-3); }
+  .slip .net td { font-size: var(--ar-text-lg); }
+  tr.pick { cursor: pointer; }
+</style>
+</head>
+<body data-page="slip-sopir.html" data-title="Slip Sopir">
+<main>
+  <div class="card">
+    <div class="toolbar noprint">
+      <select id="driver" class="grow" aria-label="Sopir"></select>
+      <button class="btn" onclick="print()">Cetak</button>
+      <button class="btn primary" id="post">Posting slip</button>
+    </div>
+    <div class="slip" id="slip"></div>
+  </div>
+  <div class="card noprint"><h2>Semua sopir periode ini</h2><p class="sub">Klik baris untuk membuka slipnya.</p><div id="list"></div></div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id), X = H.X, P = H.period;
+  const rows = Mock.rows(X.aggCols, X.byDriver).filter(r => r.period === P.id).map(r => {
+    const pot = H.potongan(r.key, P.id), advance = r.driverWage * X.advancePct;
+    const by = src => pot.filter(p => p.src === src).reduce((s, p) => s + p.amount, 0);
+    return { driver: r.key, trips: r.trips, tonnes: r.kg / 1000, wage: r.driverWage, advance, kantin: by('Kantin'), bengkel: by('Bengkel'), lain: by('Lainnya'), pot,
+      net: r.driverWage - advance - pot.reduce((s, p) => s + p.amount, 0) };
+  });
+  const sel = new URLSearchParams(location.search).get('sopir') || rows[0]?.driver;
+  $('driver').innerHTML = H.options(rows.map(r => r.driver), H.L.driver, sel);
+
+  const draw = code => {
+    const r = rows.find(x => x.driver === code);
+    if (!r) return $('slip').innerHTML = '<div class="notice">Tidak ada sopir dengan rit di periode ini.</div>';
+    const trips = H.trips.filter(t => t.driver === code && H.inPeriod(t.date));
+    const line = (l, v, cls = '') => `<tr class="${cls}"><td>${l}</td><td class="num">${v}</td></tr>`;
+    $('slip').innerHTML = `
+      <header><div><strong>SLIP UPAH SOPIR</strong><br>${Mock.esc(H.D.companies[0].name)}</div><div style="text-align:right"><strong>${Mock.esc(H.L.driver(code))}</strong><br><span class="muted">${Mock.esc(P.label)}</span></div></header>
+      <table class="lines"><tbody>
+        ${line(`Upah rit (${r.trips} rit, ${Mock.n(r.tonnes, 1)} t)`, Mock.rp(r.wage))}
+        ${line(`Uang jalan sudah dibayar (${Mock.pct(X.advancePct)} × upah)`, Mock.rp(-r.advance))}
+        ${r.pot.map(p => line(`Potongan ${p.src.toLowerCase()} · ${Mock.esc(p.ref)}`, Mock.rp(-p.amount))).join('')}
+        ${line('Dibayar ke sopir', Mock.rp(r.net), 'sum net')}
+      </tbody></table>
+      ${trips.length ? `<h2 style="margin-top:var(--ar-space-5)">Rincian rit</h2><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Truk</th><th>Rute</th><th>DO</th><th class="num">Ton</th><th class="num">Upah</th><th class="num">Uang jalan</th></tr></thead><tbody>
+        ${trips.map(t => `<tr><td>${Mock.date(t.date)}</td><td>${t.truck}</td><td>${t.route}</td><td>${t.doNo}</td><td class="num">${Mock.n(t.billedKg / 1000, 2)}</td><td class="num">${Mock.rp(t.wage)}</td><td class="num">${Mock.rp(t.advance)}</td></tr>`).join('')}
+        </tbody></table></div>${trips.length < r.trips ? `<p class="muted">${trips.length} dari ${r.trips} rit ada rinciannya di data contoh (hanya 70 rit terakhir). Total di atas dari semua rit.</p>` : ''}`
+      : '<p class="muted">Rincian per rit tidak ada di data contoh untuk periode ini; total di atas dari semua rit.</p>'}
+      <div style="display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:var(--ar-space-7)"><div>Admin<br><br><br>(………………)</div><div>Sopir<br><br><br>(${Mock.esc(Mock.name(code))})</div></div>`;
+  };
+  $('driver').onchange = () => draw($('driver').value);
+  $('post').onclick = () => Mock.toast(`Slip ${Mock.label($('driver').value)} diposting: beban upah per truk, potongan ditutup (mock)`);
+  draw(sel);
+
+  Mock.table($('list'), {
+    rows, sort: 'driver', tools: H.exportBtns, rowAttr: r => `class="pick" data-d="${r.driver}"`,
+    cols: [
+      { key: 'driver', label: 'Sopir', fmt: v => Mock.esc(H.L.driver(v)) },
+      { key: 'trips', label: 'Rit', num: true, total: true },
+      { key: 'wage', label: 'Upah rit', num: true, total: true, fmt: Mock.rp },
+      { key: 'advance', label: 'Uang jalan', num: true, total: true, fmt: Mock.rp },
+      { key: 'kantin', label: 'Pot. kantin', num: true, total: true, fmt: Mock.rp },
+      { key: 'bengkel', label: 'Pot. bengkel', num: true, total: true, fmt: Mock.rp },
+      { key: 'lain', label: 'Pot. lain', num: true, total: true, fmt: Mock.rp },
+      { key: 'net', label: 'Dibayar', num: true, total: true, fmt: Mock.rp },
+    ],
+  });
+  $('list').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-d]');
+    if (tr) { $('driver').value = tr.dataset.d; draw(tr.dataset.d); scrollTo({ top: 0, behavior: 'smooth' }); }
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>armada mock</title>
+<link rel="stylesheet" href="../assets/tokens.css"><link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/data.js"></script><script src="../assets/app.js"></script><script src="nav.js"></script><script src="local.js"></script>
+<style>.lines { max-width: 40rem; } tr.pick { cursor: pointer; }</style>
+</head>
+<body data-page="settlement.html" data-title="Settlement Mitra">
+<main>
+  <div class="card">
+    <div class="toolbar noprint"><select id="truck" class="grow" aria-label="Truk mitra"></select><button class="btn" onclick="print()">Cetak</button><button class="btn primary" id="post">Posting settlement</button></div>
+    <div id="one"></div>
+  </div>
+  <div class="card noprint"><h2>Semua truk mitra periode ini</h2><p class="sub">Angka dari Mock.calc.truckPL, sama dengan Laba per Truk dan dasbor pemilik. Klik baris untuk membuka.</p><div id="list"></div></div>
+</main>
+<script>
+Mock.ready(() => {
+  const $ = id => document.getElementById(id), P = H.period;
+  const pl = Object.fromEntries(Mock.calc.truckPL(P.id).map(r => [r.truck, r]));
+  const rows = H.trucks.filter(t => !t.own).map(t => {
+    const r = pl[t.code] || { trips: 0, tonnes: 0, income: 0, driverWage: 0, fuel: 0, workshop: 0, leasing: t.leasingPerPeriod, carried: 0 };
+    const dp = H.dpPerPeriod(t), result = r.income - r.driverWage - r.fuel - r.workshop - r.leasing - dp + r.carried;
+    return { truck: t.code, partner: t.partner, trips: r.trips, tonnes: r.tonnes, income: r.income, driverWage: r.driverWage, fuel: r.fuel, workshop: r.workshop,
+      leasing: r.leasing, dp, carried: r.carried, result, payable: Math.max(0, result), loss: Math.min(0, result), t, noTrips: !pl[t.code] };
+  });
+  $('truck').innerHTML = H.options(rows.map(r => r.truck), H.L.truck);
+
+  const draw = code => {
+    const r = rows.find(x => x.truck === code), line = (l, v, cls = '') => `<tr class="${cls}"><td>${l}</td><td class="num">${v}</td></tr>`;
+    $('one').innerHTML = `
+      <h2>${Mock.esc(code)} · ${Mock.esc(r.partner)}</h2><p class="sub">${Mock.esc(P.label)} · ${r.trips} rit · ${Mock.n(r.tonnes, 1)} t</p>
+      ${r.noTrips ? '<div class="notice warn">Tidak ada rit periode ini, tetapi cicilan leasing dan DP tetap jalan.</div>' : ''}
+      <table class="lines"><tbody>
+        ${line('Pendapatan rit', Mock.rp(r.income))}
+        ${line('Upah sopir', Mock.rp(-r.driverWage))}
+        ${line('Solar', Mock.rp(-r.fuel))}
+        ${line('Bengkel (suku cadang dan jasa)', Mock.rp(-r.workshop))}
+        ${line('Cicilan leasing', Mock.rp(-r.leasing))}
+        ${line('Cicilan DP', Mock.rp(-r.dp))}
+        ${line('Rugi dibawa dari periode lalu', Mock.rp(r.carried))}
+        ${line(r.result >= 0 ? 'Dibayar ke mitra' : 'Rugi dibawa ke periode berikutnya', Mock.rp(r.result), 'sum')}
+      </tbody></table>
+      <div class="${r.result >= 0 ? 'notice' : 'notice warn'}" style="margin-top:var(--ar-space-4)">${r.result >= 0
+        ? `Hutang ke ${Mock.esc(r.partner)}: <strong>${Mock.rp(r.result)}</strong>, dibayar setelah settlement diposting.`
+        : `Hasil negatif <strong>${Mock.rp(r.result)}</strong>. Tidak ada pembayaran; rugi ini mengurangi settlement periode berikutnya.`}</div>
+      <p class="muted">Sisa leasing ${Mock.rp(r.t.leasingLeft)} · sisa DP ${Mock.rp(r.t.dpLeft)}. Nota bengkel mitra dibayar dengan potong, jadi tidak ada kas keluar untuknya.</p>`;
+  };
+  $('truck').onchange = () => draw($('truck').value);
+  $('post').onclick = () => Mock.toast(`Settlement ${$('truck').value} diposting (mock)`);
+  draw(rows[0].truck);
+
+  Mock.table($('list'), {
+    rows, sort: 'truck', tools: H.exportBtns, rowAttr: r => `class="pick" data-t="${r.truck}"`,
+    cols: [
+      { key: 'truck', label: 'Truk' }, { key: 'partner', label: 'Mitra' },
+      { key: 'trips', label: 'Rit', num: true, total: true },
+      { key: 'income', label: 'Pendapatan', num: true, total: true, fmt: Mock.rp },
+      { key: 'driverWage', label: 'Sopir', num: true, total: true, fmt: Mock.rp },
+      { key: 'fuel', label: 'Solar', num: true, total: true, fmt: Mock.rp },
+      { key: 'workshop', label: 'Bengkel', num: true, total: true, fmt: Mock.rp },
+      { key: 'leasing', label: 'Leasing', num: true, total: true, fmt: Mock.rp },
+      { key: 'dp', label: 'DP', num: true, total: true, fmt: Mock.rp },
+      { key: 'carried', label: 'Rugi lalu', num: true, total: true, fmt: Mock.rp },
+      { key: 'payable', label: 'Dibayar', num: true, total: true, fmt: Mock.rp },
+      { key: 'loss', label: 'Rugi dibawa', num: true, total: true, fmt: v => v ? `<span style="color:var(--ar-bad-fg)">${Mock.rp(v)}</span>` : Mock.rp(0) },
+    ],
+  });
+  $('list').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-t]');
+    if (tr) { $('truck').value = tr.dataset.t; draw(tr.dataset.t); scrollTo({ top: 0, behavior: 'smooth' }); }
+  });
+});
+</script>
+</body>
+</html>
