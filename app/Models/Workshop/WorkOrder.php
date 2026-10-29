@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Models\Contact;
 use App\Models\Deduction;
 use App\Services\Stock;
+use App\Services\WorkshopBilling;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -96,8 +97,8 @@ class WorkOrder extends Model
         $q->whereNull('out_at');
     }
 
-    /** Internal vehicles are intercompany: an own truck is billed to Armada Hauling, a partner truck is paid potong by the partner. */
-    public const BILLINGS = ['hauling' => 'Antar-perusahaan · Hauling', 'partner' => 'Antar-perusahaan · mitra potong', 'customer' => 'Pelanggan luar'];
+    /** Internal vehicles are intercompany: billed to Armada Hauling as the truck's expense (WorkshopBilling); a partner bears it in their settlement. */
+    public const BILLINGS = ['hauling' => 'Antar-perusahaan · Hauling', 'partner' => 'Antar-perusahaan · lewat settlement mitra', 'customer' => 'Pelanggan luar'];
 
     /** A key of BILLINGS; needs `vehicle`. */
     public function getBillingAttribute(): string
@@ -110,7 +111,7 @@ class WorkOrder extends Model
         return $this->contact?->label ?? Vehicle::HAULING;
     }
 
-    /** Re-post after every save: totals, even mechanic shares, stock out at average HPP, and the potong row. */
+    /** Re-post after every save: totals, even mechanic shares, stock out at average HPP, the potong row, and the hauling bill. */
     public function post(): void
     {
         $this->loadMissing('vehicle');
@@ -138,12 +139,15 @@ class WorkOrder extends Model
             'due_on' => $this->payment === 'credit' && $this->date ? ($this->due_on ?? $this->date->copy()->addDays(self::CREDIT_DAYS)) : null,
         ]);
 
-        if ($this->out_at && $this->payment === 'potong' && $this->contact_id && $this->total > 0
+        // a hauling truck is billed to Hauling (below), never potong: a partner already bears it through truck P&L
+        if ($this->out_at && $this->payment === 'potong' && $this->contact_id && $this->total > 0 && $this->vehicle->type !== 'internal'
             && ! Deduction::withoutGlobalScopes()->where('source', 'work_order')->where('source_id', $this->id)->exists()) {
             Deduction::create([
                 'company_id' => $this->company_id, 'contact_id' => $this->contact_id, 'date' => $this->date, 'amount' => $this->total,
                 'source' => 'work_order', 'source_id' => $this->id, 'note' => "{$this->number} · {$this->vehicle->code}",
             ]);
         }
+
+        WorkshopBilling::sync($this);
     }
 }

@@ -17,7 +17,7 @@ class WorkshopPagesTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
         $this->actingAs(User::where('email', 'bengkel@armada.test')->first());
-        $done = WorkOrder::done()->where('payment', 'potong')->value('id');
+        $done = WorkOrder::done()->value('id');
         $open = WorkOrder::open()->value('id');
 
         foreach (['', 'work-order', 'work-order/create', "work-order/{$done}", "work-order/{$done}/edit", "work-order/{$open}",

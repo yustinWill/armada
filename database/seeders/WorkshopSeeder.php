@@ -55,10 +55,10 @@ class WorkshopSeeder extends Seeder
             $v = $vehicles[$lines->first()['vehicle']];
             $mechanics = fn ($l) => collect(explode('+', (string) $l['mechanics']))->filter()->map(fn ($m) => $contacts[$m]);
             $wo = WorkOrder::create([
-                'company_id' => $ws->id, 'number' => $invoice, 'vehicle_id' => $v->id, 'contact_id' => $v->contact_id,
+                'company_id' => $ws->id, 'number' => $invoice, 'vehicle_id' => $v->id, 'contact_id' => $v->type === 'internal' ? null : $v->contact_id,
                 'driver_id' => $contacts[$drivers[$v->code] ?? ''] ?? null,
                 'in_at' => $lines->min('inDate').' 08:00', 'out_at' => $lines->max('outDate').' 16:00',
-                'payment' => $pay[$lines->first()['pay']],
+                'payment' => $v->type === 'internal' ? 'credit' : $pay[$lines->first()['pay']], // hauling trucks bill Hauling
             ]);
             $wo->mechanics()->attach($lines->flatMap($mechanics)->unique()->values());
             foreach ($lines as $l) {
@@ -74,9 +74,9 @@ class WorkshopSeeder extends Seeder
         foreach (self::OPEN as [$plate, $driver, $minutesAgo, $complaint, $mechs]) {
             $wo = WorkOrder::create([
                 'company_id' => $ws->id, 'number' => Numbers::next(WorkOrder::class, $ws->id, 'WO'), 'vehicle_id' => $vehicles[$plate]->id,
-                'contact_id' => $vehicles[$plate]->contact_id, 'driver_id' => $driver ? $contacts[$driver] : null,
+                'contact_id' => $vehicles[$plate]->type === 'internal' ? null : $vehicles[$plate]->contact_id, 'driver_id' => $driver ? $contacts[$driver] : null,
                 'in_at' => now()->subMinutes($minutesAgo)->startOfMinute(), 'complaint' => $complaint,
-                'payment' => $vehicles[$plate]->isPartnerTruck() ? 'potong' : 'credit',
+                'payment' => 'credit',
             ]);
             $wo->mechanics()->attach(collect($mechs)->map(fn ($m) => $contacts[$m]));
         }

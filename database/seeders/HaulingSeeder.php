@@ -6,28 +6,23 @@ use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Hauling\Expense;
 use App\Models\Hauling\FuelClaim;
-use App\Models\Hauling\Invoice;
-use App\Models\Hauling\InvoicePayment;
 use App\Models\Hauling\Place;
 use App\Models\Hauling\Rate;
 use App\Models\Hauling\Route;
 use App\Models\Hauling\Setting;
-use App\Models\Hauling\Settlement;
-use App\Models\Hauling\Slip;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Hauling\Wage;
 use App\Models\Period;
 use App\Services\Numbers;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Carbon;
 
 /**
  * Hauling from the Lark sample. The sheet keeps only its last 70 trips as rows but totals for all 432 per truck,
  * so the other trips are rebuilt from each truck's totals: trip count, tonnes and fuel match the sheet per truck;
  * income is close (each rebuilt trip takes the route nearest the truck's average distance).
  * Things the sheet doesn't have are invented as in the static mock (mock/hauling/local.js): customer per route,
- * pit weights, plates, the expenses, the payments, the September close.
+ * pit weights, plates, the expenses. HaulingCloseSeeder closes September after the other companies are seeded.
  */
 class HaulingSeeder extends Seeder
 {
@@ -125,8 +120,6 @@ class HaulingSeeder extends Seeder
                 'route_id' => $routes[$route]->id, 'customer_id' => $contacts[self::CUSTOMER_OF_ROUTE[$route] ?? 'CS-03'], 'do_number' => $do,
             ]);
         }
-
-        $this->closeSeptember($contacts);
     }
 
     /** The 70 real trips plus trips rebuilt from each truck's period totals, sorted by date. */
@@ -201,8 +194,14 @@ class HaulingSeeder extends Seeder
             ['2026-10-18', 'AL 03', 'toll', 85000, null], ['2026-10-20', 'AL 11', 'fine', 250000, 'Lampu belakang mati'],
             ['2026-10-22', 'AL 81', 'tire', 60000, 'Tambal ban'], ['2026-10-24', 'BR 02', 'tow', 1500000, 'Mogok di tanjakan, derek ke WSTA'],
         ];
+        // the sheet's September workshop total per truck, less the jobs the workshop seeder bills one by one (WorkshopBilling)
+        $billed = collect(BaseSeeder::rows(BaseSeeder::sample()['workshop']['lineCols'], BaseSeeder::sample()['workshop']['lines']))
+            ->filter(fn ($l) => $l['outDate'] >= '2026-09-13' && $l['outDate'] <= '2026-09-30')
+            ->groupBy('vehicle')->map(fn ($lines) => $lines->sum(fn ($l) => $l['qty'] * $l['price']));
         foreach ($H['partsSept'] as $truck => $amount) {
-            $rows[] = ['2026-09-30', $truck, 'workshop', $amount, 'Tagihan Bengkel WSTA Sep periode 2'];
+            if ($rest = $amount - ($billed[$truck] ?? 0)) {
+                $rows[] = ['2026-09-23', $truck, 'workshop', $rest, 'Rekap Bengkel WSTA 13–23 Sep (sheet)'];
+            }
         }
         foreach (collect($rows)->sortBy(0) as [$date, $truck, $kind, $amount, $note]) {
             Expense::create([
@@ -210,32 +209,6 @@ class HaulingSeeder extends Seeder
                 'date' => $date, 'truck_id' => $trucks[$truck]->id, 'kind' => $kind, 'amount' => $amount, 'note' => $note,
             ]);
         }
-    }
-
-    /** September periode 2 is closed: slips paid, partners settled, invoices out with some payments in. */
-    private function closeSeptember($contacts): void
-    {
-        $sep = Period::where('company_id', $this->hl->id)->where('code', '2026-09-P2')->firstOrFail();
-        Slip::generate($sep);
-        Slip::where('period_id', $sep->id)->update(['paid_at' => '2026-10-01 10:00:00']);
-        Settlement::generate($sep);
-        Settlement::where('period_id', $sep->id)->where('net', '>', 0)->update(['paid_at' => '2026-10-02 10:00:00']);
-        Invoice::generate($sep);
-
-        $payments = [
-            'CS-01' => [['2026-10-10', 'transfer', 0.5, 'Cicilan ke-1'], ['2026-10-24', 'transfer', 0.3, 'Cicilan ke-2']],
-            'CS-02' => [['2026-10-14', 'transfer', 1, 'Lunas']],
-            'CS-03' => [['2026-10-17', 'offset', 0.12, 'Offset tagihan suku cadang dari pelanggan'], ['2026-10-20', 'transfer', 0.4, 'Cicilan ke-1']],
-        ];
-        foreach (Invoice::where('period_id', $sep->id)->with('customer')->get() as $invoice) {
-            foreach ($payments[$invoice->customer->code] ?? [] as [$date, $method, $share, $note]) {
-                InvoicePayment::create([
-                    'invoice_id' => $invoice->id, 'date' => $date, 'method' => $method, 'note' => $note,
-                    'amount' => $share == 1 ? $invoice->amount : round($invoice->amount * $share, -3),
-                ]);
-            }
-        }
-        $sep->update(['closed_at' => Carbon::parse('2026-10-02 10:00:00')]);
     }
 
     private function rnd(int $i): float
