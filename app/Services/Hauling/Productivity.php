@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Services\Hauling;
+
+use App\Models\Contact;
+use App\Models\Hauling\FuelClaim;
+use App\Models\Hauling\Route;
+use App\Models\Hauling\Trip;
+use App\Models\Period;
+use Illuminate\Support\Collection;
+
+/** Per driver and per route for a period: trips, tonnes, income, wages, fuel against standard. Grouped queries only. */
+class Productivity
+{
+    public static function byDriver(Period $period): Collection
+    {
+        $days = $period->starts_on->diffInDays($period->ends_on) + 1;
+        $fuel = self::claims($period)->groupBy('driver_id')
+            ->selectRaw('driver_id, SUM(port_liters + wsta_liters) liters, SUM(standard_liters) standard')->get()->keyBy('driver_id');
+        $names = Contact::whereIn('id', self::trips($period)->distinct()->pluck('driver_id'))->get()->keyBy('id');
+
+        return self::trips($period)->groupBy('driver_id')
+            ->selectRaw('driver_id, COUNT(*) trips, SUM(billed_kg) kg, SUM(income) income, SUM(wage) wages, COUNT(DISTINCT date) days, COUNT(DISTINCT truck_id) trucks')
+            ->get()->mapWithKeys(fn ($r) => [$r->driver_id => self::row($r, $fuel[$r->driver_id] ?? null) + [
+                'driver' => $names[$r->driver_id]->label, 'days' => (int) $r->days, 'occupancy' => $r->days / $days, 'trucks' => (int) $r->trucks,
+            ]])->sortByDesc('tonnes');
+    }
+
+    public static function byRoute(Period $period): Collection
+    {
+        $routes = Route::with('origin', 'destination')->whereIn('id', self::trips($period)->distinct()->pluck('route_id'))->get()->keyBy('id');
+        // fuel per route = each claim spread over its trips by their standard liters
+        $fuel = Trip::withoutGlobalScopes()->join('hauling_fuel_claims as c', 'c.id', '=', 'hauling_trips.fuel_claim_id')
+            ->where('hauling_trips.company_id', $period->company_id)->where('hauling_trips.status', 'done')
+            ->whereBetween('hauling_trips.date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])
+            ->where('c.standard_liters', '>', 0)->groupBy('hauling_trips.route_id')
+            ->selectRaw('hauling_trips.route_id, SUM((c.port_liters + c.wsta_liters) * hauling_trips.standard_liters / c.standard_liters) liters, SUM(hauling_trips.standard_liters) standard')
+            ->get()->keyBy('route_id');
+
+        return self::trips($period)->groupBy('route_id')
+            ->selectRaw('route_id, COUNT(*) trips, SUM(billed_kg) kg, SUM(income) income, SUM(wage) wages, COUNT(DISTINCT truck_id) trucks')
+            ->get()->mapWithKeys(fn ($r) => [$r->route_id => self::row($r, $fuel[$r->route_id] ?? null) + [
+                'route' => $routes[$r->route_id]->label, 'km' => $routes[$r->route_id]->km, 'trucks' => (int) $r->trucks,
+            ]])->sortByDesc('trips');
+    }
+
+    private static function row($r, $fuel): array
+    {
+        $liters = (float) ($fuel->liters ?? 0);
+        $standard = (float) ($fuel->standard ?? 0);
+
+        return [
+            'trips' => (int) $r->trips, 'tonnes' => $r->kg / 1000, 'income' => (float) $r->income, 'wages' => (float) $r->wages,
+            'tonnes_per_trip' => $r->kg / 1000 / $r->trips, 'fuel_liters' => $liters, 'standard_liters' => $standard,
+            'fuel_variance' => $standard > 0 ? ($liters - $standard) / $standard : 0,
+        ];
+    }
+
+    private static function trips(Period $period)
+    {
+        return Trip::withoutGlobalScopes()->where('company_id', $period->company_id)->where('status', 'done')
+            ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]);
+    }
+
+    private static function claims(Period $period)
+    {
+        return FuelClaim::withoutGlobalScopes()->where('company_id', $period->company_id)
+            ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]);
+    }
+}

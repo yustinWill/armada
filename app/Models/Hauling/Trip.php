@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Models\Hauling;
+
+use App\Casts\Day;
+use App\Models\Concerns\BelongsToCompany;
+use App\Models\Contact;
+use App\Services\Numbers;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * A Surat Tugas (status open) that becomes a trip once its weights are in (done).
+ * Route, wage and contract values are copied at issue, so a later master change doesn't rewrite history.
+ * Income = km × Rp/ton-km × billed tonnes; billed kg follows the customer's weight basis.
+ */
+#[Unguarded]
+#[Table('hauling_trips')]
+class Trip extends Model
+{
+    use BelongsToCompany;
+
+    public const STATUSES = ['open' => 'Berangkat', 'done' => 'Selesai', 'cancelled' => 'Batal'];
+
+    protected $attributes = ['status' => 'open'];
+
+    protected function casts(): array
+    {
+        return [
+            'date' => Day::class, 'km' => 'float', 'standard_liters' => 'float', 'wage' => 'float', 'advance' => 'float',
+            'rate_ton_km' => 'float', 'shrink_tolerance_pct' => 'float',
+            'pit_kg' => 'float', 'destination_kg' => 'float', 'billed_kg' => 'float', 'income' => 'float',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Trip $trip) {
+            if ($trip->pit_kg !== null && $trip->destination_kg !== null) {
+                $trip->billed_kg = self::billedKg($trip->weight_basis, $trip->pit_kg, $trip->destination_kg);
+                $trip->income = round($trip->km * $trip->rate_ton_km * $trip->billed_kg / 1000, 2);
+                $trip->status = $trip->status === 'open' ? 'done' : $trip->status;
+            }
+        });
+    }
+
+    public static function billedKg(string $basis, float $pitKg, float $destinationKg): float
+    {
+        return match ($basis) {
+            'pit' => $pitKg,
+            'lowest' => min($pitKg, $destinationKg),
+            default => $destinationKg,
+        };
+    }
+
+    /** A new Surat Tugas: the posted fields plus the snapshot, numbered on its date. */
+    public static function issue(array $data): self
+    {
+        $snapshot = static::snapshot($data);
+
+        return static::create($data + $snapshot + [
+            'number' => $data['number'] ?? Numbers::next(self::class, $snapshot['company_id'], 'ST', $data['date']),
+        ]);
+    }
+
+    /**
+     * What a Surat Tugas copies from the masters for its truck, route, customer and date: km, standard liters,
+     * the truck's wage on the route, the advance, and the customer's contract in force that day.
+     */
+    public static function snapshot(array $data): array
+    {
+        $route = Route::findOrFail($data['route_id']);
+        $truck = Truck::findOrFail($data['truck_id']);
+        $rate = Rate::for($data['customer_id'], $data['date'])
+            ?? throw ValidationException::withMessages(['customer_id' => 'Pelanggan ini belum punya tarif pada tanggal itu.']);
+        $wage = $route->wageFor($truck);
+
+        return [
+            'company_id' => $truck->company_id,
+            'km' => $route->km,
+            'standard_liters' => $route->standard_liters,
+            'wage' => $wage,
+            'advance' => round($wage * Setting::for($truck->company_id)->advance_pct, 2),
+            'rate_ton_km' => $rate->rate_ton_km,
+            'weight_basis' => $rate->weight_basis,
+            'shrink_tolerance_pct' => $rate->shrink_tolerance_pct,
+        ];
+    }
+
+    public function shrinkPct(): ?float
+    {
+        return $this->pit_kg ? ($this->pit_kg - $this->destination_kg) / $this->pit_kg : null;
+    }
+
+    public function isShrinkOver(): bool
+    {
+        return $this->shrinkPct() !== null && $this->shrinkPct() > $this->shrink_tolerance_pct;
+    }
+
+    public function truck(): BelongsTo
+    {
+        return $this->belongsTo(Truck::class);
+    }
+
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'driver_id');
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'customer_id');
+    }
+
+    public function route(): BelongsTo
+    {
+        return $this->belongsTo(Route::class);
+    }
+
+    public function fuelClaim(): BelongsTo
+    {
+        return $this->belongsTo(FuelClaim::class);
+    }
+
+    public function slip(): BelongsTo
+    {
+        return $this->belongsTo(Slip::class);
+    }
+
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
+    }
+}
