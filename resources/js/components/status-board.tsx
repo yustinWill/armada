@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import type { LucideIcon } from 'lucide-react'
 import { AlertTriangle } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -11,6 +12,8 @@ export type BoardTile = {
   /** ready but idle for days: tinted amber and counted in its own chip */
   idleLong: boolean
   footer?: ReactNode
+  /** the tile opens this (e.g. the job it is on) */
+  href?: string
 }
 
 const IDLE_TILE = 'border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10'
@@ -42,8 +45,9 @@ export function StatusBoard({ title, description, statuses, tiles, idleLabel }: 
       <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {shown.map(t => {
           const s = statuses[t.status]
+          const Tile = t.href ? Link : 'div'
           return (
-            <div key={t.id} className={cn('grid gap-2 rounded-lg border p-3', t.idleLong ? IDLE_TILE : s.tile)}>
+            <Tile key={t.id} href={t.href as string} className={cn('grid gap-2 rounded-lg border p-3', t.idleLong ? IDLE_TILE : s.tile, t.href && 'transition-shadow hover:shadow-md')}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-semibold">{t.title}</div>
@@ -59,7 +63,7 @@ export function StatusBoard({ title, description, statuses, tiles, idleLabel }: 
                 {t.idleLong && <div className="mt-0.5 flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400"><AlertTriangle className="size-3.5" /> nganggur</div>}
               </div>
               {t.footer && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-current/10 pt-2 text-xs text-muted-foreground">{t.footer}</div>}
-            </div>
+            </Tile>
           )
         })}
         {shown.length === 0 && <p className="col-span-full py-6 text-center text-sm text-muted-foreground">Tidak ada dengan status ini.</p>}

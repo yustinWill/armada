@@ -9,6 +9,7 @@ use App\Models\Period;
 use App\Models\Workshop\LineMechanic;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Workshop\Commissions;
+use App\Services\Workshop\MechanicStatus;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -45,12 +46,7 @@ class MechanicBoardController extends Controller
                 'open' => $open->count(), 'occupancy' => $occupancy->avg() ?? 0, 'period' => $current?->name,
             ],
             'waiting' => $open->filter(fn ($wo) => $wo->mechanics->isEmpty())->map($job)->values(),
-            'board' => $mechanics->map(fn (Contact $m) => [
-                'id' => $m->id, 'label' => $m->label, 'name' => $m->name, 'occupancy' => $occupancy[$m->id] ?? 0,
-                'job' => ($wo = $open->first(fn ($wo) => $wo->mechanics->contains($m))) ? $job($wo) + [
-                    'with' => $wo->mechanics->reject(fn ($x) => $x->is($m))->pluck('name'),
-                ] : null,
-            ]),
+            'board' => MechanicStatus::all($company->id), // the Dasbor's board
             'open' => $open->map(fn ($wo) => ['value' => $wo->id, 'label' => "[{$wo->number}] {$wo->vehicle->code} · "
                 .($wo->mechanics->isEmpty() ? 'menunggu' : $wo->mechanics->pluck('name')->implode(', '))]),
             'mechanics' => $mechanics->map(fn ($m) => ['value' => $m->id, 'label' => $m->label]),
