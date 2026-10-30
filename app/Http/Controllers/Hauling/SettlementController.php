@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Http\Controllers\Hauling;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Hauling\Settlement;
+use App\Support\TableQuery;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+
+/** Settlement Mitra: a partner's trucks' profit + last period's loss − DP instalment − their potong. */
+class SettlementController extends Controller
+{
+    use PeriodDocuments;
+
+    public function index(Request $request, Company $company)
+    {
+        $query = Settlement::with('partner', 'period')->when($request->filled('period'), fn ($q) => $q->where('period_id', $request->query('period')));
+
+        return Inertia::render('hauling/settlements/index', [
+            'settlements' => TableQuery::paginate($query, $request, ['number', 'partner.name'], ['net', 'id'], 'id')
+                ->through(fn (Settlement $s) => [
+                    'id' => $s->id, 'number' => $s->number, 'period' => $s->period->name, 'partner' => $s->partner->name,
+                    'trucks' => collect($s->lines)->pluck('truck')->implode(', '), 'profit' => $s->profit, 'carried' => $s->carried_loss,
+                    'dp' => $s->dp, 'deductions' => $s->deductions, 'net' => $s->net, 'paid' => $s->paid_at?->translatedFormat('j M Y'),
+                ]),
+            'filters' => $request->only('q', 'sort', 'dir', 'period'),
+            'periods' => $this->periodOptions(),
+        ]);
+    }
+
+    public function generate(Request $request, Company $company)
+    {
+        return $this->generateFor($request, 'settlement', fn ($period) => Settlement::generate($period));
+    }
+
+    public function show(Company $company, Settlement $settlement)
+    {
+        $settlement->load('partner', 'period');
+
+        return Inertia::render('hauling/settlements/show', ['settlement' => [
+            'id' => $settlement->id, 'number' => $settlement->number, 'partner' => $settlement->partner->label, 'period' => $settlement->period->name,
+            'profit' => $settlement->profit, 'carried' => $settlement->carried_loss, 'dp' => $settlement->dp, 'deductions' => $settlement->deductions,
+            'net' => $settlement->net, 'paid' => $settlement->paid_at?->translatedFormat('j M Y'), 'lines' => $settlement->lines,
+        ]]);
+    }
+
+    public function pay(Company $company, Settlement $settlement)
+    {
+        abort_if($settlement->paid_at || $settlement->net <= 0, 409);
+        $settlement->update(['paid_at' => now()]);
+
+        return back()->with('success', "Settlement {$settlement->number} ditandai dibayar.");
+    }
+}

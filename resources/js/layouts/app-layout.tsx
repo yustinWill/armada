@@ -35,7 +35,7 @@ export default function AppLayout({ title, description, actions, active, childre
   return (
     <div className="min-h-svh bg-muted/40">
       <Head title={title} />
-      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
+      <header className="sticky top-0 z-40 border-b print:hidden bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
         <div className="flex h-14 items-center gap-1 px-3 md:px-6">
           <Sheet>
             <SheetTrigger render={<Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menu" />}><Menu /></SheetTrigger>

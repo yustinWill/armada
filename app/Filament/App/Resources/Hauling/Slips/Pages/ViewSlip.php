@@ -14,7 +14,7 @@ class ViewSlip extends ViewRecord
 
     protected function resolveRecord(int|string $key): Model
     {
-        return parent::resolveRecord($key)->load('driver', 'period', 'trips.truck', 'trips.route', 'settledDeductions.company');
+        return parent::resolveRecord($key)->load('driver', 'period', 'trips.truck', 'trips.route');
     }
 
     protected function getHeaderActions(): array

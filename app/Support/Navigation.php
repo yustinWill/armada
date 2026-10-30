@@ -14,7 +14,7 @@ class Navigation
     private const MENUS = [
         Company::HAULING => [
             'Harian' => [['Surat Tugas & Ritase', 'hauling.trips.index', 'surat-tugas'], ['Klaim Solar', 'hauling.fuel-claims.index', 'klaim-solar'], ['Biaya Lain', 'hauling.expenses.index', 'biaya']],
-            'Periode' => [['Slip Sopir', null, 'slip-sopir'], ['Settlement Mitra', null, 'settlement-mitra'], ['Tagihan Pelanggan', null, 'tagihan']],
+            'Periode' => [['Slip Sopir', 'hauling.slips.index', 'slip-sopir'], ['Settlement Mitra', 'hauling.settlements.index', 'settlement-mitra'], ['Tagihan Pelanggan', 'hauling.invoices.index', 'tagihan']],
             'Laporan' => [['Laba per Truk', null, 'laba-truk'], ['Sopir', null, 'laporan-sopir'], ['Rute', null, 'laporan-rute']],
             'Master' => [['Truk', null, 'truk'], ['Rute & Upah', null, 'rute'], ['Pit & Pelabuhan', null, 'pit-pelabuhan'], ['Tarif Pelanggan', null, 'tarif'], ['Kontak', null, 'kontak']],
             'Pengaturan' => [['Pengaturan Hauling', null, 'pengaturan-hauling'], ['Periode', null, 'periode']],
