@@ -5,6 +5,7 @@
 
 use App\Http\Controllers\Shared\ContactController;
 use App\Http\Controllers\Shared\ItemController;
+use App\Http\Controllers\Shared\PayrollController;
 use App\Http\Controllers\Shared\PeriodController;
 use App\Http\Controllers\Shared\PurchaseController;
 use App\Models\Company;
@@ -16,6 +17,15 @@ Route::name('shared.')->group(function () {
         Route::post('/', 'store')->name('store');
         Route::put('/{contact}', 'update')->name('update');
         Route::delete('/{contact}', 'destroy')->name('destroy');
+    });
+
+    Route::prefix('gaji')->name('payroll.')->controller(PayrollController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/karyawan', 'store')->name('store');
+        Route::put('/karyawan/{employee}', 'update')->name('update');
+        Route::delete('/karyawan/{employee}', 'destroy')->name('destroy');
+        Route::post('/posting', 'post')->name('post');
+        Route::post('/{paySlip}/bayar', 'pay')->name('pay');
     });
 
     Route::prefix('periode')->name('periods.')->controller(PeriodController::class)->group(function () {
