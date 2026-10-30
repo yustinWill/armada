@@ -57,7 +57,7 @@ export type Overpriced = { id: number; code: string; label: string; buy: number;
  */
 export const PACK_RATIO = 1.5
 const diagnose = (i: Overpriced) => i.buy >= i.sell * PACK_RATIO
-  ? { cause: 'Harga beli kemungkinan per pak/dus', fix: 'Isi harga beli per pcs' }
+  ? { cause: 'Harga beli kemungkinan per pak/dus', fix: 'Atur satuan beli (isi per pak/dus) dan harga beli per pcs' }
   : { cause: 'Dijual di bawah modal', fix: `Naikkan harga jual di atas ${rp(i.buy)}` }
 
 /**

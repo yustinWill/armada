@@ -52,7 +52,7 @@ class PurchaseController extends Controller
                 'id' => $purchase->id, 'number' => $purchase->number, 'date' => $purchase->date->toDateString(), 'contact_id' => $purchase->contact_id,
                 'supplier_invoice' => $purchase->supplier_invoice ?? '', 'payment' => $purchase->payment,
                 'due_on' => $purchase->due_on?->toDateString() ?? '', 'note' => $purchase->note ?? '',
-                'lines' => $purchase->lines()->get()->map(fn ($l) => ['item_id' => $l->item_id, 'qty' => $l->qty, 'price' => $l->price]),
+                'lines' => $purchase->lines()->get()->map(fn ($l) => ['item_id' => $l->item_id, 'qty' => $l->qty, 'pack_size' => $l->pack_size, 'price' => $l->price]),
             ],
             'options' => $this->options(),
         ]);
@@ -64,7 +64,7 @@ class PurchaseController extends Controller
         return [
             'suppliers' => Contact::role('supplier')->orderBy('code')->get()->map(fn (Contact $c) => ['value' => $c->id, 'label' => $c->label, 'code' => $c->code]),
             'items' => Item::where('kind', '!=', 'service')->orderBy('name')->get()
-                ->map(fn (Item $i) => ['value' => $i->id, 'label' => $i->label, 'price' => $i->buy_price, 'unit' => $i->unit]),
+                ->map(fn (Item $i) => ['value' => $i->id, 'label' => $i->label, 'price' => $i->buy_price, 'unit' => $i->unit, 'packUnit' => $i->pack_unit, 'packSize' => $i->pack_size]),
             'payments' => Purchase::PAYMENTS,
             'roles' => Contact::ROLES,
         ];
@@ -82,6 +82,7 @@ class PurchaseController extends Controller
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.item_id' => ['required', Rule::exists('items', 'id')->where('company_id', $company->id)->where(fn ($q) => $q->where('kind', '!=', 'service'))],
             'lines.*.qty' => ['required', 'numeric', 'min:0.01'],
+            'lines.*.pack_size' => ['nullable', 'numeric', 'gt:0'], // 1 or empty = per base unit
             'lines.*.price' => ['required', 'numeric', 'min:0'],
         ], ['due_on.required_if' => 'Isi jatuh tempo untuk pembelian kredit.', 'lines.required' => 'Tambahkan minimal satu barang.'], [
             'date' => 'tanggal', 'contact_id' => 'pemasok', 'supplier_invoice' => 'no. faktur pemasok', 'payment' => 'pembayaran',
@@ -97,7 +98,7 @@ class PurchaseController extends Controller
             $purchase->fill(Arr::except($data, 'lines'))->fill($data['payment'] === 'cash' ? ['due_on' => null] : [])->save();
             $purchase->lines()->delete();
             foreach ($data['lines'] as $l) {
-                $purchase->lines()->create(Arr::only($l, ['item_id', 'qty', 'price']));
+                $purchase->lines()->create(Arr::only($l, ['item_id', 'qty', 'price']) + ['pack_size' => $l['pack_size'] ?? 1]);
             }
             $purchase->refresh()->post();
 
@@ -134,6 +135,7 @@ class PurchaseController extends Controller
             'note' => $purchase->note, 'total' => $purchase->total,
             'lines' => $purchase->lines->map(fn ($l) => [
                 'id' => $l->id, 'itemId' => $l->item_id, 'item' => $l->item->label, 'unit' => $l->item->unit, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount,
+                'packSize' => $l->pack_size, 'packUnit' => $l->pack_size != 1 ? ($l->item->pack_unit ?? 'pak') : null,
             ]),
         ]]);
     }
