@@ -24,6 +24,7 @@ Route::prefix('surat-tugas')->name('hauling.trips.')->controller(TripController:
 Route::prefix('klaim-solar')->name('hauling.fuel-claims.')->controller(FuelClaimController::class)->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('/ritase', 'trips')->name('trips');
+    Route::get('/{claim}', 'show')->name('show');
     Route::post('/', 'store')->name('store');
     Route::put('/{claim}', 'update')->name('update');
     Route::post('/{claim}/setujui', 'approve')->name('approve');

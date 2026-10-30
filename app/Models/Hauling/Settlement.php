@@ -44,7 +44,7 @@ class Settlement extends Model
                 $trucks = Truck::whereIn('id', $lines->pluck('truck_id'))->get();
                 $dp = $trucks->sum(fn (Truck $t) => min($t->dp_per_period, $t->dp_left));
                 $trucks->each(fn (Truck $t) => $t->decrement('dp_left', min($t->dp_per_period, $t->dp_left)));
-                $open = Deduction::withoutGlobalScopes()->open()->where('contact_id', $partnerId)->get();
+                $open = Deduction::withoutGlobalScopes()->open()->where('contact_id', $partnerId)->where('date', '<=', $period->ends_on->toDateString())->get();
                 $profit = $lines->sum('profit');
                 $settlement = static::create([
                     'company_id' => $period->company_id, 'period_id' => $period->id, 'partner_id' => $partnerId,

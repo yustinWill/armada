@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
-import { ChevronDown, ExternalLink, LogOut, Menu, Monitor, Moon, Sun, Truck } from 'lucide-react'
+import { ChevronDown, ExternalLink, LogOut, Menu, Monitor, Moon, Sun, Truck, Users } from 'lucide-react'
 import { type ReactNode, useEffect } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -21,7 +21,7 @@ export default function AppLayout({ title, description, actions, active, childre
   active?: string
   children: ReactNode
 }) {
-  const { auth, companies, company, nav, flash } = usePage<SharedProps>().props
+  const { auth, companies, company, role, groupUrl, canManageUsers, nav, flash } = usePage<SharedProps>().props
 
   useEffect(() => {
     flash.success && toast.success(flash.success)
@@ -59,17 +59,23 @@ export default function AppLayout({ title, description, actions, active, childre
           </Link>
 
           {/* company switch: one click between the user's companies; a single-company user just sees its name */}
-          {company && (companies.length > 1 ? (
+          {(company || groupUrl) && (companies.length > 1 || groupUrl ? (
             <div role="tablist" aria-label="Perusahaan" className="flex items-center rounded-lg bg-muted p-0.5">
+              {groupUrl && (
+                <Link href={groupUrl} role="tab" aria-selected={!company} title="Semua perusahaan"
+                  className={cn('rounded-md px-2.5 py-1 text-sm font-medium transition-colors', !company ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                  Semua
+                </Link>
+              )}
               {companies.map(c => (
-                <Link key={c.code} href={route('dashboard', { company: c.code })} role="tab" aria-selected={c.code === company.code} title={c.name}
+                <Link key={c.code} href={route('dashboard', { company: c.code })} role="tab" aria-selected={c.code === company?.code} title={c.name}
                   className={cn('rounded-md px-2.5 py-1 text-sm font-medium transition-colors',
-                    c.code === company.code ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                    c.code === company?.code ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
                   {c.short}
                 </Link>
               ))}
             </div>
-          ) : <span className="px-2 text-sm font-semibold">{company.name}</span>)}
+          ) : <span className="px-2 text-sm font-semibold">{company?.name}</span>)}
 
           <nav className="ml-2 hidden items-center gap-0.5 lg:flex">
             {company && (
@@ -97,9 +103,11 @@ export default function AppLayout({ title, description, actions, active, childre
                   <DropdownMenuLabel>
                     <div className="font-medium text-foreground">{auth.user?.name}</div>
                     <div className="text-xs font-normal">{auth.user?.email}</div>
+                    {role && <div className="mt-1 text-xs font-medium text-foreground">{role}{company ? ` · ${company.name}` : ''}</div>}
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
+                {canManageUsers && <><DropdownMenuItem render={<Link href={route('users.index')} />}><Users /> Pengguna & peran</DropdownMenuItem><DropdownMenuSeparator /></>}
                 <DropdownMenuItem onClick={() => setTheme('light')}><Sun /> Terang</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTheme('dark')}><Moon /> Gelap</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTheme('system')}><Monitor /> Ikuti sistem</DropdownMenuItem>

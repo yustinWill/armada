@@ -24,7 +24,7 @@ class HaulingPeriodTest extends TestCase
         parent::setUp();
         $this->world();
         $user = User::create(['name' => 'Admin', 'email' => 'h@test', 'password' => 'x']);
-        $user->companies()->attach($this->hl);
+        $user->companies()->attach($this->hl, ['role' => 'kepala']);
         $this->actingAs($user);
         $this->trip($this->own, '2026-09-10');                                    // 2.000.000 income, wage 150.000
         $this->trip($this->partnerTruck, '2026-09-11');                           // 2.000.000 income, wage 100.000

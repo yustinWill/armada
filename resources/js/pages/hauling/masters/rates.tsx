@@ -10,16 +10,18 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import { num, rp, today } from '@/lib/format'
 import type { Option } from '@/types'
 
 type Rate = { id: number; customer_id: number; customer: string; validFrom: string; validFromLabel: string; rate_ton_km: number; weight_basis: string; basisLabel: string; shrink_tolerance_pct: number }
 
 export default function Rates({ rates, bases, customers }: { rates: Rate[]; bases: Option[]; customers: Option[] }) {
+  const can = useCan()
   const [editing, setEditing] = useState<Rate | 'new' | null>(null)
   return (
     <AppLayout title="Tarif Pelanggan" active="Master" description="Rp per ton-km mulai tanggal tertentu, berat yang ditagih, dan toleransi susut. Surat tugas memakai tarif yang berlaku pada tanggalnya."
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Tambah tarif</Button>}>
+      actions={can('masters') && <Button onClick={() => setEditing('new')}><Plus /> Tambah tarif</Button>}>
       <Card className="gap-0 overflow-hidden py-0">
         <Table>
           <TableHeader className="bg-muted/50"><TableRow>
@@ -29,7 +31,7 @@ export default function Rates({ rates, bases, customers }: { rates: Rate[]; base
             <TableRow key={r.id}>
               <TableCell className="pl-4 font-medium">{r.customer}</TableCell><TableCell>{r.validFromLabel}</TableCell><TableCell className="text-right tabular-nums">{rp(r.rate_ton_km)}</TableCell>
               <TableCell>{r.basisLabel}</TableCell><TableCell className="text-right tabular-nums">{num(r.shrink_tolerance_pct * 100, 2)}%</TableCell>
-              <TableCell className="pr-4 text-right"><Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(r)}><Pencil /></Button></TableCell>
+              <TableCell className="pr-4 text-right">{can('masters') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(r)}><Pencil /></Button>}</TableCell>
             </TableRow>
           ))}</TableBody>
         </Table>

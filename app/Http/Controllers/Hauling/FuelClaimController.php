@@ -51,6 +51,15 @@ class FuelClaimController extends Controller
         ]);
     }
 
+    /** The calculation behind the claim's Selisih and its timeline (JSON for the side panel). */
+    public function show(Company $company, FuelClaim $claim)
+    {
+        return $claim->load('truck', 'driver')->only('id', 'number', 'status') + [
+            'truck' => $claim->truck->code, 'driver' => $claim->driver->name, 'date' => $claim->date->translatedFormat('j M Y'),
+            'variance' => $claim->variance(), 'tolerance' => Setting::for($company->id)->fuel_tolerance_pct,
+        ] + $claim->explain(Setting::for($company->id)->fuel_tolerance_pct);
+    }
+
     /** The truck's finished trips a claim may cover: unclaimed, or already on this claim. JSON for the form. */
     public function trips(Request $request, Company $company)
     {
@@ -101,7 +110,7 @@ class FuelClaimController extends Controller
     public function approve(Company $company, FuelClaim $claim)
     {
         abort_unless($claim->status === 'pending', 409);
-        $claim->update(['status' => 'approved']);
+        $claim->approve();
 
         return back()->with('success', "Klaim {$claim->number} disetujui.");
     }

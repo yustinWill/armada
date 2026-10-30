@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Figures } from '../period-tools'
@@ -14,12 +15,13 @@ type Props = { settlement: { id: number; number: string; partner: string; period
 const money: [keyof Line, string][] = [['income', 'Pendapatan'], ['wages', 'Upah sopir'], ['fuel', 'Solar'], ['workshop', 'Bengkel'], ['other', 'Biaya lain'], ['leasing', 'Leasing'], ['profit', 'Laba']]
 
 export default function SettlementShow({ settlement: s }: Props) {
+  const can = useCan()
   const sum = (k: keyof Line) => s.lines.reduce((t, l) => t + (l[k] as number), 0)
   return (
     <AppLayout title={`Settlement ${s.partner}`} active="Periode" description={`${s.number} · ${s.period}${s.paid ? ` · dibayar ${s.paid}` : ''}`}
       actions={<>
         <Button variant="outline" onClick={() => print()}><Printer /> Cetak</Button>
-        {!s.paid && s.net > 0 && <Button onClick={() => router.post(route('hauling.settlements.pay', s.id))}><Check /> Tandai dibayar</Button>}
+        {can('period') && !s.paid && s.net > 0 && <Button onClick={() => router.post(route('hauling.settlements.pay', s.id))}><Check /> Tandai dibayar</Button>}
       </>}>
       <Figures items={[
         { label: 'Laba truk', value: rp(s.profit), tone: s.profit < 0 ? 'bad' : undefined },

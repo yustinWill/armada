@@ -3,9 +3,11 @@
 namespace App\Http\Middleware;
 
 use App\Models\Company;
+use App\Support\Access;
 use App\Support\Navigation;
 use Filament\Facades\Filament;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -46,7 +48,12 @@ class HandleInertiaRequests extends Middleware
             'auth' => ['user' => $user?->only('id', 'name', 'email', 'is_owner')],
             'companies' => $user ? $user->getTenants(Filament::getPanel('app'))->map->only('code', 'name', 'short')->values() : [],
             'company' => $company?->only('code', 'name', 'short'),
-            'nav' => $company ? Navigation::for($company) : [],
+            'role' => $user && $company ? Access::ROLES[Access::role($user, $company) ?? 'admin'] : ($user?->is_owner ? 'Pemilik' : ($user?->is_accountant ? 'Akuntan' : null)),
+            'can' => $user && $company ? Access::abilities($user, $company) : [],
+            'nav' => $company ? Navigation::for($company, $user) : [],
+            // "Semua": the owner dashboards, once they exist (routes/owner.php)
+            'groupUrl' => $user && ($user->is_owner || $user->is_accountant) && collect(Route::getRoutes())->contains(fn ($r) => $r->uri() === 'pemilik') ? url('/pemilik') : null,
+            'canManageUsers' => (bool) $user?->is_owner,
             'flash' => ['success' => $request->session()->get('success'), 'error' => $request->session()->get('error')],
         ];
     }

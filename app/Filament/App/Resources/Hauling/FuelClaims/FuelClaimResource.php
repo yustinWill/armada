@@ -147,7 +147,7 @@ class FuelClaimResource extends Resource
                     ->requiresConfirmation()
                     ->modalDescription(fn (FuelClaim $record) => $record->isOver(self::tolerance())
                         ? sprintf('Klaim ini %+.0f%% dari standar. Setujui seluruhnya tanpa potongan?', $record->variance() * 100) : null)
-                    ->action(fn (FuelClaim $record) => $record->update(['status' => 'approved'])),
+                    ->action(fn (FuelClaim $record) => $record->approve()),
                 Action::make('deduct')->label('Potong kelebihan')->icon(Heroicon::Scissors)->color('danger')
                     ->visible(fn (FuelClaim $record) => $record->status === 'pending' && $record->excessAmount(self::tolerance()) > 0)
                     ->requiresConfirmation()

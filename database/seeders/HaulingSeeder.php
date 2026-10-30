@@ -176,12 +176,14 @@ class HaulingSeeder extends Seeder
                 'port_price' => $setting->fuel_price_port, 'wsta_price' => $setting->fuel_price_wsta,
             ]);
             $claim->syncTrips($group->pluck('trip.id')->all());
+            $claim->forceFill(['created_at' => $first->date->copy()->setTime(18, 0)])->save(); // entered the evening of the trip
             $date = $first->date->toDateString();
             $over = $claim->isOver($setting->fuel_tolerance_pct);
             if ($date >= '2026-10-23' || ($over && $date >= '2026-10-18')) {
                 continue; // pending
             }
-            $over ? $claim->deductExcess($setting->fuel_tolerance_pct) : $claim->update(['status' => 'approved']);
+            $over ? $claim->deductExcess($setting->fuel_tolerance_pct) : $claim->approve();
+            $claim->update(['decided_at' => $first->date->copy()->addDay()->setTime(9, 0)]); // decided the next morning
         }
     }
 

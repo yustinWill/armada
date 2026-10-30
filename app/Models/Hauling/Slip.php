@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A driver's period pay: wages of the period's finished trips − the advances paid at departure
- * − every open potong of the driver (canteen, workshop, fuel excess, any company), which it settles.
+ * − every open potong of the driver dated up to the period's end (canteen, workshop, fuel excess, any company),
+ * which it settles.
  */
 #[Unguarded]
 #[Table('hauling_slips')]
@@ -41,7 +42,8 @@ class Slip extends Model
                 if (static::where('period_id', $period->id)->where('driver_id', $driverId)->exists()) {
                     continue; // ponytail: a late trip after the slip stays unslipped; shown on the slip page
                 }
-                $open = Deduction::withoutGlobalScopes()->open()->where('contact_id', $driverId)->get();
+                // only potong up to the period's end: a slip made late must not take next period's deductions
+                $open = Deduction::withoutGlobalScopes()->open()->where('contact_id', $driverId)->where('date', '<=', $period->ends_on->toDateString())->get();
                 $slip = static::create([
                     'company_id' => $period->company_id, 'period_id' => $period->id, 'driver_id' => $driverId,
                     'number' => Numbers::next(self::class, $period->company_id, 'SS', $period->ends_on),

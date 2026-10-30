@@ -5,10 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 
 type Settings = { advance_pct: number; fuel_tolerance_pct: number; fuel_price_port: number; fuel_price_wsta: number }
 
 export default function HaulingSettings({ settings }: { settings: Settings }) {
+  const can = useCan()
   const form = useForm({
     advance_pct: String(settings.advance_pct), fuel_tolerance_pct: String(settings.fuel_tolerance_pct),
     fuel_price_port: String(settings.fuel_price_port), fuel_price_wsta: String(settings.fuel_price_wsta),
@@ -36,7 +38,7 @@ export default function HaulingSettings({ settings }: { settings: Settings }) {
             {input('fuel_price_wsta', 'Harga solar tangki WSTA', 'Rupiah per liter.', 'Rp/L')}
           </form>
         </CardContent>
-        <CardFooter><Button type="submit" form="settings-form" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Simpan</Button></CardFooter>
+        <CardFooter>{can('masters') ? <Button type="submit" form="settings-form" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Simpan</Button> : <p className="text-sm text-muted-foreground">Hanya kepala yang bisa mengubah pengaturan.</p>}</CardFooter>
       </Card>
     </AppLayout>
   )

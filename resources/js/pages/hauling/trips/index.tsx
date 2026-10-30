@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import { num, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
@@ -49,6 +50,7 @@ export default function Trips({ trips, counts, filters, periods, options }: Prop
   const [editing, setEditing] = useState<Trip | 'new' | null>(null)
   const [weighing, setWeighing] = useState<Trip | null>(null)
   const [cancelling, setCancelling] = useState<Trip | null>(null)
+  const can = useCan()
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
 
@@ -79,7 +81,7 @@ export default function Trips({ trips, counts, filters, periods, options }: Prop
       title="Surat Tugas & Ritase"
       active="Harian"
       description="Terbitkan surat tugas (uang jalan dibayar), cetak, lalu isi timbangan saat truk kembali."
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Buat surat tugas</Button>}
+      actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Buat surat tugas</Button>}
     >
       <DataTable
         rows={trips}
@@ -104,11 +106,11 @@ export default function Trips({ trips, counts, filters, periods, options }: Prop
         </>}
         empty={filters.tab === 'open' ? 'Tidak ada surat tugas yang sedang berjalan.' : undefined}
         actions={t => <>
-          {t.status === 'open' && <Button size="sm" variant="outline" onClick={() => setWeighing(t)}><Scale /> Isi timbangan</Button>}
+          {t.status === 'open' && can('entry') && <Button size="sm" variant="outline" onClick={() => setWeighing(t)}><Scale /> Isi timbangan</Button>}
           <Button size="icon-sm" variant="ghost" aria-label="Cetak" render={<a href={route('hauling.trips.print', t.id)} target="_blank" />}><Printer /></Button>
           {t.status === 'open' && <>
-            <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(t)}><Pencil /></Button>
-            <Button size="icon-sm" variant="ghost" aria-label="Batalkan" className="text-destructive" onClick={() => setCancelling(t)}><Ban /></Button>
+            {can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(t)}><Pencil /></Button>}
+            {can('approve') && <Button size="icon-sm" variant="ghost" aria-label="Batalkan" className="text-destructive" onClick={() => setCancelling(t)}><Ban /></Button>}
           </>}
         </>}
       />
