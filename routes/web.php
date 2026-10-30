@@ -18,6 +18,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/pengguna', [UserController::class, 'index'])->name('users.index');
     Route::post('/pengguna', [UserController::class, 'save'])->name('users.store');
     Route::put('/pengguna/{user}', [UserController::class, 'save'])->name('users.update');
+    require __DIR__.'/owner.php';
     Route::get('/', fn () => redirect()->route('dashboard', request()->user()->getTenants(Filament::getPanel('app'))->first()->code))->name('home');
 
     // every page of a company: /{HL|WS|KT}/...; UseCompany checks access and scopes queries to it,

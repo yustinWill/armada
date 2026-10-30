@@ -1,0 +1,77 @@
+import { usePage } from '@inertiajs/react'
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import { jt, num, pct, rp } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { type Col, type OwnerProps, OwnerLayout, ReportTable, Signed } from './parts'
+
+type Lifetime = { truck_id: number; truck: string; own: boolean; partner: string | null; profits: Record<string, number>; lifetime: number; trend: number; signal: string; tone: 'ok' | 'warn' | 'bad' }
+type Row = {
+  truck_id: number; truck: string; own: boolean; partner: string | null; trips: number; tonnes: number; income: number; wages: number; fuel: number
+  workshop: number; other: number; leasing: number; profit: number; occupancy: number; fuel_variance: number; carried: number; lifetime: Lifetime | null
+}
+type Props = { rows: Row[]; lifetime: Lifetime[]; periodCodes: string[]; idle: { code: string; partner: string | null; leasing: number }[]; tolerance: number }
+
+const TONE = { ok: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300', warn: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', bad: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' }
+const Signal = ({ l }: { l: Lifetime | null }) => l && <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', TONE[l.tone])}>{l.signal}</span>
+const Trend = ({ v }: { v: number }) => <span className={cn('tabular-nums whitespace-nowrap', v < 0 ? 'text-red-600' : 'text-emerald-600')}>{v < 0 ? '▼' : '▲'} {jt(Math.abs(v))}</span>
+const Truck = ({ r }: { r: { truck: string; partner: string | null } }) => <span className="font-medium whitespace-nowrap">{r.truck} {r.partner && <Badge variant="secondary">{r.partner}</Badge>}</span>
+const chartConfig = { profit: { label: 'Laba', color: '#2563eb' } } satisfies ChartConfig
+
+export default function OwnerTrucks({ rows, lifetime, periodCodes, idle, tolerance }: Props) {
+  const { periods } = usePage<OwnerProps>().props
+  const name = (code: string) => String(periods.find(p => p.value === code)?.label ?? code).split(' · ')[0]
+  const money = (key: keyof Row, label: string): Col<Row> => ({ key, label, num: true, total: true, cell: r => rp(r[key] as number) })
+  const cols: Col<Row>[] = [
+    { key: 'truck', label: 'Truk', cell: r => <Truck r={r} /> },
+    { key: 'trips', label: 'Rit', num: true, total: n => num(n) },
+    { key: 'tonnes', label: 'Ton', num: true, total: n => num(n, 1), cell: r => num(r.tonnes, 1) },
+    money('income', 'Pendapatan'), money('wages', 'Upah'), money('fuel', 'Solar'), money('workshop', 'Bengkel'), money('other', 'Lain'), money('leasing', 'Leasing'),
+    { key: 'profit', label: 'Laba', num: true, total: true, cell: r => <Signed v={r.profit} /> },
+    { key: 'occupancy', label: 'Okupansi', num: true, cell: r => pct(r.occupancy, 0, false) },
+    { key: 'fuel_variance', label: 'Solar vs std', num: true, cell: r => <span className={cn(r.fuel_variance > tolerance && 'font-medium text-amber-600')}>{pct(r.fuel_variance, 1)}</span> },
+    { key: 'signal', label: 'Sinyal', cell: r => <Signal l={r.lifetime} /> },
+  ]
+  const lifeCols: Col<Lifetime>[] = [
+    { key: 'truck', label: 'Truk', cell: r => <Truck r={r} /> },
+    ...periodCodes.map(code => ({ key: code, label: name(code), num: true, cell: (r: Lifetime) => <Signed v={r.profits[code]} /> })),
+    { key: 'lifetime', label: 'Seumur hidup', num: true, total: true, cell: r => <Signed v={r.lifetime} /> },
+    { key: 'trend', label: 'Tren', num: true, cell: r => <Trend v={r.trend} /> },
+    { key: 'signal', label: 'Sinyal', cell: r => <Signal l={r} /> },
+  ]
+  const chart = [...rows].sort((a, b) => a.profit - b.profit).map(r => ({ truck: r.truck, profit: Math.round(r.profit) }))
+
+  return (
+    <OwnerLayout title="Laba per Truk" active="Hauling" description="Pendapatan − upah sopir − solar − bengkel − biaya lain − leasing. Truk mitra: labanya milik mitra lewat settlement.">
+      <Card>
+        <CardHeader><CardTitle>Laba per truk</CardTitle><CardDescription>Periode terpilih, dari yang paling rugi</CardDescription></CardHeader>
+        <CardContent>
+          <ChartContainer config={chartConfig} className="h-72 w-full">
+            <BarChart data={chart}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="truck" tickLine={false} axisLine={false} interval={0} angle={-40} textAnchor="end" height={50} fontSize={11} />
+              <YAxis tickLine={false} axisLine={false} width={48} tickFormatter={v => num(v / 1e6) + ' jt'} />
+              <ChartTooltip content={<ChartTooltipContent formatter={v => rp(Number(v))} />} />
+              <Bar dataKey="profit" radius={3}>{chart.map(c => <Cell key={c.truck} fill={c.profit < 0 ? '#dc2626' : 'var(--color-profit)'} />)}</Bar>
+            </BarChart>
+          </ChartContainer>
+        </CardContent>
+      </Card>
+
+      <ReportTable cols={cols} rows={rows} search="Cari truk, mitra…" empty="Tidak ada ritase di periode ini." />
+      {idle.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Tanpa ritase di periode ini (tidak masuk laba per truk): {idle.map(t => t.code + (t.leasing ? ` (leasing ${rp(t.leasing)})` : '')).join(', ')}.
+        </p>
+      )}
+
+      <div>
+        <h2 className="text-lg font-semibold">Seumur hidup</h2>
+        <p className="text-sm text-muted-foreground">Laba tiap periode sejak data ada. Sinyal: rugi kumulatif dan tren tidak membaik = jual / lepas mitra; rugi atau laba turun tajam = pantau.</p>
+      </div>
+      <ReportTable cols={lifeCols} rows={lifetime} search="Cari truk, mitra, sinyal…" />
+    </OwnerLayout>
+  )
+}
