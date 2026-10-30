@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\Item;
+use App\Models\User;
 use App\Services\Numbers;
 use App\Services\Stock;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
@@ -18,7 +19,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-/** A canteen sale. Cash, credit (paid later in cash) or potong (a Deduction netted on the buyer's next slip). */
+/**
+ * A canteen sale. Cash, credit (paid later in cash) or potong (a Deduction netted on the buyer's next slip).
+ * Only a Kepala puts a sale on potong, at the till or later from credit (toPotong); potong_by/potong_at record who and when.
+ */
 #[Unguarded]
 class Sale extends Model
 {
@@ -32,12 +36,17 @@ class Sale extends Model
 
     protected function casts(): array
     {
-        return ['date' => Day::class, 'total' => 'float', 'hpp' => 'float', 'paid_at' => 'datetime'];
+        return ['date' => Day::class, 'total' => 'float', 'hpp' => 'float', 'paid_at' => 'datetime', 'potong_at' => 'datetime'];
     }
 
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
+    }
+
+    public function potongBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'potong_by');
     }
 
     public function lines(): HasMany
@@ -74,7 +83,7 @@ class Sale extends Model
     /**
      * Ring up a sale at the goods' sell prices: number it, then post() it (stock out, potong row).
      *
-     * @param  array{date: string, contact_id: ?int, payment: string}  $data
+     * @param  array{date: string, contact_id: ?int, payment: string, potong_by?: int}  $data
      * @param  array<int, array{item_id: int, qty: float}>  $lines
      */
     public static function ring(int $companyId, array $data, array $lines): self
@@ -86,6 +95,8 @@ class Sale extends Model
                 'date' => $data['date'],
                 'contact_id' => ($data['contact_id'] ?? null) ?: null,
                 'payment' => $data['payment'],
+                'potong_by' => $data['potong_by'] ?? null,
+                'potong_at' => isset($data['potong_by']) ? now() : null,
             ]);
             $prices = Item::withoutGlobalScopes()->whereKey(array_column($lines, 'item_id'))->pluck('sell_price', 'id');
             foreach ($lines as $l) {
@@ -109,11 +120,26 @@ class Sale extends Model
 
         Deduction::where('source', 'kantin_sale')->where('source_id', $this->id)->whereNull('settled_at')->delete();
         if ($this->payment === 'potong') {
-            Deduction::create([
-                'company_id' => $this->company_id, 'contact_id' => $this->contact_id, 'date' => $this->date,
-                'amount' => $this->total, 'source' => 'kantin_sale', 'source_id' => $this->id, 'note' => "Kantin {$this->number}",
-            ]);
+            $this->writeDeduction();
         }
+    }
+
+    /** A Kepala moves an unpaid credit sale to potong gaji: it is then netted on the buyer's next slip. */
+    public function toPotong(int $userId): void
+    {
+        if ($this->payment !== 'credit' || $this->paid_at) {
+            throw new RuntimeException("{$this->number} bukan kredit yang belum dibayar.");
+        }
+        $this->update(['payment' => 'potong', 'potong_by' => $userId, 'potong_at' => now()]);
+        $this->writeDeduction();
+    }
+
+    private function writeDeduction(): void
+    {
+        Deduction::create([
+            'company_id' => $this->company_id, 'contact_id' => $this->contact_id, 'date' => $this->date,
+            'amount' => $this->total, 'source' => 'kantin_sale', 'source_id' => $this->id, 'note' => "Kantin {$this->number}",
+        ]);
     }
 
     /** Cancel a sale: its stock comes back and its potong row goes, unless a slip already netted it. */

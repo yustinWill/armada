@@ -20,7 +20,7 @@ import { useCan } from '@/lib/can'
 type Item = { id: number; code: string; name: string; price: number; buy: number; onHand: number }
 type Buyer = Option & { code: string; credit: number; potong: number }
 type Line = { id: number; qty: number }
-type Props = { date: string; items: Item[]; buyers: Buyer[]; payments: Record<Payment, string>; sales: SaleRow[] }
+type Props = { date: string; items: Item[]; buyers: Buyer[]; payments: Partial<Record<Payment, string>>; sales: SaleRow[] }
 
 const KEYS: Record<Payment, string> = { cash: 'F6', credit: 'F7', potong: 'F8' }
 const SHOWN = 48
@@ -68,7 +68,8 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
     setBuyer(id)
     id || setPayment('cash')
   }
-  const choosePayment = (p: Payment) => (p === 'cash' || buyer ? setPayment(p) : toast.warning('Kredit dan potong gaji perlu pembeli. Pilih pembeli dulu (F4).'))
+  // a Kasir gets no potong (only a Kepala may), so F8 does nothing for them
+  const choosePayment = (p: Payment) => !payments[p] ? undefined : (p === 'cash' || buyer ? setPayment(p) : toast.warning('Kredit dan potong gaji perlu pembeli. Pilih pembeli dulu (F4).'))
   const clear = () => {
     setLines([])
     pickBuyer(null)
@@ -174,7 +175,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
               </div>
             </Field>
 
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Pembayaran">
+            <div className={cn('grid gap-2', payments.potong ? 'grid-cols-3' : 'grid-cols-2')} role="radiogroup" aria-label="Pembayaran">
               {(Object.keys(payments) as Payment[]).map(p => (
                 <button key={p} type="button" role="radio" aria-checked={payment === p} disabled={p !== 'cash' && !buyer} onClick={() => choosePayment(p)}
                   className={cn('rounded-lg border px-2 py-2 text-sm font-medium transition disabled:opacity-40',

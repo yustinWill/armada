@@ -10,6 +10,8 @@ use App\Models\Kantin\Sale;
 use App\Services\Kantin\Report;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 /** Siapa Berutang: open kantin credit (paid here in cash) and potong (netted by the person's next slip), per person. */
@@ -46,6 +48,25 @@ class DebtController extends Controller
             'other' => Deduction::where('contact_id', $contactId)->open()->where('source', '!=', 'kantin_sale')->orderBy('date')->get()
                 ->map(fn (Deduction $d) => ['id' => $d->id, 'dateLabel' => $d->date->translatedFormat('j M Y'), 'note' => $d->note ?? $d->source, 'amount' => $d->amount]),
         ];
+    }
+
+    /** A Kepala moves the chosen unpaid credit notes of the person to potong gaji (netted on their next slip). */
+    public function potong(Request $request, Company $company, Contact $contact)
+    {
+        $open = Sale::where('contact_id', $contact->id)->openCredit();
+        $data = $request->validate([
+            'sales' => ['required', 'array', 'min:1'],
+            'sales.*' => ['distinct', Rule::in($open->clone()->pluck('id'))],
+        ], ['sales.required' => 'Pilih nota kredit yang dipotong gaji.', 'sales.*.in' => 'Nota itu bukan kredit yang belum dibayar.'], ['sales' => 'nota']);
+
+        $total = DB::transaction(function () use ($open, $data, $request) {
+            $sales = $open->whereKey($data['sales'])->get();
+            $sales->each->toPotong($request->user()->id);
+
+            return $sales->sum('total');
+        });
+
+        return back()->with('success', count($data['sales'])." nota {$contact->label} Rp ".number_format($total, 0, ',', '.').' dipindah ke potong gaji.');
     }
 
     /** The person pays all their open kantin credit in cash. */

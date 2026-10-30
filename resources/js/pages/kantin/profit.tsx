@@ -6,7 +6,7 @@ import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
-import { PriceNotice } from './parts'
+import { type Overpriced, PriceNotice } from './parts'
 
 type Total = { days: number; count: number; amount: number; hpp: number; margin: number }
 type Day = { date: string; label: string; count: number; amount: number; hpp: number; margin: number; sheet: number }
@@ -16,7 +16,7 @@ type Props = {
   days: Day[]
   total: Total
   byPeriod: (Total & { id: number; name: string; range: string })[]
-  overpriced: { id: number; label: string; buy: number; sell: number }[]
+  overpriced: Overpriced[]
 }
 
 const margin = (t: { amount: number; margin: number }) => (t.amount ? num((t.margin / t.amount) * 100, 1) + '%' : '–')

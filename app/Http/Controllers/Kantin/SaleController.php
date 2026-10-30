@@ -47,12 +47,13 @@ class SaleController extends Controller
 
     public function show(Company $company, Sale $sale)
     {
-        $sale->load('contact', 'lines.item', 'deduction');
+        $sale->load('contact', 'lines.item', 'deduction', 'potongBy');
 
         return Inertia::render('kantin/sales/show', ['sale' => self::row($sale) + [
             'margin' => $sale->total - $sale->hpp,
             'createdAt' => $sale->created_at->translatedFormat('j M Y H:i'),
             'settled' => (bool) $sale->deduction?->settled_at,
+            'potongBy' => $sale->potongBy ? $sale->potongBy->name.' · '.$sale->potong_at->translatedFormat('j M Y H:i') : null,
             'lines' => $sale->lines->map(fn ($l) => [
                 'id' => $l->id, 'item' => $l->item->label, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount, 'cost' => $l->cost, 'hpp' => $l->hpp,
             ]),
