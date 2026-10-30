@@ -77,6 +77,24 @@ class Payroll
         });
     }
 
+    /**
+     * The period's salary cost for profit figures: posted slips at gross (base + overtime + bonus; deductions are money
+     * owed back, not a lower cost), plus the base pay of active staff not yet posted as an estimate. Works without a
+     * bound company (the owner pages), from the period's own company.
+     *
+     * @return array{posted: float, estimate: float, total: float}
+     */
+    public static function cost(Period $period): array
+    {
+        $slips = PaySlip::withoutGlobalScopes()->where('period_id', $period->id);
+        $posted = (float) (clone $slips)->sum(DB::raw('base_pay + overtime + bonus'));
+        $estimate = (float) Employee::withoutGlobalScopes()->where('company_id', $period->company_id)
+            ->whereNotIn('contact_id', (clone $slips)->select('contact_id'))
+            ->whereHas('contact', fn ($q) => $q->where('active', true))->sum('base_pay');
+
+        return ['posted' => $posted, 'estimate' => $estimate, 'total' => $posted + $estimate];
+    }
+
     private static function openDeductions(iterable $contactIds, string $upTo)
     {
         return Deduction::withoutGlobalScopes()->open()->whereIn('contact_id', collect($contactIds))->where('date', '<=', $upTo);

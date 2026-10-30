@@ -7,8 +7,10 @@ use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\Item;
 use App\Models\Kantin\Sale;
+use App\Models\Period;
 use App\Models\User;
 use App\Services\Kantin\Debts;
+use App\Services\Owner\Figures;
 use App\Services\Stock;
 use Database\Seeders\BaseSeeder;
 use Database\Seeders\KantinSeeder;
@@ -157,6 +159,28 @@ class KantinTest extends TestCase
             ->where('shift.byPayment.cash', ['label' => 'Tunai', 'count' => 1, 'amount' => 1000])
             ->where('shift.byPayment.credit.count', 1));
         $this->get('/KT?tanggal=2026-10-05&dari=jam7')->assertInertia(fn (Page $page) => $page->where('shift.from', '00:00')->has('shift.rows', 3));
+    }
+
+    public function test_laba_rugi_takes_staff_salaries_estimated_until_posted(): void
+    {
+        $this->seed(KantinSeeder::class);
+        $this->asKantin()->get('/KT/laba-rugi');
+        $period = Period::where('code', '2026-09-P2')->sole();
+        $staff = Contact::where('code', 'K-03')->sole();
+        $this->post('/KT/gaji/karyawan', ['contact_id' => $staff->id, 'base_pay' => 1000000]);
+
+        // not posted: the base pay is an estimate
+        $this->get("/KT/laba-rugi?period={$period->id}")->assertInertia(fn (Page $page) => $page
+            ->where('total.salaries', 1000000)->where('total.estimate', 1000000)
+            ->where('total', fn ($t) => abs($t['net'] - ($t['margin'] - 1000000)) < 0.01)
+            ->where('byPeriod', fn ($rows) => collect($rows)->firstWhere('id', $period->id)['salaries'] == 1000000));
+
+        // posted with a bonus: the slip's gross, no estimate (its kantin deduction is not a lower cost)
+        $this->post('/KT/gaji/posting', ['period' => $period->id, 'kantin' => [$staff->id], 'lines' => [$staff->id => ['bonus' => 200000]]])->assertSessionHas('success');
+        $this->get("/KT/laba-rugi?period={$period->id}")->assertInertia(fn (Page $page) => $page->where('total.salaries', 1200000)->where('total.estimate', 0));
+
+        $pnl = app(Figures::class)->pnl(Company::KANTIN, '2026-09-P2');
+        $this->assertSame(['Gaji karyawan', 1200000.0], collect($pnl['beban'])->last());
     }
 
     public function test_kantin_pages_are_only_under_kt(): void

@@ -6,10 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Period;
 use App\Services\Kantin\Report;
+use App\Services\Payroll;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
-/** Laba Rugi kantin: laba kotor (sales − moving-average HPP) per day of a period, and per period. */
+/** Laba Rugi kantin: laba kotor (sales − moving-average HPP) per day of a period, and per period with staff salaries and laba bersih. */
 class ProfitController extends Controller
 {
     public function index(Request $request, Company $company)
@@ -25,11 +26,19 @@ class ProfitController extends Controller
             'period' => $current?->id,
             'periods' => $periods->map(fn (Period $p) => ['value' => (string) $p->id, 'label' => $label($p)]),
             'days' => $days->values()->map(fn ($d) => $d + ['label' => now()->parse($d['date'])->translatedFormat('D, j M Y')]),
-            'total' => Report::total($days),
+            'total' => $current ? self::withPay(Report::total($days), $current) : Report::total($days),
             'byPeriod' => $periods->map(fn (Period $p) => ['id' => $p->id, 'name' => $p->name, 'range' => str($label($p))->after(' · ')->toString()]
-                + Report::total(Report::days($company, $p->starts_on, $p->ends_on))),
+                + self::withPay(Report::total(Report::days($company, $p->starts_on, $p->ends_on)), $p)),
             'overpriced' => self::overpriced($company),
         ]);
+    }
+
+    /** Report::total plus the period's staff salaries (Payroll::cost: posted, or base pay as an estimate) and laba bersih. */
+    private static function withPay(array $total, Period $period): array
+    {
+        $pay = Payroll::cost($period);
+
+        return $total + ['salaries' => $pay['total'], 'estimate' => $pay['estimate'], 'net' => $total['margin'] - $pay['total']];
     }
 
     /** Goods bought above their sell price (pack price vs piece price), shown as a warning on Laba Rugi and the Dasbor. */

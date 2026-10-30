@@ -12,6 +12,7 @@ use App\Models\Workshop\WorkOrder;
 use App\Models\Workshop\WorkOrderLine;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Kantin\Report;
+use App\Services\Payroll;
 use App\Services\Workshop\Commissions;
 use Illuminate\Support\Collection;
 
@@ -195,6 +196,17 @@ class Figures
      * HL: TruckProfit summed; a partner truck's profit is the partner's (settlement), so it leaves HL as "Bagian mitra".
      */
     public function pnl(string $company, ?string $code): ?array
+    {
+        $pnl = $this->operating($company, $code);
+        if ($pnl && ($period = $this->period($company, $code)) && ($pay = Payroll::cost($period))['total'] > 0) {
+            $pnl['beban'][] = [$pay['estimate'] > 0 ? 'Gaji karyawan (termasuk perkiraan gaji pokok Rp '.number_format($pay['estimate'], 0, ',', '.').' yang belum diposting)' : 'Gaji karyawan', $pay['total']];
+        }
+
+        return $pnl;
+    }
+
+    /** pnl() before staff salaries (App\Services\Payroll::cost). */
+    private function operating(string $company, ?string $code): ?array
     {
         if ($company === Company::HAULING) {
             if (! $this->period($company, $code)) {

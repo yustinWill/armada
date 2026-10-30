@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 import { type Overpriced, PriceNotice } from './parts'
 
-type Total = { days: number; count: number; amount: number; hpp: number; margin: number }
+type Total = { days: number; count: number; amount: number; hpp: number; margin: number; salaries?: number; estimate?: number; net?: number }
 type Day = { date: string; label: string; count: number; amount: number; hpp: number; margin: number; sheet: number }
 type Props = {
   period: number | null
@@ -30,7 +30,7 @@ export default function Profit({ period, periods, days, total: t, byPeriod, over
     <AppLayout
       title="Laba Rugi Kantin"
       active="Laporan"
-      description="Laba kotor = penjualan − HPP rata-rata bergerak. Gaji dan beban lain belum masuk."
+      description="Laba kotor = penjualan − HPP rata-rata bergerak. Laba bersih = laba kotor − gaji karyawan (Gaji Karyawan; perkiraan gaji pokok sampai diposting). Beban lain belum masuk."
       actions={
         <Select items={periods} value={String(period ?? '')} onValueChange={v => go(String(v))}>
           <SelectTrigger className="w-72" aria-label="Periode"><SelectValue placeholder="Belum ada periode" /></SelectTrigger>
@@ -40,15 +40,16 @@ export default function Profit({ period, periods, days, total: t, byPeriod, over
     >
       <PriceNotice items={overpriced} />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[
-          ['Penjualan', rp(t.amount), `${num(t.count)} nota · ${t.days} hari`],
-          ['HPP', rp(t.hpp), 'rata-rata bergerak'],
-          ['Laba kotor', rp(t.margin), `margin ${margin(t)}`],
-        ].map(([label, value, note], n) => (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {([
+          ['Penjualan', rp(t.amount), `${num(t.count)} nota · ${t.days} hari`, false],
+          ['HPP', rp(t.hpp), 'rata-rata bergerak', false],
+          ['Laba kotor', rp(t.margin), `margin ${margin(t)}`, t.margin < 0],
+          ['Laba bersih', rp(t.net ?? t.margin), `setelah gaji karyawan ${rp(t.salaries ?? 0)}${t.estimate ? ` (termasuk perkiraan ${rp(t.estimate)} belum diposting)` : ''}`, (t.net ?? t.margin) < 0],
+        ] as const).map(([label, value, note, bad]) => (
           <Card key={label} size="sm"><CardHeader>
             <CardDescription className="text-xs font-medium tracking-wide uppercase">{label}</CardDescription>
-            <div className={cn('text-2xl font-semibold tracking-tight tabular-nums', n === 2 && t.margin < 0 && 'text-destructive')}>{value}</div>
+            <div className={cn('text-2xl font-semibold tracking-tight tabular-nums', bad && 'text-destructive')}>{value}</div>
             <p className="text-xs text-muted-foreground">{note}</p>
           </CardHeader></Card>
         ))}
@@ -87,7 +88,7 @@ export default function Profit({ period, periods, days, total: t, byPeriod, over
           <TableHeader className="bg-muted/50"><TableRow>
             <TableHead className="pl-4">Periode</TableHead><TableHead className="text-right">Hari</TableHead><TableHead className="text-right">Nota</TableHead>
             <TableHead className="text-right">Penjualan</TableHead><TableHead className="text-right">HPP</TableHead><TableHead className="text-right">Laba kotor</TableHead>
-            <TableHead className="pr-4 text-right">Margin</TableHead>
+            <TableHead className="text-right">Margin</TableHead><TableHead className="text-right">Gaji karyawan</TableHead><TableHead className="pr-4 text-right">Laba bersih</TableHead>
           </TableRow></TableHeader>
           <TableBody>
             {byPeriod.map(p => (
@@ -99,11 +100,16 @@ export default function Profit({ period, periods, days, total: t, byPeriod, over
                 <TableCell className="text-right tabular-nums">{p.days}</TableCell>
                 <TableCell className="text-right tabular-nums">{num(p.count)}</TableCell>
                 <Money v={p.amount} /><Money v={p.hpp} /><Money v={p.margin} />
-                <TableCell className="pr-4 text-right tabular-nums">{margin(p)}</TableCell>
+                <TableCell className="text-right tabular-nums">{margin(p)}</TableCell>
+                <TableCell className="text-right tabular-nums" title={p.estimate ? `termasuk perkiraan ${rp(p.estimate)} belum diposting` : undefined}>
+                  {p.salaries ? <>{rp(p.salaries)}{p.estimate ? <span className="text-muted-foreground">*</span> : null}</> : '–'}
+                </TableCell>
+                <TableCell className={cn('pr-4 text-right font-medium tabular-nums', (p.net ?? 0) < 0 && 'text-destructive')}>{rp(p.net ?? p.margin)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
+        {byPeriod.some(p => p.estimate) && <p className="border-t px-4 py-2 text-xs text-muted-foreground">* termasuk perkiraan gaji pokok karyawan yang gajinya belum diposting di Gaji Karyawan.</p>}
       </Card>
     </AppLayout>
   )
