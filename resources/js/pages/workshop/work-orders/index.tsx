@@ -11,6 +11,7 @@ import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
+import { useCan } from '@/lib/can'
 
 type WorkOrder = {
   id: number; number: string; inAt: string; out: string | null; vehicle: string; complaint: string | null
@@ -31,6 +32,7 @@ export const PAYMENT_TONE = {
 export const WAITING = 'rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
 
 export default function WorkOrders({ workOrders, counts, filters, payments }: Props) {
+  const can = useCan()
   const [finishing, setFinishing] = useState<WorkOrder | null>(null)
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
@@ -54,7 +56,7 @@ export default function WorkOrders({ workOrders, counts, filters, payments }: Pr
       title="Work Order"
       active="Harian"
       description="Kendaraan masuk, barang dan jasa dicatat; saat keluar stok berkurang dan faktur diposting."
-      actions={<Button render={<Link href={route('workshop.work-orders.create')} />}><Plus /> Kendaraan masuk</Button>}
+      actions={can('entry') && <Button render={<Link href={route('workshop.work-orders.create')} />}><Plus /> Kendaraan masuk</Button>}
     >
       <DataTable
         rows={workOrders}
@@ -80,9 +82,9 @@ export default function WorkOrders({ workOrders, counts, filters, payments }: Pr
         </>}
         empty={filters.tab === 'open' ? 'Tidak ada kendaraan di bengkel.' : undefined}
         actions={w => <>
-          {!w.out && <Button size="sm" variant="outline" onClick={() => setFinishing(w)}><CheckCircle2 /> Selesai</Button>}
+          {can('entry') && !w.out && <Button size="sm" variant="outline" onClick={() => setFinishing(w)}><CheckCircle2 /> Selesai</Button>}
           <Button size="icon-sm" variant="ghost" aria-label="Lihat" render={<Link href={route('workshop.work-orders.show', w.id)} />}><Eye /></Button>
-          <Button size="icon-sm" variant="ghost" aria-label="Ubah" render={<Link href={route('workshop.work-orders.edit', w.id)} />}><Pencil /></Button>
+          {can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" render={<Link href={route('workshop.work-orders.edit', w.id)} />}><Pencil /></Button>}
         </>}
       />
       <FinishDialog workOrder={finishing} onClose={() => setFinishing(null)} />

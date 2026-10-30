@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
 import { FinishDialog, WAITING } from './index'
+import { useCan } from '@/lib/can'
 
 type WorkOrder = {
   id: number; number: string; vehicle: string; vehicleCode: string; done: boolean; inAt: string; outAt: string | null
@@ -24,6 +25,7 @@ const Item = ({ label, children, wide }: { label: string; children: ReactNode; w
 )
 
 export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrder: WorkOrder; mechanicShare: number }) {
+  const can = useCan()
   const [finishing, setFinishing] = useState(false)
 
   return (
@@ -33,8 +35,8 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
       description={<>{w.vehicle} · {w.done ? <Badge variant="secondary">Selesai</Badge> : <span className={WAITING}>Di bengkel</span>}</>}
       actions={<>
         <Button variant="ghost" render={<Link href={route('workshop.work-orders.index')} />}><ArrowLeft /> Work order</Button>
-        <Button variant="outline" render={<Link href={route('workshop.work-orders.edit', w.id)} />}><Pencil /> Ubah</Button>
-        {!w.done && <Button onClick={() => setFinishing(true)}><CheckCircle2 /> Selesai</Button>}
+        {can('entry') && <Button variant="outline" render={<Link href={route('workshop.work-orders.edit', w.id)} />}><Pencil /> Ubah</Button>}
+        {can('entry') && !w.done && <Button onClick={() => setFinishing(true)}><CheckCircle2 /> Selesai</Button>}
       </>}
     >
       <Card>

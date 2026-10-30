@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
 import { WAITING } from '../work-orders/index'
 import { VehicleForm, type OwnerOptions, type VehicleRow } from './vehicle-form'
+import { useCan } from '@/lib/can'
 
 type Vehicle = VehicleRow & { billTo: string; billing: string | null; inWorkshop: boolean; workOrders: number; spend: number }
 type Props = {
@@ -19,6 +20,7 @@ type Props = {
 }
 
 export default function Vehicles({ vehicles, filters, options }: Props) {
+  const can = useCan()
   const [editing, setEditing] = useState<Vehicle | 'new' | null>(null)
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
@@ -37,7 +39,7 @@ export default function Vehicles({ vehicles, filters, options }: Props) {
 
   return (
     <AppLayout title="Kendaraan" active="Master" description="Internal = truk Armada Hauling (sendiri atau milik mitra); eksternal dan franchise = pelanggan luar."
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Tambah kendaraan</Button>}>
+      actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Tambah kendaraan</Button>}>
       <DataTable
         rows={vehicles}
         columns={columns}
@@ -51,7 +53,7 @@ export default function Vehicles({ vehicles, filters, options }: Props) {
             </TabsList>
           </Tabs>
         }
-        actions={v => <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(v)}><Pencil /></Button>}
+        actions={v => can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(v)}><Pencil /></Button>}
       />
       {editing && <VehicleForm vehicle={editing === 'new' ? null : editing} options={options} onClose={() => setEditing(null)} />}
     </AppLayout>

@@ -15,6 +15,7 @@ import { num, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 import { PAYMENT_TONE, statusClass, VoidDialog, type Payment, type SaleRow } from './parts'
+import { useCan } from '@/lib/can'
 
 type Item = { id: number; code: string; name: string; price: number; buy: number; onHand: number }
 type Buyer = Option & { code: string; credit: number; potong: number }
@@ -32,6 +33,7 @@ function parse(search: string) {
 }
 
 export default function Kasir({ date, items, buyers, payments, sales }: Props) {
+  const can = useCan()
   const [search, setSearch] = useState('')
   const [active, setActive] = useState(0)
   const [lines, setLines] = useState<Line[]>([])
@@ -241,7 +243,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
                 <TableCell><span className={statusClass(s.payment)}>{s.status}</span></TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{rp(s.total)}</TableCell>
                 <TableCell className="pr-4 text-right">
-                  <Button size="icon-sm" variant="ghost" aria-label="Batalkan" className="text-destructive" onClick={() => setVoiding(s)}><Ban /></Button>
+                  {can('approve') && <Button size="icon-sm" variant="ghost" aria-label="Batalkan" className="text-destructive" onClick={() => setVoiding(s)}><Ban /></Button>}
                 </TableCell>
               </TableRow>
             ))}

@@ -13,6 +13,7 @@ import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
 import { PickMany } from './pick-many'
+import { useCan } from '@/lib/can'
 
 type Job = { id: number; number: string; vehicle: string; complaint: string | null; inAt: string; mechanics: number[] }
 type LogRow = { id: number; date: string; mechanic: string; workOrderId: number; number: string; vehicle: string; service: string; with: string; fee: number; mine: number }
@@ -43,6 +44,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
 }
 
 export default function Board({ stats, waiting, board, open, mechanics, log, filters, periods, mechanicShare }: Props) {
+  const can = useCan()
   const [assigning, setAssigning] = useState<number | null | 'any'>(null)
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
@@ -62,8 +64,8 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
   return (
     <AppLayout title="Papan Mekanik" active="Harian" description="Siapa mengerjakan kendaraan apa, antrean, dan log kerja per mekanik."
       actions={<>
-        <Button variant="outline" onClick={() => setAssigning('any')} disabled={!open.length}><UserPlus /> Tugaskan mekanik</Button>
-        <Button render={<Link href={route('workshop.work-orders.create')} />}><Plus /> Kendaraan masuk</Button>
+        {can('entry') && <Button variant="outline" onClick={() => setAssigning('any')} disabled={!open.length}><UserPlus /> Tugaskan mekanik</Button>}
+        {can('entry') && <Button render={<Link href={route('workshop.work-orders.create')} />}><Plus /> Kendaraan masuk</Button>}
       </>}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Mekanik sibuk" value={`${stats.mechanics - stats.idle.length} / ${stats.mechanics}`} note={stats.idle.length ? `Idle: ${stats.idle.join(', ')}` : 'Semua sedang bekerja'} />
@@ -82,7 +84,7 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
                   <div className="font-semibold">{w.vehicle} <span className="font-normal text-muted-foreground">· {w.complaint ?? '–'}</span></div>
                   <div className="text-xs text-muted-foreground">{w.number} · masuk {w.inAt}</div>
                 </Link>
-                <Button size="sm" variant="outline" onClick={() => setAssigning(w.id)}>Tugaskan</Button>
+                {can('entry') && <Button size="sm" variant="outline" onClick={() => setAssigning(w.id)}>Tugaskan</Button>}
               </div>
             ))}
           </CardContent>

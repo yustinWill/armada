@@ -48,7 +48,8 @@ Permissions use route names checked against Spatie, like riyo's `AuthorizeRoute`
 - **Numbering:** `<PREFIX>-{YY}{MM}-{NNNN}` per company, drawn inside the save transaction.
 - **UI:** **Inertia + React + shadcn/ui** (user, 2026-10-30, chose design B in a side-by-side comparison with a restyled Filament and Tabler; see `design/` on branch `proto/compare`). Bahasa Indonesia. Pickers read `[CODE] Name` and are searchable. Top navigation, dense tables with search and filters.
   - Pages live under `/{HL|WS|KT}/...`, one company at a time; the owner switches company from the top bar.
-  - The earlier Filament screens stay at `/app` until each page has moved, then Filament is removed.
+  - Roles are fixed (user, 2026-10-30): Pemilik and Akuntan for the group; Kepala, Admin and Kasir per company. The owner manages users at `/pengguna`.
+  - Filament, which built the first prototype, was removed once every page had moved.
 - **Truck:**
   - Code (e.g. AL 08), plate, type, ownership **Own / Partner** (+ partner contact), purchase or lease start.
   - Leasing (monthly instalment, tenor, remaining), DP owed, other loans.

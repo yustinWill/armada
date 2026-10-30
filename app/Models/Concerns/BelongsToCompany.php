@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A company-owned row. In the app's pages (company in the URL, see UseCompany) queries are scoped to that company
- * and new rows get its company_id. In Filament's /app panel, Filament does the same through company().
+ * A company-owned row. On the app's pages (company in the URL, see UseCompany) queries are scoped to that company
+ * and new rows get its company_id.
  * Cross-company code (slips netting every company's potong, the owner's figures) uses withoutGlobalScopes().
  */
 trait BelongsToCompany

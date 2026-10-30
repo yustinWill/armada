@@ -8,11 +8,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import AppLayout from '@/layouts/app-layout'
 import type { Paginated } from '@/types'
+import { useCan } from '@/lib/can'
 
 type Mechanic = { id: number; code: string; name: string; phone: string | null; busy: string | null }
 type Props = { mechanics: Paginated<Mechanic>; filters: { q: string; sort: string | null; dir: string | null }; nextCode: string }
 
 export default function Mechanics({ mechanics, filters, nextCode }: Props) {
+  const can = useCan()
   const [editing, setEditing] = useState<Mechanic | 'new' | null>(null)
   const columns: Column<Mechanic>[] = [
     { key: 'code', label: 'Kode', sortable: true, render: m => <span className="font-mono text-xs">{m.code}</span> },
@@ -28,9 +30,9 @@ export default function Mechanics({ mechanics, filters, nextCode }: Props) {
 
   return (
     <AppLayout title="Mekanik" active="Master" description="Mekanik tidak login; pekerjaannya dicatat lewat work order."
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Tambah mekanik</Button>}>
+      actions={can('masters') && <Button onClick={() => setEditing('new')}><Plus /> Tambah mekanik</Button>}>
       <DataTable rows={mechanics} columns={columns} filters={filters} searchPlaceholder="Cari kode, nama…"
-        actions={m => <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(m)}><Pencil /></Button>} />
+        actions={m => can('masters') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(m)}><Pencil /></Button>} />
       {editing && <MechanicForm mechanic={editing === 'new' ? null : editing} nextCode={nextCode} onClose={() => setEditing(null)} />}
     </AppLayout>
   )

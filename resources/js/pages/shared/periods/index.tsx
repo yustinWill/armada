@@ -10,11 +10,13 @@ import AppLayout from '@/layouts/app-layout'
 import { num } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
+import { useCan } from '@/lib/can'
 
 type Period = { id: number; code: string; name: string; startsOn: string; endsOn: string; starts: string; ends: string; days: number; closed: boolean }
 type Props = { periods: Paginated<Period>; filters: { q: string; sort: string | null; dir: string | null } }
 
 export default function Periods({ periods, filters }: Props) {
+  const can = useCan()
   const [editing, setEditing] = useState<Period | 'new' | null>(null)
 
   const columns: Column<Period>[] = [
@@ -31,9 +33,9 @@ export default function Periods({ periods, filters }: Props) {
 
   return (
     <AppLayout title="Periode" active="Pengaturan" description="Periode gaji dan settlement perusahaan ini (biasanya 1–15 dan 16–akhir bulan)."
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Tambah periode</Button>}>
+      actions={can('masters') && <Button onClick={() => setEditing('new')}><Plus /> Tambah periode</Button>}>
       <DataTable rows={periods} columns={columns} filters={filters} searchPlaceholder="Cari periode…"
-        actions={p => <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(p)}><Pencil /></Button>} />
+        actions={p => can('masters') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(p)}><Pencil /></Button>} />
       {editing && <PeriodForm period={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </AppLayout>
   )

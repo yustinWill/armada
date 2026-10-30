@@ -10,6 +10,7 @@ import AppLayout from '@/layouts/app-layout'
 import { rp } from '@/lib/format'
 import type { Paginated } from '@/types'
 import { statusClass, type SaleRow } from '../parts'
+import { useCan } from '@/lib/can'
 
 type Row = { id: number; label: string; kind: string; credit: number; potong: number; owed: number }
 type Notes = { contact: number; sales: SaleRow[]; other: { id: number; dateLabel: string; note: string; amount: number }[] }
@@ -23,6 +24,7 @@ type Props = {
 const dash = (n: number) => (n > 0 ? rp(n) : '–')
 
 export default function Debts({ rows, totals: t, filters, notes }: Props) {
+  const can = useCan()
   const [open, setOpen] = useState<Row | null>(null)
   const [paying, setPaying] = useState<Row | null>(null)
   const [busy, setBusy] = useState(false)
@@ -65,7 +67,7 @@ export default function Debts({ rows, totals: t, filters, notes }: Props) {
         }
         actions={r => <>
           <Button size="sm" variant="ghost" onClick={() => showNotes(r)}><FileText /> Nota</Button>
-          {r.credit > 0 && <Button size="sm" variant="outline" onClick={() => setPaying(r)}><Banknote /> Terima pelunasan</Button>}
+          {can('payments') && r.credit > 0 && <Button size="sm" variant="outline" onClick={() => setPaying(r)}><Banknote /> Terima pelunasan</Button>}
         </>}
       />
 
@@ -100,7 +102,7 @@ export default function Debts({ rows, totals: t, filters, notes }: Props) {
             </div>
           )}
           <DialogFooter>
-            {open && open.credit > 0 && <Button variant="outline" onClick={() => (setPaying(open), setOpen(null))}><Banknote /> Terima pelunasan</Button>}
+            {can('payments') && open && open.credit > 0 && <Button variant="outline" onClick={() => (setPaying(open), setOpen(null))}><Banknote /> Terima pelunasan</Button>}
             <Button onClick={() => setOpen(null)}>Tutup</Button>
           </DialogFooter>
         </DialogContent>

@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
 import { rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useCan } from '@/lib/can'
 
 type Invoice = {
   id: number; number: string; billTo: string; vehicle: string; date: string; dueOn: string; total: number; paid: number; left: number
@@ -29,6 +30,7 @@ type Props = {
 const money = (v: number) => (v ? rp(v) : '–')
 
 export default function Receivables({ aging, buckets, groups, filters, creditDays, hauling }: Props) {
+  const can = useCan()
   const [closed, setClosed] = useState<Record<number, boolean>>({})
   const [receiving, setReceiving] = useState<Invoice | null>(null)
   const [q, setQ] = useState(filters.q)
@@ -121,7 +123,7 @@ export default function Receivables({ aging, buckets, groups, filters, creditDay
                       <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', r.left <= 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
                         : r.late ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-muted text-muted-foreground')}>{r.age}</span>
                     </TableCell>
-                    <TableCell className="pr-4 text-right">{r.left > 0 && <Button size="sm" variant="outline" onClick={() => setReceiving(r)}><Banknote /> Catat bayar</Button>}</TableCell>
+                    <TableCell className="pr-4 text-right">{can('payments') && r.left > 0 && <Button size="sm" variant="outline" onClick={() => setReceiving(r)}><Banknote /> Catat bayar</Button>}</TableCell>
                   </TableRow>
                 ))}
               </Fragment>

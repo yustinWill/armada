@@ -8,11 +8,13 @@ import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { statusClass, VoidDialog, type SaleRow } from '../parts'
+import { useCan } from '@/lib/can'
 
 type Line = { id: number; item: string; qty: number; price: number; amount: number; cost: number; hpp: number }
 type Props = { sale: SaleRow & { margin: number; createdAt: string; settled: boolean; lines: Line[] } }
 
 export default function Sale({ sale: s }: Props) {
+  const can = useCan()
   const [voiding, setVoiding] = useState(false)
   const facts: [string, React.ReactNode][] = [
     ['Tanggal', s.dateLabel],
@@ -29,7 +31,7 @@ export default function Sale({ sale: s }: Props) {
       title={`Penjualan ${s.number}`}
       active="Harian"
       description={<Link href={route('kantin.sales.index')} className="inline-flex items-center gap-1 hover:text-foreground"><ArrowLeft className="size-3.5" /> Penjualan</Link>}
-      actions={!s.settled && <Button variant="outline" className="text-destructive" onClick={() => setVoiding(true)}><Ban /> Batalkan</Button>}
+      actions={can('approve') && !s.settled && <Button variant="outline" className="text-destructive" onClick={() => setVoiding(true)}><Ban /> Batalkan</Button>}
     >
       <Card size="sm">
         <CardContent className="grid gap-4 sm:grid-cols-4 lg:grid-cols-7">

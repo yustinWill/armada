@@ -8,7 +8,7 @@ export type Ability = 'view' | 'entry' | 'kasir' | 'approve' | 'period' | 'payme
 
 export type Option = { value: number | string; label: string }
 
-export type NavGroup = { group: string; items: { label: string; href: string; legacy: boolean }[] }
+export type NavGroup = { group: string; items: { label: string; href: string }[] }
 
 /** What every page gets from HandleInertiaRequests. */
 export type SharedProps = {

@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use App\Models\Company;
 use App\Support\Access;
 use App\Support\Navigation;
-use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Middleware;
@@ -46,7 +45,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => ['user' => $user?->only('id', 'name', 'email', 'is_owner')],
-            'companies' => $user ? $user->getTenants(Filament::getPanel('app'))->map->only('code', 'name', 'short')->values() : [],
+            'companies' => $user ? $user->accessibleCompanies()->map->only('code', 'name', 'short')->values() : [],
             'company' => $company?->only('code', 'name', 'short'),
             'role' => $user && $company ? Access::ROLES[Access::role($user, $company) ?? 'admin'] : ($user?->is_owner ? 'Pemilik' : ($user?->is_accountant ? 'Akuntan' : null)),
             'can' => $user && $company ? Access::abilities($user, $company) : [],

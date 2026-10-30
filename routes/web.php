@@ -5,7 +5,6 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\AuthorizeRoute;
 use App\Http\Middleware\UseCompany;
-use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -19,7 +18,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/pengguna', [UserController::class, 'save'])->name('users.store');
     Route::put('/pengguna/{user}', [UserController::class, 'save'])->name('users.update');
     require __DIR__.'/owner.php';
-    Route::get('/', fn () => redirect()->route('dashboard', request()->user()->getTenants(Filament::getPanel('app'))->first()->code))->name('home');
+    Route::get('/', fn () => redirect()->route('dashboard', request()->user()->accessibleCompanies()->first()->code))->name('home');
 
     // every page of a company: /{HL|WS|KT}/...; UseCompany checks access and scopes queries to it,
     // AuthorizeRoute checks the user's role may use this page or action (App\Support\Access).
