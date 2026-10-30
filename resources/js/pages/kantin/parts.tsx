@@ -1,11 +1,13 @@
 // What the Kantin pages share. Not a page: nothing renders 'kantin/parts'.
 import { Link, router, usePage } from '@inertiajs/react'
-import { AlertTriangle, ArrowRight } from 'lucide-react'
+import { AlertTriangle, ArrowRight, ChevronDown } from 'lucide-react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { rp } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { SharedProps } from '@/types'
 
 /** A sale as SaleController::row sends it. */
@@ -58,17 +60,24 @@ const diagnose = (i: Overpriced) => i.buy >= i.sell * PACK_RATIO
   ? { cause: 'Harga beli kemungkinan per pak/dus', fix: 'Isi harga beli per pcs' }
   : { cause: 'Dijual di bawah modal', fix: `Naikkan harga jual di atas ${rp(i.buy)}` }
 
-/** Goods bought above their sell price, each with its likely cause and the fix, linked to the item in Barang & Stok. */
+/**
+ * Goods bought above their sell price, each with its likely cause and the fix, linked to the item in Barang & Stok.
+ * One line until opened: a clean-up task, so it stays visible (the figures below are off) without pushing them down.
+ */
 export function PriceNotice({ items }: { items: Overpriced[] }) {
   const href = useItemsHref()
+  const [open, setOpen] = useState(false)
   if (!items.length) return null
   return (
     <Card className="gap-0 border-amber-300 py-0 dark:border-amber-500/40">
-      <CardHeader className="border-b bg-amber-50 py-4 dark:bg-amber-500/10">
-        <CardTitle className="flex items-center gap-2 text-amber-900 dark:text-amber-200"><AlertTriangle className="size-4" /> {items.length} barang harga beli lebih tinggi dari harga jual</CardTitle>
-        <CardDescription>HPP dan laba kotor barang ini salah sampai harganya diperbaiki.</CardDescription>
-      </CardHeader>
-      <Table>
+      <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200', open && 'border-b')}>
+        <AlertTriangle className="size-4 shrink-0" />
+        <span><b>{items.length} barang harga beli lebih tinggi dari harga jual</b> · HPP dan laba kotor barang ini salah sampai harganya diperbaiki.</span>
+        <Button variant="ghost" size="sm" className="ml-auto" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Tutup' : 'Lihat & perbaiki'} <ChevronDown className={cn('transition-transform', open && 'rotate-180')} />
+        </Button>
+      </div>
+      {open && <Table>
         <TableHeader className="bg-muted/50"><TableRow>
           <TableHead className="pl-4">Barang</TableHead><TableHead className="text-right">Harga beli</TableHead><TableHead className="text-right">Harga jual</TableHead>
           <TableHead className="text-right">Rugi / pcs</TableHead><TableHead>Kemungkinan</TableHead><TableHead className="pr-4">Saran</TableHead>
@@ -90,7 +99,7 @@ export function PriceNotice({ items }: { items: Overpriced[] }) {
             )
           })}
         </TableBody>
-      </Table>
+      </Table>}
     </Card>
   )
 }
