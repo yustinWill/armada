@@ -22,7 +22,7 @@ class KantinSeeder extends Seeder
         $kt = Company::where('code', Company::KANTIN)->first();
         $items = Item::where('company_id', $kt->id)->get()->keyBy('code');
         $contacts = Contact::pluck('id', 'code');
-        $pay = ['c' => 'cash', 'h' => 'credit', 'p' => 'potong'];
+        $pay = ['c' => 'cash', 'h' => 'credit', 'p' => 'credit']; // the sheet's potong is kredit: the pay run decides (HaulingCloseSeeder ticks)
 
         foreach (BaseSeeder::rows($D['saleCols'], $D['sales']) as $s) {
             $sale = Sale::create([

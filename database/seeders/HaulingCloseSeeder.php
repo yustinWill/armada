@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Company;
+use App\Models\Contact;
 use App\Models\Hauling\Invoice;
 use App\Models\Hauling\InvoicePayment;
 use App\Models\Hauling\Settlement;
@@ -11,16 +12,17 @@ use App\Models\Period;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
-/** Runs last, so September's slips and settlements include the workshop's bills and every company's potong. */
+/** Runs last, so September's slips and settlements include the workshop's bills, every company's potong and (all ticked) the kantin kredit. */
 class HaulingCloseSeeder extends Seeder
 {
     /** September periode 2 is closed: slips paid, partners settled, invoices out with some payments in. */
     public function run(): void
     {
         $sep = Period::where('company_id', Company::where('code', Company::HAULING)->value('id'))->where('code', '2026-09-P2')->firstOrFail();
-        Slip::generate($sep);
+        $everyone = Contact::pluck('id')->all(); // as the sheet did: every driver's and partner's kantin debt is deducted
+        Slip::generate($sep, $everyone);
         Slip::where('period_id', $sep->id)->update(['paid_at' => '2026-10-01 10:00:00']);
-        Settlement::generate($sep);
+        Settlement::generate($sep, $everyone);
         Settlement::where('period_id', $sep->id)->where('net', '>', 0)->update(['paid_at' => '2026-10-02 10:00:00']);
         Invoice::generate($sep);
 

@@ -49,7 +49,6 @@ class Access
         'hauling.fuel-claims.deduct' => 'approve',
         'hauling.trips.cancel' => 'approve',
         'kantin.sales.destroy' => 'approve',
-        'kantin.debts.potong' => 'approve',
         'workshop.opnames.store' => 'approve',
         '*.generate' => 'period',
         'hauling.slips.pay' => 'period',

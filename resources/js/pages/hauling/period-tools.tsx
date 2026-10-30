@@ -1,7 +1,8 @@
-import { router, useForm } from '@inertiajs/react'
+import { router, useForm, usePage } from '@inertiajs/react'
 import { Loader2, Sparkles } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Field } from '@/components/field'
+import { KantinDebts, type KantinPerson } from '@/components/kantin-debts'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -20,12 +21,22 @@ export function PeriodFilter({ periods, value, all = 'Semua periode', filters }:
   )
 }
 
-/** "Buat … periode": pick a period and let the server make that period's documents. */
-export function GenerateButton({ label, noun, routeName, periods, defaultPeriod }: { label: string; noun: string; routeName: string; periods: Option[]; defaultPeriod?: string }) {
+/**
+ * "Buat … periode": pick a period and let the server make that period's documents. With `kantin`, the dialog also
+ * lists who in that run owes the kantin (the page's optional `kantin` prop, asked for per period) to tick for deduction.
+ */
+export function GenerateButton({ label, noun, routeName, periods, defaultPeriod, kantin }: {
+  label: string; noun: string; routeName: string; periods: Option[]; defaultPeriod?: string; kantin?: boolean
+}) {
   const [open, setOpen] = useState(false)
-  const form = useForm({ period_id: defaultPeriod ?? String(periods[0]?.value ?? '') })
+  const form = useForm<{ period_id: string; kantin: number[] }>({ period_id: defaultPeriod ?? String(periods[0]?.value ?? ''), kantin: [] })
+  const owing = usePage<{ kantin?: { period: string; people: KantinPerson[] } }>().props.kantin
+  const choose = (period: string) => {
+    form.setData({ period_id: period, kantin: [] })
+    kantin && router.reload({ only: ['kantin'], data: { kantin_period: period } })
+  }
   return <>
-    <Button onClick={() => setOpen(true)}><Sparkles /> {label}</Button>
+    <Button onClick={() => (setOpen(true), choose(form.data.period_id))}><Sparkles /> {label}</Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent>
         <DialogHeader>
@@ -33,11 +44,14 @@ export function GenerateButton({ label, noun, routeName, periods, defaultPeriod 
           <DialogDescription>Dibuat dari ritase selesai yang belum masuk {noun}. Yang sudah dibuat tidak diubah.</DialogDescription>
         </DialogHeader>
         <Field label="Periode" error={form.errors.period_id}>
-          <Select items={periods} value={form.data.period_id} onValueChange={v => form.setData('period_id', String(v))}>
+          <Select items={periods} value={form.data.period_id} onValueChange={v => choose(String(v))}>
             <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>{periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
+        {kantin && (owing?.period === form.data.period_id
+          ? <KantinDebts people={owing.people} value={form.data.kantin} onChange={ids => form.setData('kantin', ids)} />
+          : <Loader2 className="mx-auto animate-spin text-muted-foreground" />)}
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>
           <Button disabled={form.processing} onClick={() => form.post(route(routeName), { onSuccess: () => setOpen(false) })}>

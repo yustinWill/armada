@@ -147,8 +147,7 @@ class OwnerController extends Controller implements HasMiddleware
         return $this->render('kantin', $request, [
             'summary' => $this->figures->kantin($this->code($request)),
             'byPeriod' => $this->figures->periods()->map(fn ($p) => ['code' => $p['value'], 'label' => $p['label']] + ($this->figures->kantin($p['value']) ?? [])),
-            'owing' => Report::owing($kt->id)->orderByDesc('owed')->get()
-                ->map(fn ($c) => ['label' => $c->label, 'credit' => (float) $c->credit, 'potong' => (float) $c->potong, 'owed' => (float) $c->owed]),
+            'owing' => Report::owing($kt->id)->orderByDesc('credit')->get()->map(fn ($c) => ['label' => $c->label, 'credit' => (float) $c->credit]),
             'overpriced' => Report::overpriced($kt)->map(fn ($i) => ['label' => $i->label, 'buy' => $i->buy_price, 'sell' => $i->sell_price])->values(),
         ]);
     }

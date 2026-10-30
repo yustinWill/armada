@@ -9,13 +9,14 @@ use App\Models\Workshop\Commission;
 use App\Models\Workshop\LineMechanic;
 use App\Models\Workshop\MechanicRecap;
 use App\Models\Workshop\WorkOrder;
+use App\Services\Kantin\Debts;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Mechanic commission per period: WorkOrder::MECHANIC_SHARE × each service fee they worked on, split by the line's
  * share (even between its mechanics), plus the pre-system recap. Posting freezes it as payable and nets the
- * mechanic's open potong rows (any company), like a pay slip.
+ * mechanic's open potong rows (any company), like a pay slip, plus their open kantin kredit when ticked (Kantin\Debts).
  */
 class Commissions
 {
@@ -28,7 +29,7 @@ class Commissions
             ->whereBetween('date', [$p->starts_on->toDateString(), $p->ends_on->toDateString()])->exists()) ?? $started->first();
     }
 
-    /** Keyed by mechanic id: mechanic, service_lines, days, occupancy, fees, share, deductions, net, posted, paid. */
+    /** Keyed by mechanic id: mechanic, service_lines, days, occupancy, fees, share, deductions, net, kantin (open kantin kredit, not yet posted), posted, paid. */
     public static function forPeriod(Period $period): Collection
     {
         $from = $period->starts_on->toDateString();
@@ -44,8 +45,10 @@ class Commissions
             ->toBase()->get()->keyBy('contact_id');
         $recaps = MechanicRecap::where('period_id', $period->id)->get()->keyBy('contact_id');
         $posted = Commission::where('period_id', $period->id)->get()->keyBy('contact_id');
+        $mechanics = Contact::role('mechanic')->orderBy('code')->get();
+        $kantin = collect(Debts::people($mechanics->pluck('id')->diff($posted->keys()), $to))->pluck('amount', 'id');
 
-        return Contact::role('mechanic')->orderBy('code')->get()->mapWithKeys(function (Contact $m) use ($work, $recaps, $posted, $periodDays, $to) {
+        return $mechanics->mapWithKeys(function (Contact $m) use ($work, $recaps, $posted, $periodDays, $to, $kantin) {
             $w = $work[$m->id] ?? null;
             $r = $recaps[$m->id] ?? null;
             $c = $posted[$m->id] ?? null;
@@ -57,25 +60,29 @@ class Commissions
             return [$m->id => [
                 'id' => $m->id, 'mechanic' => $m->label, 'service_lines' => $lines, 'days' => $days, 'occupancy' => $days / $periodDays,
                 'fees' => (float) ($w->fees ?? 0), 'recap' => (float) ($r->share ?? 0), 'share' => $share,
-                'deductions' => $deductions, 'net' => $c->net ?? $share - $deductions,
+                'deductions' => $deductions, 'net' => $c->net ?? $share - $deductions, 'kantin' => (float) ($kantin[$m->id] ?? 0),
                 'posted' => (bool) $c, 'paid' => (bool) $c?->paid_at, 'commission_id' => $c?->id,
             ]];
         });
     }
 
-    /** Freeze every not-yet-posted mechanic with a share; returns how many were posted. */
-    public static function post(Period $period): int
+    /** Freeze every not-yet-posted mechanic with a share; $kantin = mechanics whose open kantin kredit is deducted too. Returns how many were posted. */
+    public static function post(Period $period, array $kantin = []): int
     {
-        return DB::transaction(function () use ($period) {
+        return DB::transaction(function () use ($period, $kantin) {
+            $to = $period->ends_on->toDateString();
             $rows = self::forPeriod($period)->filter(fn ($r) => ! $r['posted'] && $r['share'] > 0);
             foreach ($rows as $r) {
+                if (in_array($r['id'], $kantin)) {
+                    Debts::include($r['id'], $to);
+                }
+                $deductions = (float) self::openDeductions($r['id'], $to)->sum('amount');
                 $commission = Commission::create([
                     'company_id' => $period->company_id, 'period_id' => $period->id, 'contact_id' => $r['id'],
                     'service_lines' => $r['service_lines'], 'days_worked' => $r['days'],
-                    'share' => $r['share'], 'deductions' => $r['deductions'], 'net' => $r['net'],
+                    'share' => $r['share'], 'deductions' => $deductions, 'net' => $r['share'] - $deductions,
                 ]);
-                self::openDeductions($r['id'], $period->ends_on->toDateString())
-                    ->update(['settled_at' => now(), 'settled_by' => "komisi:{$commission->id}"]);
+                self::openDeductions($r['id'], $to)->update(['settled_at' => now(), 'settled_by' => "komisi:{$commission->id}"]);
             }
 
             return $rows->count();

@@ -5,7 +5,7 @@ type Total = { days: number; count: number; amount: number; hpp: number; margin:
 type Props = {
   summary: (Total & { period: string }) | null
   byPeriod: ({ code: string; label: string } & Partial<Total>)[]
-  owing: { label: string; credit: number; potong: number; owed: number }[]
+  owing: { label: string; credit: number }[]
   overpriced: { label: string; buy: number; sell: number }[]
 }
 
@@ -21,22 +21,20 @@ export default function OwnerKantin({ summary: s, byPeriod, owing, overpriced }:
   const owingCols: Col<Props['owing'][number]>[] = [
     { key: 'label', label: 'Pelanggan', className: 'font-medium' },
     { key: 'credit', label: 'Kredit', num: true, total: true, cell: r => rp(r.credit) },
-    { key: 'potong', label: 'Potong gaji', num: true, total: true, cell: r => rp(r.potong) },
-    { key: 'owed', label: 'Total', num: true, total: true, cell: r => rp(r.owed) },
   ]
   const priceCols: Col<Props['overpriced'][number]>[] = [
     { key: 'label', label: 'Barang', className: 'font-medium' },
     { key: 'buy', label: 'Harga beli', num: true, cell: r => rp(r.buy) },
     { key: 'sell', label: 'Harga jual', num: true, cell: r => rp(r.sell) },
   ]
-  const owed = owing.reduce((t, r) => t + r.owed, 0)
+  const owed = owing.reduce((t, r) => t + r.credit, 0)
 
   return (
     <OwnerLayout title="Kantin" active="Bengkel & Kantin" description="Penjualan kasir ditambah total harian dari sheet; HPP rata-rata bergerak.">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Penjualan" value={s ? jt(s.amount) : '–'} note={s ? `${num(s.count)} nota · ${s.days} hari` : 'kantin belum punya periode ini'} />
         <Stat label="Laba kotor" value={s ? jt(s.margin) : '–'} note={s?.amount ? `margin ${pct(s.margin / s.amount, 1, false)}` : undefined} />
-        <Stat label="Masih berutang" value={rp(owed)} note={`${owing.length} orang · kredit + potong`} />
+        <Stat label="Masih berutang" value={rp(owed)} note={`${owing.length} orang · kredit belum dibayar`} />
         <Stat label="Harga beli > jual" value={overpriced.length} note="cek satuan beli vs jual" tone={overpriced.length ? 'warn' : undefined} />
       </div>
       <ReportTable cols={periodCols} rows={byPeriod} search="Cari periode…" />

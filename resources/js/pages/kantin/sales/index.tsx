@@ -53,7 +53,7 @@ export default function Sales({ sales, sum, counts, filters }: Props) {
               <TabsTrigger value="cash">Tunai</TabsTrigger>
               <TabsTrigger value="credit">Kredit</TabsTrigger>
               <TabsTrigger value="open">Belum dibayar <Badge variant="secondary" className="ml-1 tabular-nums">{num(counts.open)}</Badge></TabsTrigger>
-              <TabsTrigger value="potong">Potong gaji</TabsTrigger>
+              <TabsTrigger value="potong">Dipotong gaji</TabsTrigger>
             </TabsList>
           </Tabs>
           <Input type="date" aria-label="Dari tanggal" className="w-40" value={filters.from ?? ''} onChange={e => reload({ from: e.target.value || undefined })} />

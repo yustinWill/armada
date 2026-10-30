@@ -18,11 +18,11 @@ import { PAYMENT_TONE, statusClass, VoidDialog, type Payment, type SaleRow } fro
 import { useCan } from '@/lib/can'
 
 type Item = { id: number; code: string; name: string; price: number; buy: number; onHand: number }
-type Buyer = Option & { code: string; credit: number; potong: number }
+type Buyer = Option & { code: string; credit: number }
 type Line = { id: number; qty: number }
-type Props = { date: string; items: Item[]; buyers: Buyer[]; payments: Partial<Record<Payment, string>>; sales: SaleRow[] }
+type Props = { date: string; items: Item[]; buyers: Buyer[]; payments: Record<Payment, string>; sales: SaleRow[] }
 
-const KEYS: Record<Payment, string> = { cash: 'F6', credit: 'F7', potong: 'F8' }
+const KEYS: Record<Payment, string> = { cash: 'F6', credit: 'F7' }
 const SHOWN = 48
 
 /** "3*teh rio" → qty 3, words ["TEH", "RIO"]. */
@@ -68,8 +68,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
     setBuyer(id)
     id || setPayment('cash')
   }
-  // a Kasir gets no potong (only a Kepala may), so F8 does nothing for them
-  const choosePayment = (p: Payment) => !payments[p] ? undefined : (p === 'cash' || buyer ? setPayment(p) : toast.warning('Kredit dan potong gaji perlu pembeli. Pilih pembeli dulu (F4).'))
+  const choosePayment = (p: Payment) => (p === 'cash' || buyer ? setPayment(p) : toast.warning('Kredit perlu pembeli. Pilih pembeli dulu (F4).'))
   const clear = () => {
     setLines([])
     pickBuyer(null)
@@ -80,7 +79,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
   const save = () => {
     if (saving) return
     if (!lines.length) return void toast.warning('Belum ada barang.')
-    if (payment !== 'cash' && !buyer) return void toast.warning('Kredit dan potong gaji perlu pembeli.')
+    if (payment !== 'cash' && !buyer) return void toast.warning('Kredit perlu pembeli.')
     router.post(route('kantin.kasir.store'), { date, contact_id: buyer, payment, lines: lines.map(l => ({ item_id: l.id, qty: l.qty })) }, {
       preserveScroll: true,
       onStart: () => setSaving(true),
@@ -98,7 +97,6 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
       F4: () => buyerRef.current?.querySelector('input')?.focus(),
       F6: () => choosePayment('cash'),
       F7: () => choosePayment('credit'),
-      F8: () => choosePayment('potong'),
       F9: save,
     }
     const run = (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ? save : map[e.key]
@@ -175,7 +173,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
               </div>
             </Field>
 
-            <div className={cn('grid gap-2', payments.potong ? 'grid-cols-3' : 'grid-cols-2')} role="radiogroup" aria-label="Pembayaran">
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pembayaran">
               {(Object.keys(payments) as Payment[]).map(p => (
                 <button key={p} type="button" role="radio" aria-checked={payment === p} disabled={p !== 'cash' && !buyer} onClick={() => choosePayment(p)}
                   className={cn('rounded-lg border px-2 py-2 text-sm font-medium transition disabled:opacity-40',
@@ -265,7 +263,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
   )
 }
 
-const owes = (b: Buyer) => (b.credit + b.potong > 0 ? `Utang sekarang: kredit ${rp(b.credit)}, potong ${rp(b.potong)}.` : 'Belum ada utang.')
+const owes = (b: Buyer) => (b.credit > 0 ? `Kredit belum dibayar: ${rp(b.credit)}.` : 'Belum ada utang.')
 
 function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
   return <kbd className={cn('rounded border px-1 font-sans text-[11px]', className)}>{children}</kbd>

@@ -8,6 +8,7 @@ use App\Models\Deduction;
 use App\Models\Item;
 use App\Models\Kantin\Sale;
 use App\Models\User;
+use App\Services\Kantin\Debts;
 use App\Services\Kantin\Report;
 use Database\Seeders\BaseSeeder;
 use Database\Seeders\KantinSeeder;
@@ -37,13 +38,13 @@ class KasirTest extends TestCase
         return Item::where('company_id', $this->kt->id)->where('code', $code)->first();
     }
 
-    public function test_cancelling_a_sale_returns_its_stock_and_drops_its_open_deduction_but_not_a_settled_one(): void
+    public function test_cancelling_a_sale_returns_its_stock_but_not_once_a_pay_run_deducted_it(): void
     {
         $item = $this->item('BR-OKY-JERUK');
         $before = $item->onHand();
         $make = function () use ($item) {
             $sale = Sale::create(['company_id' => $this->kt->id, 'number' => 'KS-T-'.uniqid(), 'date' => '2026-10-05',
-                'contact_id' => Contact::where('code', 'K-05')->value('id'), 'payment' => 'potong']);
+                'contact_id' => Contact::where('code', 'K-05')->value('id'), 'payment' => 'credit']);
             $sale->lines()->create(['item_id' => $item->id, 'qty' => 4, 'price' => 1000]);
             $sale->post();
 
@@ -52,10 +53,9 @@ class KasirTest extends TestCase
 
         $make()->void();
         $this->assertSame($before, $item->onHand());
-        $this->assertSame(0, Deduction::count());
 
         $settled = $make();
-        Deduction::query()->update(['settled_at' => now(), 'settled_by' => 'slip:1']);
+        Debts::include($settled->contact_id, '2026-10-05');
         $this->expectException(RuntimeException::class);
         $settled->void();
     }
@@ -72,7 +72,8 @@ class KasirTest extends TestCase
             $this->assertSame($d['sales'], $days[$date]['count'], $date);
         }
         $this->assertSame(30, Sale::count());
-        $this->assertSame(10, Deduction::where('source', 'kantin_sale')->count());
+        $this->assertSame(0, Deduction::count()); // the sheet's potong is kredit until a pay run deducts it
+        $this->assertSame(11, Sale::where('payment', 'credit')->count()); // 10 sheet potong + 1 kredit
         $this->assertSame(['BR-76-APEL', 'BR-COLA', 'BR-FNTA-MRH', 'BR-PINBOLT', 'BR-SPRTE'], Report::overpriced($this->kt)->pluck('code')->sort()->values()->all());
     }
 }

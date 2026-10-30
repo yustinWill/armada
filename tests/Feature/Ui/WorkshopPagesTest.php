@@ -8,6 +8,7 @@ use App\Models\Deduction;
 use App\Models\Hauling\Expense;
 use App\Models\Hauling\Truck;
 use App\Models\Item;
+use App\Models\Kantin\Sale;
 use App\Models\Period;
 use App\Models\User;
 use App\Models\Workshop\Commission;
@@ -145,14 +146,23 @@ class WorkshopPagesTest extends TestCase
     public function test_commission_post_and_pay(): void
     {
         $this->post('/WS/work-order', $this->form(['out_at' => now()->format('Y-m-d\TH:i')]));
-        Deduction::create(['company_id' => $this->ws->id, 'contact_id' => $this->m1->id, 'date' => today()->toDateString(), 'amount' => 5000, 'source' => 'kantin_sale', 'source_id' => 1]);
+        $kt = Company::create(['code' => 'KT', 'name' => 'Kantin', 'short' => 'Kantin']);
+        $kredit = fn (Contact $m, float $total) => Sale::withoutGlobalScopes()->create(['company_id' => $kt->id, 'number' => 'KS-'.uniqid(),
+            'date' => today()->toDateString(), 'contact_id' => $m->id, 'payment' => 'credit', 'total' => $total]);
+        [$agus, $budi] = [$kredit($this->m1, 5000), $kredit($this->m2, 8000)];
 
         $this->get('/WS/komisi')->assertInertia(fn (Page $p) => $p->component('workshop/commissions')
-            ->where('period.name', 'Periode ini')->has('rows', 2)->where('rows.0.share', 30000)->where('rows.0.deductions', 5000)->where('rows.0.net', 25000)->where('rows.0.posted', false));
+            ->where('period.name', 'Periode ini')->has('rows', 2)->where('rows.0.share', 30000)->where('rows.0.kantin', 5000)
+            ->where('rows.0.deductions', 0)->where('rows.0.net', 30000)->where('rows.0.posted', false));
 
-        $this->post('/WS/komisi/posting', ['period' => Period::sole()->id])->assertSessionHas('success', '2 slip komisi Periode ini diposting.');
-        $this->assertNotNull(Deduction::where('contact_id', $this->m1->id)->sole()->settled_at);
+        // only Agus is ticked: his kantin kredit is deducted, Budi's stays kredit
+        $this->post('/WS/komisi/posting', ['period' => Period::sole()->id, 'kantin' => [$this->m1->id]])->assertSessionHas('success', '2 slip komisi Periode ini diposting.');
         $commission = Commission::where('contact_id', $this->m1->id)->sole();
+        $this->assertSame([5000.0, 25000.0], [$commission->deductions, $commission->net]);
+        $this->assertSame("komisi:{$commission->id}", Deduction::withoutGlobalScopes()->where('contact_id', $this->m1->id)->sole()->settled_by);
+        $this->assertNotNull($agus->fresh()->paid_at);
+        $this->assertNull($budi->fresh()->paid_at);
+        $this->assertSame(0.0, Commission::where('contact_id', $this->m2->id)->sole()->deductions);
 
         $this->post("/WS/komisi/{$commission->id}/bayar")->assertSessionHas('success');
         $this->assertNotNull($commission->fresh()->paid_at);

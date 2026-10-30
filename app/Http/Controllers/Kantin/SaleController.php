@@ -10,14 +10,15 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use RuntimeException;
 
-/** Penjualan: every sale the Kasir rang. A sale is never edited: cancel it (stock back, potong row gone) and ring it again. */
+/** Penjualan: every sale the Kasir rang. A sale is never edited: cancel it (stock back) and ring it again. */
 class SaleController extends Controller
 {
     public function index(Request $request)
     {
         $tab = in_array($request->query('tab'), ['all', 'cash', 'credit', 'open', 'potong'], true) ? $request->query('tab') : 'all';
         $query = Sale::with('contact', 'lines.item', 'deduction')
-            ->when(in_array($tab, ['cash', 'credit', 'potong'], true), fn ($q) => $q->where('payment', $tab))
+            ->when(in_array($tab, ['cash', 'credit'], true), fn ($q) => $q->where('payment', $tab))
+            ->when($tab === 'potong', fn ($q) => $q->has('deduction')) // kredit a pay run deducted
             ->when($tab === 'open', fn ($q) => $q->openCredit())
             ->when($request->query('from'), fn ($q, $d) => $q->where('date', '>=', $d))
             ->when($request->query('until'), fn ($q, $d) => $q->where('date', '<=', $d))
@@ -47,13 +48,12 @@ class SaleController extends Controller
 
     public function show(Company $company, Sale $sale)
     {
-        $sale->load('contact', 'lines.item', 'deduction', 'potongBy');
+        $sale->load('contact', 'lines.item', 'deduction');
 
         return Inertia::render('kantin/sales/show', ['sale' => self::row($sale) + [
             'margin' => $sale->total - $sale->hpp,
             'createdAt' => $sale->created_at->translatedFormat('j M Y H:i'),
             'settled' => (bool) $sale->deduction?->settled_at,
-            'potongBy' => $sale->potongBy ? $sale->potongBy->name.' · '.$sale->potong_at->translatedFormat('j M Y H:i') : null,
             'lines' => $sale->lines->map(fn ($l) => [
                 'id' => $l->id, 'item' => $l->item->label, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount, 'cost' => $l->cost, 'hpp' => $l->hpp,
             ]),
@@ -67,7 +67,7 @@ class SaleController extends Controller
         } catch (RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
-        $done = "{$sale->number} dibatalkan. Stok kembali".($sale->payment === 'potong' ? ' dan potong gajinya dihapus.' : '.');
+        $done = "{$sale->number} dibatalkan. Stok kembali.";
 
         return $request->boolean('to_list') ? to_route('kantin.sales.index', ['company' => $company->code])->with('success', $done) : back()->with('success', $done);
     }

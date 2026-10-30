@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\Period;
 use App\Services\Hauling\TruckProfit;
+use App\Services\Kantin\Debts;
 use App\Services\Numbers;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
@@ -29,9 +30,10 @@ class Settlement extends Model
         return ['lines' => 'array', 'profit' => 'float', 'carried_loss' => 'float', 'dp' => 'float', 'deductions' => 'float', 'net' => 'float', 'paid_at' => 'datetime'];
     }
 
-    public static function generate(Period $period): int
+    /** Settlements for every partner not yet settled in the period; $kantin = partners whose open kantin kredit is deducted too. */
+    public static function generate(Period $period, array $kantin = []): int
     {
-        return DB::transaction(function () use ($period) {
+        return DB::transaction(function () use ($period, $kantin) {
             $made = 0;
             $rows = TruckProfit::forPeriod($period, carry: false)->reject(fn ($r) => $r['own'])->groupBy('partner_id');
             foreach ($rows as $partnerId => $lines) {
@@ -44,6 +46,9 @@ class Settlement extends Model
                 $trucks = Truck::whereIn('id', $lines->pluck('truck_id'))->get();
                 $dp = $trucks->sum(fn (Truck $t) => min($t->dp_per_period, $t->dp_left));
                 $trucks->each(fn (Truck $t) => $t->decrement('dp_left', min($t->dp_per_period, $t->dp_left)));
+                if (in_array($partnerId, $kantin)) {
+                    Debts::include($partnerId, $period->ends_on->toDateString());
+                }
                 $open = Deduction::withoutGlobalScopes()->open()->where('contact_id', $partnerId)->where('date', '<=', $period->ends_on->toDateString())->get();
                 $profit = $lines->sum('profit');
                 $settlement = static::create([
