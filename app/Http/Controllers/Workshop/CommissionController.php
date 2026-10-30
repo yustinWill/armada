@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Http\Controllers\Workshop;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Period;
+use App\Models\Workshop\Commission;
+use App\Models\Workshop\WorkOrder;
+use App\Services\Workshop\Commissions;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+
+/**
+ * Commission per period (Commissions::forPeriod): the mechanic share of the service fees each mechanic worked on, minus
+ * their open potong rows. Posting freezes it as payable to the mechanic until marked paid.
+ */
+class CommissionController extends Controller
+{
+    private function period(Request $request, Company $company): ?Period
+    {
+        return Period::find($request->input('period')) ?? Commissions::defaultPeriod($company->id);
+    }
+
+    public function index(Request $request, Company $company)
+    {
+        $period = $this->period($request, $company);
+
+        return Inertia::render('workshop/commissions', [
+            'period' => $period ? ['id' => (string) $period->id, 'name' => $period->name] : null,
+            'rows' => $period ? Commissions::forPeriod($period)->values() : [],
+            'periods' => Period::orderByDesc('starts_on')->get()->map(fn ($p) => ['value' => (string) $p->id, 'label' => $p->name]),
+            'mechanicShare' => WorkOrder::MECHANIC_SHARE,
+        ]);
+    }
+
+    public function post(Request $request, Company $company)
+    {
+        $period = $this->period($request, $company) ?? abort(404);
+        $n = Commissions::post($period);
+
+        return back()->with('success', $n ? "{$n} slip komisi {$period->name} diposting." : 'Tidak ada komisi baru untuk diposting.');
+    }
+
+    public function pay(Company $company, Commission $commission)
+    {
+        abort_if((bool) $commission->paid_at, 409, 'Komisi ini sudah dibayar.');
+        $commission->load('contact')->update(['paid_at' => now()]);
+
+        return back()->with('success', "Komisi {$commission->contact->name} ditandai dibayar.");
+    }
+}

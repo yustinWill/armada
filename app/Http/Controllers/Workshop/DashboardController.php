@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Http\Controllers\Workshop;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Deduction;
+use App\Models\Item;
+use App\Models\Workshop\WorkOrder;
+use App\Models\Workshop\WorkOrderLine;
+use App\Services\Workshop\Commissions;
+use Inertia\Inertia;
+
+/** Bengkel WSTA's Dasbor: what is in the workshop now, this period's sales and part margin, receivables, stock to reorder. */
+class DashboardController extends Controller
+{
+    public function __invoke(Company $company)
+    {
+        $open = WorkOrder::open()->with('vehicle', 'mechanics')->orderBy('in_at')->get();
+        $period = Commissions::defaultPeriod($company->id);
+        $done = WorkOrder::done()->when($period, fn ($q) => $q->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]));
+        $parts = WorkOrderLine::whereIn('work_order_id', (clone $done)->select('id'))->whereNotNull('unit_cost')->get(['qty', 'amount', 'unit_cost']);
+        $known = $parts->where('unit_cost', '>', 0);
+        $zero = $parts->where('unit_cost', '<=', 0);
+        $credit = WorkOrder::unpaid()->get()->sum(fn ($wo) => $wo->total - $wo->paid);
+        $onHand = 'COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.item_id = items.id), 0)';
+
+        return Inertia::render('workshop/dashboard', [
+            'period' => $period ? "{$period->name} · {$period->starts_on->translatedFormat('j M')}–{$period->ends_on->translatedFormat('j M Y')}" : null,
+            'kpis' => [
+                'open' => $open->count(), 'working' => $open->filter(fn ($wo) => $wo->mechanics->isNotEmpty())->count(),
+                'sales' => (float) (clone $done)->sum('total'), 'orders' => (clone $done)->count(), 'services' => (float) (clone $done)->sum('service_total'),
+                'partSales' => $known->sum('amount'), 'partMargin' => $known->sum('amount') ? ($known->sum('amount') - $known->sum(fn ($l) => $l->qty * $l->unit_cost)) / $known->sum('amount') : null,
+                'credit' => $credit, 'potong' => (float) Deduction::open()->sum('amount'),
+                'lowStock' => Item::where('kind', '!=', 'service')->whereRaw("{$onHand} <= items.min_stock")->count(),
+                'zeroLines' => $zero->count(), 'zeroSales' => $zero->sum('amount'),
+            ],
+            'inWorkshop' => $open->map(fn (WorkOrder $wo) => [
+                'id' => $wo->id, 'vehicle' => $wo->vehicle->code, 'complaint' => $wo->complaint, 'inAt' => $wo->in_at->translatedFormat('j M H:i'),
+                'mechanics' => $wo->mechanics->pluck('name'),
+            ]),
+            'zeroCost' => Item::where('kind', '!=', 'service')->whereRaw('COALESCE((SELECT SUM(value) FROM stock_movements m WHERE m.item_id = items.id), 0) = 0')
+                ->withSum('movements as on_hand', 'qty')->withSum(['movements as sold' => fn ($q) => $q->where('source', 'work_order')], 'qty')
+                ->orderBy('sold')->limit(8)->get()
+                ->map(fn (Item $i) => ['id' => $i->id, 'label' => $i->label, 'onHand' => (float) $i->on_hand, 'sold' => -(float) $i->sold, 'price' => $i->sell_price]),
+            'itemsUrl' => url("/app/{$company->code}/barang"),
+        ]);
+    }
+}

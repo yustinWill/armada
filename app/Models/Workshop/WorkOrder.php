@@ -97,6 +97,18 @@ class WorkOrder extends Model
         $q->whereNull('out_at');
     }
 
+    /** Finished credit work orders with `paid` summed (Piutang). */
+    public function scopeCredit(Builder $q): void
+    {
+        $q->done()->where('payment', 'credit')->with('vehicle', 'contact')->withSum('receipts as paid', 'amount');
+    }
+
+    /** Credit work orders with something left to pay. */
+    public function scopeUnpaid(Builder $q): void
+    {
+        $q->credit()->whereRaw('workshop_work_orders.total > (SELECT COALESCE(SUM(r.amount), 0) FROM workshop_receipts r WHERE r.work_order_id = workshop_work_orders.id)');
+    }
+
     /** Internal vehicles are intercompany: billed to Armada Hauling as the truck's expense (WorkshopBilling); a partner bears it in their settlement. */
     public const BILLINGS = ['hauling' => 'Antar-perusahaan · Hauling', 'partner' => 'Antar-perusahaan · lewat settlement mitra', 'customer' => 'Pelanggan luar'];
 

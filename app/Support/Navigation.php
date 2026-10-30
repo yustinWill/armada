@@ -20,10 +20,10 @@ class Navigation
             'Pengaturan' => [['Pengaturan Hauling', null, 'pengaturan-hauling'], ['Periode', null, 'periode']],
         ],
         Company::WORKSHOP => [
-            'Harian' => [['Work Order', null, 'work-order'], ['Papan Mekanik', null, 'papan-mekanik']],
-            'Persediaan' => [['Barang & Stok', null, 'barang'], ['Pembelian', null, 'pembelian'], ['Stok Opname', null, 'stok-opname']],
-            'Periode' => [['Komisi Mekanik', null, 'komisi'], ['Piutang', null, 'piutang']],
-            'Master' => [['Kendaraan', null, 'kendaraan'], ['Mekanik', null, 'mekanik'], ['Kontak', null, 'kontak']],
+            'Harian' => [['Work Order', 'workshop.work-orders.index', 'work-order'], ['Papan Mekanik', 'workshop.board.index', 'papan-mekanik']],
+            'Persediaan' => [['Barang & Stok', null, 'barang'], ['Pembelian', null, 'pembelian'], ['Stok Opname', 'workshop.opnames.index', 'stok-opname']],
+            'Periode' => [['Komisi Mekanik', 'workshop.commissions.index', 'komisi'], ['Piutang', 'workshop.receivables.index', 'piutang']],
+            'Master' => [['Kendaraan', 'workshop.vehicles.index', 'kendaraan'], ['Mekanik', 'workshop.mechanics.index', 'mekanik'], ['Kontak', null, 'kontak']],
             'Pengaturan' => [['Periode', null, 'periode']],
         ],
         Company::KANTIN => [

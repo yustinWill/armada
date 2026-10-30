@@ -49,13 +49,12 @@ class Receivables extends Page implements HasTable
     /** Finished credit work orders with `paid` summed. */
     public static function credit(int $companyId): Builder
     {
-        return WorkOrder::where('company_id', $companyId)->done()->where('payment', 'credit')
-            ->with('vehicle', 'contact')->withSum('receipts as paid', 'amount');
+        return WorkOrder::where('company_id', $companyId)->credit();
     }
 
     public static function unpaid(int $companyId): Builder
     {
-        return self::credit($companyId)->whereRaw(self::LEFT);
+        return WorkOrder::where('company_id', $companyId)->unpaid();
     }
 
     public function content(Schema $schema): Schema
