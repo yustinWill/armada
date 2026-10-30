@@ -42,7 +42,7 @@ class DashboardController extends Controller
                     default => ($view === 'all' ? 'Semua waktu · ' : '').Carbon::parse($from)->translatedFormat('j M Y').'–'.Carbon::parse($to)->translatedFormat('j M Y'),
                 },
             ],
-            'periods' => collect(Periods::options())->map(fn ($label, $id) => ['value' => (string) $id, 'label' => $label])->values(),
+            'periods' => self::periods(),
             'kpis' => [
                 'trips' => $rows->sum('trips'), 'tonnes' => round($rows->sum('tonnes')), 'trucks' => $rows->where('trips', '>', 0)->count(),
                 'income' => round($rows->sum('income')), 'profit' => round($rows->sum('profit')), 'lossTrucks' => $rows->where('profit', '<', 0)->count(),
@@ -65,6 +65,17 @@ class DashboardController extends Controller
             'trucks' => TruckStatus::all($rows),
             'tolerance' => $tolerance,
         ]);
+    }
+
+    /** Every period of the company for the picker, oldest first, with its state (current = the latest started). */
+    public static function periods(): array
+    {
+        $current = Periods::current()?->id;
+
+        return Period::orderBy('starts_on')->get()->map(fn (Period $p) => [
+            'id' => (string) $p->id, 'name' => $p->name, 'from' => $p->starts_on->toDateString(), 'to' => $p->ends_on->toDateString(),
+            'closed' => (bool) $p->closed_at, 'started' => $p->starts_on->lte(today()), 'current' => $p->id === $current,
+        ])->all();
     }
 
     /** @return array{0: string, 1: ?Period, 2: ?string, 3: ?string} view, the period (period view), from, to */

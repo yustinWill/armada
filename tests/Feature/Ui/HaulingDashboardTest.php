@@ -32,7 +32,8 @@ class HaulingDashboardTest extends TestCase
         $this->get('/HL')->assertInertia(fn (Page $p) => $p->component('hauling/dashboard')
             ->where('scope.view', 'period')->where('scope.period', (string) $this->oct->id)->where('scope.label', 'Okt · 1 Okt–31 Okt 2026')
             ->where('kpis.trips', 1)->where('chart.by', 'day')->has('chart.points', 31)->where('chart.points.4.trips', 1)
-            ->has('periods', 2));
+            ->has('periods', 2)->where('periods.0', ['id' => (string) $this->sep->id, 'name' => 'Sep', 'from' => '2026-09-01', 'to' => '2026-09-30',
+                'closed' => false, 'started' => true, 'current' => false])->where('periods.1.current', true));
 
         $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('scope.period', (string) $this->sep->id)
             ->where('kpis.trips', 2)->where('kpis.income', 4000000)->where('trucks.0.trips', 2)); // T1's tile counts Sep
