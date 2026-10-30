@@ -136,6 +136,8 @@ class WorkshopPagesTest extends TestCase
 
         $this->post('/WS/papan-mekanik/tugaskan', ['work_order_id' => $wo->id, 'mechanics' => [$this->m2->id]])->assertSessionHas('success');
         $this->post('/WS/papan-mekanik/tugaskan', ['work_order_id' => $wo->id, 'mechanics' => []])->assertSessionHasErrors('mechanics');
+        $this->get('/WS/papan-mekanik')->assertInertia(fn (Page $p) => $p->where('board.0.status', 'idle')
+            ->where('board.1.status', 'working')->where('board.1.workOrderId', $wo->id)); // Budi's tile opens his job
         $this->post("/WS/work-order/{$wo->id}/selesai");
 
         $this->get('/WS/papan-mekanik')->assertInertia(fn (Page $p) => $p->has('waiting', 0)

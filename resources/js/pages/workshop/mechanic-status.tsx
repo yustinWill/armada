@@ -5,7 +5,7 @@ import { num, rp } from '@/lib/format'
 
 export type MechanicRow = {
   id: number; code: string; name: string; status: 'working' | 'idle'; detail: string; since: string | null; idleLong: boolean
-  jobs: number; occupancy: number; share: number
+  jobs: number; occupancy: number; share: number; workOrderId: number | null
 }
 
 const STATUS: Record<MechanicRow['status'], StatusStyle> = {
@@ -19,6 +19,7 @@ export function MechanicStatusBoard({ mechanics }: { mechanics: MechanicRow[] })
       description="Kerja = ditugaskan di work order yang belum keluar · Siap = bebas, bisa ditugaskan di Papan Mekanik."
       tiles={mechanics.map(m => ({
         id: m.id, title: m.name, subtitle: m.code, status: m.status, detail: m.detail, since: m.since, idleLong: m.idleLong,
+        href: m.workOrderId ? route('workshop.work-orders.show', m.workOrderId) : undefined,
         footer: <>
           <span>{num(m.jobs)} jasa periode ini</span>
           <span>okupansi {num(m.occupancy * 100)}%</span>

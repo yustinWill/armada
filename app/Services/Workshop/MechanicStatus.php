@@ -38,7 +38,7 @@ class MechanicStatus
                     ? "{$wo->number} · {$wo->vehicle->code}".($wo->complaint ? " · {$wo->complaint}" : '').($with->isNotEmpty() ? ' · bersama '.$with->implode(', ') : '')
                         .($jobs->count() > 1 ? ' · +'.($jobs->count() - 1).' kendaraan lain' : '')
                     : ($idle === null ? 'Belum ada pekerjaan selesai' : ($idle === 0 ? 'Pekerjaan terakhir selesai hari ini' : "Pekerjaan terakhir {$idle} hari lalu")),
-                'since' => $wo?->in_at->translatedFormat('j M H:i'),
+                'since' => $wo?->in_at->translatedFormat('j M H:i'), 'workOrderId' => $wo?->id,
                 'idleLong' => ! $wo && $idle !== null && $idle >= self::IDLE_DAYS,
                 'jobs' => $period[$m->id]['service_lines'] ?? 0, 'occupancy' => $period[$m->id]['occupancy'] ?? 0, 'share' => $period[$m->id]['share'] ?? 0,
             ];

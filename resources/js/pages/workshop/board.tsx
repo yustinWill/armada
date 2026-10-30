@@ -5,13 +5,13 @@ import { DataTable, type Column } from '@/components/data-table'
 import { Field } from '@/components/field'
 import { Pick } from '@/components/pick'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
+import { type MechanicRow, MechanicStatusBoard } from './mechanic-status'
 import { PickMany } from './pick-many'
 import { useCan } from '@/lib/can'
 
@@ -20,7 +20,7 @@ type LogRow = { id: number; date: string; mechanic: string; workOrderId: number;
 type Props = {
   stats: { mechanics: number; idle: string[]; open: number; occupancy: number; period: string | null }
   waiting: Job[]
-  board: { id: number; label: string; name: string; occupancy: number; job: (Job & { with: string[] }) | null }[]
+  board: MechanicRow[]
   open: Option[]
   mechanics: Option[]
   log: Paginated<LogRow>
@@ -68,7 +68,7 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
         {can('entry') && <Button render={<Link href={route('workshop.work-orders.create')} />}><Plus /> Kendaraan masuk</Button>}
       </>}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Mekanik sibuk" value={`${stats.mechanics - stats.idle.length} / ${stats.mechanics}`} note={stats.idle.length ? `Idle: ${stats.idle.join(', ')}` : 'Semua sedang bekerja'} />
+        <Stat label="Mekanik kerja" value={`${stats.mechanics - stats.idle.length} / ${stats.mechanics}`} note={stats.idle.length ? `Siap: ${stats.idle.join(', ')}` : 'Semua sedang bekerja'} />
         <Stat label="Kendaraan menunggu" value={num(waiting.length)} note={waiting.length ? `Paling lama sejak ${waiting[0].inAt}` : 'Tidak ada antrean'} />
         <Stat label="Di bengkel" value={num(stats.open)} note="work order belum keluar" />
         <Stat label="Okupansi rata-rata" value={pct(stats.occupancy)} note={stats.period} />
@@ -91,27 +91,7 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
         </Card>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {board.map(m => (
-          <Card key={m.id} size="sm">
-            <CardHeader>
-              <CardTitle>{m.label}</CardTitle>
-              <CardAction>
-                <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', m.job ? 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300' : 'bg-muted text-muted-foreground')}>{m.job ? 'Sibuk' : 'Idle'}</span>
-              </CardAction>
-            </CardHeader>
-            <CardContent className="grid gap-2 text-sm">
-              {m.job ? (
-                <Link href={show(m.job.id)}>
-                  <div className="font-medium">{m.job.vehicle} · {m.job.complaint ?? '–'}</div>
-                  <div className="text-xs text-muted-foreground">{m.job.number} · sejak {m.job.inAt}{m.job.with.length > 0 && ` · bersama ${m.job.with.join(', ')}`}</div>
-                </Link>
-              ) : <div className="text-muted-foreground">Tidak sedang mengerjakan kendaraan.</div>}
-              <div className="text-xs text-muted-foreground">Okupansi periode: <b className="text-foreground">{pct(m.occupancy)}</b></div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <MechanicStatusBoard mechanics={board} />
 
       <div className="grid gap-2">
         <div>
