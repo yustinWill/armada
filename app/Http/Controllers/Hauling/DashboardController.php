@@ -54,6 +54,7 @@ class DashboardController extends Controller
                 'receivable' => round(Invoice::withSum('payments', 'amount')->get()->sum(fn (Invoice $i) => max(0, $i->amount - $i->payments_sum_amount))),
             ],
             'chart' => $from ? $this->chart($from, $to) : ['by' => 'day', 'points' => []],
+            'compare' => $from ? $this->compare($company, $view, $period, $from, $to) : null,
             'pendingClaims' => FuelClaim::with('truck', 'driver')->withCount('trips')->where('status', 'pending')
                 ->orderByRaw('(port_liters + wsta_liters) / NULLIF(standard_liters, 0) DESC')->limit(6)->get()
                 ->map(fn (FuelClaim $c) => [
@@ -61,7 +62,6 @@ class DashboardController extends Controller
                     'variance' => $c->variance(), 'over' => $c->isOver($tolerance), 'amount' => $c->amount,
                     'liters' => $c->liters(), 'standard' => $c->standard_liters, 'trips' => $c->trips_count,
                 ]),
-            'claimsUrl' => route('hauling.fuel-claims.index'),
             'trucks' => TruckStatus::all($rows),
             'tolerance' => $tolerance,
         ]);
@@ -104,6 +104,31 @@ class DashboardController extends Controller
         $period = Periods::find($request->query('period')) ?? Periods::current();
 
         return ['period', $period, $period?->starts_on->toDateString(), $period?->ends_on->toDateString()];
+    }
+
+    /**
+     * The same totals for what came just before (user, 2026-10-30): the previous period, or an equally long range ending
+     * the day before; none for all time. Null when there is nothing before.
+     */
+    private function compare(Company $company, string $view, ?Period $period, string $from, string $to): ?array
+    {
+        if ($view === 'all') {
+            return null;
+        }
+        if ($period) {
+            $before = Period::where('starts_on', '<', $period->starts_on->toDateString())->orderByDesc('starts_on')->first();
+            if (! $before) {
+                return null;
+            }
+            [$rows, $label] = [TruckProfit::forPeriod($before), "{$before->name} · ".self::span($before->starts_on, $before->ends_on)];
+        } else {
+            $length = Carbon::parse($from)->diffInDays(Carbon::parse($to));
+            $end = Carbon::parse($from)->subDay();
+            $start = $end->copy()->subDays($length);
+            [$rows, $label] = [TruckProfit::forRange($company->id, $start->toDateString(), $end->toDateString()), self::span($start, $end)];
+        }
+
+        return ['label' => $label, 'trips' => $rows->sum('trips'), 'tonnes' => round($rows->sum('tonnes')), 'income' => round($rows->sum('income')), 'profit' => round($rows->sum('profit'))];
     }
 
     /** Tonnes, trips and income per day, or per month for long spans. */

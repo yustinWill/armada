@@ -49,6 +49,14 @@ class HaulingDashboardTest extends TestCase
             ->has('chart.points', 10)->where('chart.points.8', fn ($m) => $m['label'] === 'Sep 2026' && $m['trips'] === 2));
         $this->get('/HL?view=range&from=nope')->assertInertia(fn (Page $p) => $p->where('scope.view', 'period')); // a bad range falls back
 
+        // compared with what came just before: the previous period, an equally long range, nothing for all time
+        $this->get('/HL')->assertInertia(fn (Page $p) => $p->where('compare', fn ($c) => $c['label'] === 'Sep · 1–30 Sep 2026'
+            && [$c['trips'], $c['tonnes'], $c['income']] == [2, 40, 4000000] && $c['profit'] < $c['income']));
+        $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('compare', null));
+        $this->get('/HL?view=all')->assertInertia(fn (Page $p) => $p->where('compare', null));
+        $this->get('/HL?view=range&from=2026-09-11&to=2026-10-31')->assertInertia(fn (Page $p) => $p
+            ->where('compare.label', '22 Jul–10 Sep 2026')->where('compare.trips', 1)); // 51 days before 11 Sep: the 10 Sep trip
+
         // "right now" figures are the same whatever the scope
         $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('kpis.openTrips', 0)->where('kpis.receivable', 0));
     }

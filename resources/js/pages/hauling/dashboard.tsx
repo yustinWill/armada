@@ -19,7 +19,8 @@ type Props = {
   kpis: { trips: number; tonnes: number; trucks: number; income: number; profit: number; lossTrucks: number; fuelVariance: number; fuelLiters: number; openTrips: number; pendingClaims: number; receivable: number }
   chart: { by: 'day' | 'month'; points: Point[] }
   pendingClaims: { id: number; date: string; truck: string; driver: string; variance: number; over: boolean; amount: number; liters: number; standard: number; trips: number }[]
-  claimsUrl: string
+  /** the same totals just before (previous period or an equally long range); null for all time or nothing before */
+  compare: { label: string; trips: number; tonnes: number; income: number; profit: number } | null
   trucks: TruckRow[]
   tolerance: number
 }
@@ -45,7 +46,20 @@ const chartConfig = {
   trips: { label: 'Ritase', color: '#f59e0b' },
 } satisfies ChartConfig
 
-export default function Dashboard({ scope, periods, kpis: k, chart, pendingClaims, claimsUrl, trucks, tolerance }: Props) {
+/**
+ * "↑ 12%" against the earlier figure (higher is better for every figure here). `money` shows the change in rupiah
+ * instead: a profit near zero or crossing it makes a percentage meaningless.
+ */
+function Change({ now, before, money }: { now: number; before: number; money?: boolean }) {
+  if (!before && !money) return <span className="text-xs text-muted-foreground">{now ? 'baru' : '–'}</span>
+  const diff = now - before
+  const tone = diff > 0 ? 'text-emerald-600' : diff < 0 ? 'text-red-600' : 'text-muted-foreground'
+  return <span className={cn('text-xs font-medium tabular-nums', tone)}>
+    {money ? `${diff >= 0 ? '+' : '−'}${jt(Math.abs(diff))}` : `${diff > 0 ? '↑' : diff < 0 ? '↓' : ''} ${pct(Math.abs(diff / before), 0, false)}`}
+  </span>
+}
+
+export default function Dashboard({ scope, periods, kpis: k, chart, compare, pendingClaims, trucks, tolerance }: Props) {
   const inPeriod = scope.view === 'period' && scope.period ? { period: scope.period } : {} // list pages filter by period only
   const points = chart.points
   const total = (key: 't' | 'trips') => points.reduce((s, d) => s + d[key], 0)
@@ -79,6 +93,18 @@ export default function Dashboard({ scope, periods, kpis: k, chart, pendingClaim
               {num(total('trips'))} ritase · {num(total('t'))} ton · rata-rata {num(total('t') / Math.max(1, total('trips')), 1)} ton/ritase ·
               {' '}{points.filter(d => d.trips === 0).length} {unit} tanpa ritase
             </CardDescription>
+            {compare && (
+              <div className="mt-2 grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-4">
+                {([['Ritase', num(k.trips), k.trips, compare.trips], ['Tonase', `${num(k.tonnes)} t`, k.tonnes, compare.tonnes],
+                  ['Pendapatan', jt(k.income), k.income, compare.income], ['Laba truk', jt(k.profit), k.profit, compare.profit]] as const).map(([label, shown, now, before]) => (
+                  <div key={label}>
+                    <div className="text-xs text-muted-foreground">{label}</div>
+                    <div className="flex flex-wrap items-baseline gap-x-2"><span className="font-semibold tabular-nums">{shown}</span><Change now={now} before={before} money={label === 'Laba truk'} /></div>
+                  </div>
+                ))}
+                <div className="col-span-full text-xs text-muted-foreground">dibanding {compare.label}</div>
+              </div>
+            )}
           </CardHeader>
           <CardContent>
             <ChartContainer config={chartConfig} className="h-64 w-full">
@@ -101,8 +127,8 @@ export default function Dashboard({ scope, periods, kpis: k, chart, pendingClaim
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Fuel className="size-4" /> Klaim solar menunggu</CardTitle>
-            <CardDescription>Paling jauh di atas standar lebih dulu</CardDescription>
-            <CardAction><Button variant="ghost" size="sm" render={<a href={claimsUrl} />}>Semua <ArrowRight /></Button></CardAction>
+            <CardDescription>Saat ini, tidak tergantung periode · solar yang diklaim sopir dibanding standar rute, menunggu disetujui atau dipotong; paling jauh di atas standar lebih dulu</CardDescription>
+            <CardAction><Button variant="ghost" size="sm" render={<Link href={route('hauling.fuel-claims.index', { tab: 'pending' })} />}>Semua <ArrowRight /></Button></CardAction>
           </CardHeader>
           <CardContent className="px-0">
             <Table>
