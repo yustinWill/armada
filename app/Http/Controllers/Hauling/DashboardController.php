@@ -38,8 +38,8 @@ class DashboardController extends Controller
                 'view' => $view, 'period' => $period ? (string) $period->id : null, 'from' => $from, 'to' => $to,
                 'label' => match (true) {
                     ! $from => 'Belum ada data',
-                    (bool) $period => "{$period->name} · {$period->starts_on->translatedFormat('j M')}–{$period->ends_on->translatedFormat('j M Y')}",
-                    default => ($view === 'all' ? 'Semua waktu · ' : '').Carbon::parse($from)->translatedFormat('j M Y').'–'.Carbon::parse($to)->translatedFormat('j M Y'),
+                    (bool) $period => "{$period->name} · ".self::span($period->starts_on, $period->ends_on),
+                    default => ($view === 'all' ? 'Semua waktu · ' : '').self::span(Carbon::parse($from), Carbon::parse($to)),
                 },
             ],
             'periods' => self::periods(),
@@ -65,6 +65,16 @@ class DashboardController extends Controller
             'trucks' => TruckStatus::all($rows),
             'tolerance' => $tolerance,
         ]);
+    }
+
+    /** "1–27 Okt 2026", "13 Sep–30 Okt 2026", "20 Des 2026–5 Jan 2027": a month or year written once when shared. */
+    private static function span(Carbon $a, Carbon $b): string
+    {
+        return match (true) {
+            $a->isSameMonth($b) => $a->format('j').'–'.$b->translatedFormat('j M Y'),
+            $a->isSameYear($b) => $a->translatedFormat('j M').'–'.$b->translatedFormat('j M Y'),
+            default => $a->translatedFormat('j M Y').'–'.$b->translatedFormat('j M Y'),
+        };
     }
 
     /** Every period of the company for the picker, oldest first, with its state (current = the latest started). */

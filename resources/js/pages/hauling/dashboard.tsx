@@ -52,7 +52,7 @@ export default function Dashboard({ scope, periods, kpis: k, chart, pendingClaim
   const unit = chart.by === 'month' ? 'bulan' : 'hari'
 
   return (
-    <AppLayout title="Dasbor" description={`Angka di bawah: ${scope.label}`} actions={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
+    <AppLayout title="Dasbor" actions={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Ritase" value={num(k.trips)} note={`${num(k.tonnes)} ton · ${k.trucks} truk`} href={route('hauling.trips.index', { tab: 'done', ...inPeriod })} />
         <Stat label="Pendapatan" value={jt(k.income)} note="per truk di Laba per Truk" href={route('hauling.reports.show', { report: 'laba-truk', ...inPeriod })} />

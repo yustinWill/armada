@@ -58,7 +58,7 @@ export function PeriodPicker({ value, periods, onPick }: { value: ScopeValue; pe
     <div className="flex items-center gap-1">
       {value.view === 'period' && <Button variant="ghost" size="icon-sm" aria-label="Periode sebelumnya" disabled={at <= 0} onClick={() => step(-1)}><ChevronLeft /></Button>}
       <Popover open={open} onOpenChange={o => (setOpen(o), o && (setMode(value.view), setYear(selectedYear)))}>
-        <PopoverTrigger render={<Button variant="outline" className="max-w-80 justify-between gap-2" aria-label="Periode atau rentang" />}>
+        <PopoverTrigger render={<Button variant="outline" className="max-w-[calc(100vw-6rem)] justify-between gap-2" aria-label="Periode atau rentang" />}>
           <span className="truncate">{value.label}</span> <ChevronDown className="size-4 opacity-60" />
         </PopoverTrigger>
         <PopoverContent align="end" className="w-[min(34rem,calc(100vw-2rem))] gap-3 p-4">
