@@ -80,28 +80,31 @@ export function PeriodPicker({ value, periods, onPick }: { value: ScopeValue; pe
                 <Button variant="ghost" size="icon-sm" aria-label="Tahun berikutnya" disabled={year >= Math.max(...years)} onClick={() => setYear(year + 1)}><ChevronRight /></Button>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-3 gap-x-3 gap-y-2.5 sm:grid-cols-4">
               {months.map(key => (
-                <div key={key} className={cn('grid content-start gap-1 rounded-lg border p-2', !byMonth[key] && 'border-dashed opacity-50')}>
-                  <div className="text-xs font-medium text-muted-foreground">{fmt(`${key}-01`, { month: 'short' })}</div>
-                  {!byMonth[key] && <div className="py-1 text-[11px] text-muted-foreground">–</div>}
+                <div key={key} className="grid content-start gap-1">
+                  <div className={cn('text-xs font-medium', byMonth[key] ? 'text-foreground' : 'text-muted-foreground/50')}>{fmt(`${key}-01`, { month: 'short' })}</div>
                   {(byMonth[key] ?? []).map(p => {
                     const on = value.view === 'period' && p.id === value.period
                     return (
-                      <button key={p.id} type="button" disabled={!p.started} title={p.name} onClick={() => pick({ period: p.id })}
-                        className={cn('rounded-md border px-2 py-1 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40',
-                          on ? 'border-primary bg-primary text-primary-foreground' : p.current ? 'border-primary/60 hover:bg-muted' : 'border-transparent bg-muted/60 hover:bg-muted')}>
-                        <div className="font-medium tabular-nums">{span(p)}</div>
-                        <div className={cn('flex items-center gap-1 text-[11px]', on ? 'opacity-80' : 'text-muted-foreground')}>
-                          {p.current ? 'berjalan' : !p.started ? 'belum mulai' : p.closed ? <><Check className="size-3" /> ditutup</> : p.name}
-                        </div>
+                      <button key={p.id} type="button" disabled={!p.started} onClick={() => pick({ period: p.id })}
+                        title={`${p.name}${p.current ? ' · berjalan' : p.closed ? ' · ditutup' : !p.started ? ' · belum mulai' : ''}`}
+                        className={cn('flex h-7 items-center justify-between gap-1 rounded-md px-2 text-sm tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                          on ? 'bg-primary text-primary-foreground' : 'bg-muted/70 hover:bg-muted')}>
+                        {span(p)}
+                        {p.current ? <span className={cn('size-1.5 rounded-full', on ? 'bg-primary-foreground' : 'bg-primary')} />
+                          : p.closed ? <Check className="size-3 opacity-60" /> : null}
                       </button>
                     )
                   })}
                 </div>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">Periode diatur di Pengaturan → Periode; yang belum mulai belum bisa dipilih.</p>
+            <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1"><span className="size-1.5 rounded-full bg-primary" /> berjalan</span>
+              <span className="inline-flex items-center gap-1"><Check className="size-3" /> ditutup</span>
+              <span>· diatur di Pengaturan → Periode</span>
+            </p>
           </>}
 
           {mode === 'range' && <>
