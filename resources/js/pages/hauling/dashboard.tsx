@@ -4,6 +4,7 @@ import { ArrowRight, Fuel } from 'lucide-react'
 import AppLayout from '@/layouts/app-layout'
 import { ClaimVariance } from './claim-variance'
 import { type TruckRow, TruckStatusBoard } from './truck-status'
+import { InfoTip } from '@/components/info-tip'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -126,8 +127,10 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, pen
 
         <Card className="xl:col-span-2">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Fuel className="size-4" /> Klaim solar menunggu</CardTitle>
-            <CardDescription>Saat ini, tidak tergantung periode · solar yang diklaim sopir dibanding standar rute, menunggu disetujui atau dipotong; paling jauh di atas standar lebih dulu</CardDescription>
+            <CardTitle className="flex items-center gap-2">
+              <Fuel className="size-4" /> Klaim solar menunggu
+              <InfoTip>Saat ini, tidak tergantung periode. Solar yang diklaim sopir dibanding standar liter rutenya, menunggu disetujui atau dipotong dari slip sopir. Paling jauh di atas standar lebih dulu.</InfoTip>
+            </CardTitle>
             <CardAction><Button variant="ghost" size="sm" render={<Link href={route('hauling.fuel-claims.index', { tab: 'pending' })} />}>Semua <ArrowRight /></Button></CardAction>
           </CardHeader>
           <CardContent className="px-0">

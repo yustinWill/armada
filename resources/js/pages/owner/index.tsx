@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { InfoTip } from '@/components/info-tip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -25,13 +26,12 @@ type Props = {
 
 const PAGE: Record<string, string> = { HL: 'owner.trucks', WS: 'owner.workshop', KT: 'owner.kantin' }
 
-/** Something to look at: what it means in one line, the worst rows (each opens its own detail), and "Detail" for all. */
+/** Something to look at: what it means (ⓘ), the worst rows (each opens its own detail), and "Detail" for all. */
 function Attention({ title, count, tone, href, explain, children }: { title: string; count: ReactNode; tone: 'bad' | 'warn'; href: string; explain: ReactNode; children: ReactNode }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">{title} <Badge variant={tone === 'bad' ? 'destructive' : 'secondary'}>{count}</Badge></CardTitle>
-        <CardDescription>{explain}</CardDescription>
+        <CardTitle className="flex items-center gap-2">{title} <InfoTip>{explain}</InfoTip> <Badge variant={tone === 'bad' ? 'destructive' : 'secondary'}>{count}</Badge></CardTitle>
         <CardAction><Button variant="ghost" size="sm" render={<Link href={href} />}>Detail <ArrowRight /></Button></CardAction>
       </CardHeader>
       <CardContent className="text-sm">{children}</CardContent>
