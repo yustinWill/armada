@@ -1,0 +1,44 @@
+<?php
+
+// Screens every company shares, inside the /{company} group of routes/web.php. Kontak and Periode are under every company;
+// Barang & Stok and Pembelian only under the workshop and the kantin (another company's URL is a 404).
+
+use App\Http\Controllers\Shared\ContactController;
+use App\Http\Controllers\Shared\ItemController;
+use App\Http\Controllers\Shared\PeriodController;
+use App\Http\Controllers\Shared\PurchaseController;
+use App\Models\Company;
+use Illuminate\Support\Facades\Route;
+
+Route::name('shared.')->group(function () {
+    Route::prefix('kontak')->name('contacts.')->controller(ContactController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('/{contact}', 'update')->name('update');
+        Route::delete('/{contact}', 'destroy')->name('destroy');
+    });
+
+    Route::prefix('periode')->name('periods.')->controller(PeriodController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('/{period}', 'update')->name('update');
+    });
+
+    Route::where(['company' => Company::WORKSHOP.'|'.Company::KANTIN])->group(function () {
+        Route::prefix('barang')->name('items.')->controller(ItemController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{item}', 'show')->name('show');
+            Route::put('/{item}', 'update')->name('update');
+        });
+
+        Route::prefix('pembelian')->name('purchases.')->controller(PurchaseController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/baru', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{purchase}', 'show')->name('show');
+            Route::get('/{purchase}/ubah', 'edit')->name('edit');
+            Route::put('/{purchase}', 'update')->name('update');
+        });
+    });
+});

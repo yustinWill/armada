@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Controllers\Shared;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Period;
+use App\Support\TableQuery;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+
+/** The company's pay and settlement periods (default 1–15 and 16–end of month). */
+class PeriodController extends Controller
+{
+    public function index(Request $request)
+    {
+        return Inertia::render('shared/periods/index', [
+            'periods' => TableQuery::paginate(Period::query(), $request, ['code', 'name'], ['starts_on', 'code'], 'starts_on')
+                ->through(fn (Period $p) => [
+                    'id' => $p->id, 'code' => $p->code, 'name' => $p->name,
+                    'startsOn' => $p->starts_on->toDateString(), 'endsOn' => $p->ends_on->toDateString(),
+                    'starts' => $p->starts_on->translatedFormat('j M Y'), 'ends' => $p->ends_on->translatedFormat('j M Y'),
+                    'days' => (int) $p->starts_on->diffInDays($p->ends_on) + 1, 'closed' => (bool) $p->closed_at,
+                ]),
+            'filters' => ['q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
+        ]);
+    }
+
+    private function validated(Request $request, Company $company, ?Period $period = null): array
+    {
+        return $request->validate([
+            'code' => ['required', 'string', 'max:20', Rule::unique('periods', 'code')->where('company_id', $company->id)->ignore($period)],
+            'name' => ['required', 'string', 'max:100'],
+            'starts_on' => ['required', 'date'],
+            'ends_on' => ['required', 'date', 'after_or_equal:starts_on'],
+        ], [], ['code' => 'kode', 'name' => 'nama', 'starts_on' => 'mulai', 'ends_on' => 'sampai']);
+    }
+
+    public function store(Request $request, Company $company)
+    {
+        $period = Period::create($this->validated($request, $company));
+
+        return back()->with('success', "Periode {$period->name} ditambahkan.");
+    }
+
+    public function update(Request $request, Company $company, Period $period)
+    {
+        $period->update($this->validated($request, $company, $period));
+
+        return back()->with('success', "Periode {$period->name} disimpan.");
+    }
+}
