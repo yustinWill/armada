@@ -145,6 +145,13 @@ class WorkshopPagesTest extends TestCase
         $this->get("/WS/papan-mekanik?mechanic={$this->m1->id}")->assertInertia(fn (Page $p) => $p->has('log.data', 1)->where('log.data.0.mechanic', 'Agus'));
     }
 
+    public function test_the_work_order_form_knows_each_parts_default_service(): void
+    {
+        $this->part->update(['service_item_id' => $this->service->id]);
+        $this->get('/WS/work-order/baru')->assertInertia(fn (Page $p) => $p->component('workshop/work-orders/form')
+            ->where('options.parts.0.service', $this->service->id)->where('options.services.0.price', 100000));
+    }
+
     public function test_dasbor_shows_each_mechanic_working_or_idle(): void
     {
         // a job both did, finished 5 days ago; then Agus is put on a new one

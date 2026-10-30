@@ -44,7 +44,7 @@ class ItemController extends Controller
     {
         return [
             'id' => $i->id, 'code' => $i->code, 'name' => $i->name, 'label' => $i->label, 'kind' => $i->kind, 'unit' => $i->unit,
-            'buyPrice' => $i->buy_price, 'sellPrice' => $i->sell_price, 'minStock' => $i->min_stock,
+            'buyPrice' => $i->buy_price, 'sellPrice' => $i->sell_price, 'minStock' => $i->min_stock, 'serviceItemId' => $i->service_item_id,
             'onHand' => (float) $i->on_hand, 'stockValue' => (float) $i->stock_value,
         ];
     }
@@ -74,15 +74,18 @@ class ItemController extends Controller
         ]);
     }
 
-    /** What the item form picks from: the kantin sells goods, the workshop mostly parts. */
+    /** What the item form picks from: the kantin sells goods, the workshop mostly parts; a part's default service. */
     private static function options(Company $company): array
     {
-        return ['kinds' => Item::KINDS, 'defaultKind' => $company->code === Company::KANTIN ? 'goods' : 'part'];
+        return [
+            'kinds' => Item::KINDS, 'defaultKind' => $company->code === Company::KANTIN ? 'goods' : 'part',
+            'services' => Item::where('kind', 'service')->orderBy('name')->get()->map(fn (Item $i) => ['value' => $i->id, 'label' => $i->label, 'price' => $i->sell_price]),
+        ];
     }
 
     private function validated(Request $request, Company $company, ?Item $item = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'code' => ['required', 'string', 'max:40', Rule::unique('items', 'code')->where('company_id', $company->id)->ignore($item)],
             'name' => ['required', 'string', 'max:255'],
             'kind' => ['required', Rule::in(array_keys(Item::KINDS))],
@@ -90,7 +93,11 @@ class ItemController extends Controller
             'buy_price' => ['required', 'numeric', 'min:0'],
             'sell_price' => ['required', 'numeric', 'min:0'],
             'min_stock' => ['required', 'numeric', 'min:0'],
-        ], [], ['code' => 'kode', 'name' => 'nama', 'kind' => 'jenis', 'unit' => 'satuan', 'buy_price' => 'harga beli', 'sell_price' => 'harga jual', 'min_stock' => 'stok minimum']);
+            'service_item_id' => ['nullable', Rule::exists('items', 'id')->where('company_id', $company->id)->where('kind', 'service')],
+        ], [], ['code' => 'kode', 'name' => 'nama', 'kind' => 'jenis', 'unit' => 'satuan', 'buy_price' => 'harga beli', 'sell_price' => 'harga jual',
+            'min_stock' => 'stok minimum', 'service_item_id' => 'jasa pasang']);
+
+        return ['service_item_id' => $data['kind'] === 'service' ? null : ($data['service_item_id'] ?? null)] + $data; // a service brings no other service
     }
 
     public function store(Request $request, Company $company)

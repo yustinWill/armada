@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Services\Stock;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A part, a service or a canteen good of one company. Services carry no stock. */
@@ -24,6 +25,12 @@ class Item extends Model
     public function getLabelAttribute(): string
     {
         return "[{$this->code}] {$this->name}";
+    }
+
+    /** A part's default service: adding the part to a work order also adds this service line. */
+    public function service(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'service_item_id');
     }
 
     public function movements(): HasMany

@@ -101,6 +101,24 @@ class SharedPagesTest extends TestCase
         $this->get("/KT/barang/{$this->oli->id}")->assertNotFound();
     }
 
+    public function test_a_part_can_name_its_default_service(): void
+    {
+        $rem = Item::where('company_id', $this->ws->id)->where('code', 'SV-1')->sole();
+        $form = fn (array $attrs) => $attrs + ['name' => 'Kampas', 'kind' => 'part', 'unit' => 'set', 'buy_price' => 0, 'sell_price' => 90000, 'min_stock' => 0];
+
+        $this->get('/WS/barang')->assertInertia(fn (Page $p) => $p->where('options.services', [['value' => $rem->id, 'label' => '[SV-1] Servis rem', 'price' => 100000]]));
+        $this->post('/WS/barang', $form(['code' => 'BR-KAMPAS', 'service_item_id' => $rem->id]))->assertSessionHas('success');
+        $kampas = Item::where('code', 'BR-KAMPAS')->sole();
+        $this->assertSame($rem->id, $kampas->service_item_id);
+        $this->get('/WS/barang?q=KAMPAS')->assertInertia(fn (Page $p) => $p->where('items.data.0.serviceItemId', $rem->id));
+
+        $this->post('/WS/barang', $form(['code' => 'BR-X', 'service_item_id' => $this->oli->id]))->assertSessionHasErrors('service_item_id'); // a part, not a service
+        $kt = Item::withoutGlobalScopes()->where('company_id', $this->kt->id)->sole();
+        $this->post('/WS/barang', $form(['code' => 'BR-Y', 'service_item_id' => $kt->id]))->assertSessionHasErrors('service_item_id'); // another company's
+        $this->put("/WS/barang/{$kampas->id}", $form(['code' => 'BR-KAMPAS', 'kind' => 'service', 'service_item_id' => $rem->id]))->assertSessionHas('success');
+        $this->assertNull($kampas->fresh()->service_item_id); // a service brings no other service
+    }
+
     public function test_stock_card_runs_balance_and_average_over_all_movements(): void
     {
         Stock::post($this->oli, '2026-10-03', 10, 2000, 'purchase', 7, 'PB-2610-0007');
