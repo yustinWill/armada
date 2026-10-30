@@ -67,6 +67,26 @@ class Access
         'shared.periods.*' => 'masters',
     ];
 
+    /** Pages of an area exist only for its kind of company (route-name prefix => company codes); elsewhere 404. */
+    private const AREAS = [
+        'hauling.' => [Company::HAULING],
+        'workshop.' => [Company::WORKSHOP],
+        'kantin.' => [Company::KANTIN],
+        'shared.items.' => [Company::WORKSHOP, Company::KANTIN],
+        'shared.purchases.' => [Company::WORKSHOP, Company::KANTIN],
+    ];
+
+    public static function inArea(Company $company, string $routeName): bool
+    {
+        foreach (self::AREAS as $prefix => $codes) {
+            if (str_starts_with($routeName, $prefix)) {
+                return in_array($company->code, $codes, true);
+            }
+        }
+
+        return true;
+    }
+
     /** pemilik / akuntan / kepala / admin / kasir, or null when the user has no place in the company. */
     public static function role(User $user, Company $company): ?string
     {

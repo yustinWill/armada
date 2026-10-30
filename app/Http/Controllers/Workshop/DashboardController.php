@@ -43,7 +43,7 @@ class DashboardController extends Controller
                 ->withSum('movements as on_hand', 'qty')->withSum(['movements as sold' => fn ($q) => $q->where('source', 'work_order')], 'qty')
                 ->orderBy('sold')->limit(8)->get()
                 ->map(fn (Item $i) => ['id' => $i->id, 'label' => $i->label, 'onHand' => (float) $i->on_hand, 'sold' => -(float) $i->sold, 'price' => $i->sell_price]),
-            'itemsUrl' => url("/app/{$company->code}/barang"),
+            'itemsUrl' => route('shared.items.index'),
         ]);
     }
 }

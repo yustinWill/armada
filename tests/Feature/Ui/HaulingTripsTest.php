@@ -35,7 +35,6 @@ class HaulingTripsTest extends TestCase
         $this->get('/HL')->assertOk()->assertInertia(fn (Page $page) => $page->component('hauling/dashboard')
             ->where('company.code', 'HL')->has('nav', 5)->where('kpis.openTrips', 0));
         $this->get('/KT')->assertNotFound();
-        $this->get('/app/HL')->assertOk(); // the old Filament pages keep working during the move
     }
 
     public function test_issue_weigh_and_cancel_through_the_new_page(): void
@@ -73,7 +72,7 @@ class HaulingTripsTest extends TestCase
         $this->post('/HL/surat-tugas', ['date' => '2026-09-10'])->assertSessionHasErrors(['truck_id', 'driver_id', 'route_id', 'customer_id']);
 
         $this->post('/XX/surat-tugas', ['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id,
-            'route_id' => $this->route->id, 'customer_id' => $this->customer->id])->assertSessionHasErrors(['truck_id', 'route_id']);
+            'route_id' => $this->route->id, 'customer_id' => $this->customer->id])->assertNotFound(); // hauling pages exist only under HL
 
         $this->get("/XX/surat-tugas/{$trip->id}/cetak")->assertNotFound(); // HL's trip under another company's URL
     }

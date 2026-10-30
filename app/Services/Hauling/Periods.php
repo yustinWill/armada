@@ -4,15 +4,14 @@ namespace App\Services\Hauling;
 
 use App\Models\Company;
 use App\Models\Period;
-use Filament\Facades\Filament;
 
 /** The current company's periods for pickers; "current" = the latest one that has started. */
 class Periods
 {
-    /** The company in the URL (new pages) or Filament's tenant (old /app pages, until they move). */
+    /** The company in the URL. */
     private static function companyId(): int
     {
-        return app()->bound(Company::CURRENT) ? app(Company::CURRENT)->id : Filament::getTenant()->id;
+        return app(Company::CURRENT)->id;
     }
 
     public static function current(): ?Period

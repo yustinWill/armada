@@ -23,9 +23,7 @@ class DashboardController extends Controller
         if ($company->code === Company::KANTIN) {
             return app(Kantin\DashboardController::class)($company);
         }
-        if ($company->code !== Company::HAULING) {
-            return Inertia::render('dashboard/legacy', ['legacyUrl' => url("/app/{$company->code}")]);
-        }
+        abort_unless($company->code === Company::HAULING, 404);
 
         $period = Periods::current();
         $rows = $period ? TruckProfit::forPeriod($period) : collect();
@@ -54,7 +52,7 @@ class DashboardController extends Controller
                     'variance' => $c->variance(), 'over' => $c->isOver($tolerance), 'amount' => $c->amount,
                     'liters' => $c->liters(), 'standard' => $c->standard_liters, 'trips' => $c->trips_count,
                 ]),
-            'claimsUrl' => url("/app/{$company->code}/klaim-solar"),
+            'claimsUrl' => route('hauling.fuel-claims.index'),
         ]);
     }
 }

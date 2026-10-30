@@ -17,7 +17,7 @@ class UseCompany
     {
         $company = $request->route('company');
         $company = $company instanceof Company ? $company : Company::where('code', $company)->first();
-        abort_unless($company && $request->user()?->canAccessTenant($company), 404);
+        abort_unless($company && $request->user()?->canOpen($company), 404);
         $request->route()->setParameter('company', $company);
 
         app()->instance(Company::CURRENT, $company);

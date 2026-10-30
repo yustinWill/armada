@@ -39,7 +39,7 @@ class OwnerController extends Controller implements HasMiddleware
     {
         return Inertia::render("owner/{$page}", [
             'nav' => collect(self::MENU)->map(fn ($items, $group) => ['group' => $group, 'items' => collect($items)
-                ->map(fn ($i) => ['label' => $i[0], 'href' => route($i[1]), 'legacy' => false])->all()])->values(),
+                ->map(fn ($i) => ['label' => $i[0], 'href' => route($i[1])])->all()])->values(),
             'periods' => $this->figures->periods(),
             'period' => $this->code($request),
             ...$props,

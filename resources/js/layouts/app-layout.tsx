@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
-import { ChevronDown, ExternalLink, LogOut, Menu, Monitor, Moon, Sun, Truck, Users } from 'lucide-react'
+import { ChevronDown, LogOut, Menu, Monitor, Moon, Sun, Truck, Users } from 'lucide-react'
 import { type ReactNode, useEffect } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -29,8 +29,7 @@ export default function AppLayout({ title, description, actions, active, childre
   }, [flash])
 
   const initials = (auth.user?.name ?? '?').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
-  const item = (i: SharedProps['nav'][number]['items'][number]) =>
-    i.legacy ? <a href={i.href}>{i.label} <ExternalLink className="ml-auto size-3 opacity-40" /></a> : <Link href={i.href}>{i.label}</Link>
+  const item = (i: SharedProps['nav'][number]['items'][number]) => <Link href={i.href}>{i.label}</Link>
 
   return (
     <div className="min-h-svh bg-muted/40">
