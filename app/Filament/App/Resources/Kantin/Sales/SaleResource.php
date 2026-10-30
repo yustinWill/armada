@@ -55,11 +55,7 @@ class SaleResource extends Resource
     /** "Tunai", "Kredit · belum dibayar", "Potong gaji · sudah dipotong"… */
     public static function status(Sale $sale): string
     {
-        return Sale::PAYMENTS[$sale->payment].match ($sale->payment) {
-            'credit' => $sale->paid_at ? ' · lunas' : ' · belum dibayar',
-            'potong' => $sale->deduction?->settled_at ? ' · sudah dipotong' : ' · menunggu slip',
-            default => '',
-        };
+        return $sale->statusLabel();
     }
 
     public static function infolist(Schema $schema): Schema

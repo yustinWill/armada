@@ -27,9 +27,9 @@ class Navigation
             'Pengaturan' => [['Periode', null, 'periode']],
         ],
         Company::KANTIN => [
-            'Harian' => [['Kasir', null, 'kasir'], ['Penjualan', null, 'penjualan']],
+            'Harian' => [['Kasir', 'kantin.kasir.index', 'kasir'], ['Penjualan', 'kantin.sales.index', 'penjualan']],
             'Persediaan' => [['Barang & Stok', null, 'barang'], ['Pembelian', null, 'pembelian']],
-            'Laporan' => [['Siapa Berutang', null, 'siapa-berutang'], ['Laba Rugi', null, 'laba-rugi']],
+            'Laporan' => [['Siapa Berutang', 'kantin.debts.index', 'siapa-berutang'], ['Laba Rugi', 'kantin.profit.index', 'laba-rugi']],
             'Master' => [['Kontak', null, 'kontak']],
             'Pengaturan' => [['Periode', null, 'periode']],
         ],

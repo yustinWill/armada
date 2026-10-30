@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\Kantin\Sale;
+use App\Services\Kantin\Report;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -47,19 +48,10 @@ class SiapaBerutang extends Page implements HasTable
         return $schema->components([EmbeddedTable::make()]);
     }
 
-    private const CREDIT = "(SELECT COALESCE(SUM(s.total), 0) FROM kantin_sales s WHERE s.contact_id = contacts.id AND s.company_id = ? AND s.payment = 'credit' AND s.paid_at IS NULL)";
-
-    private const POTONG = '(SELECT COALESCE(SUM(d.amount), 0) FROM deductions d WHERE d.contact_id = contacts.id AND d.company_id = ? AND d.settled_at IS NULL)';
-
     /** Contacts owing this company, with credit, potong and owed columns. */
     public static function owing(int $companyId): Builder
     {
-        $c = self::CREDIT;
-        $p = self::POTONG;
-
-        return Contact::query()->select('contacts.*')
-            ->selectRaw("{$c} AS credit, {$p} AS potong, {$c} + {$p} AS owed", array_fill(0, 4, $companyId))
-            ->whereRaw("{$c} + {$p} > 0", [$companyId, $companyId]);
+        return Report::owing($companyId);
     }
 
     public function getSubheading(): string|Htmlable|null
@@ -93,8 +85,8 @@ class SiapaBerutang extends Page implements HasTable
             ->filters([
                 SelectFilter::make('kind')->label('Jenis')->options(['credit' => 'Ada kredit', 'potong' => 'Ada potong gaji'])
                     ->query(fn (Builder $query, array $data) => match ($data['value']) {
-                        'credit' => $query->whereRaw(self::CREDIT.' > 0', [$kt()]),
-                        'potong' => $query->whereRaw(self::POTONG.' > 0', [$kt()]),
+                        'credit' => $query->whereRaw(Report::CREDIT.' > 0', [$kt()]),
+                        'potong' => $query->whereRaw(Report::POTONG.' > 0', [$kt()]),
                         default => $query,
                     }),
             ])

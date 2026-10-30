@@ -20,6 +20,9 @@ class DashboardController extends Controller
         if ($company->code === Company::WORKSHOP) {
             return app(Workshop\DashboardController::class)($company);
         }
+        if ($company->code === Company::KANTIN) {
+            return app(Kantin\DashboardController::class)($company);
+        }
         if ($company->code !== Company::HAULING) {
             return Inertia::render('dashboard/legacy', ['legacyUrl' => url("/app/{$company->code}")]);
         }
