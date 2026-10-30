@@ -1,0 +1,54 @@
+<?php
+
+namespace Tests\Feature\Ui;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Inertia\Testing\AssertableInertia as Page;
+use Tests\Feature\Hauling\HaulingFixture;
+use Tests\TestCase;
+
+/** The hauling Dasbor's scope: one period (default the current one), all time, or a date range; "right now" figures ignore it. */
+class HaulingDashboardTest extends TestCase
+{
+    use HaulingFixture, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-10-20 08:00');
+        $this->world();
+        $this->trip($this->own, '2026-09-10');      // Sep: 2.000.000 income each
+        $this->trip($this->own, '2026-09-11');
+        $this->trip($this->partnerTruck, '2026-10-05'); // Okt
+        $user = User::create(['name' => 'Kepala', 'email' => 'h@test', 'password' => 'x']);
+        $user->companies()->attach($this->hl, ['role' => 'kepala']);
+        $this->actingAs($user);
+    }
+
+    public function test_the_figures_follow_the_chosen_scope(): void
+    {
+        $this->get('/HL')->assertInertia(fn (Page $p) => $p->component('hauling/dashboard')
+            ->where('scope.view', 'period')->where('scope.period', (string) $this->oct->id)->where('scope.label', 'Okt · 1 Okt–31 Okt 2026')
+            ->where('kpis.trips', 1)->where('chart.by', 'day')->has('chart.points', 31)->where('chart.points.4.trips', 1)
+            ->has('periods', 2));
+
+        $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('scope.period', (string) $this->sep->id)
+            ->where('kpis.trips', 2)->where('kpis.income', 4000000)->where('trucks.0.trips', 2)); // T1's tile counts Sep
+
+        // all time: both periods; the own truck's leasing (1.000.000 a period) counts once per period touched
+        $this->get('/HL?view=all')->assertInertia(fn (Page $p) => $p->where('scope.view', 'all')->where('scope.from', '2026-09-10')->where('scope.to', '2026-10-20')
+            ->where('kpis.trips', 3)->where('kpis.income', 6000000)->where('chart.by', 'day')
+            ->where('kpis.profit', fn ($profit) => $profit < 6000000 - 2000000)); // wages and 2 × leasing come off
+
+        $this->get('/HL?view=range&from=2026-10-31&to=2026-09-11')->assertInertia(fn (Page $p) => $p
+            ->where('scope.from', '2026-09-11')->where('scope.to', '2026-10-31')->where('kpis.trips', 2)->where('scope.label', '11 Sep 2026–31 Okt 2026'));
+        $this->get('/HL?view=range&from=2026-01-01&to=2026-10-31')->assertInertia(fn (Page $p) => $p->where('chart.by', 'month')
+            ->has('chart.points', 10)->where('chart.points.8', fn ($m) => $m['label'] === 'Sep 2026' && $m['trips'] === 2));
+        $this->get('/HL?view=range&from=nope')->assertInertia(fn (Page $p) => $p->where('scope.view', 'period')); // a bad range falls back
+
+        // "right now" figures are the same whatever the scope
+        $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('kpis.openTrips', 0)->where('kpis.receivable', 0));
+    }
+}

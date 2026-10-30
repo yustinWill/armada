@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers\Hauling;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Hauling\FuelClaim;
+use App\Models\Hauling\Invoice;
+use App\Models\Hauling\Setting;
+use App\Models\Hauling\Trip;
+use App\Models\Period;
+use App\Services\Hauling\Periods;
+use App\Services\Hauling\TruckProfit;
+use App\Services\Hauling\TruckStatus;
+use Carbon\CarbonPeriod;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Inertia\Inertia;
+
+/**
+ * The hauling Dasbor (called by the base DashboardController for HL). Its figures cover a scope the user picks
+ * (user, 2026-10-30): one period (default the current one), all time, or a date range. What is true right now
+ * (surat tugas on the road, claims waiting, open receivables, each truck's status) does not depend on it.
+ */
+class DashboardController extends Controller
+{
+    /** Spans longer than this are charted per month instead of per day. */
+    private const DAILY_UP_TO = 62;
+
+    public function __invoke(Request $request, Company $company)
+    {
+        [$view, $period, $from, $to] = $this->scope($request);
+        $rows = $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to)) : collect();
+        $tolerance = Setting::for($company->id)->fuel_tolerance_pct;
+
+        return Inertia::render('hauling/dashboard', [
+            'scope' => [
+                'view' => $view, 'period' => $period ? (string) $period->id : null, 'from' => $from, 'to' => $to,
+                'label' => match (true) {
+                    ! $from => 'Belum ada data',
+                    (bool) $period => "{$period->name} · {$period->starts_on->translatedFormat('j M')}–{$period->ends_on->translatedFormat('j M Y')}",
+                    default => ($view === 'all' ? 'Semua waktu · ' : '').Carbon::parse($from)->translatedFormat('j M Y').'–'.Carbon::parse($to)->translatedFormat('j M Y'),
+                },
+            ],
+            'periods' => collect(Periods::options())->map(fn ($label, $id) => ['value' => (string) $id, 'label' => $label])->values(),
+            'kpis' => [
+                'trips' => $rows->sum('trips'), 'tonnes' => round($rows->sum('tonnes')), 'trucks' => $rows->where('trips', '>', 0)->count(),
+                'income' => round($rows->sum('income')), 'profit' => round($rows->sum('profit')), 'lossTrucks' => $rows->where('profit', '<', 0)->count(),
+                'fuelVariance' => $rows->sum('standard_liters') ? ($rows->sum('fuel_liters') - $rows->sum('standard_liters')) / $rows->sum('standard_liters') : 0,
+                'fuelLiters' => round($rows->sum('fuel_liters')),
+                // right now, whatever the scope
+                'openTrips' => Trip::where('status', 'open')->count(),
+                'pendingClaims' => FuelClaim::where('status', 'pending')->count(),
+                'receivable' => round(Invoice::withSum('payments', 'amount')->get()->sum(fn (Invoice $i) => max(0, $i->amount - $i->payments_sum_amount))),
+            ],
+            'chart' => $from ? $this->chart($from, $to) : ['by' => 'day', 'points' => []],
+            'pendingClaims' => FuelClaim::with('truck', 'driver')->withCount('trips')->where('status', 'pending')
+                ->orderByRaw('(port_liters + wsta_liters) / NULLIF(standard_liters, 0) DESC')->limit(6)->get()
+                ->map(fn (FuelClaim $c) => [
+                    'id' => $c->id, 'date' => $c->date->translatedFormat('j M'), 'truck' => $c->truck->code, 'driver' => $c->driver->name,
+                    'variance' => $c->variance(), 'over' => $c->isOver($tolerance), 'amount' => $c->amount,
+                    'liters' => $c->liters(), 'standard' => $c->standard_liters, 'trips' => $c->trips_count,
+                ]),
+            'claimsUrl' => route('hauling.fuel-claims.index'),
+            'trucks' => TruckStatus::all($rows),
+            'tolerance' => $tolerance,
+        ]);
+    }
+
+    /** @return array{0: string, 1: ?Period, 2: ?string, 3: ?string} view, the period (period view), from, to */
+    private function scope(Request $request): array
+    {
+        $date = fn (string $key) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query($key)) ? $request->query($key) : null;
+        $view = in_array($request->query('view'), ['period', 'all', 'range'], true) ? $request->query('view') : 'period';
+        if ($view === 'range' && ($from = $date('from')) && ($to = $date('to'))) {
+            return ['range', null, min($from, $to), max($from, $to)];
+        }
+        if ($view === 'all') {
+            $first = Trip::where('status', 'done')->min('date');
+
+            return ['all', null, $first ? substr((string) $first, 0, 10) : null, today()->toDateString()];
+        }
+        $period = Periods::find($request->query('period')) ?? Periods::current();
+
+        return ['period', $period, $period?->starts_on->toDateString(), $period?->ends_on->toDateString()];
+    }
+
+    /** Tonnes, trips and income per day, or per month for long spans. */
+    private function chart(string $from, string $to): array
+    {
+        $days = Trip::where('status', 'done')->whereBetween('date', [$from, $to])
+            ->groupBy('date')->selectRaw('date, SUM(billed_kg) / 1000 t, COUNT(*) n, SUM(income) income')->get()
+            ->keyBy(fn ($r) => $r->date->toDateString());
+        $monthly = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1 > self::DAILY_UP_TO;
+        $buckets = [];
+        foreach (CarbonPeriod::create($from, $to) as $d) {
+            $key = $monthly ? $d->format('Y-m') : $d->toDateString();
+            $buckets[$key] ??= ['label' => $monthly ? $d->translatedFormat('M Y') : $d->format('j/n'), 't' => 0, 'trips' => 0, 'income' => 0];
+            $r = $days[$d->toDateString()] ?? null;
+            $buckets[$key]['t'] += (float) ($r->t ?? 0);
+            $buckets[$key]['trips'] += (int) ($r->n ?? 0);
+            $buckets[$key]['income'] += (float) ($r->income ?? 0);
+        }
+
+        return ['by' => $monthly ? 'month' : 'day', 'points' => array_values(array_map(fn ($b) => ['t' => round($b['t'], 1), 'income' => round($b['income'])] + $b, $buckets))];
+    }
+}
