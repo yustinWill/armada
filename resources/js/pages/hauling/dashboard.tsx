@@ -1,37 +1,78 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
-import { Link } from '@inertiajs/react'
+import { Link, router } from '@inertiajs/react'
+import { useState } from 'react'
 import { ArrowRight, Fuel } from 'lucide-react'
 import AppLayout from '@/layouts/app-layout'
 import { ClaimVariance } from './claim-variance'
 import { type TruckRow, TruckStatusBoard } from './truck-status'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { jt, num, pct, rp } from '@/lib/format'
+import { jt, num, pct, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import type { Option } from '@/types'
 
+type Scope = { view: 'period' | 'all' | 'range'; period: string | null; from: string | null; to: string | null; label: string }
+type Point = { label: string; t: number; trips: number; income: number }
 type Props = {
-  period: string | null
+  scope: Scope
+  periods: Option[]
   kpis: { trips: number; tonnes: number; trucks: number; income: number; profit: number; lossTrucks: number; fuelVariance: number; fuelLiters: number; openTrips: number; pendingClaims: number; receivable: number }
-  daily: { day: number; t: number; trips: number; income: number }[]
+  chart: { by: 'day' | 'month'; points: Point[] }
   pendingClaims: { id: number; date: string; truck: string; driver: string; variance: number; over: boolean; amount: number; liters: number; standard: number; trips: number }[]
   claimsUrl: string
   trucks: TruckRow[]
   tolerance: number
 }
 
-function Stat({ label, value, note, tone, href }: { label: string; value: string; note?: string; tone?: 'good' | 'bad' | 'warn'; href?: string }) {
-  const body = (
-    <Card size="sm" className={cn('h-full', href && 'transition-colors hover:bg-muted/50')}>
-      <CardHeader>
-        <CardDescription className="text-xs font-medium tracking-wide uppercase">{label}</CardDescription>
-        <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
-        {note && <p className={cn('text-xs', { good: 'text-emerald-600', bad: 'text-red-600', warn: 'text-amber-600' }[tone ?? 'good'] ?? '', !tone && 'text-muted-foreground')}>{note}</p>}
-      </CardHeader>
-    </Card>
+function Stat({ label, value, note, tone, href }: { label: string; value: string; note?: string; tone?: 'good' | 'bad' | 'warn'; href: string }) {
+  return (
+    <Link href={href} className="group">
+      <Card size="sm" className="h-full transition-colors group-hover:bg-muted/50">
+        <CardHeader>
+          <CardDescription className="flex items-center justify-between text-xs font-medium tracking-wide uppercase">
+            {label} <ArrowRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-60" />
+          </CardDescription>
+          <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
+          {note && <p className={cn('text-xs', { good: 'text-emerald-600', bad: 'text-red-600', warn: 'text-amber-600' }[tone ?? 'good'] ?? '', !tone && 'text-muted-foreground')}>{note}</p>}
+        </CardHeader>
+      </Card>
+    </Link>
   )
-  return href ? <Link href={href}>{body}</Link> : body
+}
+
+/** Per periode (any period) · Semua waktu · Rentang (two dates): what the figures, the chart and each truck's trips cover. */
+function ScopeBar({ scope, periods }: { scope: Scope; periods: Option[] }) {
+  const go = (params: Record<string, string | null | undefined>) => router.get(location.pathname, params as Record<string, string>, { preserveScroll: true, preserveState: true })
+  const [from, setFrom] = useState(scope.from ?? today())
+  const [to, setTo] = useState(scope.to ?? today())
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Tabs value={scope.view} onValueChange={v => go(v === 'period' ? {} : v === 'all' ? { view: 'all' } : { view: 'range', from, to })}>
+        <TabsList>
+          <TabsTrigger value="period">Per periode</TabsTrigger>
+          <TabsTrigger value="all">Semua waktu</TabsTrigger>
+          <TabsTrigger value="range">Rentang</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {scope.view === 'period' && (
+        <Select items={periods} value={scope.period ?? ''} onValueChange={v => go({ period: String(v) })}>
+          <SelectTrigger className="w-64"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
+          <SelectContent>{periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}</SelectContent>
+        </Select>
+      )}
+      {scope.view === 'range' && <>
+        <Input type="date" aria-label="Dari" value={from} max={to} onChange={e => setFrom(e.target.value)} className="w-40" />
+        <span className="text-muted-foreground">–</span>
+        <Input type="date" aria-label="Sampai" value={to} min={from} onChange={e => setTo(e.target.value)} className="w-40" />
+        <Button variant="outline" size="sm" onClick={() => go({ view: 'range', from, to })}>Terapkan</Button>
+      </>}
+    </div>
+  )
 }
 
 const chartConfig = {
@@ -39,40 +80,50 @@ const chartConfig = {
   trips: { label: 'Ritase', color: '#f59e0b' },
 } satisfies ChartConfig
 
-export default function Dashboard({ period, kpis: k, daily, pendingClaims, claimsUrl, trucks, tolerance }: Props) {
+export default function Dashboard({ scope, periods, kpis: k, chart, pendingClaims, claimsUrl, trucks, tolerance }: Props) {
+  const inPeriod = scope.view === 'period' && scope.period ? { period: scope.period } : {} // list pages filter by period only
+  const points = chart.points
+  const total = (key: 't' | 'trips') => points.reduce((s, d) => s + d[key], 0)
+  const unit = chart.by === 'month' ? 'bulan' : 'hari'
+
   return (
-    <AppLayout title="Dasbor" description={period ? `Periode berjalan: ${period}` : 'Belum ada periode'}>
+    <AppLayout title="Dasbor" description={`Angka di bawah: ${scope.label}`} actions={<ScopeBar scope={scope} periods={periods} />}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Ritase" value={num(k.trips)} note={`${num(k.tonnes)} ton · ${k.trucks} truk`} />
-        <Stat label="Pendapatan" value={jt(k.income)} />
-        <Stat label="Laba truk" value={jt(k.profit)} note={`${k.lossTrucks} truk rugi`} tone={k.profit < 0 ? 'bad' : 'good'} />
-        <Stat label="Solar vs standar" value={pct(k.fuelVariance)} note={`${num(k.fuelLiters)} L diklaim`} tone={k.fuelVariance > 0.1 ? 'bad' : 'good'} />
-        <Stat label="Surat tugas berjalan" value={num(k.openTrips)} note="belum isi timbangan" tone={k.openTrips ? 'warn' : undefined} href={route('hauling.trips.index')} />
-        <Stat label="Klaim solar menunggu" value={num(k.pendingClaims)} tone={k.pendingClaims ? 'warn' : undefined} />
-        <Stat label="Piutang pelanggan" value={jt(k.receivable)} />
+        <Stat label="Ritase" value={num(k.trips)} note={`${num(k.tonnes)} ton · ${k.trucks} truk`} href={route('hauling.trips.index', { tab: 'done', ...inPeriod })} />
+        <Stat label="Pendapatan" value={jt(k.income)} note="per truk di Laba per Truk" href={route('hauling.reports.show', { report: 'laba-truk', ...inPeriod })} />
+        <Stat label="Laba truk" value={jt(k.profit)} note={`${k.lossTrucks} truk rugi`} tone={k.profit < 0 ? 'bad' : 'good'} href={route('hauling.reports.show', { report: 'laba-truk', ...inPeriod })} />
+        <Stat label="Solar vs standar" value={pct(k.fuelVariance)} note={`${num(k.fuelLiters)} L diklaim`} tone={k.fuelVariance > tolerance ? 'bad' : 'good'} href={route('hauling.fuel-claims.index', { tab: 'all', ...inPeriod })} />
       </div>
 
-      <TruckStatusBoard trucks={trucks} tolerance={tolerance} />
+      <div className="grid gap-2">
+        <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Saat ini · tidak tergantung periode</div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Stat label="Surat tugas berjalan" value={num(k.openTrips)} note="belum isi timbangan" tone={k.openTrips ? 'warn' : undefined} href={route('hauling.trips.index', { tab: 'open' })} />
+          <Stat label="Klaim solar menunggu" value={num(k.pendingClaims)} note="belum disetujui / dipotong" tone={k.pendingClaims ? 'warn' : undefined} href={route('hauling.fuel-claims.index', { tab: 'pending' })} />
+          <Stat label="Piutang pelanggan" value={jt(k.receivable)} note="tagihan belum lunas" href={route('hauling.invoices.index', { status: 'open' })} />
+        </div>
+      </div>
+
+      <TruckStatusBoard trucks={trucks} tolerance={tolerance} scope={scope.view === 'period' ? 'periode ini' : scope.view === 'all' ? 'semua waktu' : 'rentang ini'} />
 
       <div className="grid gap-5 xl:grid-cols-5">
         <Card className="xl:col-span-3">
           <CardHeader>
-            <CardTitle>Tonase & ritase per hari</CardTitle>
+            <CardTitle>Tonase & ritase per {unit}</CardTitle>
             <CardDescription>
-              {num(daily.reduce((s, d) => s + d.trips, 0))} ritase · {num(daily.reduce((s, d) => s + d.t, 0))} ton ·
-              rata-rata {num(daily.reduce((s, d) => s + d.t, 0) / Math.max(1, daily.reduce((s, d) => s + d.trips, 0)), 1)} ton/ritase ·
-              {' '}{daily.filter(d => d.trips === 0).length} hari tanpa ritase
+              {num(total('trips'))} ritase · {num(total('t'))} ton · rata-rata {num(total('t') / Math.max(1, total('trips')), 1)} ton/ritase ·
+              {' '}{points.filter(d => d.trips === 0).length} {unit} tanpa ritase
             </CardDescription>
           </CardHeader>
           <CardContent>
             <ChartContainer config={chartConfig} className="h-64 w-full">
-              <ComposedChart data={daily}>
+              <ComposedChart data={points}>
                 <CartesianGrid vertical={false} />
-                <XAxis dataKey="day" tickLine={false} axisLine={false} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={12} />
                 <YAxis yAxisId="t" tickLine={false} axisLine={false} width={36} />
                 <YAxis yAxisId="trips" orientation="right" tickLine={false} axisLine={false} width={28} allowDecimals={false} />
                 <ChartTooltip content={<ChartTooltipContent
-                  labelFormatter={(_, p) => `Tanggal ${p?.[0]?.payload.day} · ${rp(p?.[0]?.payload.income ?? 0)}`}
+                  labelFormatter={(_, p) => `${p?.[0]?.payload.label} · ${rp(p?.[0]?.payload.income ?? 0)}`}
                   formatter={(v, name) => <><span className="text-muted-foreground">{chartConfig[name as 'trips' | 't']?.label}</span><span className="ml-auto font-medium tabular-nums">{num(Number(v), name === 't' ? 1 : 0)}</span></>} />} />
                 <ChartLegend content={<ChartLegendContent />} />
                 <Bar yAxisId="t" dataKey="t" fill="var(--color-t)" radius={4} />

@@ -17,15 +17,18 @@ const STATUS: Record<TruckRow['status'], StatusStyle> = {
   inactive: { label: 'Nonaktif', dot: 'bg-zinc-400', tile: 'border-dashed bg-muted/40 opacity-70', icon: TruckIcon },
 }
 
-export function TruckStatusBoard({ trucks, tolerance }: { trucks: TruckRow[]; tolerance: number }) {
+/** What needs a look first: in the workshop, idle for days, on a trip, ready, switched off. */
+const rank = (t: TruckRow) => (t.idleLong ? 1 : { workshop: 0, trip: 2, idle: 3, inactive: 4 }[t.status])
+
+export function TruckStatusBoard({ trucks, tolerance, scope }: { trucks: TruckRow[]; tolerance: number; scope: string }) {
   return (
     <StatusBoard title="Status truk sekarang" statuses={STATUS} idleLabel="Nganggur ≥3 hari"
       description="Jalan = ada surat tugas belum selesai · Di bengkel = work order belum keluar · Siap = bebas."
-      tiles={trucks.map(t => ({
+      tiles={[...trucks].sort((a, b) => rank(a) - rank(b)).map(t => ({
         id: t.id, title: t.code, subtitle: `${t.plate ?? '–'} · ${t.own ? 'Milik sendiri' : t.partner ?? 'Mitra'}`,
-        status: t.status, detail: t.detail, since: t.since, idleLong: t.idleLong,
+        status: t.status, detail: t.detail, since: t.since, idleLong: t.idleLong, search: `${t.plate ?? ''} ${t.partner ?? ''}`,
         footer: <>
-          <span>{num(t.trips)} rit periode ini</span>
+          <span>{num(t.trips)} rit {scope}</span>
           {t.profit !== null && (
             <span className={cn('inline-flex items-center gap-1', t.profit < 0 && 'font-medium text-red-600')}>
               {t.profit < 0 && <TrendingDown className="size-3.5" />}laba {jt(t.profit)}

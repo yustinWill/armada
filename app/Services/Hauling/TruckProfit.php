@@ -7,6 +7,7 @@ use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Period;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -20,10 +21,20 @@ class TruckProfit
     /** @return Collection<int, array> keyed by truck id */
     public static function forPeriod(Period $period, bool $carry = true): Collection
     {
-        $from = $period->starts_on->toDateString();
-        $to = $period->ends_on->toDateString();
-        $days = $period->starts_on->diffInDays($period->ends_on) + 1;
-        $company = $period->company_id;
+        return self::forRange($period->company_id, $period->starts_on->toDateString(), $period->ends_on->toDateString(), $carry);
+    }
+
+    /**
+     * The same over any date range (the Dasbor's "semua waktu" and its own range). Leasing is charged once for each of
+     * the company's periods the range touches (once for a period); a partner's carried loss only makes sense for one
+     * period ($carry).
+     *
+     * @return Collection<int, array> keyed by truck id
+     */
+    public static function forRange(int $company, string $from, string $to, bool $carry = false): Collection
+    {
+        $days = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
+        $leasingPeriods = max(1, Period::withoutGlobalScopes()->where('company_id', $company)->where('starts_on', '<=', $to)->where('ends_on', '>=', $from)->count());
 
         $trips = Trip::withoutGlobalScopes()->where('company_id', $company)->where('status', 'done')->whereBetween('date', [$from, $to])
             ->groupBy('truck_id')
@@ -43,7 +54,7 @@ class TruckProfit
         $prevLoss = $previous ? static::forPeriod($previous, false)->filter(fn ($r) => ! $r['own'] && $r['profit'] < 0)->map->profit : collect();
 
         return Truck::withoutGlobalScopes()->with('partner')->whereIn('id', $ids)->orderBy('code')->get()
-            ->mapWithKeys(function (Truck $truck) use ($trips, $fuel, $costs, $days, $prevLoss) {
+            ->mapWithKeys(function (Truck $truck) use ($trips, $fuel, $costs, $days, $prevLoss, $leasingPeriods) {
                 $t = $trips[$truck->id] ?? null;
                 $f = $fuel[$truck->id] ?? null;
                 $c = $costs[$truck->id] ?? null;
@@ -53,7 +64,7 @@ class TruckProfit
                     'trips' => (int) ($t->trips ?? 0), 'tonnes' => (float) ($t->kg ?? 0) / 1000,
                     'income' => (float) ($t->income ?? 0), 'wages' => (float) ($t->wages ?? 0),
                     'fuel' => (float) ($f->amount ?? 0), 'workshop' => (float) ($c->workshop ?? 0), 'other' => (float) ($c->other ?? 0),
-                    'leasing' => $truck->leasing_per_period,
+                    'leasing' => $truck->leasing_per_period * $leasingPeriods,
                     'active_days' => (int) ($t->active_days ?? 0), 'occupancy' => ($t->active_days ?? 0) / $days,
                     'fuel_liters' => (float) ($f->liters ?? 0), 'standard_liters' => (float) ($f->standard ?? 0),
                 ];
