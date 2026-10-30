@@ -7,6 +7,7 @@ import AppLayout from '@/layouts/app-layout'
 import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
+import { useCan } from '@/lib/can'
 
 type Purchase = {
   id: number; number: string; date: string; supplier: string; supplierInvoice: string | null
@@ -25,6 +26,7 @@ export const PAYMENT_TONE: Record<string, string> = {
 }
 
 export default function Purchases({ purchases, total, filters, payments }: Props) {
+  const can = useCan()
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
 
@@ -40,7 +42,7 @@ export default function Purchases({ purchases, total, filters, payments }: Props
 
   return (
     <AppLayout title="Pembelian" active="Persediaan" description={<>Simpan pembelian = stok masuk pada harga beli. Total yang tampil <b className="text-foreground">{rp(total)}</b>.</>}
-      actions={<Button render={<Link href={route('shared.purchases.create')} />}><Plus /> Catat pembelian</Button>}>
+      actions={can('entry') && <Button render={<Link href={route('shared.purchases.create')} />}><Plus /> Catat pembelian</Button>}>
       <DataTable
         rows={purchases}
         columns={columns}
@@ -54,7 +56,7 @@ export default function Purchases({ purchases, total, filters, payments }: Props
             </TabsList>
           </Tabs>
         }
-        actions={p => <Button size="icon-sm" variant="ghost" aria-label="Ubah" render={<Link href={route('shared.purchases.edit', p.id)} />}><Pencil /></Button>}
+        actions={p => can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" render={<Link href={route('shared.purchases.edit', p.id)} />}><Pencil /></Button>}
       />
     </AppLayout>
   )

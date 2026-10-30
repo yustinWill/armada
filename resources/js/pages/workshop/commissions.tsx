@@ -10,6 +10,7 @@ import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
+import { useCan } from '@/lib/can'
 
 type Row = {
   id: number; mechanic: string; service_lines: number; days: number; occupancy: number; fees: number; recap: number
@@ -24,6 +25,7 @@ const STATUS = {
 } as const
 
 export default function Commissions({ period, rows, periods, mechanicShare }: Props) {
+  const can = useCan()
   const [confirm, setConfirm] = useState<'post' | Row | null>(null)
   const unposted = rows.filter(r => !r.posted && r.share > 0).length
   const total = (k: 'service_lines' | 'share' | 'deductions' | 'net') => rows.reduce((s, r) => s + r[k], 0)
@@ -32,7 +34,7 @@ export default function Commissions({ period, rows, periods, mechanicShare }: Pr
   return (
     <AppLayout title="Komisi Mekanik" active="Periode"
       description={`Komisi = ${num(mechanicShare * 100)}% × fee jasa yang dikerjakan (dibagi rata antar mekanik satu jasa) + rekap sheet sebelum sistem. Bersih = komisi − potongan terbuka.`}
-      actions={<Button disabled={!period || !unposted} onClick={() => setConfirm('post')}><CheckCheck /> Posting komisi periode</Button>}>
+      actions={can('period') && <Button disabled={!period || !unposted} onClick={() => setConfirm('post')}><CheckCheck /> Posting komisi periode</Button>}>
       <Card className="gap-0 overflow-hidden py-0">
         <div className="flex flex-wrap items-center gap-3 border-b p-3">
           <Select items={periods} value={period?.id ?? ''} onValueChange={v => router.get(location.pathname, { period: String(v) }, { preserveState: true, replace: true })}>
@@ -64,7 +66,7 @@ export default function Commissions({ period, rows, periods, mechanicShare }: Pr
                   <TableCell className="text-right tabular-nums">{r.deductions ? rp(-r.deductions) : '–'}</TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">{rp(r.net)}</TableCell>
                   <TableCell><span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', tone)}>{label}</span></TableCell>
-                  <TableCell className="pr-4 text-right">{r.posted && !r.paid && <Button size="sm" variant="outline" onClick={() => setConfirm(r)}><Check /> Tandai dibayar</Button>}</TableCell>
+                  <TableCell className="pr-4 text-right">{can('period') && r.posted && !r.paid && <Button size="sm" variant="outline" onClick={() => setConfirm(r)}><Check /> Tandai dibayar</Button>}</TableCell>
                 </TableRow>
               )
             })}

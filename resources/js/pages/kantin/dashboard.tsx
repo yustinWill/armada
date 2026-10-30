@@ -9,6 +9,7 @@ import AppLayout from '@/layouts/app-layout'
 import { jt, num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { PriceNotice, useItemsHref } from './parts'
+import { useCan } from '@/lib/can'
 
 type Total = { days: number; count: number; amount: number; hpp: number; margin: number }
 type Props = {
@@ -39,6 +40,7 @@ function Stat({ label, value, note, bad, href }: { label: string; value: string;
 const chartConfig = { amount: { label: 'Penjualan', color: '#38bdf8' }, margin: { label: 'Laba kotor', color: '#34d399' } } satisfies ChartConfig
 
 export default function Dashboard({ lastDay, period, day, sum, daily, owing, lowStock, overpriced }: Props) {
+  const can = useCan()
   const itemsHref = useItemsHref()
   const pct = sum.amount ? ` · margin ${num((sum.margin / sum.amount) * 100, 1)}%` : ''
 
@@ -46,7 +48,7 @@ export default function Dashboard({ lastDay, period, day, sum, daily, owing, low
     <AppLayout
       title="Dasbor"
       description={period ? `Periode penjualan terakhir: ${period}` : 'Belum ada periode'}
-      actions={<Button render={<Link href={route('kantin.kasir.index')} />}><Calculator /> Buka Kasir</Button>}
+      actions={can('kasir') && <Button render={<Link href={route('kantin.kasir.index')} />}><Calculator /> Buka Kasir</Button>}
     >
       <PriceNotice items={overpriced} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

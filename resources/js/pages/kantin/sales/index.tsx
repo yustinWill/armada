@@ -10,6 +10,7 @@ import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
 import type { Paginated } from '@/types'
 import { statusClass, VoidDialog, type SaleRow } from '../parts'
+import { useCan } from '@/lib/can'
 
 type Props = {
   sales: Paginated<SaleRow>
@@ -19,6 +20,7 @@ type Props = {
 }
 
 export default function Sales({ sales, sum, counts, filters }: Props) {
+  const can = useCan()
   const [voiding, setVoiding] = useState<SaleRow | null>(null)
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
@@ -37,7 +39,7 @@ export default function Sales({ sales, sum, counts, filters }: Props) {
       title="Penjualan"
       active="Harian"
       description={<>Semua nota dari Kasir. Nota tidak diubah: batalkan lalu input ulang. Total terpilih <b className="text-foreground tabular-nums">{rp(sum)}</b>.</>}
-      actions={<Button render={<Link href={route('kantin.kasir.index')} />}><Calculator /> Buka Kasir</Button>}
+      actions={can('kasir') && <Button render={<Link href={route('kantin.kasir.index')} />}><Calculator /> Buka Kasir</Button>}
     >
       <DataTable
         rows={sales}
@@ -58,7 +60,7 @@ export default function Sales({ sales, sum, counts, filters }: Props) {
           <span className="text-sm text-muted-foreground">s/d</span>
           <Input type="date" aria-label="Sampai tanggal" className="w-40" value={filters.until ?? ''} onChange={e => reload({ until: e.target.value || undefined })} />
         </>}
-        actions={s => <Button size="icon-sm" variant="ghost" aria-label="Batalkan" className="text-destructive" onClick={() => setVoiding(s)}><Ban /></Button>}
+        actions={s => can('approve') && <Button size="icon-sm" variant="ghost" aria-label="Batalkan" className="text-destructive" onClick={() => setVoiding(s)}><Ban /></Button>}
       />
       <VoidDialog sale={voiding} onClose={() => setVoiding(null)} />
     </AppLayout>

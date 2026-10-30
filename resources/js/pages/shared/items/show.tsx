@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
 import { isLow } from './index'
 import { ItemForm, type ItemOptions, type ItemRow } from './item-form'
+import { useCan } from '@/lib/can'
 
 type Movement = {
   id: number; date: string; source: string; note: string | null; href: string | null
@@ -25,6 +26,7 @@ type Props = {
 }
 
 export default function StockCard({ item: i, movements, filters, sources, options }: Props) {
+  const can = useCan()
   const [editing, setEditing] = useState(false)
   const sourceItems = [{ value: '', label: 'Semua sumber' }, ...Object.entries(sources).map(([value, label]) => ({ value, label }))]
   const noCost = i.kind !== 'service' && i.buyPrice === 0 && i.avg === 0
@@ -45,7 +47,7 @@ export default function StockCard({ item: i, movements, filters, sources, option
     <AppLayout title={`Kartu stok ${i.label}`} active="Persediaan" description="Setiap mutasi dengan saldo berjalan; barang keluar dinilai pada HPP rata-rata sampai tanggalnya."
       actions={<>
         <Button variant="ghost" render={<Link href={route('shared.items.index')} />}><ArrowLeft /> Barang & Stok</Button>
-        <Button variant="outline" onClick={() => setEditing(true)}><Pencil /> Ubah</Button>
+        {can('entry') && <Button variant="outline" onClick={() => setEditing(true)}><Pencil /> Ubah</Button>}
       </>}>
       <Card size="sm" className="mb-5">
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">

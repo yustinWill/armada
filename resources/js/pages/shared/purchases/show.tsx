@@ -7,6 +7,7 @@ import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { PAYMENT_TONE } from './index'
+import { useCan } from '@/lib/can'
 
 type Purchase = {
   id: number; number: string; date: string; supplier: string; supplierInvoice: string | null; payment: string; credit: boolean
@@ -15,11 +16,12 @@ type Purchase = {
 }
 
 export default function ShowPurchase({ purchase: p }: { purchase: Purchase }) {
+  const can = useCan()
   return (
     <AppLayout title={p.number} active="Persediaan" description={`${p.date} · ${p.supplier}`}
       actions={<>
         <Button variant="ghost" render={<Link href={route('shared.purchases.index')} />}><ArrowLeft /> Pembelian</Button>
-        <Button variant="outline" render={<Link href={route('shared.purchases.edit', p.id)} />}><Pencil /> Ubah</Button>
+        {can('entry') && <Button variant="outline" render={<Link href={route('shared.purchases.edit', p.id)} />}><Pencil /> Ubah</Button>}
       </>}>
       <Card size="sm" className="mb-5">
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">

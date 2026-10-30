@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import AppLayout from '@/layouts/app-layout'
 import type { Paginated } from '@/types'
 import { ContactForm, type ContactRow } from './contact-form'
+import { useCan } from '@/lib/can'
 
 type Props = {
   contacts: Paginated<ContactRow>
@@ -17,6 +18,7 @@ type Props = {
 }
 
 export default function Contacts({ contacts, filters, roles }: Props) {
+  const can = useCan()
   const [editing, setEditing] = useState<ContactRow | 'new' | null>(null)
   const [deleting, setDeleting] = useState<ContactRow | null>(null)
   const reload = (params: Record<string, string | undefined>) =>
@@ -33,7 +35,7 @@ export default function Contacts({ contacts, filters, roles }: Props) {
 
   return (
     <AppLayout title="Kontak" active="Master" description="Pelanggan, pemasok, sopir, mekanik, karyawan dan mitra truk: satu daftar untuk semua perusahaan."
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Tambah kontak</Button>}>
+      actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Tambah kontak</Button>}>
       <DataTable
         rows={contacts}
         columns={columns}
@@ -46,8 +48,8 @@ export default function Contacts({ contacts, filters, roles }: Props) {
           </Select>
         }
         actions={c => <>
-          <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(c)}><Pencil /></Button>
-          <Button size="icon-sm" variant="ghost" aria-label="Hapus" className="text-destructive" onClick={() => setDeleting(c)}><Trash2 /></Button>
+          {can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(c)}><Pencil /></Button>}
+          {can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Hapus" className="text-destructive" onClick={() => setDeleting(c)}><Trash2 /></Button>}
         </>}
       />
       {editing && <ContactForm contact={editing === 'new' ? null : editing} roles={roles} onClose={() => setEditing(null)} />}

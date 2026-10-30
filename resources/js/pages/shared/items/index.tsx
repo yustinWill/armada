@@ -11,6 +11,7 @@ import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
 import { ItemForm, type ItemOptions, type ItemRow } from './item-form'
+import { useCan } from '@/lib/can'
 
 type Props = {
   items: Paginated<ItemRow>
@@ -22,6 +23,7 @@ type Props = {
 export const isLow = (i: ItemRow) => i.kind !== 'service' && i.onHand <= i.minStock
 
 export default function Items({ items, stockValue, filters, options }: Props) {
+  const can = useCan()
   const [editing, setEditing] = useState<ItemRow | 'new' | null>(null)
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
@@ -50,7 +52,7 @@ export default function Items({ items, stockValue, filters, options }: Props) {
 
   return (
     <AppLayout title="Barang & Stok" active="Persediaan" description={<>Stok dan HPP rata-rata bergerak dari kartu stok. Nilai seluruh stok <b className="text-foreground">{rp(stockValue)}</b>.</>}
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Tambah barang</Button>}>
+      actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Tambah barang</Button>}>
       <DataTable
         rows={items}
         columns={columns}
@@ -72,7 +74,7 @@ export default function Items({ items, stockValue, filters, options }: Props) {
         empty={filters.flag === 'low' ? 'Semua stok di atas minimum.' : filters.flag === 'no_cost' ? 'Semua barang sudah punya harga beli.' : undefined}
         actions={i => <>
           {i.kind !== 'service' && <Button size="sm" variant="outline" render={<Link href={route('shared.items.show', i.id)} />}><FileText /> Kartu stok</Button>}
-          <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(i)}><Pencil /></Button>
+          {can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(i)}><Pencil /></Button>}
         </>}
       />
       {editing && <ItemForm item={editing === 'new' ? null : editing} options={options} onClose={() => setEditing(null)} />}
