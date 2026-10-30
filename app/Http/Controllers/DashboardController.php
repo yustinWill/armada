@@ -17,6 +17,9 @@ class DashboardController extends Controller
 {
     public function __invoke(Company $company)
     {
+        if ($company->code === Company::WORKSHOP) {
+            return app(Workshop\DashboardController::class)($company);
+        }
         if ($company->code !== Company::HAULING) {
             return Inertia::render('dashboard/legacy', ['legacyUrl' => url("/app/{$company->code}")]);
         }

@@ -47,10 +47,9 @@ class VehicleResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'code';
 
-    /** "kt1234xy" -> "KT 1234 XY", so one truck never gets two codes. */
     public static function plate(?string $code): string
     {
-        return preg_replace(['/^([A-Z]+)\s*(\d)/', '/(\d)\s*([A-Z]+)$/'], '$1 $2', strtoupper(trim((string) $code)));
+        return Vehicle::plate($code);
     }
 
     /** Also the quick-add form in the work order's vehicle picker. */
