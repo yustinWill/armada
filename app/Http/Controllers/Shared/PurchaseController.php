@@ -62,7 +62,7 @@ class PurchaseController extends Controller
     private function options(): array
     {
         return [
-            'suppliers' => Contact::role('supplier')->orderBy('code')->get()->map(fn (Contact $c) => ['value' => $c->id, 'label' => $c->label, 'code' => $c->code]),
+            'suppliers' => Contact::role('supplier')->orderBy('code')->get()->map(fn (Contact $c) => $c->option() + ['code' => $c->code]),
             'items' => Item::where('kind', '!=', 'service')->orderBy('name')->get()
                 ->map(fn (Item $i) => ['value' => $i->id, 'label' => $i->label, 'price' => $i->buy_price, 'unit' => $i->unit, 'packUnit' => $i->pack_unit, 'packSize' => $i->pack_size]),
             'payments' => Purchase::PAYMENTS,

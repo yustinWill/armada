@@ -5,12 +5,14 @@ import { DataTable, type Column } from '@/components/data-table'
 import { Field } from '@/components/field'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import AppLayout from '@/layouts/app-layout'
 import type { Paginated } from '@/types'
 import { useCan } from '@/lib/can'
 
-type Mechanic = { id: number; code: string; name: string; phone: string | null; busy: string | null }
+type Mechanic = { id: number; code: string; name: string; phone: string | null; busy: string | null; active: boolean }
 type Props = { mechanics: Paginated<Mechanic>; filters: { q: string; sort: string | null; dir: string | null }; nextCode: string }
 
 export default function Mechanics({ mechanics, filters, nextCode }: Props) {
@@ -23,8 +25,9 @@ export default function Mechanics({ mechanics, filters, nextCode }: Props) {
     {
       key: 'busy', label: 'Sekarang',
       render: m => m.busy
-        ? <span className="rounded-md bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">Sibuk · {m.busy}</span>
-        : <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">Idle</span>,
+        ? <span className="rounded-md bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">Kerja · {m.busy}</span>
+        : m.active ? <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">Siap</span>
+          : <span className="rounded-md border px-2 py-0.5 text-xs text-muted-foreground">Nonaktif</span>,
     },
   ]
 
@@ -39,7 +42,7 @@ export default function Mechanics({ mechanics, filters, nextCode }: Props) {
 }
 
 function MechanicForm({ mechanic, nextCode, onClose }: { mechanic: Mechanic | null; nextCode: string; onClose: () => void }) {
-  const form = useForm({ code: mechanic?.code ?? nextCode, name: mechanic?.name ?? '', phone: mechanic?.phone ?? '' })
+  const form = useForm({ code: mechanic?.code ?? nextCode, name: mechanic?.name ?? '', phone: mechanic?.phone ?? '', active: mechanic?.active ?? true })
   const submit = () => (mechanic
     ? form.put(route('workshop.mechanics.update', mechanic.id), { onSuccess: onClose })
     : form.post(route('workshop.mechanics.store'), { onSuccess: onClose }))
@@ -55,6 +58,12 @@ function MechanicForm({ mechanic, nextCode, onClose }: { mechanic: Mechanic | nu
           <Field label="Kode" required error={form.errors.code}><Input value={form.data.code} onChange={e => form.setData('code', e.target.value)} /></Field>
           <Field label="Nama" required error={form.errors.name} className="sm:col-span-2"><Input autoFocus value={form.data.name} onChange={e => form.setData('name', e.target.value)} /></Field>
           <Field label="No. HP" error={form.errors.phone} className="sm:col-span-3"><Input type="tel" value={form.data.phone} onChange={e => form.setData('phone', e.target.value)} /></Field>
+          {mechanic && (
+            <Label className="font-normal sm:col-span-3">
+              <Checkbox checked={form.data.active} onCheckedChange={on => form.setData('active', on)} /> Aktif
+              <span className="text-xs text-muted-foreground">· matikan bila sudah keluar: hilang dari papan dan pilihan mekanik</span>
+            </Label>
+          )}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Batal</Button>

@@ -54,8 +54,8 @@ class TripController extends Controller
         return [
             'advancePct' => Setting::for($company->id)->advance_pct,
             'trucks' => Truck::with('partner')->where('active', true)->orderBy('code')->get()->map(fn ($t) => ['value' => $t->id, 'label' => $t->label]),
-            'drivers' => Contact::role('driver')->orderBy('code')->get()->map(fn ($c) => ['value' => $c->id, 'label' => $c->label]),
-            'customers' => Contact::role('customer')->orderBy('code')->get()->map(fn ($c) => ['value' => $c->id, 'label' => $c->label]),
+            'drivers' => Contact::role('driver')->orderBy('code')->get()->map->option(),
+            'customers' => Contact::role('customer')->orderBy('code')->get()->map->option(),
             'routes' => Route::with('origin', 'destination')->orderBy('code')->get()
                 ->map(fn ($r) => ['value' => $r->id, 'label' => $r->label, 'km' => $r->km, 'standardLiters' => $r->standard_liters, 'defaultWage' => $r->default_wage]),
             'wages' => Wage::whereIn('route_id', Route::pluck('id'))->get()->map(fn ($w) => ['truck' => $w->truck_id, 'route' => $w->route_id, 'amount' => $w->amount]),

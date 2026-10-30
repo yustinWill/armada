@@ -17,11 +17,14 @@ class ContactController extends Controller
     public function index(Request $request)
     {
         $role = array_key_exists((string) $request->query('role'), Contact::ROLES) ? $request->query('role') : null;
+        $status = in_array($request->query('status'), ['active', 'inactive', 'all'], true) ? $request->query('status') : 'active';
+        $query = Contact::query()->when($role, fn ($q) => $q->role($role))->when($status !== 'all', fn ($q) => $q->where('active', $status === 'active'));
 
         return Inertia::render('shared/contacts/index', [
-            'contacts' => TableQuery::paginate(Contact::query()->when($role, fn ($q) => $q->role($role)), $request, ['code', 'name', 'phone'], ['code', 'name'], 'code', 'asc')
-                ->through(fn (Contact $c) => ['id' => $c->id, 'code' => $c->code, 'name' => $c->name, 'phone' => $c->phone, 'note' => $c->note, 'roles' => self::roles($c)]),
-            'filters' => ['role' => $role, 'q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
+            'contacts' => TableQuery::paginate($query, $request, ['code', 'name', 'phone'], ['code', 'name'], 'code', 'asc')
+                ->through(fn (Contact $c) => ['id' => $c->id, 'code' => $c->code, 'name' => $c->name, 'phone' => $c->phone, 'note' => $c->note, 'roles' => self::roles($c), 'active' => $c->active]),
+            'filters' => ['role' => $role, 'status' => $status, 'q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
+            'inactive' => Contact::where('active', false)->count(),
             'roles' => Contact::ROLES,
         ]);
     }
@@ -41,7 +44,8 @@ class ContactController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => [Rule::in(array_keys(Contact::ROLES))],
-        ], [], ['code' => 'kode', 'name' => 'nama', 'phone' => 'telepon', 'note' => 'catatan', 'roles' => 'peran']);
+            'active' => ['boolean'],
+        ], [], ['code' => 'kode', 'name' => 'nama', 'phone' => 'telepon', 'note' => 'catatan', 'roles' => 'peran', 'active' => 'aktif']);
 
         return collect($data)->except('roles')->all()
             + collect(Contact::ROLES)->mapWithKeys(fn ($l, $r) => ["is_{$r}" => in_array($r, $data['roles'], true)])->all();

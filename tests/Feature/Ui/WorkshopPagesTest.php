@@ -166,6 +166,22 @@ class WorkshopPagesTest extends TestCase
                 && $m['detail'] === 'Pekerjaan terakhir 5 hari lalu' && $m['jobs'] === 1));
     }
 
+    public function test_a_mechanic_who_left_drops_off_the_board_unless_still_on_a_job(): void
+    {
+        $this->m2->update(['active' => false]);
+        $this->get('/WS')->assertInertia(fn (Page $p) => $p->where('mechanics', fn ($m) => collect($m)->pluck('name')->all() === ['Agus']));
+        $this->get('/WS/papan-mekanik')->assertInertia(fn (Page $p) => $p->has('board', 1)->where('stats.mechanics', 1)
+            ->where('mechanics', [['value' => $this->m1->id, 'label' => '[M-01] Agus']]));
+        $this->get('/WS/komisi')->assertInertia(fn (Page $p) => $p->has('rows', 1));
+        $this->get('/WS/mekanik')->assertInertia(fn (Page $p) => $p->where('mechanics.data.1.active', false)); // the master list keeps him
+
+        // still on an open job: shown until it is done; and his work this period keeps his commission row
+        $this->post('/WS/work-order', $this->form(['mechanics' => [$this->m2->id]]));
+        $this->get('/WS')->assertInertia(fn (Page $p) => $p->where('mechanics.1.name', 'Budi')->where('mechanics.1.status', 'working'));
+        $this->get('/WS/work-order/'.WorkOrder::sole()->id.'/ubah')->assertInertia(fn (Page $p) => $p
+            ->where('options.mechanics', fn ($o) => collect($o)->firstWhere('value', $this->m2->id)['inactive'] === true));
+    }
+
     public function test_commission_post_and_pay(): void
     {
         $this->post('/WS/work-order', $this->form(['out_at' => now()->format('Y-m-d\TH:i')]));

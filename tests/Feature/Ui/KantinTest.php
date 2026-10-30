@@ -92,6 +92,15 @@ class KantinTest extends TestCase
         $this->get('/KT/siapa-berutang')->assertInertia(fn (Page $page) => $page->has('rows.data', 0));
     }
 
+    public function test_a_buyer_who_left_is_not_offered_at_the_till(): void
+    {
+        $buyer = Contact::where('code', 'D-03')->first();
+        $buyer->update(['active' => false]);
+        $this->asKantin()->get('/KT/kasir')->assertInertia(fn (Page $p) => $p->where('buyers', fn ($b) => ! collect($b)->contains('value', $buyer->id)));
+        $this->post('/KT/kasir', ['date' => '2026-10-05', 'contact_id' => $buyer->id, 'payment' => 'credit', 'lines' => [['item_id' => $this->item('BR-TEH-RIO')->id, 'qty' => 1]]])
+            ->assertSessionHasErrors('contact_id');
+    }
+
     public function test_penjualan_lists_shows_and_cancels_but_not_a_sale_a_pay_run_deducted(): void
     {
         $this->seed(KantinSeeder::class);

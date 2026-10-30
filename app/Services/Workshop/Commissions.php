@@ -49,6 +49,9 @@ class Commissions
         $kantin = collect(Debts::people($mechanics->pluck('id')->diff($posted->keys()), $to))->pluck('amount', 'id');
 
         return $mechanics->mapWithKeys(function (Contact $m) use ($work, $recaps, $posted, $periodDays, $to, $kantin) {
+            if (! $m->active && ! isset($work[$m->id]) && ! isset($recaps[$m->id]) && ! isset($posted[$m->id])) {
+                return []; // left, and nothing to pay this period
+            }
             $w = $work[$m->id] ?? null;
             $r = $recaps[$m->id] ?? null;
             $c = $posted[$m->id] ?? null;

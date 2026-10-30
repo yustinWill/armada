@@ -6,7 +6,12 @@ declare global {
 
 export type Ability = 'view' | 'entry' | 'kasir' | 'approve' | 'period' | 'payments' | 'masters' | 'reports'
 
-export type Option = { value: number | string; label: string }
+/** A picker option; `inactive` (a contact who has left) is hidden unless already picked (components/pick.tsx). */
+export type Option = { value: number | string; label: string; inactive?: boolean }
+
+/** What a picker lists: active options, plus any inactive one already picked, marked as such. */
+export const listed = <T extends Option>(options: T[], picked: (o: T) => boolean): T[] =>
+  options.filter(o => !o.inactive || picked(o)).map(o => (o.inactive ? { ...o, label: `${o.label} · nonaktif` } : o))
 
 export type NavGroup = { group: string; items: { label: string; href: string }[] }
 

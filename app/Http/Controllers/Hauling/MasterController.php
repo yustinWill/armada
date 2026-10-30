@@ -25,8 +25,8 @@ class MasterController extends Controller
     private function options(): array
     {
         return [
-            'partners' => Contact::role('partner')->orderBy('code')->get()->map(fn ($c) => ['value' => $c->id, 'label' => $c->label]),
-            'customers' => Contact::role('customer')->orderBy('code')->get()->map(fn ($c) => ['value' => $c->id, 'label' => $c->label]),
+            'partners' => Contact::role('partner')->orderBy('code')->get()->map->option(),
+            'customers' => Contact::role('customer')->orderBy('code')->get()->map->option(),
             'trucks' => Truck::with('partner')->orderBy('code')->get()->map(fn ($t) => ['value' => $t->id, 'label' => $t->label]),
             'places' => Place::orderBy('code')->get()->map(fn ($p) => ['value' => $p->id, 'label' => $p->label, 'kind' => $p->kind]),
         ];

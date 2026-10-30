@@ -66,6 +66,21 @@ class SharedPagesTest extends TestCase
         $this->assertNotNull($this->supplier->fresh());
     }
 
+    public function test_a_contact_who_left_is_switched_off_and_drops_off_the_pickers(): void
+    {
+        $this->put("/WS/kontak/{$this->supplier->id}", ['code' => 'S-01', 'name' => 'Toko Jaya', 'roles' => ['supplier'], 'active' => false])->assertSessionHas('success');
+        $this->assertFalse($this->supplier->fresh()->active);
+
+        $this->get('/WS/kontak')->assertInertia(fn (Page $p) => $p->where('filters.status', 'active')->has('contacts.data', 1)->where('inactive', 1));
+        $this->get('/WS/kontak?status=inactive')->assertInertia(fn (Page $p) => $p->has('contacts.data', 1)->where('contacts.data.0.active', false));
+        $this->get('/WS/kontak?status=all')->assertInertia(fn (Page $p) => $p->has('contacts.data', 2));
+
+        // still sent to the purchase form, flagged, so an old purchase keeps showing its supplier; the picker hides it otherwise
+        $this->get('/WS/pembelian/baru')->assertInertia(fn (Page $p) => $p->where('options.suppliers.0.inactive', true));
+        $this->put("/WS/kontak/{$this->supplier->id}", ['code' => 'S-01', 'name' => 'Toko Jaya', 'roles' => ['supplier'], 'active' => true]);
+        $this->get('/WS/pembelian/baru')->assertInertia(fn (Page $p) => $p->missing('options.suppliers.0.inactive'));
+    }
+
     public function test_periods_belong_to_the_company(): void
     {
         Period::create(['company_id' => $this->kt->id, 'code' => '2026-10-P1', 'name' => 'Okt periode 1', 'starts_on' => '2026-10-01', 'ends_on' => '2026-10-15']);

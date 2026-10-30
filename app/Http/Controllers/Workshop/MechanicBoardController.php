@@ -21,7 +21,8 @@ class MechanicBoardController extends Controller
     public function index(Request $request, Company $company)
     {
         $open = WorkOrder::open()->with('vehicle', 'mechanics')->orderBy('in_at')->get();
-        $mechanics = Contact::role('mechanic')->orderBy('code')->get();
+        // one who has left drops off, unless still on an open job
+        $mechanics = Contact::role('mechanic')->orderBy('code')->get()->filter(fn ($m) => $m->active || $open->contains(fn ($wo) => $wo->mechanics->contains($m)))->values();
         $current = Commissions::defaultPeriod($company->id);
         $occupancy = $current ? Commissions::forPeriod($current)->pluck('occupancy', 'id') : collect();
         $job = fn (WorkOrder $wo) => [
@@ -49,7 +50,7 @@ class MechanicBoardController extends Controller
             'board' => MechanicStatus::all($company->id), // the Dasbor's board
             'open' => $open->map(fn ($wo) => ['value' => $wo->id, 'label' => "[{$wo->number}] {$wo->vehicle->code} · "
                 .($wo->mechanics->isEmpty() ? 'menunggu' : $wo->mechanics->pluck('name')->implode(', '))]),
-            'mechanics' => $mechanics->map(fn ($m) => ['value' => $m->id, 'label' => $m->label]),
+            'mechanics' => $mechanics->map->option(),
             'log' => TableQuery::paginate($log, $request, ['contact.name', 'line.workOrder.number', 'line.workOrder.vehicle.code', 'line.item.name'], ['wo_date'], 'wo_date')
                 ->through(fn (LineMechanic $r) => [
                     'id' => $r->id, 'date' => $r->line->workOrder->date->translatedFormat('j M Y'), 'mechanic' => $r->contact->name,
