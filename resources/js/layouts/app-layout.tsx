@@ -1,7 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
-import { ChevronDown, LogOut, Menu, Monitor, Moon, Sun, Truck, Users } from 'lucide-react'
+import { ChevronDown, LogOut, Menu, Monitor, Moon, Sun, Users } from 'lucide-react'
 import { type ReactNode, useEffect } from 'react'
 import { toast } from 'sonner'
+import { BrandMark } from '@/components/brand-mark'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -53,7 +54,7 @@ export default function AppLayout({ title, description, actions, active, childre
           </Sheet>
 
           <Link href={route('home')} className="mr-1 flex items-center gap-2 font-extrabold tracking-tight">
-            <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground"><Truck className="size-4" /></span>
+            <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground"><BrandMark className="size-5" /></span>
             <span className="hidden sm:inline">armada</span>
           </Link>
 

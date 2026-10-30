@@ -1,5 +1,6 @@
 import { Head, useForm } from '@inertiajs/react'
 import { Fuel, Loader2, Truck, Utensils, Wrench } from 'lucide-react'
+import { BrandMark } from '@/components/brand-mark'
 import { Field } from '@/components/field'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -19,7 +20,7 @@ export default function Login() {
       <div className="relative hidden flex-col justify-between overflow-hidden bg-zinc-950 p-10 text-white lg:flex">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(37,99,235,.35),transparent_45%),radial-gradient(circle_at_80%_90%,rgba(37,99,235,.2),transparent_40%)]" />
         <div className="relative flex items-center gap-2 text-lg font-extrabold tracking-tight">
-          <span className="grid size-8 place-items-center rounded-md bg-blue-600"><Truck className="size-4.5" /></span>
+          <span className="grid size-9 place-items-center rounded-lg bg-blue-600"><BrandMark className="size-6" /></span>
           armada
         </div>
         <div className="relative grid max-w-md gap-6">
@@ -37,7 +38,7 @@ export default function Login() {
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="grid w-full max-w-sm gap-5">
           <div className="flex items-center gap-2 font-extrabold tracking-tight lg:hidden">
-            <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground"><Truck className="size-4" /></span> armada
+            <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground"><BrandMark className="size-5" /></span> armada
           </div>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Masuk</h1>
