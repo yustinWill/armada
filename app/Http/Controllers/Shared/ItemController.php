@@ -45,6 +45,7 @@ class ItemController extends Controller
         return [
             'id' => $i->id, 'code' => $i->code, 'name' => $i->name, 'label' => $i->label, 'kind' => $i->kind, 'unit' => $i->unit,
             'buyPrice' => $i->buy_price, 'sellPrice' => $i->sell_price, 'minStock' => $i->min_stock, 'serviceItemId' => $i->service_item_id,
+            'packUnit' => $i->pack_unit, 'packSize' => $i->pack_size,
             'onHand' => (float) $i->on_hand, 'stockValue' => (float) $i->stock_value,
         ];
     }
@@ -94,10 +95,16 @@ class ItemController extends Controller
             'sell_price' => ['required', 'numeric', 'min:0'],
             'min_stock' => ['required', 'numeric', 'min:0'],
             'service_item_id' => ['nullable', Rule::exists('items', 'id')->where('company_id', $company->id)->where('kind', 'service')],
-        ], [], ['code' => 'kode', 'name' => 'nama', 'kind' => 'jenis', 'unit' => 'satuan', 'buy_price' => 'harga beli', 'sell_price' => 'harga jual',
-            'min_stock' => 'stok minimum', 'service_item_id' => 'jasa pasang']);
+            'pack_unit' => ['nullable', 'string', 'max:20'],
+            'pack_size' => ['nullable', 'required_with:pack_unit', 'numeric', 'gt:1'],
+        ], ['pack_size.required_with' => 'Isi per satuan beli wajib diisi.', 'pack_size.gt' => 'Isi per satuan beli harus lebih dari 1.'], ['code' => 'kode', 'name' => 'nama', 'kind' => 'jenis', 'unit' => 'satuan', 'buy_price' => 'harga beli', 'sell_price' => 'harga jual',
+            'min_stock' => 'stok minimum', 'service_item_id' => 'jasa pasang', 'pack_unit' => 'satuan beli', 'pack_size' => 'isi per satuan beli']);
+        $pack = $data['kind'] !== 'service' && filled($data['pack_unit'] ?? null); // a service is never bought; no unit = no pack
 
-        return ['service_item_id' => $data['kind'] === 'service' ? null : ($data['service_item_id'] ?? null)] + $data; // a service brings no other service
+        return [
+            'service_item_id' => $data['kind'] === 'service' ? null : ($data['service_item_id'] ?? null), // a service brings no other service
+            'pack_unit' => $pack ? mb_strtolower(trim($data['pack_unit'])) : null, 'pack_size' => $pack ? $data['pack_size'] : null,
+        ] + $data;
     }
 
     public function store(Request $request, Company $company)

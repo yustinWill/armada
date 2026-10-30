@@ -9,22 +9,23 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
-import { rp, today } from '@/lib/format'
+import { num, rp, today } from '@/lib/format'
 import type { Option } from '@/types'
 import { ContactForm } from '../contacts/contact-form'
 
-type Line = { item_id: Option['value'] | null; qty: number | string; price: number | string }
+/** pack_size: base units per line unit (1 = bought per base unit, e.g. 24 = per dus of 24); price is per line unit. */
+type Line = { item_id: Option['value'] | null; qty: number | string; pack_size: number; price: number | string }
 type Data = { date: string; contact_id: number | null; supplier_invoice: string; payment: string; due_on: string; note: string; lines: Line[] }
 type Options = {
   suppliers: (Option & { code: string })[]
-  items: (Option & { price: number; unit: string })[]
+  items: (Option & { price: number; unit: string; packUnit: string | null; packSize: number | null })[]
   payments: Record<string, string>
   roles: Record<string, string>
 }
 type Props = { purchase: (Data & { id: number; number: string }) | null; options: Options }
 
 const amount = (l: Line) => Number(l.qty) * Number(l.price)
-const blank = (): Line => ({ item_id: null, qty: 1, price: 0 })
+const blank = (): Line => ({ item_id: null, qty: 1, pack_size: 1, price: 0 })
 
 export default function PurchaseForm({ purchase, options: o }: Props) {
   const form = useForm<Data>(purchase ?? { date: today(), contact_id: null, supplier_invoice: '', payment: 'cash', due_on: '', note: '', lines: [blank()] })
@@ -100,14 +101,27 @@ export default function PurchaseForm({ purchase, options: o }: Props) {
                   <TableRow key={i} className="align-top">
                     <TableCell className="pl-6">
                       <Pick options={o.items} value={l.item_id} invalid={!!e('item_id')} placeholder="Cari barang…"
-                        onChange={v => setLine(i, { item_id: v, price: o.items.find(x => x.value === v)?.price ?? l.price })} />
+                        onChange={v => {
+                          const it = o.items.find(x => x.value === v) // bought per its purchase unit by default, priced from the buy price
+                          const size = it?.packUnit && it.packSize ? it.packSize : 1
+                          setLine(i, { item_id: v, pack_size: size, price: it ? it.price * size : l.price })
+                        }} />
                       {e('item_id') && <p className="mt-1 text-xs text-destructive">{e('item_id')}</p>}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Input type="number" step="any" min={0} value={l.qty} aria-invalid={!!e('qty') || undefined} onChange={x => setLine(i, { qty: x.target.value })} />
-                        <span className="text-xs text-muted-foreground">{item?.unit}</span>
+                        {item?.packUnit && item.packSize ? (
+                          <select aria-label="Satuan" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={l.pack_size}
+                            onChange={x => { const size = Number(x.target.value); setLine(i, { pack_size: size, price: Number(l.price) * size / l.pack_size }) }}>
+                            <option value={item.packSize}>{item.packUnit}</option>
+                            <option value={1}>{item.unit}</option>
+                          </select>
+                        ) : <span className="text-xs text-muted-foreground">{item?.unit}</span>}
                       </div>
+                      {item && l.pack_size > 1 && (
+                        <p className="mt-1 text-xs text-muted-foreground">= {num(Number(l.qty) * l.pack_size, 2)} {item.unit} @ {rp(Number(l.price) / l.pack_size)}</p>
+                      )}
                       {e('qty') && <p className="mt-1 text-xs text-destructive">{e('qty')}</p>}
                     </TableCell>
                     <TableCell>

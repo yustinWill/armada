@@ -12,7 +12,7 @@ import { useCan } from '@/lib/can'
 type Purchase = {
   id: number; number: string; date: string; supplier: string; supplierInvoice: string | null; payment: string; credit: boolean
   dueOn: string | null; overdue: boolean; note: string | null; total: number
-  lines: { id: number; itemId: number; item: string; unit: string; qty: number; price: number; amount: number }[]
+  lines: { id: number; itemId: number; item: string; unit: string; qty: number; price: number; amount: number; packSize: number; packUnit: string | null }[]
 }
 
 export default function ShowPurchase({ purchase: p }: { purchase: Purchase }) {
@@ -47,7 +47,10 @@ export default function ShowPurchase({ purchase: p }: { purchase: Purchase }) {
             {p.lines.map(l => (
               <TableRow key={l.id}>
                 <TableCell className="pl-4"><Link href={route('shared.items.show', l.itemId)} className="underline-offset-2 hover:underline">{l.item}</Link></TableCell>
-                <TableCell className="text-right tabular-nums">{num(l.qty, 2)} <span className="text-xs text-muted-foreground">{l.unit}</span></TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {num(l.qty, 2)} <span className="text-xs text-muted-foreground">{l.packUnit ?? l.unit}</span>
+                  {l.packUnit && <div className="text-xs text-muted-foreground">= {num(l.qty * l.packSize, 2)} {l.unit}</div>}
+                </TableCell>
                 <TableCell className="text-right tabular-nums">{rp(l.price)}</TableCell>
                 <TableCell className="pr-4 text-right tabular-nums">{rp(l.amount)}</TableCell>
               </TableRow>

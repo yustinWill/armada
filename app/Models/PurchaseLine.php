@@ -18,7 +18,7 @@ class PurchaseLine extends Model
 
     protected function casts(): array
     {
-        return ['qty' => 'float', 'price' => 'float', 'amount' => 'float'];
+        return ['qty' => 'float', 'pack_size' => 'float', 'price' => 'float', 'amount' => 'float'];
     }
 
     public function purchase(): BelongsTo

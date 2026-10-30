@@ -19,6 +19,7 @@ class ItemImport
     public const COLUMNS = [
         'code' => 'Kode', 'name' => 'Nama', 'kind' => 'Jenis', 'unit' => 'Satuan',
         'buy_price' => 'Harga beli', 'sell_price' => 'Harga jual', 'min_stock' => 'Stok minimum', 'stock' => 'Stok fisik',
+        'pack_unit' => 'Satuan beli', 'pack_size' => 'Isi per satuan beli',
     ];
 
     /** Headers a Lark or hand-made sheet may use instead (lower-case, letters only). */
@@ -30,10 +31,12 @@ class ItemImport
         'hargabeli' => 'buy_price', 'buy' => 'buy_price', 'buyprice' => 'buy_price', 'hargapokok' => 'buy_price', 'modal' => 'buy_price',
         'hargajual' => 'sell_price', 'sell' => 'sell_price', 'sellprice' => 'sell_price', 'harga' => 'sell_price',
         'stokminimum' => 'min_stock', 'minstock' => 'min_stock', 'minimum' => 'min_stock', 'stokmin' => 'min_stock',
+        'satuanbeli' => 'pack_unit', 'packunit' => 'pack_unit',
+        'isipersatuanbeli' => 'pack_size', 'isi' => 'pack_size', 'isidus' => 'pack_size', 'isipak' => 'pack_size', 'packsize' => 'pack_size',
         'stokfisik' => 'stock', 'stok' => 'stock', 'stock' => 'stock', 'openingstock' => 'stock', 'stokawal' => 'stock', 'qty' => 'stock', 'jumlah' => 'stock',
     ];
 
-    private const NUMBERS = ['buy_price', 'sell_price', 'min_stock', 'stock'];
+    private const NUMBERS = ['buy_price', 'sell_price', 'min_stock', 'stock', 'pack_size'];
 
     public static function key(string $code): string
     {
@@ -111,6 +114,10 @@ class ItemImport
             $errors[] = 'Nama kosong untuk barang baru.';
         }
         $unit = trim((string) ($raw['unit'] ?? ''));
+        $packUnit = mb_strtolower(trim((string) ($raw['pack_unit'] ?? '')));
+        if ($packUnit !== '' && ($v['pack_size'] ?? 0) <= 1) {
+            $errors[] = 'Isi per satuan beli harus lebih dari 1 untuk satuan beli "'.$packUnit.'".';
+        }
 
         // what the item becomes: a blank cell keeps the current value (or the default for a new item)
         $new = [
@@ -120,6 +127,8 @@ class ItemImport
             'buy_price' => $v['buy_price'] ?? $item?->buy_price ?? 0.0,
             'sell_price' => $v['sell_price'] ?? $item?->sell_price ?? 0.0,
             'min_stock' => $v['min_stock'] ?? $item?->min_stock ?? 0.0,
+            'pack_unit' => $packUnit !== '' ? $packUnit : $item?->pack_unit,
+            'pack_size' => $packUnit !== '' ? $v['pack_size'] : $item?->pack_size,
         ];
         $changes = $item ? array_keys(array_filter($new, fn ($value, $field) => $value != $item->{$field}, ARRAY_FILTER_USE_BOTH)) : [];
 
@@ -192,7 +201,7 @@ class ItemImport
                 if ($r['action'] === 'same') {
                     continue;
                 }
-                $fields = array_intersect_key($r, array_flip(['name', 'kind', 'unit', 'buy_price', 'sell_price', 'min_stock']));
+                $fields = array_intersect_key($r, array_flip(['name', 'kind', 'unit', 'buy_price', 'sell_price', 'min_stock', 'pack_unit', 'pack_size']));
                 $item = $r['itemId'] ? tap(Item::findOrFail($r['itemId']))->update($fields) : Item::create(['company_id' => $company->id, 'code' => $r['code']] + $fields);
                 $counts[$r['itemId'] ? 1 : 0]++;
                 if ($r['diff'] != 0 && Stock::post($item, $date, $r['diff'], $r['buy_price'], 'opening', null, $note)) {

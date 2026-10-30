@@ -9,7 +9,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** A part, a service or a canteen good of one company. Services carry no stock. */
+/**
+ * A part, a service or a canteen good of one company. Services carry no stock. Stock, prices and HPP are per `unit`;
+ * an item bought per pack names `pack_unit` and `pack_size` (base units in one pack), used by purchases.
+ */
 #[Unguarded]
 class Item extends Model
 {
@@ -19,7 +22,7 @@ class Item extends Model
 
     protected function casts(): array
     {
-        return ['buy_price' => 'float', 'sell_price' => 'float', 'min_stock' => 'float'];
+        return ['buy_price' => 'float', 'sell_price' => 'float', 'min_stock' => 'float', 'pack_size' => 'float'];
     }
 
     public function getLabelAttribute(): string

@@ -166,6 +166,43 @@ class SharedPagesTest extends TestCase
         $this->get('/HL/pembelian')->assertNotFound();
     }
 
+    public function test_an_item_bought_per_dus_comes_into_stock_per_piece(): void
+    {
+        $item = ['code' => 'KT-COLA', 'name' => 'Cola', 'kind' => 'goods', 'unit' => 'pcs', 'buy_price' => 4000, 'sell_price' => 4300, 'min_stock' => 0];
+        $this->post('/KT/barang', $item + ['pack_unit' => 'Dus', 'pack_size' => null])->assertSessionHasErrors(['pack_size' => 'Isi per satuan beli wajib diisi.']);
+        $this->post('/KT/barang', $item + ['pack_unit' => 'Dus', 'pack_size' => 1])->assertSessionHasErrors('pack_size');
+        $this->post('/KT/barang', $item + ['pack_unit' => 'Dus', 'pack_size' => 24])->assertSessionHas('success');
+        $cola = Item::withoutGlobalScopes()->where('code', 'KT-COLA')->sole();
+        $this->assertSame(['dus', 24.0], [$cola->pack_unit, $cola->pack_size]);
+        $this->get('/KT/barang?q=COLA')->assertInertia(fn (Page $p) => $p->where('items.data.0.packUnit', 'dus')->where('items.data.0.packSize', 24));
+        $this->get('/KT/pembelian/baru')->assertInertia(fn (Page $p) => $p
+            ->where('options.items', fn ($items) => collect($items)->firstWhere('value', $cola->id)['packSize'] == 24));
+
+        // 2 dus at Rp 96.000 a dus, and 6 loose pcs at Rp 4.500: 54 pcs in, the dus at Rp 4.000 a piece
+        $this->post('/KT/pembelian', ['date' => '2026-10-04', 'contact_id' => $this->supplier->id, 'payment' => 'cash', 'lines' => [
+            ['item_id' => $cola->id, 'qty' => 2, 'pack_size' => 24, 'price' => 96000],
+            ['item_id' => $this->ktTea()->id, 'qty' => 6, 'price' => 4500],
+        ]])->assertSessionHas('success');
+        $purchase = Purchase::withoutGlobalScopes()->sole();
+        $this->assertSame(219000.0, $purchase->total);
+        $this->assertSame([48.0, 4000.0], [$cola->onHand(), $cola->averageCost()]);
+        $this->get("/KT/pembelian/{$purchase->id}")->assertInertia(fn (Page $p) => $p
+            ->where('purchase.lines.0.packUnit', 'dus')->where('purchase.lines.0.packSize', 24)->where('purchase.lines.1.packUnit', null));
+
+        // a later change of the dus size never rewrites this purchase
+        $cola->update(['pack_size' => 12]);
+        $purchase->post();
+        $this->assertSame(48.0, $cola->onHand());
+
+        $this->put("/KT/barang/{$cola->id}", $item + ['pack_unit' => '', 'pack_size' => 12])->assertSessionHas('success'); // no unit = no pack
+        $this->assertSame([null, null], [$cola->fresh()->pack_unit, $cola->fresh()->pack_size]);
+    }
+
+    private function ktTea(): Item
+    {
+        return Item::withoutGlobalScopes()->where('company_id', $this->kt->id)->where('code', 'KT-1')->sole();
+    }
+
     public function test_purchase_validation_and_the_supplier_quick_add(): void
     {
         $service = Item::where('code', 'SV-1')->first();

@@ -33,13 +33,13 @@ class Purchase extends Model
         return $this->hasMany(PurchaseLine::class);
     }
 
-    /** Recompute the total and re-post the stock-in rows; called after every save of the lines. */
+    /** Recompute the total and re-post the stock-in rows (a pack line comes in as qty × pack size at price ÷ pack size); called after every save of the lines. */
     public function post(): void
     {
         $this->update(['total' => $this->lines()->sum('amount')]);
         Stock::unpost('purchase', $this->id);
         foreach ($this->lines()->with('item')->get() as $line) {
-            Stock::post($line->item, $this->date, $line->qty, $line->price, 'purchase', $this->id, $this->number);
+            Stock::post($line->item, $this->date, $line->qty * $line->pack_size, $line->price / $line->pack_size, 'purchase', $this->id, $this->number);
         }
     }
 }

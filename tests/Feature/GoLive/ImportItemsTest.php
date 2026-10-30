@@ -81,6 +81,18 @@ class ImportItemsTest extends TestCase
         $this->assertSame(4, StockMovement::count()); // setUp's two + the first apply's two, none from the re-run
     }
 
+    public function test_it_sets_the_purchase_unit(): void
+    {
+        $file = $this->csv("Kode;Nama;Harga beli;Satuan beli;Isi\nBR-COLA;Cola;4000;Dus;24\nBR-AQUA;Aqua;2000;pak;1\n");
+        $this->artisan('golive:import-items', ['file' => $file, '--company' => 'WS'])
+            ->expectsOutputToContain('Isi per satuan beli harus lebih dari 1 untuk satuan beli "pak".')->assertFailed();
+
+        $file = $this->csv("Kode;Nama;Harga beli;Satuan beli;Isi\nBR-COLA;Cola;4000;Dus;24\n");
+        $this->artisan('golive:import-items', ['file' => $file, '--company' => 'WS', '--apply' => true])->assertSuccessful();
+        $cola = Item::withoutGlobalScopes()->where('code', 'BR-COLA')->sole();
+        $this->assertSame(['dus', 24.0, 4000.0], [$cola->pack_unit, $cola->pack_size, $cola->buy_price]);
+    }
+
     public function test_it_refuses_a_wrong_company_date_file_or_sheet(): void
     {
         $file = $this->csv("Kode\nBR-1\n");
