@@ -15,17 +15,10 @@ class Report
 {
     public const CREDIT = "(SELECT COALESCE(SUM(s.total), 0) FROM kantin_sales s WHERE s.contact_id = contacts.id AND s.company_id = ? AND s.payment = 'credit' AND s.paid_at IS NULL)";
 
-    public const POTONG = '(SELECT COALESCE(SUM(d.amount), 0) FROM deductions d WHERE d.contact_id = contacts.id AND d.company_id = ? AND d.settled_at IS NULL)';
-
-    /** Contacts owing this company (Siapa Berutang), with credit, potong and owed columns. */
+    /** Contacts with open kredit at this kantin (Siapa Berutang), with a credit column. */
     public static function owing(int $companyId): Builder
     {
-        $c = self::CREDIT;
-        $p = self::POTONG;
-
-        return Contact::query()->select('contacts.*')
-            ->selectRaw("{$c} AS credit, {$p} AS potong, {$c} + {$p} AS owed", array_fill(0, 4, $companyId))
-            ->whereRaw("{$c} + {$p} > 0", [$companyId, $companyId]);
+        return Contact::query()->select('contacts.*')->selectRaw(self::CREDIT.' AS credit', [$companyId])->whereRaw(self::CREDIT.' > 0', [$companyId]);
     }
 
     /** [date => ['date', 'count', 'amount', 'hpp', 'margin', 'sheet' => sheet amount]] between $from and $to, oldest first. */

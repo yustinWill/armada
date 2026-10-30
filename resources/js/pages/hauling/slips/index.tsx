@@ -26,7 +26,7 @@ export default function Slips({ slips, totals, filters, periods }: Props) {
   return (
     <AppLayout title="Slip Sopir" active="Periode"
       description={<>Upah − uang jalan − potongan (kantin, bengkel, kelebihan solar). Total dibayar: <b className="text-foreground">{rp(totals.net)}</b></>}
-      actions={can('period') && <GenerateButton label="Buat slip periode" noun="slip" routeName="hauling.slips.generate" periods={periods} defaultPeriod={filters.period} />}>
+      actions={can('period') && <GenerateButton label="Buat slip periode" noun="slip" routeName="hauling.slips.generate" periods={periods} kantin defaultPeriod={filters.period} />}>
       <DataTable rows={slips} columns={columns} filters={filters} searchPlaceholder="Cari sopir…"
         toolbar={<PeriodFilter periods={periods} value={filters.period} filters={filters} all={false} />}
         empty="Belum ada slip untuk periode ini. Klik Buat slip periode."

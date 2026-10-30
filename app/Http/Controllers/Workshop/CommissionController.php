@@ -37,7 +37,8 @@ class CommissionController extends Controller
     public function post(Request $request, Company $company)
     {
         $period = $this->period($request, $company) ?? abort(404);
-        $n = Commissions::post($period);
+        $kantin = $request->validate(['kantin' => ['array'], 'kantin.*' => ['integer']])['kantin'] ?? [];
+        $n = Commissions::post($period, array_map('intval', $kantin));
 
         return back()->with('success', $n ? "{$n} slip komisi {$period->name} diposting." : 'Tidak ada komisi baru untuk diposting.');
     }

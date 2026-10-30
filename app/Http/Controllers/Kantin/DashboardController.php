@@ -23,7 +23,7 @@ class DashboardController extends Controller
         $day = Report::total(Report::days($company, $last, $last));
         $period = $company->periodOn($last);
         $days = $period ? Report::days($company, $period->starts_on, $period->ends_on) : collect();
-        $owing = Report::owing($company->id)->orderByDesc('owed')->get();
+        $owing = Report::owing($company->id)->orderByDesc('credit')->get();
 
         return Inertia::render('kantin/dashboard', [
             'lastDay' => Carbon::parse($last)->translatedFormat('j M'),
@@ -32,8 +32,8 @@ class DashboardController extends Controller
             'sum' => Report::total($days),
             'daily' => $days->values()->map(fn ($d) => ['day' => Carbon::parse($d['date'])->format('j/n'), 'amount' => round($d['amount']), 'margin' => round($d['margin'])]),
             'owing' => [
-                'people' => $owing->count(), 'owed' => (float) $owing->sum('owed'), 'potong' => (float) $owing->sum('potong'),
-                'top' => $owing->take(5)->map(fn ($c) => ['id' => $c->id, 'label' => $c->label, 'credit' => (float) $c->credit, 'potong' => (float) $c->potong])->values(),
+                'people' => $owing->count(), 'credit' => (float) $owing->sum('credit'),
+                'top' => $owing->take(5)->map(fn ($c) => ['id' => $c->id, 'label' => $c->label, 'credit' => (float) $c->credit])->values(),
             ],
             // the sheet's minimum is 0, so this is "habis" and "minus" until admins set one
             'lowStock' => Item::where('kind', '!=', 'service')->withSum('movements as on_hand', 'qty')

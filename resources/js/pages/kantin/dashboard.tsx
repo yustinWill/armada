@@ -19,7 +19,7 @@ type Props = {
   day: Total
   sum: Total
   daily: { day: string; amount: number; margin: number }[]
-  owing: { people: number; owed: number; potong: number; top: { id: number; label: string; credit: number; potong: number }[] }
+  owing: { people: number; credit: number; top: { id: number; label: string; credit: number }[] }
   lowStock: { id: number; label: string; onHand: number }[]
   overpriced: Overpriced[]
   shift: { date: string; from: string; to: string; rows: (SaleRow & { time: string })[]; byPayment: Record<Payment, { label: string; count: number; amount: number }> }
@@ -108,7 +108,7 @@ export default function Dashboard({ lastDay, period, day, sum, daily, owing, low
         <Stat label={`Penjualan ${lastDay}`} value={rp(day.amount)} note={`${day.count} nota · laba kotor ${rp(day.margin)}`} href={route('kantin.kasir.index')} />
         <Stat label="Penjualan periode" value={jt(sum.amount)} note={`${num(sum.count)} nota · ${sum.days} hari`} href={route('kantin.profit.index')} />
         <Stat label="Laba kotor periode" value={jt(sum.margin)} note={`HPP ${jt(sum.hpp)}${pct}`} bad={sum.margin < 0} href={route('kantin.profit.index')} />
-        <Stat label="Piutang staf & sopir" value={rp(owing.owed)} note={`${owing.people} orang · potong ${rp(owing.potong)}`} href={route('kantin.debts.index')} />
+        <Stat label="Kredit staf & sopir" value={rp(owing.credit)} note={`${owing.people} orang belum bayar`} href={route('kantin.debts.index')} />
       </div>
 
       <Card>
@@ -137,14 +137,13 @@ export default function Dashboard({ lastDay, period, day, sum, daily, owing, low
             <CardAction><Button variant="ghost" size="sm" render={<Link href={route('kantin.debts.index')} />}>Semua <ArrowRight /></Button></CardAction>
           </CardHeader>
           <Table>
-            <TableHeader><TableRow><TableHead className="pl-6">Nama</TableHead><TableHead className="text-right">Kredit</TableHead><TableHead className="pr-6 text-right">Potong gaji</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead className="pl-6">Nama</TableHead><TableHead className="pr-6 text-right">Kredit</TableHead></TableRow></TableHeader>
             <TableBody>
-              {owing.top.length === 0 && <TableRow><TableCell colSpan={3} className="py-8 text-center text-muted-foreground">Tidak ada yang berutang.</TableCell></TableRow>}
+              {owing.top.length === 0 && <TableRow><TableCell colSpan={2} className="py-8 text-center text-muted-foreground">Tidak ada yang berutang.</TableCell></TableRow>}
               {owing.top.map(c => (
                 <TableRow key={c.id}>
                   <TableCell className="pl-6">{c.label}</TableCell>
-                  <TableCell className="text-right tabular-nums">{c.credit > 0 ? rp(c.credit) : '–'}</TableCell>
-                  <TableCell className="pr-6 text-right tabular-nums">{c.potong > 0 ? rp(c.potong) : '–'}</TableCell>
+                  <TableCell className="pr-6 text-right tabular-nums">{rp(c.credit)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Hauling;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Hauling\Slip;
+use App\Models\Hauling\Trip;
+use App\Models\Period;
 use App\Services\Hauling\Periods;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -31,12 +33,15 @@ class SlipController extends Controller
             'totals' => $totals,
             'filters' => $request->only('q', 'sort', 'dir') + ['period' => (string) $periodId],
             'periods' => $this->periodOptions(),
+            'kantin' => $this->kantinPeople($request, fn (Period $p) => Trip::where('status', 'done')->whereNull('slip_id')
+                ->whereBetween('date', [$p->starts_on->toDateString(), $p->ends_on->toDateString()])
+                ->whereNotIn('driver_id', Slip::where('period_id', $p->id)->select('driver_id'))->distinct()->pluck('driver_id')),
         ]);
     }
 
     public function generate(Request $request, Company $company)
     {
-        return $this->generateFor($request, 'slip', fn ($period) => Slip::generate($period));
+        return $this->generateFor($request, 'slip', fn ($period, $kantin) => Slip::generate($period, $kantin));
     }
 
     public function show(Company $company, Slip $slip)

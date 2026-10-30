@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Ui;
 
+use App\Models\Company;
+use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\Hauling\Expense;
 use App\Models\Hauling\Invoice;
 use App\Models\Hauling\InvoicePayment;
 use App\Models\Hauling\Settlement;
 use App\Models\Hauling\Slip;
+use App\Models\Kantin\Sale;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Page;
@@ -31,10 +34,24 @@ class HaulingPeriodTest extends TestCase
         Expense::record(['date' => '2026-09-12', 'truck_id' => $this->partnerTruck->id, 'kind' => 'tire', 'amount' => 2500000], $this->hl->id);
     }
 
+    /** Open kantin kredit of $contact, in its own company as the kantin keeps it. */
+    private function kantinCredit(Contact $contact, string $date, float $total): Sale
+    {
+        $kt = Company::firstOrCreate(['code' => Company::KANTIN], ['name' => 'Kantin', 'short' => 'Kantin']);
+
+        return Sale::withoutGlobalScopes()->create(['company_id' => $kt->id, 'number' => 'KS-'.uniqid(), 'date' => $date, 'contact_id' => $contact->id, 'payment' => 'credit', 'total' => $total]);
+    }
+
     public function test_slips(): void
     {
-        Deduction::create(['company_id' => $this->hl->id, 'contact_id' => $this->driver->id, 'date' => '2026-09-20', 'amount' => 45000, 'source' => 'kantin_sale', 'note' => 'Kantin']);
-        $this->post('/HL/slip-sopir/buat', ['period_id' => $this->sep->id])->assertSessionHas('success');
+        $sale = $this->kantinCredit($this->driver, '2026-09-20', 45000);
+        $later = $this->kantinCredit($this->driver, '2026-10-02', 7000); // after the period: not this slip's
+        $this->get("/HL/slip-sopir?kantin_period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->missing('kantin')->reloadOnly('kantin', fn (Page $r) => $r
+            ->where('kantin.period', (string) $this->sep->id)->where('kantin.people', [['id' => $this->driver->id, 'label' => $this->driver->label, 'amount' => 45000]])));
+        $this->post('/HL/slip-sopir/buat', ['period_id' => $this->sep->id, 'kantin' => [$this->driver->id]])->assertSessionHas('success');
+        $this->assertNotNull($sale->fresh()->paid_at);
+        $this->assertNull($later->fresh()->paid_at);
+        $this->assertSame('slip:'.Slip::sole()->id, Deduction::withoutGlobalScopes()->sole()->settled_by);
         $this->post('/HL/slip-sopir/buat', ['period_id' => $this->sep->id])->assertSessionHas('error'); // nothing new
         $slip = Slip::sole();
         $this->get("/HL/slip-sopir?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->component('hauling/slips/index')
@@ -47,9 +64,12 @@ class HaulingPeriodTest extends TestCase
 
     public function test_settlements_carry_a_loss_and_refuse_to_pay_it(): void
     {
-        $this->post('/HL/settlement-mitra/buat', ['period_id' => $this->sep->id])->assertSessionHas('success');
+        $sale = $this->kantinCredit($this->partner, '2026-09-20', 20000);
+        $this->get("/HL/settlement-mitra?kantin_period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->reloadOnly('kantin', fn (Page $r) => $r->where('kantin.people.0.id', $this->partner->id)));
+        $this->post('/HL/settlement-mitra/buat', ['period_id' => $this->sep->id])->assertSessionHas('success'); // not ticked
         $s = Settlement::sole();
         $this->assertSame(2000000.0 - 100000 - 2500000 - 300000, $s->net); // −900.000 after the 300.000 DP
+        $this->assertNull($sale->fresh()->paid_at); // still kantin kredit
         $this->get("/HL/settlement-mitra/{$s->id}")->assertInertia(fn (Page $p) => $p->component('hauling/settlements/show')->has('settlement.lines', 1));
         $this->post("/HL/settlement-mitra/{$s->id}/bayar")->assertStatus(409);
     }

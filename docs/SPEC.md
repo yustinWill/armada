@@ -131,7 +131,8 @@ Permissions use route names checked against Spatie, like riyo's `AuthorizeRoute`
 ## 5. Food store (Kantin)
 
 - Items (about 54), purchases, sales (about 400–800 lines per half month, so the sales screen must be a **fast cashier-style entry**: scan or type a code, enter qty, done).
-- Customers are mostly staff and drivers. Payment cash, credit or **potong** (netted on their pay slip).
+- Customers are mostly staff and drivers. Payment **cash or credit** only (user, 2026-10-30: the kantin never decides potong gaji).
+  - Whoever makes a pay run (driver slip, partner settlement, mechanic commission) ticks, per person, whether that person's open kantin credit up to the period's end is deducted there. Unticked credit stays open, to be paid in cash or deducted by a later run.
 - Stock card and average HPP. A **who owes what** list. Simple P&L (sales − HPP − staff pay).
 
 ## 6. What carries over from riyo

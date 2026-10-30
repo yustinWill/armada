@@ -27,7 +27,7 @@ export default function Settlements({ settlements, filters, periods }: Props) {
   ]
   return (
     <AppLayout title="Settlement Mitra" active="Periode" description="Laba truk mitra + rugi periode lalu − cicilan DP − potongan. Hasil minus tidak dibayar; dibawa ke settlement berikutnya."
-      actions={can('period') && <GenerateButton label="Buat settlement periode" noun="settlement" routeName="hauling.settlements.generate" periods={periods} />}>
+      actions={can('period') && <GenerateButton label="Buat settlement periode" noun="settlement" routeName="hauling.settlements.generate" periods={periods} kantin />}>
       <DataTable rows={settlements} columns={columns} filters={filters} searchPlaceholder="Cari mitra…"
         toolbar={<PeriodFilter periods={periods} value={filters.period} filters={filters} />}
         actions={s => can('period') && !s.paid && s.net > 0 && <Button size="sm" variant="outline" onClick={() => router.post(route('hauling.settlements.pay', s.id))}><Check /> Tandai dibayar</Button>} />

@@ -14,12 +14,12 @@ export type SaleRow = {
   payment: Payment; status: string; total: number; hpp: number
 }
 
-export type Payment = 'cash' | 'credit' | 'potong'
+/** The kantin records only these; a pay run decides whether kredit is deducted from pay. */
+export type Payment = 'cash' | 'credit'
 
 export const PAYMENT_TONE: Record<Payment, string> = {
   cash: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
   credit: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-  potong: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
 }
 
 export const statusClass = (p: Payment) => 'inline-block rounded-md px-2 py-0.5 text-xs font-medium ' + PAYMENT_TONE[p]
@@ -31,7 +31,7 @@ export function VoidDialog({ sale, onClose, toList }: { sale: { id: number; numb
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Batalkan {sale?.number}?</DialogTitle>
-          <DialogDescription>Stok barangnya kembali{sale?.payment === 'potong' && ', dan potong gajinya dihapus'}. Nota tidak bisa dikembalikan.</DialogDescription>
+          <DialogDescription>Stok barangnya kembali. Nota tidak bisa dikembalikan.</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Tidak</Button>

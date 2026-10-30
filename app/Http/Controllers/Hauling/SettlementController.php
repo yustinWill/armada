@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Hauling;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Hauling\Settlement;
+use App\Models\Period;
+use App\Services\Hauling\TruckProfit;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -27,12 +29,14 @@ class SettlementController extends Controller
                 ]),
             'filters' => $request->only('q', 'sort', 'dir', 'period'),
             'periods' => $this->periodOptions(),
+            'kantin' => $this->kantinPeople($request, fn (Period $p) => TruckProfit::forPeriod($p, carry: false)->reject(fn ($r) => $r['own'])
+                ->pluck('partner_id')->unique()->diff(Settlement::where('period_id', $p->id)->pluck('partner_id'))),
         ]);
     }
 
     public function generate(Request $request, Company $company)
     {
-        return $this->generateFor($request, 'settlement', fn ($period) => Settlement::generate($period));
+        return $this->generateFor($request, 'settlement', fn ($period, $kantin) => Settlement::generate($period, $kantin));
     }
 
     public function show(Company $company, Settlement $settlement)

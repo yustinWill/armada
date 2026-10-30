@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\Period;
+use App\Services\Kantin\Debts;
 use App\Services\Numbers;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
@@ -17,8 +18,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A driver's period pay: wages of the period's finished trips − the advances paid at departure
- * − every open potong of the driver dated up to the period's end (canteen, workshop, fuel excess, any company),
- * which it settles.
+ * − every open potong of the driver dated up to the period's end (workshop, fuel excess, any company), which it
+ * settles, plus their open kantin kredit when the maker ticked them ($kantin, Kantin\Debts).
  */
 #[Unguarded]
 #[Table('hauling_slips')]
@@ -32,15 +33,18 @@ class Slip extends Model
     }
 
     /** Slips for every driver with unslipped finished trips in the period; returns how many were made. */
-    public static function generate(Period $period): int
+    public static function generate(Period $period, array $kantin = []): int
     {
-        return DB::transaction(function () use ($period) {
+        return DB::transaction(function () use ($period, $kantin) {
             $trips = Trip::withoutGlobalScopes()->where('company_id', $period->company_id)->where('status', 'done')
                 ->whereNull('slip_id')->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get()->groupBy('driver_id');
             $made = 0;
             foreach ($trips as $driverId => $list) {
                 if (static::where('period_id', $period->id)->where('driver_id', $driverId)->exists()) {
                     continue; // ponytail: a late trip after the slip stays unslipped; shown on the slip page
+                }
+                if (in_array($driverId, $kantin)) {
+                    Debts::include($driverId, $period->ends_on->toDateString());
                 }
                 // only potong up to the period's end: a slip made late must not take next period's deductions
                 $open = Deduction::withoutGlobalScopes()->open()->where('contact_id', $driverId)->where('date', '<=', $period->ends_on->toDateString())->get();
