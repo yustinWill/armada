@@ -56,7 +56,9 @@ class Figures
 
     public function period(string $company, ?string $code): ?Period
     {
-        return $code ? Period::withoutGlobalScopes()->where('company_id', $this->companies[$company]->id)->where('code', $code)->first() : null;
+        // a company not set up yet simply has no period: its figures are empty instead of an error
+        return $code && isset($this->companies[$company])
+            ? Period::withoutGlobalScopes()->where('company_id', $this->companies[$company]->id)->where('code', $code)->first() : null;
     }
 
     public static function label(Period $p): string
@@ -147,7 +149,9 @@ class Figures
         $row = fn (string $company, string $contact, string $doc, $date, $due, float $amount, float $paid, bool $ic = false, ?string $note = null) => [
             'company' => $company, 'contact' => $contact, 'doc' => $doc, 'date' => $date->toDateString(), 'due' => $due->toDateString(),
             'amount' => $amount, 'paid' => $paid, 'open' => round($amount - $paid, 2), 'late' => $late = (int) $due->diffInDays(today(), false),
-            'age' => match (true) { $late <= 0 => 'current', $late <= 30 => 'd30', $late <= 60 => 'd60', $late <= 90 => 'd90', default => 'older' },
+            'age' => match (true) {
+                $late <= 0 => 'current', $late <= 30 => 'd30', $late <= 60 => 'd60', $late <= 90 => 'd90', default => 'older'
+            },
             'ic' => $ic, 'note' => $note,
         ];
         $hl = Invoice::withoutGlobalScopes()->where('company_id', $this->companies[Company::HAULING]->id)->with('customer')->withSum('payments', 'amount')->get()

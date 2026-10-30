@@ -57,6 +57,7 @@ class RolesTest extends TestCase
     {
         $this->world();
         $kt = Company::create(['code' => 'KT', 'name' => 'Kantin', 'short' => 'Kantin']);
+        Company::create(['code' => 'WS', 'name' => 'Bengkel', 'short' => 'Bengkel']); // the owner pages read all three
         $this->actingAs($this->user('k@test', 'kasir', $kt));
         $this->get('/KT/kasir')->assertOk()->assertInertia(fn (Page $p) => $p->where('nav', fn ($nav) => collect($nav)->flatMap(fn ($g) => collect($g['items'])->pluck('label'))
             ->contains('Kasir') && ! collect($nav)->flatMap(fn ($g) => collect($g['items'])->pluck('label'))->contains('Laba Rugi')));
@@ -64,9 +65,10 @@ class RolesTest extends TestCase
         $this->get('/HL')->assertNotFound();
 
         $this->actingAs($this->user('akuntan@test', null, null, ['is_accountant' => true]));
-        $this->get('/HL')->assertOk()->assertInertia(fn (Page $p) => $p->where('role', 'Akuntan')->has('companies', 2));
+        $this->get('/HL')->assertOk()->assertInertia(fn (Page $p) => $p->where('role', 'Akuntan')->has('companies', 3));
         $this->post('/HL/slip-sopir/buat', ['period_id' => $this->sep->id])->assertRedirect(); // allowed (nothing to make)
         $this->post('/HL/surat-tugas', [])->assertForbidden();
+        $this->get('/pemilik')->assertOk()->assertInertia(fn (Page $p) => $p->where('groupUrl', url('/pemilik'))); // "Semua"
     }
 
     public function test_the_owner_manages_users_and_roles(): void
