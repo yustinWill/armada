@@ -9,6 +9,7 @@ use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
 use App\Services\Hauling\Periods;
 use App\Services\Hauling\TruckProfit;
+use App\Services\Hauling\TruckStatus;
 use Carbon\CarbonPeriod;
 use Inertia\Inertia;
 
@@ -53,6 +54,8 @@ class DashboardController extends Controller
                     'liters' => $c->liters(), 'standard' => $c->standard_liters, 'trips' => $c->trips_count,
                 ]),
             'claimsUrl' => route('hauling.fuel-claims.index'),
+            'trucks' => TruckStatus::all($rows),
+            'tolerance' => $tolerance,
         ]);
     }
 }
