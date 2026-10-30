@@ -14,7 +14,7 @@ class Navigation
     private const MENUS = [
         Company::HAULING => [
             'Harian' => [['Surat Tugas & Ritase', 'hauling.trips.index'], ['Klaim Solar', 'hauling.fuel-claims.index'], ['Biaya Lain', 'hauling.expenses.index']],
-            'Periode' => [['Slip Sopir', 'hauling.slips.index'], ['Settlement Mitra', 'hauling.settlements.index'], ['Tagihan Pelanggan', 'hauling.invoices.index']],
+            'Periode' => [['Slip Sopir', 'hauling.slips.index'], ['Settlement Mitra', 'hauling.settlements.index'], ['Tagihan Pelanggan', 'hauling.invoices.index'], ['Gaji Karyawan', 'shared.payroll.index']],
             'Laporan' => [['Laba per Truk', 'hauling.reports.show', ['report' => 'laba-truk']], ['Sopir', 'hauling.reports.show', ['report' => 'sopir']], ['Rute', 'hauling.reports.show', ['report' => 'rute']]],
             'Master' => [['Truk', 'hauling.trucks.index'], ['Rute & Upah', 'hauling.routes.index'], ['Pit & Pelabuhan', 'hauling.places.index'], ['Tarif Pelanggan', 'hauling.rates.index'], ['Kontak', 'shared.contacts.index']],
             'Pengaturan' => [['Pengaturan Hauling', 'hauling.settings'], ['Periode', 'shared.periods.index']],
@@ -22,13 +22,14 @@ class Navigation
         Company::WORKSHOP => [
             'Harian' => [['Work Order', 'workshop.work-orders.index'], ['Papan Mekanik', 'workshop.board.index']],
             'Persediaan' => [['Barang & Stok', 'shared.items.index'], ['Pembelian', 'shared.purchases.index'], ['Stok Opname', 'workshop.opnames.index']],
-            'Periode' => [['Komisi Mekanik', 'workshop.commissions.index'], ['Piutang', 'workshop.receivables.index']],
+            'Periode' => [['Komisi Mekanik', 'workshop.commissions.index'], ['Gaji Karyawan', 'shared.payroll.index'], ['Piutang', 'workshop.receivables.index']],
             'Master' => [['Kendaraan', 'workshop.vehicles.index'], ['Mekanik', 'workshop.mechanics.index'], ['Kontak', 'shared.contacts.index']],
             'Pengaturan' => [['Periode', 'shared.periods.index']],
         ],
         Company::KANTIN => [
             'Harian' => [['Kasir', 'kantin.kasir.index'], ['Penjualan', 'kantin.sales.index']],
             'Persediaan' => [['Barang & Stok', 'shared.items.index'], ['Pembelian', 'shared.purchases.index']],
+            'Periode' => [['Gaji Karyawan', 'shared.payroll.index']],
             'Laporan' => [['Siapa Berutang', 'kantin.debts.index'], ['Laba Rugi', 'kantin.profit.index']],
             'Master' => [['Kontak', 'shared.contacts.index']],
             'Pengaturan' => [['Periode', 'shared.periods.index']],

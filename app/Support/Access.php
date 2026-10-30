@@ -38,6 +38,7 @@ class Access
         'hauling.reports.*' => 'reports',
         'kantin.profit.*' => 'reports',
         'kantin.kasir.*' => 'kasir',
+        'shared.payroll.*' => 'period', // salaries: Kepala, Akuntan, Pemilik
         'workshop.work-orders.create' => 'entry',
         'workshop.work-orders.edit' => 'entry',
         'workshop.opnames.create' => 'approve',
@@ -54,6 +55,7 @@ class Access
         'hauling.slips.pay' => 'period',
         'hauling.settlements.pay' => 'period',
         'workshop.commissions.*' => 'period',
+        'shared.payroll.*' => 'period',
         'hauling.invoices.pay' => 'payments',
         'hauling.invoices.payments.*' => 'payments',
         'workshop.receivables.*' => 'payments',
