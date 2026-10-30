@@ -59,7 +59,7 @@ class WorkshopPagesTest extends TestCase
         $this->truck = Vehicle::create(['company_id' => $this->ws->id, 'code' => 'AL 01', 'type' => 'internal']);
         $this->outside = Vehicle::create(['company_id' => $this->ws->id, 'code' => 'KT 1 AB', 'type' => 'external', 'contact_id' => $this->customer->id]);
         $this->admin = User::create(['name' => 'Admin Bengkel', 'email' => 'ws@test', 'password' => 'secret']);
-        $this->admin->companies()->attach($this->ws);
+        $this->admin->companies()->attach($this->ws, ['role' => 'kepala']);
         $this->actingAs($this->admin);
     }
 
@@ -122,7 +122,7 @@ class WorkshopPagesTest extends TestCase
         $this->assertSame(106000.0, (float) Expense::withoutGlobalScopes()->where('kind', 'workshop')->sole()->amount);
 
         // the routes exist under WS only
-        $this->admin->companies()->attach(Company::where('code', 'HL')->first());
+        $this->admin->companies()->attach(Company::where('code', 'HL')->first(), ['role' => 'kepala']);
         $this->get('/HL/work-order')->assertNotFound();
     }
 

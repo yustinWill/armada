@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Company;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -36,16 +37,20 @@ class Navigation
         ],
     ];
 
-    /** @return array<int, array{group: string, items: array<int, array{label: string, href: string, legacy: bool}>}> */
-    public static function for(Company $company): array
+    /**
+     * The menu for the user's role: an item whose page the role may not open is left out, and so is an empty group.
+     *
+     * @return array<int, array{group: string, items: array<int, array{label: string, href: string, legacy: bool}>}>
+     */
+    public static function for(Company $company, ?User $user = null): array
     {
         return collect(self::MENUS[$company->code] ?? [])->map(fn ($items, $group) => [
             'group' => $group,
-            'items' => collect($items)->map(fn ($i) => [
+            'items' => collect($items)->filter(fn ($i) => ! $user || ! $i[1] || ! Route::has($i[1]) || Access::allowsRoute($user, $company, $i[1]))->map(fn ($i) => [
                 'label' => $i[0],
                 'href' => $i[1] && Route::has($i[1]) ? route($i[1], ['company' => $company->code] + ($i[3] ?? [])) : url("/app/{$company->code}/{$i[2]}"),
                 'legacy' => ! ($i[1] && Route::has($i[1])),
-            ])->all(),
-        ])->values()->all();
+            ])->values()->all(),
+        ])->filter(fn ($g) => $g['items'])->values()->all();
     }
 }

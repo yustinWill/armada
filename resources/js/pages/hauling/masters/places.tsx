@@ -10,15 +10,17 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import type { Option } from '@/types'
 
 type Place = { id: number; code: string; name: string; kind: string; kindLabel: string }
 
 export default function Places({ places, kinds }: { places: Place[]; kinds: Option[] }) {
+  const can = useCan()
   const [editing, setEditing] = useState<Place | 'new' | null>(null)
   return (
     <AppLayout title="Pit & Pelabuhan" active="Master" description="Titik muat (pit tambang) dan titik bongkar (pelabuhan)."
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Tambah lokasi</Button>}>
+      actions={can('masters') && <Button onClick={() => setEditing('new')}><Plus /> Tambah lokasi</Button>}>
       <Card className="max-w-3xl gap-0 overflow-hidden py-0">
         <Table>
           <TableHeader className="bg-muted/50"><TableRow><TableHead className="pl-4">Kode</TableHead><TableHead>Nama</TableHead><TableHead>Jenis</TableHead><TableHead className="pr-4" /></TableRow></TableHeader>
@@ -26,7 +28,7 @@ export default function Places({ places, kinds }: { places: Place[]; kinds: Opti
             <TableRow key={p.id}>
               <TableCell className="pl-4 font-mono text-xs">{p.code}</TableCell><TableCell className="font-medium">{p.name}</TableCell>
               <TableCell><Badge variant={p.kind === 'port' ? 'default' : 'secondary'}>{p.kindLabel}</Badge></TableCell>
-              <TableCell className="pr-4 text-right"><Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(p)}><Pencil /></Button></TableCell>
+              <TableCell className="pr-4 text-right">{can('masters') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(p)}><Pencil /></Button>}</TableCell>
             </TableRow>
           ))}</TableBody>
         </Table>

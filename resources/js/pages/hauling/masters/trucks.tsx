@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import { num, rp } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
 
@@ -23,6 +24,7 @@ type Truck = {
 type Props = { trucks: Paginated<Truck>; filters: Record<string, string>; options: { partners: Option[] } }
 
 export default function Trucks({ trucks, filters, options }: Props) {
+  const can = useCan()
   const [editing, setEditing] = useState<Truck | 'new' | null>(null)
   const columns: Column<Truck>[] = [
     { key: 'code', label: 'Truk', sortable: true, render: t => <div><div className="font-semibold">{t.code}</div><div className="text-xs text-muted-foreground">{t.plate}</div></div> },
@@ -37,12 +39,12 @@ export default function Trucks({ trucks, filters, options }: Props) {
   ]
   return (
     <AppLayout title="Truk" active="Master" description="Truk sendiri dan truk mitra; ritase dan pendapatan dihitung sejak mulai beroperasi."
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Tambah truk</Button>}>
+      actions={can('masters') && <Button onClick={() => setEditing('new')}><Plus /> Tambah truk</Button>}>
       <DataTable rows={trucks} columns={columns} filters={filters} searchPlaceholder="Cari kode, no. polisi, tipe…"
         toolbar={<Tabs value={filters.own ?? ''} onValueChange={v => router.get(location.pathname, { ...filters, own: String(v) || undefined }, { preserveState: true, replace: true })}>
           <TabsList><TabsTrigger value="">Semua</TabsTrigger><TabsTrigger value="1">Milik sendiri</TabsTrigger><TabsTrigger value="0">Mitra</TabsTrigger></TabsList>
         </Tabs>}
-        actions={t => <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(t)}><Pencil /></Button>} />
+        actions={t => can('masters') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(t)}><Pencil /></Button>} />
       {editing && <TruckForm truck={editing === 'new' ? null : editing} partners={options.partners} onClose={() => setEditing(null)} />}
     </AppLayout>
   )

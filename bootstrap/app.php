@@ -7,6 +7,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -21,6 +22,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(SubstituteBindings::class, UseCompany::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // a refused action on the new pages: a toast for a form post, a plain page for a visit
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if (! $request->header('X-Inertia') || ! in_array($e->getStatusCode(), [403, 409], true)) {
+                return null;
+            }
+            $message = $e->getMessage() ?: ($e->getStatusCode() === 403 ? 'Peran Anda tidak boleh melakukan ini.' : 'Tidak bisa diproses.');
+
+            return $request->isMethod('GET')
+                ? Inertia\Inertia::render('error', ['status' => $e->getStatusCode(), 'message' => $message])->toResponse($request)->setStatusCode($e->getStatusCode())
+                : back()->with('error', $message);
+        });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import { num, rp, today } from '@/lib/format'
 import type { Option } from '@/types'
 
@@ -16,11 +17,12 @@ type Route = { id: number; code: string; origin_id: number; destination_id: numb
 type Props = { routes: Route[]; options: { trucks: Option[]; places: (Option & { kind: string })[] } }
 
 export default function Routes({ routes, options }: Props) {
+  const can = useCan()
   const [editing, setEditing] = useState<Route | 'new' | null>(null)
   const [calibrating, setCalibrating] = useState(false)
   return (
     <AppLayout title="Rute & Upah" active="Master" description="Jarak, standar solar per ritase, dan upah sopir per truk di tiap rute."
-      actions={<>
+      actions={can('masters') && <>
         <Button variant="outline" onClick={() => setCalibrating(true)}><Gauge /> Kalibrasi standar solar</Button>
         <Button onClick={() => setEditing('new')}><Plus /> Tambah rute</Button>
       </>}>
@@ -36,7 +38,7 @@ export default function Routes({ routes, options }: Props) {
               <TableCell className="text-right tabular-nums">{num(r.km)} km</TableCell><TableCell className="text-right tabular-nums">{num(r.standard_liters)} L</TableCell>
               <TableCell className="text-right tabular-nums">{num(r.standard_liters / r.km, 2)}</TableCell><TableCell className="text-right tabular-nums">{rp(r.default_wage)}</TableCell>
               <TableCell className="text-right text-muted-foreground">{r.wages.length ? `${r.wages.length} truk` : '–'}</TableCell>
-              <TableCell className="pr-4 text-right"><Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(r)}><Pencil /></Button></TableCell>
+              <TableCell className="pr-4 text-right">{can('masters') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(r)}><Pencil /></Button>}</TableCell>
             </TableRow>
           ))}</TableBody>
         </Table>

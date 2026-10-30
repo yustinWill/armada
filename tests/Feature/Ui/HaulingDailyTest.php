@@ -21,7 +21,7 @@ class HaulingDailyTest extends TestCase
         parent::setUp();
         $this->world();
         $user = User::create(['name' => 'Admin', 'email' => 'h@test', 'password' => 'x']);
-        $user->companies()->attach($this->hl);
+        $user->companies()->attach($this->hl, ['role' => 'kepala']);
         $this->actingAs($user);
     }
 

@@ -3,6 +3,7 @@ import { DataTable, type Column } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import { jt, rp } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
 import { GenerateButton } from '../period-tools'
@@ -13,6 +14,7 @@ type Props = { invoices: Paginated<Invoice>; totals: { receivable: number; overd
 const TONE: Record<string, 'secondary' | 'destructive' | 'outline' | 'default'> = { Lunas: 'secondary', Sebagian: 'default', 'Belum dibayar': 'outline', 'Lewat jatuh tempo': 'destructive' }
 
 export default function Invoices({ invoices, totals, filters, periods }: Props) {
+  const can = useCan()
   const columns: Column<Invoice>[] = [
     { key: 'number', label: 'No.', render: i => <Link href={route('hauling.invoices.show', i.id)} className="font-mono text-xs hover:underline">{i.number}</Link> },
     { key: 'date', label: 'Tanggal', sortable: true },
@@ -27,7 +29,7 @@ export default function Invoices({ invoices, totals, filters, periods }: Props) 
   return (
     <AppLayout title="Tagihan Pelanggan" active="Periode"
       description={<>Piutang: <b className="text-foreground">{jt(totals.receivable)}</b>{totals.overdue > 0 && <>, lewat jatuh tempo <b className="text-red-600">{jt(totals.overdue)}</b></>}</>}
-      actions={<GenerateButton label="Buat tagihan periode" noun="tagihan" routeName="hauling.invoices.generate" periods={periods} />}>
+      actions={can('period') && <GenerateButton label="Buat tagihan periode" noun="tagihan" routeName="hauling.invoices.generate" periods={periods} />}>
       <DataTable rows={invoices} columns={columns} filters={filters} searchPlaceholder="Cari no., pelanggan…"
         toolbar={<Tabs value={filters.status} onValueChange={v => router.get(location.pathname, { ...filters, status: String(v), page: undefined }, { preserveState: true, replace: true })}>
           <TabsList><TabsTrigger value="open">Belum lunas</TabsTrigger><TabsTrigger value="all">Semua</TabsTrigger></TabsList>

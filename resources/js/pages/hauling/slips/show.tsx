@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import { rp } from '@/lib/format'
 import { Figures } from '../period-tools'
 
@@ -14,11 +15,12 @@ type Props = { slip: {
 } }
 
 export default function SlipShow({ slip: s }: Props) {
+  const can = useCan()
   return (
     <AppLayout title={`Slip ${s.driver}`} active="Periode" description={`${s.number} · ${s.period}${s.paid ? ` · dibayar ${s.paid}` : ''}`}
       actions={<>
         <Button variant="outline" onClick={() => print()}><Printer /> Cetak</Button>
-        {!s.paid && s.net > 0 && <Button onClick={() => router.post(route('hauling.slips.pay', s.id))}><Check /> Tandai dibayar</Button>}
+        {can('period') && !s.paid && s.net > 0 && <Button onClick={() => router.post(route('hauling.slips.pay', s.id))}><Check /> Tandai dibayar</Button>}
       </>}>
       <Figures items={[
         { label: 'Upah', value: rp(s.wages), note: `${s.trips.length} ritase` },

@@ -22,7 +22,7 @@ class HaulingTripsTest extends TestCase
         parent::setUp();
         $this->world();
         $this->admin = User::create(['name' => 'Admin Hauling', 'email' => 'h@test', 'password' => 'secret']);
-        $this->admin->companies()->attach($this->hl);
+        $this->admin->companies()->attach($this->hl, ['role' => 'kepala']);
     }
 
     public function test_login_lands_on_the_users_company_and_other_companies_are_404(): void
@@ -67,11 +67,11 @@ class HaulingTripsTest extends TestCase
     {
         // issued first: a request leaves its company bound in the test's app, which would scope this lookup
         $trip = Trip::issue(['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id, 'route_id' => $this->route->id, 'customer_id' => $this->customer->id]);
+        $other = Company::create(['code' => 'XX', 'name' => 'Lain', 'short' => 'Lain']);
+        $this->admin->companies()->attach($other, ['role' => 'kepala']);
         $this->actingAs($this->admin);
         $this->post('/HL/surat-tugas', ['date' => '2026-09-10'])->assertSessionHasErrors(['truck_id', 'driver_id', 'route_id', 'customer_id']);
 
-        $other = Company::create(['code' => 'XX', 'name' => 'Lain', 'short' => 'Lain']);
-        $this->admin->companies()->attach($other);
         $this->post('/XX/surat-tugas', ['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id,
             'route_id' => $this->route->id, 'customer_id' => $this->customer->id])->assertSessionHasErrors(['truck_id', 'route_id']);
 

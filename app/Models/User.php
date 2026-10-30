@@ -15,7 +15,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
-#[Fillable(['name', 'email', 'password', 'is_owner'])]
+#[Fillable(['name', 'email', 'password', 'is_owner', 'is_accountant'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser, HasTenants
 {
@@ -28,15 +28,16 @@ class User extends Authenticatable implements FilamentUser, HasTenants
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_owner' => 'boolean',
+            'is_accountant' => 'boolean',
         ];
     }
 
     public function companies(): BelongsToMany
     {
-        return $this->belongsToMany(Company::class);
+        return $this->belongsToMany(Company::class)->withPivot('role'); // kepala | admin | kasir (App\Support\Access)
     }
 
-    /** The owner sees /owner and every company in /app; an admin sees only their companies in /app. */
+    /** Owner and accountant see every company; anyone else the companies they have a role in. */
     public function canAccessPanel(Panel $panel): bool
     {
         return $panel->getId() === 'app' || $this->is_owner;
@@ -44,11 +45,11 @@ class User extends Authenticatable implements FilamentUser, HasTenants
 
     public function getTenants(Panel $panel): Collection
     {
-        return $this->is_owner ? Company::orderBy('id')->get() : $this->companies;
+        return $this->is_owner || $this->is_accountant ? Company::orderBy('id')->get() : $this->companies;
     }
 
     public function canAccessTenant(Model $tenant): bool
     {
-        return $this->is_owner || $this->companies()->whereKey($tenant)->exists();
+        return $this->is_owner || $this->is_accountant || $this->companies()->whereKey($tenant)->exists();
     }
 }

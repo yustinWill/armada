@@ -14,6 +14,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
+import { ClaimVariance } from '../claim-variance'
 import { num, pct, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
@@ -42,6 +44,7 @@ const STATUS = {
 export default function FuelClaims({ claims, counts, filters, periods, settings, options }: Props) {
   const [editing, setEditing] = useState<Claim | 'new' | null>(null)
   const [deciding, setDeciding] = useState<{ claim: Claim; action: 'approve' | 'deduct' } | null>(null)
+  const can = useCan()
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
 
@@ -53,7 +56,7 @@ export default function FuelClaims({ claims, counts, filters, periods, settings,
     { key: 'trips', label: 'Ritase', align: 'right' },
     { key: 'liters', label: 'Diklaim', align: 'right', render: c => num(c.liters) + ' L' },
     { key: 'standard', label: 'Standar', align: 'right', render: c => num(c.standard) + ' L' },
-    { key: 'variance', label: 'Selisih', align: 'right', render: c => <Badge variant={c.over ? 'destructive' : 'secondary'}>{pct(c.variance)}</Badge> },
+    { key: 'variance', label: 'Selisih', align: 'right', render: c => <ClaimVariance claimId={c.id} variance={c.variance} over={c.over} liters={c.liters} standard={c.standard} trips={c.trips} /> },
     { key: 'amount', label: 'Nilai', align: 'right', sortable: true, render: c => rp(c.amount) },
     { key: 'status', label: 'Status', render: c => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', STATUS[c.status][1])}>{STATUS[c.status][0]}</span> },
   ]
@@ -61,7 +64,7 @@ export default function FuelClaims({ claims, counts, filters, periods, settings,
   return (
     <AppLayout title="Klaim Solar" active="Harian"
       description={`Klaim dibanding standar liter rute; batas toleransi ${num(settings.tolerance * 100)}%.`}
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Klaim baru</Button>}>
+      actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Klaim baru</Button>}>
       <DataTable rows={claims} columns={columns} filters={filters} searchPlaceholder="Cari no., truk, sopir…"
         toolbar={<>
           <Tabs value={filters.tab} onValueChange={v => reload({ tab: String(v) })}>
@@ -84,9 +87,9 @@ export default function FuelClaims({ claims, counts, filters, periods, settings,
           </Label>
         </>}
         actions={c => c.status === 'pending' && <>
-          <Button size="sm" variant="outline" onClick={() => setDeciding({ claim: c, action: 'approve' })}><Check /> Setujui</Button>
-          {c.excess > 0 && <Button size="sm" variant="outline" className="text-destructive" onClick={() => setDeciding({ claim: c, action: 'deduct' })}><Scissors /> Potong</Button>}
-          <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(c)}><Pencil /></Button>
+          {can('approve') && <Button size="sm" variant="outline" onClick={() => setDeciding({ claim: c, action: 'approve' })}><Check /> Setujui</Button>}
+          {can('approve') && c.excess > 0 && <Button size="sm" variant="outline" className="text-destructive" onClick={() => setDeciding({ claim: c, action: 'deduct' })}><Scissors /> Potong</Button>}
+          {can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(c)}><Pencil /></Button>}
         </>}
       />
 

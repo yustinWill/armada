@@ -1,11 +1,11 @@
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
 import { Link } from '@inertiajs/react'
 import { ArrowRight, Fuel } from 'lucide-react'
 import AppLayout from '@/layouts/app-layout'
-import { Badge } from '@/components/ui/badge'
+import { ClaimVariance } from './claim-variance'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -13,8 +13,8 @@ import { cn } from '@/lib/utils'
 type Props = {
   period: string | null
   kpis: { trips: number; tonnes: number; trucks: number; income: number; profit: number; lossTrucks: number; fuelVariance: number; fuelLiters: number; openTrips: number; pendingClaims: number; receivable: number }
-  daily: { day: number; t: number }[]
-  pendingClaims: { id: number; date: string; truck: string; driver: string; variance: number; over: boolean; amount: number }[]
+  daily: { day: number; t: number; trips: number; income: number }[]
+  pendingClaims: { id: number; date: string; truck: string; driver: string; variance: number; over: boolean; amount: number; liters: number; standard: number; trips: number }[]
   claimsUrl: string
 }
 
@@ -31,7 +31,10 @@ function Stat({ label, value, note, tone, href }: { label: string; value: string
   return href ? <Link href={href}>{body}</Link> : body
 }
 
-const chartConfig = { t: { label: 'Ton', color: '#2563eb' } } satisfies ChartConfig
+const chartConfig = {
+  t: { label: 'Ton', color: '#2563eb' },
+  trips: { label: 'Ritase', color: '#f59e0b' },
+} satisfies ChartConfig
 
 export default function Dashboard({ period, kpis: k, daily, pendingClaims, claimsUrl }: Props) {
   return (
@@ -49,18 +52,27 @@ export default function Dashboard({ period, kpis: k, daily, pendingClaims, claim
       <div className="grid gap-5 xl:grid-cols-5">
         <Card className="xl:col-span-3">
           <CardHeader>
-            <CardTitle>Tonase per hari</CardTitle>
-            <CardDescription>Ton ditagih dari ritase selesai</CardDescription>
+            <CardTitle>Tonase & ritase per hari</CardTitle>
+            <CardDescription>
+              {num(daily.reduce((s, d) => s + d.trips, 0))} ritase · {num(daily.reduce((s, d) => s + d.t, 0))} ton ·
+              rata-rata {num(daily.reduce((s, d) => s + d.t, 0) / Math.max(1, daily.reduce((s, d) => s + d.trips, 0)), 1)} ton/ritase ·
+              {' '}{daily.filter(d => d.trips === 0).length} hari tanpa ritase
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ChartContainer config={chartConfig} className="h-64 w-full">
-              <BarChart data={daily}>
+              <ComposedChart data={daily}>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="day" tickLine={false} axisLine={false} />
-                <YAxis tickLine={false} axisLine={false} width={36} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <Bar dataKey="t" fill="var(--color-t)" radius={4} />
-              </BarChart>
+                <YAxis yAxisId="t" tickLine={false} axisLine={false} width={36} />
+                <YAxis yAxisId="trips" orientation="right" tickLine={false} axisLine={false} width={28} allowDecimals={false} />
+                <ChartTooltip content={<ChartTooltipContent
+                  labelFormatter={(_, p) => `Tanggal ${p?.[0]?.payload.day} · ${rp(p?.[0]?.payload.income ?? 0)}`}
+                  formatter={(v, name) => <><span className="text-muted-foreground">{chartConfig[name as 'trips' | 't']?.label}</span><span className="ml-auto font-medium tabular-nums">{num(Number(v), name === 't' ? 1 : 0)}</span></>} />} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar yAxisId="t" dataKey="t" fill="var(--color-t)" radius={4} />
+                <Line yAxisId="trips" dataKey="trips" type="monotone" stroke="var(--color-trips)" strokeWidth={2} dot={{ r: 2.5 }} />
+              </ComposedChart>
             </ChartContainer>
           </CardContent>
         </Card>
@@ -84,7 +96,7 @@ export default function Dashboard({ period, kpis: k, daily, pendingClaims, claim
                     <TableCell className="pl-6">{c.date}</TableCell>
                     <TableCell className="font-medium">{c.truck}</TableCell>
                     <TableCell className="max-w-32 truncate">{c.driver}</TableCell>
-                    <TableCell><Badge variant={c.over ? 'destructive' : 'secondary'}>{pct(c.variance)}</Badge></TableCell>
+                    <TableCell><ClaimVariance claimId={c.id} variance={c.variance} over={c.over} liters={c.liters} standard={c.standard} trips={c.trips} /></TableCell>
                     <TableCell className="pr-6 text-right tabular-nums">{rp(c.amount)}</TableCell>
                   </TableRow>
                 ))}

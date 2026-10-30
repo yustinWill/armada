@@ -30,7 +30,7 @@ class DashboardController extends Controller
         $period = Periods::current();
         $rows = $period ? TruckProfit::forPeriod($period) : collect();
         $daily = $period ? Trip::where('status', 'done')->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])
-            ->groupBy('date')->selectRaw('date, SUM(billed_kg) / 1000 t')->get()->keyBy(fn ($r) => $r->date->toDateString()) : collect();
+            ->groupBy('date')->selectRaw('date, SUM(billed_kg) / 1000 t, COUNT(*) n, SUM(income) income')->get()->keyBy(fn ($r) => $r->date->toDateString()) : collect();
         $tolerance = Setting::for($company->id)->fuel_tolerance_pct;
 
         return Inertia::render('hauling/dashboard', [
@@ -45,12 +45,14 @@ class DashboardController extends Controller
                 'receivable' => round(Invoice::withSum('payments', 'amount')->get()->sum(fn (Invoice $i) => max(0, $i->amount - $i->payments_sum_amount))),
             ],
             'daily' => $period ? collect(CarbonPeriod::create($period->starts_on, $period->ends_on))
-                ->map(fn ($d) => ['day' => (int) $d->format('j'), 't' => round($daily[$d->toDateString()]->t ?? 0, 1)])->values() : [],
-            'pendingClaims' => FuelClaim::with('truck', 'driver')->where('status', 'pending')
+                ->map(fn ($d) => ['day' => (int) $d->format('j'), 't' => round($daily[$d->toDateString()]->t ?? 0, 1),
+                    'trips' => (int) ($daily[$d->toDateString()]->n ?? 0), 'income' => round($daily[$d->toDateString()]->income ?? 0)])->values() : [],
+            'pendingClaims' => FuelClaim::with('truck', 'driver')->withCount('trips')->where('status', 'pending')
                 ->orderByRaw('(port_liters + wsta_liters) / NULLIF(standard_liters, 0) DESC')->limit(6)->get()
                 ->map(fn (FuelClaim $c) => [
                     'id' => $c->id, 'date' => $c->date->translatedFormat('j M'), 'truck' => $c->truck->code, 'driver' => $c->driver->name,
                     'variance' => $c->variance(), 'over' => $c->isOver($tolerance), 'amount' => $c->amount,
+                    'liters' => $c->liters(), 'standard' => $c->standard_liters, 'trips' => $c->trips_count,
                 ]),
             'claimsUrl' => url("/app/{$company->code}/klaim-solar"),
         ]);

@@ -6,6 +6,7 @@ use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Contact;
 use App\Models\Deduction;
+use App\Models\User;
 use App\Services\Numbers;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
@@ -31,7 +32,7 @@ class FuelClaim extends Model
     {
         return [
             'date' => Day::class, 'port_liters' => 'float', 'wsta_liters' => 'float', 'port_price' => 'float',
-            'wsta_price' => 'float', 'standard_liters' => 'float', 'amount' => 'float',
+            'wsta_price' => 'float', 'standard_liters' => 'float', 'amount' => 'float', 'decided_at' => 'datetime',
         ];
     }
 
@@ -77,7 +78,7 @@ class FuelClaim extends Model
             $claim->update($data);
         } else {
             $claim = static::create($data + [
-                'company_id' => $companyId,
+                'company_id' => $companyId, 'created_by' => auth()->id(),
                 'number' => Numbers::next(self::class, $companyId, 'KS', $data['date']),
             ]);
         }
@@ -101,7 +102,65 @@ class FuelClaim extends Model
             'amount' => $this->excessAmount($tolerance), 'source' => 'fuel_claim', 'source_id' => $this->id,
             'note' => "Kelebihan solar {$this->number}",
         ]);
-        $this->update(['status' => 'deducted', 'deduction_id' => $deduction->id]);
+        $this->update(['status' => 'deducted', 'deduction_id' => $deduction->id, 'decided_at' => now(), 'decided_by' => auth()->id()]);
+    }
+
+    public function approve(): void
+    {
+        $this->update(['status' => 'approved', 'decided_at' => now(), 'decided_by' => auth()->id()]);
+    }
+
+    /**
+     * The calculation behind the claim's Selisih, step by step, and its timeline, for the "why" panel.
+     * Each step: [label, formula, result].
+     */
+    public function explain(float $tolerance): array
+    {
+        $this->loadMissing('trips.route.origin', 'trips.route.destination', 'creator', 'decider', 'deduction');
+        $n = fn ($v, $d = 0) => number_format($v, $d, ',', '.');
+        $allowed = $this->standard_liters * (1 + $tolerance);
+        $avgPrice = $this->liters() > 0 ? $this->amount / $this->liters() : 0;
+        $settledSlip = $this->deduction?->settled_by && str_starts_with($this->deduction->settled_by, 'slip:')
+            ? Slip::withoutGlobalScopes()->find((int) substr($this->deduction->settled_by, 5)) : null;
+
+        return [
+            'trips' => $this->trips->sortBy('date')->values()->map(fn (Trip $t) => [
+                'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M'),
+                'route' => "{$t->route->code} · {$t->route->origin->name} → {$t->route->destination->name}", 'km' => $t->km, 'standard' => $t->standard_liters,
+            ]),
+            'steps' => array_values(array_filter([
+                ['Standar', 'jumlah standar liter rute dari '.$this->trips->count().' ritase', $n($this->standard_liters).' L'],
+                ['Diklaim', "{$n($this->port_liters)} L pelabuhan + {$n($this->wsta_liters)} L tangki WSTA", $n($this->liters()).' L'],
+                ['Selisih', "({$n($this->liters())} − {$n($this->standard_liters)}) ÷ {$n($this->standard_liters)}", sprintf('%+.1f%%', $this->variance() * 100)],
+                ['Batas toleransi', "{$n($this->standard_liters)} L × (1 + {$n($tolerance * 100)}%)", $n($allowed, 1).' L'],
+                $this->excessAmount($tolerance) > 0
+                    ? ['Kelebihan', "({$n($this->liters())} − {$n($allowed, 1)}) L × Rp {$n($avgPrice)}/L rata-rata", 'Rp '.$n($this->excessAmount($tolerance))]
+                    : ['Kelebihan', 'di bawah batas toleransi', 'Rp 0'],
+                ['Nilai klaim', "{$n($this->port_liters)} L × Rp {$n($this->port_price)} + {$n($this->wsta_liters)} L × Rp {$n($this->wsta_price)}", 'Rp '.$n($this->amount)],
+            ])),
+            'timeline' => array_values(array_filter([
+                ['Klaim dicatat', $this->created_at?->translatedFormat('j M Y H:i'), $this->creator?->name],
+                $this->status === 'approved' ? ['Disetujui tanpa potongan', $this->decided_at?->translatedFormat('j M Y H:i'), $this->decider?->name] : null,
+                $this->status === 'deducted' ? ['Kelebihan dipotong (Rp '.$n($this->deduction?->amount ?? 0).')', $this->decided_at?->translatedFormat('j M Y H:i'), $this->decider?->name] : null,
+                $settledSlip ? ["Dipotong di slip {$settledSlip->number}", $this->deduction->settled_at?->translatedFormat('j M Y'), null] : null,
+                $this->status === 'pending' ? ['Menunggu keputusan', null, null] : null,
+            ])),
+        ];
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function decider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    public function deduction(): BelongsTo
+    {
+        return $this->belongsTo(Deduction::class);
     }
 
     public function trips(): HasMany

@@ -4,6 +4,7 @@ import { DataTable, type Column } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import { rp } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
 import { GenerateButton, PeriodFilter } from '../period-tools'
@@ -12,6 +13,7 @@ type Row = { id: number; number: string; period: string; partner: string; trucks
 type Props = { settlements: Paginated<Row>; filters: Record<string, string>; periods: Option[] }
 
 export default function Settlements({ settlements, filters, periods }: Props) {
+  const can = useCan()
   const columns: Column<Row>[] = [
     { key: 'period', label: 'Periode' },
     { key: 'partner', label: 'Mitra', render: s => <Link href={route('hauling.settlements.show', s.id)} className="font-medium hover:underline">{s.partner}</Link> },
@@ -25,10 +27,10 @@ export default function Settlements({ settlements, filters, periods }: Props) {
   ]
   return (
     <AppLayout title="Settlement Mitra" active="Periode" description="Laba truk mitra + rugi periode lalu − cicilan DP − potongan. Hasil minus tidak dibayar; dibawa ke settlement berikutnya."
-      actions={<GenerateButton label="Buat settlement periode" noun="settlement" routeName="hauling.settlements.generate" periods={periods} />}>
+      actions={can('period') && <GenerateButton label="Buat settlement periode" noun="settlement" routeName="hauling.settlements.generate" periods={periods} />}>
       <DataTable rows={settlements} columns={columns} filters={filters} searchPlaceholder="Cari mitra…"
         toolbar={<PeriodFilter periods={periods} value={filters.period} filters={filters} />}
-        actions={s => !s.paid && s.net > 0 && <Button size="sm" variant="outline" onClick={() => router.post(route('hauling.settlements.pay', s.id))}><Check /> Tandai dibayar</Button>} />
+        actions={s => can('period') && !s.paid && s.net > 0 && <Button size="sm" variant="outline" onClick={() => router.post(route('hauling.settlements.pay', s.id))}><Check /> Tandai dibayar</Button>} />
     </AppLayout>
   )
 }

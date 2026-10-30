@@ -17,12 +17,15 @@ use Illuminate\Database\Seeder;
  */
 class BaseSeeder extends Seeder
 {
-    /** Prototype logins; every password is "password". */
+    /** Prototype logins, one per role (App\Support\Access); every password is "password". [email, name, company, role] */
     public const LOGINS = [
-        ['owner@armada.test', 'Pemilik', null],
-        ['hauling@armada.test', 'Admin Hauling', Company::HAULING],
-        ['bengkel@armada.test', 'Admin Bengkel', Company::WORKSHOP],
-        ['kantin@armada.test', 'Admin Kantin', Company::KANTIN],
+        ['owner@armada.test', 'Pemilik', null, 'owner'],
+        ['akuntan@armada.test', 'Akuntan Grup', null, 'accountant'],
+        ['hauling@armada.test', 'Kepala Hauling', Company::HAULING, 'kepala'],
+        ['bengkel@armada.test', 'Kepala Bengkel', Company::WORKSHOP, 'kepala'],
+        ['kantin@armada.test', 'Kepala Kantin', Company::KANTIN, 'kepala'],
+        ['admin.hauling@armada.test', 'Admin Hauling', Company::HAULING, 'admin'],
+        ['kasir@armada.test', 'Kasir Kantin', Company::KANTIN, 'kasir'],
     ];
 
     public const OPENING_DATE = '2026-09-12';
@@ -48,9 +51,9 @@ class BaseSeeder extends Seeder
             $c['id'] => Company::create(['code' => $c['id'], 'name' => $c['name'], 'short' => $c['short']]),
         ]);
 
-        foreach (self::LOGINS as [$email, $name, $company]) {
-            $user = User::create(['email' => $email, 'name' => $name, 'password' => 'password', 'is_owner' => $company === null]);
-            $company && $user->companies()->attach($companies[$company]);
+        foreach (self::LOGINS as [$email, $name, $company, $role]) {
+            $user = User::create(['email' => $email, 'name' => $name, 'password' => 'password', 'is_owner' => $role === 'owner', 'is_accountant' => $role === 'accountant']);
+            $company && $user->companies()->attach($companies[$company], ['role' => $role]);
         }
 
         foreach ($companies as $company) {

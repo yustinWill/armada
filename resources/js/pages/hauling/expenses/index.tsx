@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import { rp, today } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
 
@@ -31,6 +32,7 @@ type Props = {
 export default function Expenses({ expenses, total, filters, periods, kinds, trucks, trips }: Props) {
   const [editing, setEditing] = useState<Expense | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Expense | null>(null)
+  const can = useCan()
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
   const select = (key: string, all: string, items: Option[], width = 'w-52') => (
@@ -56,12 +58,12 @@ export default function Expenses({ expenses, total, filters, periods, kinds, tru
   return (
     <AppLayout title="Biaya Lain" active="Harian"
       description={<>Biaya jalan per truk; tagihan Bengkel WSTA masuk otomatis dari work order. Total tersaring: <b className="text-foreground">{rp(total)}</b></>}
-      actions={<Button onClick={() => setEditing('new')}><Plus /> Catat biaya</Button>}>
+      actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Catat biaya</Button>}>
       <DataTable rows={expenses} columns={columns} filters={filters} searchPlaceholder="Cari no., truk, keterangan…"
         toolbar={<>{select('period', 'Semua periode', periods, 'w-64')}{select('kind', 'Semua jenis', kinds)}</>}
         actions={e => e.fromWorkshop
           ? <span className="text-xs text-muted-foreground">dari work order</span>
-          : <>
+          : can('entry') && <>
             <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(e)}><Pencil /></Button>
             <Button size="icon-sm" variant="ghost" aria-label="Hapus" className="text-destructive" onClick={() => setDeleting(e)}><Trash2 /></Button>
           </>}

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
+import { useCan } from '@/lib/can'
 import { num, rp, today } from '@/lib/format'
 import type { Option } from '@/types'
 import { Figures } from '../period-tools'
@@ -21,12 +22,13 @@ type Props = {
 }
 
 export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: Props) {
+  const can = useCan()
   const [paying, setPaying] = useState(false)
   return (
     <AppLayout title={`Tagihan ${i.customer}`} active="Periode" description={`${i.number} · ${i.date} · jatuh tempo ${i.due}`}
       actions={<>
         <Button variant="outline" onClick={() => print()}><Printer /> Cetak</Button>
-        {i.balance > 0 && <Button onClick={() => setPaying(true)}><Plus /> Catat pembayaran</Button>}
+        {can('payments') && i.balance > 0 && <Button onClick={() => setPaying(true)}><Plus /> Catat pembayaran</Button>}
       </>}>
       <Figures items={[
         { label: 'Tagihan', value: rp(i.amount) },
@@ -49,7 +51,7 @@ export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: 
           </CardContent>
         </Card>
         <Card className="xl:col-span-2">
-          <CardHeader><CardTitle>Pembayaran</CardTitle>{i.balance > 0 && <CardAction><Button variant="ghost" size="sm" onClick={() => setPaying(true)}><Plus /> Catat</Button></CardAction>}</CardHeader>
+          <CardHeader><CardTitle>Pembayaran</CardTitle>{can('payments') && i.balance > 0 && <CardAction><Button variant="ghost" size="sm" onClick={() => setPaying(true)}><Plus /> Catat</Button></CardAction>}</CardHeader>
           <CardContent className="px-0">
             <Table>
               <TableHeader><TableRow><TableHead className="pl-6">Tanggal</TableHead><TableHead>Cara</TableHead><TableHead className="text-right">Jumlah</TableHead><TableHead className="pr-6" /></TableRow></TableHeader>
@@ -59,8 +61,8 @@ export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: 
                   <TableRow key={p.id}>
                     <TableCell className="pl-6">{p.date}<div className="text-xs text-muted-foreground">{p.note}</div></TableCell>
                     <TableCell>{p.method}</TableCell><TableCell className="text-right tabular-nums">{rp(p.amount)}</TableCell>
-                    <TableCell className="pr-6 text-right"><Button size="icon-sm" variant="ghost" className="text-destructive" aria-label="Hapus"
-                      onClick={() => router.delete(route('hauling.invoices.payments.destroy', { invoice: i.id, payment: p.id }))}><Trash2 /></Button></TableCell>
+                    <TableCell className="pr-6 text-right">{can('payments') && <Button size="icon-sm" variant="ghost" className="text-destructive" aria-label="Hapus"
+                      onClick={() => router.delete(route('hauling.invoices.payments.destroy', { invoice: i.id, payment: p.id }))}><Trash2 /></Button>}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
