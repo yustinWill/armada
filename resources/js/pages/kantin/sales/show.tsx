@@ -11,7 +11,7 @@ import { statusClass, VoidDialog, type SaleRow } from '../parts'
 import { useCan } from '@/lib/can'
 
 type Line = { id: number; item: string; qty: number; price: number; amount: number; cost: number; hpp: number }
-type Props = { sale: SaleRow & { margin: number; createdAt: string; settled: boolean; lines: Line[] } }
+type Props = { sale: SaleRow & { margin: number; createdAt: string; settled: boolean; potongBy: string | null; lines: Line[] } }
 
 export default function Sale({ sale: s }: Props) {
   const can = useCan()
@@ -21,6 +21,7 @@ export default function Sale({ sale: s }: Props) {
     ['Pembeli', s.buyer ?? 'Umum'],
     ['Pembayaran', <span className={statusClass(s.payment)}>{s.status}</span>],
     ['Dicatat', s.createdAt],
+    ...(s.potongBy ? [['Potong gaji oleh', s.potongBy] as [string, React.ReactNode]] : []),
     ['Total', <b className="text-lg">{rp(s.total)}</b>],
     ['HPP', rp(s.hpp)],
     ['Laba kotor', <span className={cn(s.margin < 0 && 'text-destructive')}>{rp(s.margin)}</span>],
@@ -34,7 +35,7 @@ export default function Sale({ sale: s }: Props) {
       actions={can('approve') && !s.settled && <Button variant="outline" className="text-destructive" onClick={() => setVoiding(true)}><Ban /> Batalkan</Button>}
     >
       <Card size="sm">
-        <CardContent className="grid gap-4 sm:grid-cols-4 lg:grid-cols-7">
+        <CardContent className="grid gap-4 sm:grid-cols-4 lg:grid-cols-8">
           {facts.map(([label, value]) => (
             <div key={label}>
               <div className="text-xs text-muted-foreground">{label}</div>

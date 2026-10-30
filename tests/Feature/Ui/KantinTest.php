@@ -91,6 +91,40 @@ class KantinTest extends TestCase
         $this->get('/KT/siapa-berutang')->assertInertia(fn (Page $page) => $page->has('rows.data', 0));
     }
 
+    public function test_a_kasir_rings_credit_only_and_a_kepala_moves_it_to_potong_gaji(): void
+    {
+        $tea = $this->item('BR-TEH-RIO');
+        $buyer = Contact::where('code', 'D-03')->first();
+        $kasir = User::where('email', 'kasir@armada.test')->first();
+        $kepala = User::where('email', 'kantin@armada.test')->first();
+        $ring = ['date' => '2026-10-05', 'contact_id' => $buyer->id, 'lines' => [['item_id' => $tea->id, 'qty' => 1]]];
+
+        $this->actingAs($kasir)->get('/KT/kasir')->assertInertia(fn (Page $page) => $page->where('payments', ['cash' => 'Tunai', 'credit' => 'Kredit']));
+        $this->post('/KT/kasir', $ring + ['payment' => 'potong'])->assertSessionHasErrors('payment');
+        $this->post('/KT/kasir', $ring + ['payment' => 'credit'])->assertSessionHas('success');
+        $this->post('/KT/kasir', $ring + ['payment' => 'credit'])->assertSessionHas('success');
+        [$first, $second] = Sale::orderBy('id')->get();
+        $this->post("/KT/siapa-berutang/{$buyer->id}/potong", ['sales' => [$first->id]])->assertForbidden();
+        $this->assertSame(0, Deduction::count());
+
+        $this->actingAs($kepala)->post("/KT/siapa-berutang/{$buyer->id}/potong", ['sales' => [$first->id]])
+            ->assertSessionHas('success', "1 nota {$buyer->label} Rp 1.000 dipindah ke potong gaji.");
+        $first->refresh();
+        $this->assertSame(['potong', $kepala->id], [$first->payment, $first->potong_by]);
+        $this->assertNotNull($first->potong_at);
+        $this->assertSame([$first->id, 1000.0], [Deduction::sole()->source_id, Deduction::sole()->amount]);
+        $this->assertSame('credit', $second->fresh()->payment); // only the ticked note moves
+
+        $this->post("/KT/siapa-berutang/{$buyer->id}/potong", ['sales' => [$first->id]])->assertSessionHasErrors('sales.0'); // already potong
+        $this->post("/KT/siapa-berutang/{$buyer->id}/lunas");
+        $this->post("/KT/siapa-berutang/{$buyer->id}/potong", ['sales' => [$second->id]])->assertSessionHasErrors('sales.0'); // paid in cash
+        $this->get("/KT/penjualan/{$first->id}")->assertInertia(fn (Page $page) => $page->where('sale.potongBy', fn ($by) => str_starts_with($by, $kepala->name.' · ')));
+
+        // a Kepala at the till may still ring potong directly, recorded as theirs
+        $this->post('/KT/kasir', $ring + ['payment' => 'potong'])->assertSessionHas('success');
+        $this->assertSame($kepala->id, Sale::latest('id')->first()->potong_by);
+    }
+
     public function test_penjualan_lists_shows_and_cancels_but_not_a_sale_netted_on_a_slip(): void
     {
         $this->seed(KantinSeeder::class);
