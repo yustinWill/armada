@@ -7,11 +7,30 @@ import { initTheme } from '@/lib/theme'
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx')
 
+/**
+ * route('x') fills {company} from Ziggy's defaults, which the server writes once, on the first full page load.
+ * After signing in, or switching company, Inertia changes pages without reloading, so set the default from each
+ * page's company right before the page renders (it builds its links while rendering); otherwise links break
+ * (no company) or point at the previous company.
+ */
+declare const Ziggy: { defaults: Record<string, unknown> } | undefined // a top-level const from @routes, not a window property
+
+const syncCompany = (props: { company?: { code: string } | null }) => {
+  if (typeof Ziggy !== 'undefined') Ziggy.defaults = { ...Ziggy.defaults, company: props.company?.code }
+}
+
 createInertiaApp({
   title: title => (title ? `${title} · armada` : 'armada'),
   resolve: async name => (await pages[`./pages/${name}.tsx`]()).default,
   setup({ el, App, props }) {
-    createRoot(el!).render(<App {...props} />)
+    createRoot(el!).render(
+      <App {...props}>
+        {({ Component, props: page, key }) => {
+          syncCompany(page as Parameters<typeof syncCompany>[0])
+          return <Component key={key} {...page} />
+        }}
+      </App>,
+    )
   },
   progress: { color: '#2563eb' },
 })
