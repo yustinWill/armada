@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react'
 import { Loader2 } from 'lucide-react'
 import { Field } from '@/components/field'
+import { Pick } from '@/components/pick'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -8,16 +9,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 export type ItemRow = {
   id: number; code: string; name: string; label: string; kind: string; unit: string
-  buyPrice: number; sellPrice: number; minStock: number; onHand: number; stockValue: number; avg: number
+  buyPrice: number; sellPrice: number; minStock: number; onHand: number; stockValue: number; avg: number; serviceItemId: number | null
 }
 
 /** Add or edit an item in a dialog (the list and the stock card). The buy price is the HPP until the first purchase. */
-export type ItemOptions = { kinds: Record<string, string>; defaultKind: string }
+export type ItemOptions = { kinds: Record<string, string>; defaultKind: string; services: { value: number; label: string; price: number }[] }
 
-export function ItemForm({ item, options: { kinds, defaultKind }, onClose }: { item: ItemRow | null; options: ItemOptions; onClose: () => void }) {
+const NONE = { value: 0, label: '– Tanpa jasa pasang –' }
+
+export function ItemForm({ item, options: { kinds, defaultKind, services }, onClose }: { item: ItemRow | null; options: ItemOptions; onClose: () => void }) {
   const form = useForm({
     code: item?.code ?? '', name: item?.name ?? '', kind: item?.kind ?? defaultKind, unit: item?.unit ?? 'pcs',
     buy_price: item?.buyPrice ?? 0 as number | string, sell_price: item?.sellPrice ?? 0 as number | string, min_stock: item?.minStock ?? 0 as number | string,
+    service_item_id: item?.serviceItemId ?? null as number | null,
   })
   const service = form.data.kind === 'service'
   const submit = () => {
@@ -57,6 +61,13 @@ export function ItemForm({ item, options: { kinds, defaultKind }, onClose }: { i
           <Field label={service ? 'Fee (Rp)' : 'Harga jual (Rp)'} error={form.errors.sell_price} className="sm:col-span-2">
             <Input type="number" step="any" min={0} value={form.data.sell_price} onChange={e => form.setData('sell_price', e.target.value)} />
           </Field>
+          {!service && services.length > 0 && (
+            <Field label="Jasa pasang (opsional)" error={form.errors.service_item_id} className="sm:col-span-4"
+              hint="Saat barang ini dipakai di work order, jasa ini ikut ditambahkan dengan fee-nya; bisa diubah atau dihapus per WO.">
+              <Pick options={[NONE, ...services.map(s => ({ value: s.value, label: `${s.label} · Rp ${s.price.toLocaleString('id-ID')}` }))]}
+                value={form.data.service_item_id ?? 0} onChange={v => form.setData('service_item_id', v ? Number(v) : null)} />
+            </Field>
+          )}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Batal</Button>

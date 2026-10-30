@@ -85,7 +85,7 @@ class WorkOrderController extends Controller
             'mechanics' => $contacts('mechanic'),
             'parts' => Item::where('kind', '!=', 'service')->withSum('movements as on_hand', 'qty')->withSum('movements as stock_value', 'value')
                 ->orderBy('name')->get()->map(fn (Item $i) => [
-                    'value' => $i->id, 'label' => $i->label, 'price' => $i->sell_price, 'onHand' => (float) $i->on_hand,
+                    'value' => $i->id, 'label' => $i->label, 'price' => $i->sell_price, 'onHand' => (float) $i->on_hand, 'service' => $i->service_item_id,
                     'avgCost' => $i->on_hand > 0 ? round($i->stock_value / $i->on_hand, 2) : $i->buy_price, // Stock::average for every item at once
                 ]),
             'services' => Item::where('kind', 'service')->orderBy('name')->get()->map(fn (Item $i) => ['value' => $i->id, 'label' => $i->label, 'price' => $i->sell_price]),

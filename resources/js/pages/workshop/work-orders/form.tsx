@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { toast } from 'sonner'
 import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -26,7 +27,7 @@ type Data = {
 type Options = OwnerOptions & {
   vehicles: (Option & { code: string; type: string; ownerId: number | null; partner: boolean })[]
   drivers: Option[]; billable: Option[]; mechanics: Option[]
-  parts: (Option & { price: number; onHand: number; avgCost: number })[]
+  parts: (Option & { price: number; onHand: number; avgCost: number; service: number | null })[]
   services: (Option & { price: number })[]
   payments: Record<string, string>; creditDays: number; mechanicShare: number
 }
@@ -61,6 +62,18 @@ export default function WorkOrderForm({ workOrder, options: o }: Props) {
   const addLine = (kind: 'parts' | 'services') =>
     form.setData(kind, [...d[kind], { item_id: null, qty: 1, price: 0, mechanics: kind === 'services' ? d.mechanics : [] }])
   const removeLine = (kind: 'parts' | 'services', i: number) => form.setData(kind, d[kind].filter((_, j) => j !== i))
+  /** A part with a default service (Barang & Stok, "Jasa pasang") brings that service line too, once per work order. */
+  const pickPart = (i: number, id: Option['value'] | null) => {
+    const part = o.parts.find(p => p.value === id)
+    const service = part?.service ? o.services.find(s => s.value === part.service) : undefined
+    form.setData(x => ({
+      ...x,
+      parts: x.parts.map((l, j) => (j === i ? { ...l, item_id: id, price: part?.price ?? l.price } : l)),
+      services: service && !x.services.some(l => l.item_id === service.value)
+        ? [...x.services, { item_id: service.value, qty: 1, price: service.price, mechanics: x.mechanics }] : x.services,
+    }))
+    service && !d.services.some(l => l.item_id === service.value) && toast.info(`${service.label} ikut ditambahkan di Jasa.`)
+  }
 
   const submit = () => (workOrder ? form.put(route('workshop.work-orders.update', workOrder.id)) : form.post(route('workshop.work-orders.store')))
   const cancelHref = workOrder ? route('workshop.work-orders.show', workOrder.id) : route('workshop.work-orders.index')
@@ -142,7 +155,7 @@ export default function WorkOrderForm({ workOrder, options: o }: Props) {
                   <TableRow key={i} className="align-top">
                     <TableCell className="pl-6">
                       <Pick options={o.parts} value={l.item_id} invalid={!!e('item_id')} placeholder="Cari barang…"
-                        onChange={v => setLine('parts', i, { item_id: v, price: o.parts.find(p => p.value === v)?.price ?? l.price })} />
+                        onChange={v => pickPart(i, v)} />
                       {e('item_id') && <p className="mt-1 text-xs text-destructive">{e('item_id')}</p>}
                     </TableCell>
                     <TableCell className={cn('pt-4 text-right tabular-nums', item && item.onHand < Number(l.qty) && 'font-semibold text-destructive')}>{item ? num(item.onHand, 2) : '–'}</TableCell>
