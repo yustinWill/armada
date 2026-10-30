@@ -5,6 +5,8 @@
 use App\Http\Controllers\Hauling\ExpenseController;
 use App\Http\Controllers\Hauling\FuelClaimController;
 use App\Http\Controllers\Hauling\InvoiceController;
+use App\Http\Controllers\Hauling\MasterController;
+use App\Http\Controllers\Hauling\ReportController;
 use App\Http\Controllers\Hauling\SettlementController;
 use App\Http\Controllers\Hauling\SlipController;
 use App\Http\Controllers\Hauling\TripController;
@@ -55,4 +57,25 @@ Route::prefix('tagihan')->name('hauling.invoices.')->controller(InvoiceControlle
     Route::get('/{invoice}', 'show')->name('show');
     Route::post('/{invoice}/bayar', 'pay')->name('pay');
     Route::delete('/{invoice}/bayar/{payment}', 'destroyPayment')->name('payments.destroy');
+});
+
+Route::get('/laporan/{report}', [ReportController::class, 'show'])->name('hauling.reports.show');
+Route::get('/laporan/{report}/csv', [ReportController::class, 'csv'])->name('hauling.reports.csv');
+
+Route::controller(MasterController::class)->name('hauling.')->group(function () {
+    Route::get('/truk', 'trucks')->name('trucks.index');
+    Route::post('/truk', 'saveTruck')->name('trucks.store');
+    Route::put('/truk/{truck}', 'saveTruck')->name('trucks.update');
+    Route::get('/rute', 'routes')->name('routes.index');
+    Route::post('/rute', 'saveRoute')->name('routes.store');
+    Route::put('/rute/{route}', 'saveRoute')->name('routes.update');
+    Route::post('/rute/kalibrasi', 'calibrate')->name('routes.calibrate');
+    Route::get('/pit-pelabuhan', 'places')->name('places.index');
+    Route::post('/pit-pelabuhan', 'savePlace')->name('places.store');
+    Route::put('/pit-pelabuhan/{place}', 'savePlace')->name('places.update');
+    Route::get('/tarif', 'rates')->name('rates.index');
+    Route::post('/tarif', 'saveRate')->name('rates.store');
+    Route::put('/tarif/{rate}', 'saveRate')->name('rates.update');
+    Route::get('/pengaturan-hauling', 'settings')->name('settings');
+    Route::put('/pengaturan-hauling', 'saveSettings')->name('settings.update');
 });

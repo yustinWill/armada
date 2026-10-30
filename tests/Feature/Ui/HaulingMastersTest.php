@@ -1,0 +1,68 @@
+<?php
+
+namespace Tests\Feature\Ui;
+
+use App\Models\Hauling\FuelClaim;
+use App\Models\Hauling\Rate;
+use App\Models\Hauling\Setting;
+use App\Models\Hauling\Truck;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Page;
+use Tests\Feature\Hauling\HaulingFixture;
+use Tests\TestCase;
+
+/** Hauling reports and masters on the new pages. */
+class HaulingMastersTest extends TestCase
+{
+    use HaulingFixture, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->world();
+        $user = User::create(['name' => 'Admin', 'email' => 'h@test', 'password' => 'x']);
+        $user->companies()->attach($this->hl);
+        $this->actingAs($user);
+    }
+
+    public function test_reports_and_their_csv(): void
+    {
+        $this->trip($this->own, '2026-09-10');
+        $this->get("/HL/laporan/laba-truk?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->component('hauling/reports/show')
+            ->has('rows', 1)->where('rows.0.truck', 'T1')->where('rows.0.income', 2000000));
+        $this->get("/HL/laporan/sopir?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->has('rows', 1));
+        $this->get("/HL/laporan/rute?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->has('rows', 1));
+        $csv = $this->get("/HL/laporan/laba-truk/csv?period={$this->sep->id}")->assertOk()->streamedContent();
+        $this->assertStringContainsString('Truk;Kepemilikan;Ritase', $csv);
+        $this->get('/HL/laporan/tidak-ada')->assertNotFound();
+    }
+
+    public function test_masters_save(): void
+    {
+        $this->post('/HL/truk', ['code' => 'T9', 'leasing_per_period' => 0, 'leasing_left' => 0, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true])->assertSessionHas('success');
+        $this->post('/HL/truk', ['code' => 'T9', 'leasing_per_period' => 0, 'leasing_left' => 0, 'dp_per_period' => 0, 'dp_left' => 0])->assertSessionHasErrors('code');
+        $t9 = Truck::where('code', 'T9')->sole();
+
+        $route = ['code' => 'R1', 'origin_id' => $this->route->origin_id, 'destination_id' => $this->route->destination_id, 'km' => 60, 'standard_liters' => 70, 'default_wage' => 120000,
+            'wages' => [['truck_id' => $t9->id, 'amount' => 175000]]];
+        $this->put("/HL/rute/{$this->route->id}", $route)->assertSessionHas('success');
+        $this->assertSame([60.0, 175000.0], [$this->route->fresh()->km, $this->route->fresh()->wageFor($t9)]);
+        $this->assertSame(120000.0, $this->route->fresh()->wageFor($this->own), 'the old per-truck wage was replaced by the list');
+
+        $this->post('/HL/tarif', ['customer_id' => $this->customer->id, 'valid_from' => '2026-11-01', 'rate_ton_km' => 2100, 'weight_basis' => 'pit', 'shrink_tolerance_pct' => 0.5])->assertSessionHas('success');
+        $this->assertSame(0.005, Rate::where('valid_from', '2026-11-01')->sole()->shrink_tolerance_pct);
+
+        $this->put('/HL/pengaturan-hauling', ['advance_pct' => 25, 'fuel_tolerance_pct' => 15, 'fuel_price_port' => 11000, 'fuel_price_wsta' => 12500])->assertSessionHas('success');
+        $this->assertSame([0.25, 0.15], [Setting::for($this->hl->id)->advance_pct, Setting::for($this->hl->id)->fuel_tolerance_pct]);
+        $this->get('/HL/pengaturan-hauling')->assertInertia(fn (Page $p) => $p->where('settings.advance_pct', 25));
+    }
+
+    public function test_calibration_from_the_routes_page(): void
+    {
+        $t = $this->trip($this->own, '2026-09-10');
+        FuelClaim::record(['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id, 'trip_ids' => [$t->id], 'port_liters' => 62, 'wsta_liters' => 0], $this->hl->id);
+        $this->post('/HL/rute/kalibrasi', ['from' => '2026-09-01', 'to' => '2026-09-30'])->assertSessionHas('success');
+        $this->assertSame(62.0, $this->route->fresh()->standard_liters);
+    }
+}
