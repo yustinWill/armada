@@ -5,7 +5,6 @@
 
 use App\Http\Controllers\Shared\ContactController;
 use App\Http\Controllers\Shared\ItemController;
-use App\Http\Controllers\Shared\ItemImportController;
 use App\Http\Controllers\Shared\PeriodController;
 use App\Http\Controllers\Shared\PurchaseController;
 use App\Models\Company;
@@ -29,10 +28,6 @@ Route::name('shared.')->group(function () {
         Route::prefix('barang')->name('items.')->controller(ItemController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
-            // before /{item}, which would take "impor" for an item
-            Route::get('/impor', [ItemImportController::class, 'index'])->name('import');
-            Route::get('/impor/template', [ItemImportController::class, 'template'])->name('import.template');
-            Route::post('/impor', [ItemImportController::class, 'store'])->name('import.store');
             Route::get('/{item}', 'show')->name('show');
             Route::put('/{item}', 'update')->name('update');
         });
