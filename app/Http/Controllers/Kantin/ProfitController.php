@@ -35,6 +35,6 @@ class ProfitController extends Controller
     /** Goods bought above their sell price (pack price vs piece price), shown as a warning on Laba Rugi and the Dasbor. */
     public static function overpriced(Company $company): array
     {
-        return Report::overpriced($company)->map(fn ($i) => ['id' => $i->id, 'label' => $i->label, 'buy' => $i->buy_price, 'sell' => $i->sell_price])->all();
+        return Report::overpriced($company)->map(fn ($i) => ['id' => $i->id, 'code' => $i->code, 'label' => $i->label, 'buy' => $i->buy_price, 'sell' => $i->sell_price])->all();
     }
 }

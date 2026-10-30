@@ -165,6 +165,24 @@ class KantinTest extends TestCase
         $this->post('/KT/kasir/pembeli', ['code' => 'K-99', 'name' => 'Lagi', 'role' => 'staff'])->assertSessionHasErrors('code');
     }
 
+    public function test_the_dasbor_lists_the_notes_rung_between_two_clock_times(): void
+    {
+        $tea = $this->item('BR-TEH-RIO');
+        $buyer = Contact::where('code', 'D-03')->first();
+        $this->asKantin();
+        foreach (['07:30' => 'cash', '10:00' => 'credit', '15:45' => 'cash'] as $at => $payment) {
+            Carbon::setTestNow("2026-10-05 {$at}");
+            $this->post('/KT/kasir', ['date' => '2026-10-05', 'contact_id' => $buyer->id, 'payment' => $payment, 'lines' => [['item_id' => $tea->id, 'qty' => 1]]]);
+        }
+
+        $this->get('/KT?tanggal=2026-10-05&dari=07:00&sampai=12:00')->assertInertia(fn (Page $page) => $page->component('kantin/dashboard')
+            ->where('shift.from', '07:00')->where('shift.to', '12:00')
+            ->has('shift.rows', 2)->where('shift.rows.0.time', '07:30')->where('shift.rows.1.payment', 'credit')
+            ->where('shift.byPayment.cash', ['label' => 'Tunai', 'count' => 1, 'amount' => 1000])
+            ->where('shift.byPayment.credit.count', 1)->where('shift.byPayment.potong.count', 0));
+        $this->get('/KT?tanggal=2026-10-05&dari=jam7')->assertInertia(fn (Page $page) => $page->where('shift.from', '00:00')->has('shift.rows', 3));
+    }
+
     public function test_kantin_pages_are_only_under_kt(): void
     {
         $this->actingAs(User::where('email', 'owner@armada.test')->first());

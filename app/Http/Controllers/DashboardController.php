@@ -12,7 +12,7 @@ use App\Services\Hauling\TruckProfit;
 use Carbon\CarbonPeriod;
 use Inertia\Inertia;
 
-/** Dasbor of the company in the URL; the workshop and kantin dashboards still live in the old /app until they move. */
+/** Dasbor of the company in the URL: the workshop and kantin ones live in their areas' controllers. */
 class DashboardController extends Controller
 {
     public function __invoke(Company $company)
@@ -21,7 +21,7 @@ class DashboardController extends Controller
             return app(Workshop\DashboardController::class)($company);
         }
         if ($company->code === Company::KANTIN) {
-            return app(Kantin\DashboardController::class)($company);
+            return app(Kantin\DashboardController::class)(request(), $company);
         }
         abort_unless($company->code === Company::HAULING, 404);
 

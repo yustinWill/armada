@@ -1,7 +1,9 @@
 // What the Kantin pages share. Not a page: nothing renders 'kantin/parts'.
-import { router, usePage } from '@inertiajs/react'
-import { AlertTriangle } from 'lucide-react'
+import { Link, router, usePage } from '@inertiajs/react'
+import { AlertTriangle, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { rp } from '@/lib/format'
 import type { SharedProps } from '@/types'
@@ -45,19 +47,50 @@ export function useItemsHref() {
   return usePage<SharedProps>().props.nav.flatMap(g => g.items).find(i => i.label === 'Barang & Stok')?.href
 }
 
-/** Goods bought above their sell price: a pack price typed against a piece price makes their HPP wrong. */
-export function PriceNotice({ items }: { items: { id: number; label: string; buy: number; sell: number }[] }) {
+export type Overpriced = { id: number; code: string; label: string; buy: number; sell: number }
+
+/**
+ * What a buy price above the sell price most likely means, by rule: 1.5× or more is a pack/dus price typed
+ * against a per-piece sell price (fix the buy price); less is a real loss per piece (raise the sell price).
+ */
+export const PACK_RATIO = 1.5
+const diagnose = (i: Overpriced) => i.buy >= i.sell * PACK_RATIO
+  ? { cause: 'Harga beli kemungkinan per pak/dus', fix: 'Isi harga beli per pcs' }
+  : { cause: 'Dijual di bawah modal', fix: `Naikkan harga jual di atas ${rp(i.buy)}` }
+
+/** Goods bought above their sell price, each with its likely cause and the fix, linked to the item in Barang & Stok. */
+export function PriceNotice({ items }: { items: Overpriced[] }) {
   const href = useItemsHref()
   if (!items.length) return null
   return (
-    <div className="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
-      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-      <div>
-        <b>{items.length} barang harga beli lebih tinggi dari harga jual.</b>{' '}
-        Di sheet, harga beli kadang ditulis per pak/dus sedangkan harga jual per pcs, jadi HPP dan laba kotor barang ini salah.
-        Perbaiki harga beli per pcs (atau harga jual) di <a href={href} className="underline">Barang & Stok</a>:{' '}
-        {items.map((i, n) => <span key={i.id}>{i.label} (beli {rp(i.buy)}, jual {rp(i.sell)}){n < items.length - 1 ? ', ' : '.'}</span>)}
-      </div>
-    </div>
+    <Card className="gap-0 border-amber-300 py-0 dark:border-amber-500/40">
+      <CardHeader className="border-b bg-amber-50 py-4 dark:bg-amber-500/10">
+        <CardTitle className="flex items-center gap-2 text-amber-900 dark:text-amber-200"><AlertTriangle className="size-4" /> {items.length} barang harga beli lebih tinggi dari harga jual</CardTitle>
+        <CardDescription>HPP dan laba kotor barang ini salah sampai harganya diperbaiki.</CardDescription>
+      </CardHeader>
+      <Table>
+        <TableHeader className="bg-muted/50"><TableRow>
+          <TableHead className="pl-4">Barang</TableHead><TableHead className="text-right">Harga beli</TableHead><TableHead className="text-right">Harga jual</TableHead>
+          <TableHead className="text-right">Rugi / pcs</TableHead><TableHead>Kemungkinan</TableHead><TableHead className="pr-4">Saran</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>
+          {items.map(i => {
+            const d = diagnose(i)
+            return (
+              <TableRow key={i.id}>
+                <TableCell className="pl-4 font-medium">{i.label}</TableCell>
+                <TableCell className="text-right tabular-nums">{rp(i.buy)}</TableCell>
+                <TableCell className="text-right tabular-nums">{rp(i.sell)}</TableCell>
+                <TableCell className="text-right text-destructive tabular-nums">{rp(i.buy - i.sell)}</TableCell>
+                <TableCell className="text-muted-foreground">{d.cause}</TableCell>
+                <TableCell className="pr-4">
+                  {href ? <Link href={`${href}?q=${encodeURIComponent(i.code)}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">{d.fix} <ArrowRight className="size-3.5" /></Link> : d.fix}
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
+    </Card>
   )
 }
