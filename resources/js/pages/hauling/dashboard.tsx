@@ -8,7 +8,6 @@ import { type TruckRow, TruckStatusBoard } from './truck-status'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -45,27 +44,33 @@ function Stat({ label, value, note, tone, href }: { label: string; value: string
   )
 }
 
-/** Per periode (any period) · Semua waktu · Rentang (two dates): what the figures, the chart and each truck's trips cover. */
+/**
+ * One picker for what the figures, the chart and each truck's trips cover: a period (current first), Semua waktu, or
+ * Rentang sendiri (two dates, applied with the button). A period keeps its own meaning: the cards open lists filtered to it.
+ */
 function ScopeBar({ scope, periods }: { scope: Scope; periods: Option[] }) {
-  const go = (params: Record<string, string | null | undefined>) => router.get(location.pathname, params as Record<string, string>, { preserveScroll: true, preserveState: true })
+  const go = (params: Record<string, string>) => router.get(location.pathname, params, { preserveScroll: true, preserveState: true })
+  const current = scope.view === 'period' ? `p:${scope.period}` : scope.view
+  const [picked, setPicked] = useState(current)
   const [from, setFrom] = useState(scope.from ?? today())
   const [to, setTo] = useState(scope.to ?? today())
+  const items = [
+    ...periods.map(p => ({ value: `p:${p.value}`, label: p.label })),
+    { value: 'all', label: 'Semua waktu' },
+    { value: 'range', label: 'Rentang sendiri…' },
+  ]
+  const pick = (v: string) => {
+    setPicked(v)
+    if (v === 'all') go({ view: 'all' })
+    else if (v.startsWith('p:')) go({ period: v.slice(2) })
+  }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Tabs value={scope.view} onValueChange={v => go(v === 'period' ? {} : v === 'all' ? { view: 'all' } : { view: 'range', from, to })}>
-        <TabsList>
-          <TabsTrigger value="period">Per periode</TabsTrigger>
-          <TabsTrigger value="all">Semua waktu</TabsTrigger>
-          <TabsTrigger value="range">Rentang</TabsTrigger>
-        </TabsList>
-      </Tabs>
-      {scope.view === 'period' && (
-        <Select items={periods} value={scope.period ?? ''} onValueChange={v => go({ period: String(v) })}>
-          <SelectTrigger className="w-64"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
-          <SelectContent>{periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}</SelectContent>
-        </Select>
-      )}
-      {scope.view === 'range' && <>
+      <Select items={items} value={picked} onValueChange={v => pick(String(v))}>
+        <SelectTrigger className="w-64" aria-label="Periode atau rentang"><SelectValue /></SelectTrigger>
+        <SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent>
+      </Select>
+      {picked === 'range' && <>
         <Input type="date" aria-label="Dari" value={from} max={to} onChange={e => setFrom(e.target.value)} className="w-40" />
         <span className="text-muted-foreground">–</span>
         <Input type="date" aria-label="Sampai" value={to} min={from} onChange={e => setTo(e.target.value)} className="w-40" />
