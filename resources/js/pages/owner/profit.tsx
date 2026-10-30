@@ -11,7 +11,7 @@ type Line = [string, number]
 type Pnl = { pendapatan: Line[]; hpp: Line[]; beban: Line[] } | null
 type Props = {
   columns: Option[]
-  companies: { code: string; name: string; pnl: Record<string, Pnl> }[]
+  perCompany: { code: string; name: string; pnl: Record<string, Pnl> }[]
   intercompany: Record<string, number>
 }
 
@@ -19,8 +19,8 @@ const total = (lines: Line[]) => lines.reduce((s, l) => s + l[1], 0)
 const SHORT: Record<string, string> = { HL: 'Hauling', WS: 'Bengkel', KT: 'Kantin' }
 
 /** Combined: each company's subtotals as lines, the workshop's sales to hauling taken out of both revenue and cost. */
-function combined(companies: Props['companies'], code: string, ic: number): Pnl {
-  const of = (key: 'pendapatan' | 'hpp' | 'beban') => companies.map(c => [SHORT[c.code], total(c.pnl[code]?.[key] ?? [])] as Line)
+function combined(perCompany: Props['perCompany'], code: string, ic: number): Pnl {
+  const of = (key: 'pendapatan' | 'hpp' | 'beban') => perCompany.map(c => [SHORT[c.code], total(c.pnl[code]?.[key] ?? [])] as Line)
   const elim: Line[] = [['Eliminasi bengkel → hauling', -ic]]
   return { pendapatan: [...of('pendapatan'), ...elim], hpp: [...of('hpp'), ...elim], beban: of('beban') }
 }
@@ -68,9 +68,9 @@ function Statement({ columns, get }: { columns: Option[]; get: (code: string) =>
   )
 }
 
-export default function OwnerProfit({ columns, companies, intercompany }: Props) {
+export default function OwnerProfit({ columns, perCompany, intercompany }: Props) {
   const [tab, setTab] = useState('ALL')
-  const company = companies.find(c => c.code === tab)
+  const company = perCompany.find(c => c.code === tab)
 
   return (
     <OwnerLayout title="Laba Rugi" active="Ikhtisar" withPeriod={false}
@@ -78,10 +78,10 @@ export default function OwnerProfit({ columns, companies, intercompany }: Props)
       <Tabs value={tab} onValueChange={v => setTab(String(v))}>
         <TabsList>
           <TabsTrigger value="ALL">Gabungan</TabsTrigger>
-          {companies.map(c => <TabsTrigger key={c.code} value={c.code}>{c.name}</TabsTrigger>)}
+          {perCompany.map(c => <TabsTrigger key={c.code} value={c.code}>{c.name}</TabsTrigger>)}
         </TabsList>
       </Tabs>
-      <Statement key={tab} columns={columns} get={code => (company ? company.pnl[code] : combined(companies, code, intercompany[code] ?? 0))} />
+      <Statement key={tab} columns={columns} get={code => (company ? company.pnl[code] : combined(perCompany, code, intercompany[code] ?? 0))} />
     </OwnerLayout>
   )
 }

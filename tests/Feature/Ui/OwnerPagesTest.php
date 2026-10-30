@@ -73,7 +73,7 @@ class OwnerPagesTest extends TestCase
         $this->assertGreaterThan(0, $trucks->count());
 
         $this->asOwner()->get('/pemilik?periode=2026-09-P2')->assertInertia(fn (Page $p) => $p->where('period', '2026-09-P2')
-            ->where('companies.0.code', 'HL')->where('companies.0.sales', self::eq($trucks->sum('income')))->where('companies.0.margin', self::eq($trucks->sum('profit')))
+            ->where('perCompany.0.code', 'HL')->where('perCompany.0.sales', self::eq($trucks->sum('income')))->where('perCompany.0.margin', self::eq($trucks->sum('profit')))
             ->where('hauling.trips', $trucks->sum('trips'))->has('lossTrucks', $trucks->where('profit', '<', 0)->count()));
 
         $this->get('/pemilik/truk?periode=2026-09-P2')->assertInertia(fn (Page $p) => $p->has('rows', $trucks->count())
@@ -104,11 +104,11 @@ class OwnerPagesTest extends TestCase
 
         $hl = TruckProfit::forPeriod($this->period(Company::HAULING, '2026-09-P2'));
         $this->get('/pemilik/laba-rugi')->assertInertia(fn (Page $page) => $page->where('columns.0.value', '2026-09-P2')
-            ->where('companies.0.pnl.2026-09-P2.pendapatan.0.1', self::eq($hl->sum('income')))
+            ->where('perCompany.0.pnl.2026-09-P2.pendapatan.0.1', self::eq($hl->sum('income')))
             // HL keeps its own trucks' profit: income − costs − leasing − the partner trucks' profit
-            ->where('companies.0.pnl.2026-09-P2', fn ($pnl) => abs(collect($pnl['pendapatan'])->sum(1) - collect($pnl['hpp'])->sum(1) - collect($pnl['beban'])->sum(1)
+            ->where('perCompany.0.pnl.2026-09-P2', fn ($pnl) => abs(collect($pnl['pendapatan'])->sum(1) - collect($pnl['hpp'])->sum(1) - collect($pnl['beban'])->sum(1)
                 - $hl->where('own', true)->sum('profit')) < 0.01)
-            ->where('companies.2.pnl.2026-09-P2.pendapatan.0.1', self::eq($kantin['amount']))
+            ->where('perCompany.2.pnl.2026-09-P2.pendapatan.0.1', self::eq($kantin['amount']))
             ->where('intercompany.2026-09-P2', self::eq(55024500)));
     }
 
@@ -128,6 +128,6 @@ class OwnerPagesTest extends TestCase
             ->where('rows', fn ($rows) => abs(collect($rows)->sum('amount') - $open) < 0.01)
             ->where('rows', fn ($rows) => collect($rows)->firstWhere('note', 'uji')['nets'] === 'Slip sopir · Hauling'));
 
-        $this->get('/pemilik')->assertInertia(fn (Page $p) => $p->where('companies.2.potong', fn ($v) => $v >= 12500));
+        $this->get('/pemilik')->assertInertia(fn (Page $p) => $p->where('perCompany.2.potong', fn ($v) => $v >= 12500));
     }
 }

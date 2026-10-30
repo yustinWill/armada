@@ -11,7 +11,7 @@ import { Co, OwnerLayout, Signed, Stat } from './parts'
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
 type Props = {
-  companies: Company[]
+  perCompany: Company[]
   intercompany: number
   hauling: { trips: number; tonnes: number; trucks: number }
   lossTrucks: { truck: string; partner: string | null; profit: number }[]
@@ -46,9 +46,9 @@ function Lines({ items, empty }: { items: [ReactNode, ReactNode][]; empty: strin
   )
 }
 
-export default function OwnerIndex({ companies, intercompany, hauling, lossTrucks, fuelOver, tolerance, overdue, workshop, overpriced, unslipped }: Props) {
-  const sum = (k: keyof Company) => companies.reduce((s, c) => s + (c[k] as number), 0)
-  const [hl, ws, kt] = companies
+export default function OwnerIndex({ perCompany, intercompany, hauling, lossTrucks, fuelOver, tolerance, overdue, workshop, overpriced, unslipped }: Props) {
+  const sum = (k: keyof Company) => perCompany.reduce((s, c) => s + (c[k] as number), 0)
+  const [hl, ws, kt] = perCompany
 
   return (
     <OwnerLayout title="Ringkasan" description="Tiga perusahaan dalam satu periode" active="Ikhtisar">
@@ -108,7 +108,7 @@ export default function OwnerIndex({ companies, intercompany, hauling, lossTruck
             <TableHead className="text-right">Piutang terbuka</TableHead><TableHead className="text-right">Lewat jatuh tempo</TableHead><TableHead className="pr-4 text-right">Potong terbuka</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {companies.map(c => (
+            {perCompany.map(c => (
               <TableRow key={c.code}>
                 <TableCell className="pl-4"><Link href={route(PAGE[c.code])} className="font-medium text-primary hover:underline">{c.name}</Link> <span className="text-xs text-muted-foreground">{c.marginNote}</span></TableCell>
                 <TableCell className="text-right tabular-nums">{rp(c.sales)}</TableCell>

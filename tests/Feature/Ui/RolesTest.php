@@ -68,7 +68,8 @@ class RolesTest extends TestCase
         $this->get('/HL')->assertOk()->assertInertia(fn (Page $p) => $p->where('role', 'Akuntan')->has('companies', 3));
         $this->post('/HL/slip-sopir/buat', ['period_id' => $this->sep->id])->assertRedirect(); // allowed (nothing to make)
         $this->post('/HL/surat-tugas', [])->assertForbidden();
-        $this->get('/pemilik')->assertOk()->assertInertia(fn (Page $p) => $p->where('groupUrl', url('/pemilik'))); // "Semua"
+        $this->get('/pemilik')->assertOk()->assertInertia(fn (Page $p) => $p->where('groupUrl', url('/pemilik')) // "Semua"
+            ->where('companies.0.short', 'Hauling')); // the switch's list is not shadowed by a page prop
     }
 
     public function test_the_owner_manages_users_and_roles(): void

@@ -11,9 +11,9 @@ use App\Services\Kantin\Report;
 use App\Services\Owner\Figures;
 use App\Services\Workshop\Commissions;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -64,7 +64,8 @@ class OwnerController extends Controller implements HasMiddleware
         $open = fn (string $co) => $receivables->where('company', $co);
 
         return $this->render('index', $request, [
-            'companies' => collect([
+            // not 'companies': that name is the shared list the top bar's switch reads
+            'perCompany' => collect([
                 [Company::HAULING, $trucks->sum('income'), $trucks->sum('profit'), 'laba truk'],
                 [Company::WORKSHOP, $ws['sales'] ?? 0, $ws['margin'] ?? 0, 'penjualan − HPP'],
                 [Company::KANTIN, $kt['amount'] ?? 0, $kt['margin'] ?? 0, 'penjualan − HPP'],
@@ -168,7 +169,8 @@ class OwnerController extends Controller implements HasMiddleware
 
         return $this->render('profit', $request, [
             'columns' => $codes,
-            'companies' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->map(fn ($co) => [
+            // not 'companies': that name is the shared list the top bar's switch reads
+            'perCompany' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->map(fn ($co) => [
                 'code' => $co, 'name' => $this->figures->company($co)->name,
                 'pnl' => $codes->mapWithKeys(fn ($p) => [$p['value'] => $this->figures->pnl($co, $p['value'])]),
             ]),
