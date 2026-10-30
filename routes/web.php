@@ -13,6 +13,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/keluar', [LoginController::class, 'destroy'])->name('logout');
+    require __DIR__.'/owner.php';
     Route::get('/', fn () => redirect()->route('dashboard', request()->user()->getTenants(Filament::getPanel('app'))->first()->code))->name('home');
 
     // every page of a company: /{HL|WS|KT}/...; UseCompany checks access and scopes queries to it.
