@@ -25,7 +25,7 @@ class MechanicController extends Controller
 
         return Inertia::render('workshop/mechanics/index', [
             'mechanics' => TableQuery::paginate(Contact::role('mechanic'), $request, ['code', 'name', 'phone'], ['code', 'name'], 'code', 'asc')
-                ->through(fn (Contact $c) => ['id' => $c->id, 'code' => $c->code, 'name' => $c->name, 'phone' => $c->phone, 'busy' => $busy[$c->id] ?? null]),
+                ->through(fn (Contact $c) => ['id' => $c->id, 'code' => $c->code, 'name' => $c->name, 'phone' => $c->phone, 'busy' => $busy[$c->id] ?? null, 'active' => $c->active]),
             'filters' => ['q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
             'nextCode' => sprintf('M-%02d', Contact::role('mechanic')->count() + 1),
         ]);
@@ -37,7 +37,8 @@ class MechanicController extends Controller
             'code' => ['required', 'string', 'max:20', Rule::unique('contacts', 'code')->ignore($mechanic)],
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
-        ], [], ['code' => 'kode', 'name' => 'nama', 'phone' => 'no. HP']);
+            'active' => ['boolean'],
+        ], [], ['code' => 'kode', 'name' => 'nama', 'phone' => 'no. HP', 'active' => 'aktif']);
     }
 
     public function store(Request $request)

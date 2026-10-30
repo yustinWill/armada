@@ -1,5 +1,5 @@
 import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList, ComboboxValue, useComboboxAnchor } from '@/components/ui/combobox'
-import type { Option } from '@/types'
+import { listed, type Option } from '@/types'
 
 // ponytail: a multi-select twin of components/pick.tsx, kept in workshop until another area needs it (then move it to components/).
 /** A searchable multi-picker for "[CODE] Name" options; value is the list of picked ids. */
@@ -11,13 +11,14 @@ export function PickMany({ options, value, onChange, placeholder, invalid }: {
   invalid?: boolean
 }) {
   const anchor = useComboboxAnchor()
-  const selected = options.filter(o => value.some(v => String(v) === String(o.value)))
+  const shown = listed(options, o => value.some(v => String(v) === String(o.value)))
+  const selected = shown.filter(o => value.some(v => String(v) === String(o.value)))
 
   return (
     <Combobox
       multiple
       autoHighlight
-      items={options}
+      items={shown}
       value={selected}
       onValueChange={(os: Option[]) => onChange(os.map(o => o.value))}
       itemToStringLabel={(o: Option) => o.label}

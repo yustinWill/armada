@@ -38,7 +38,7 @@ class VehicleController extends Controller
     /** What the vehicle form (also the quick-add in the work order form) picks the owner from. */
     public static function ownerOptions(): array
     {
-        $role = fn (string $role) => Contact::role($role)->orderBy('code')->get()->map(fn (Contact $c) => ['value' => $c->id, 'label' => $c->label]);
+        $role = fn (string $role) => Contact::role($role)->orderBy('code')->get()->map->option();
 
         return ['types' => Vehicle::TYPES, 'partners' => $role('partner'), 'customers' => $role('customer')];
     }

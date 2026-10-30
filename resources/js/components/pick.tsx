@@ -1,5 +1,5 @@
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from '@/components/ui/combobox'
-import type { Option } from '@/types'
+import { listed, type Option } from '@/types'
 
 /** A searchable picker for "[CODE] Name" options; value is the option's value (an id). */
 export function Pick({ id, options, value, onChange, placeholder, invalid }: {
@@ -11,11 +11,12 @@ export function Pick({ id, options, value, onChange, placeholder, invalid }: {
   placeholder?: string
   invalid?: boolean
 }) {
-  const selected = options.find(o => String(o.value) === String(value ?? '')) ?? null
+  const shown = listed(options, o => String(o.value) === String(value ?? ''))
+  const selected = shown.find(o => String(o.value) === String(value ?? '')) ?? null
 
   return (
     <Combobox
-      items={options}
+      items={shown}
       autoHighlight // the first match is highlighted, so Enter picks it instead of submitting the form
       value={selected}
       onValueChange={(o: Option | null) => onChange(o?.value ?? null)}

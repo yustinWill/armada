@@ -74,7 +74,7 @@ class WorkOrderController extends Controller
     private function options(): array
     {
         $contacts = fn (string ...$roles) => Contact::where(fn ($q) => collect($roles)->each(fn ($r) => $q->orWhere("is_{$r}", true)))
-            ->orderBy('code')->get()->map(fn (Contact $c) => ['value' => $c->id, 'label' => $c->label]);
+            ->orderBy('code')->get()->map->option();
 
         return [
             'vehicles' => Vehicle::with('owner')->orderBy('code')->get()->map(fn (Vehicle $v) => [

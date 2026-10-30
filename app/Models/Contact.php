@@ -22,7 +22,16 @@ class Contact extends Model
 
     protected function casts(): array
     {
-        return collect(self::ROLES)->mapWithKeys(fn ($l, $r) => ["is_{$r}" => 'boolean'])->all();
+        return collect(self::ROLES)->mapWithKeys(fn ($l, $r) => ["is_{$r}" => 'boolean'])->all() + ['active' => 'boolean'];
+    }
+
+    /**
+     * A picker option. An inactive contact is still sent, flagged: the picker hides it unless a document already uses it,
+     * so editing an old document keeps showing who it was (components/pick.tsx).
+     */
+    public function option(): array
+    {
+        return ['value' => $this->id, 'label' => $this->label] + ($this->active ? [] : ['inactive' => true]);
     }
 
     /** "[D-04] Dedi Santoso", the label every picker and list uses. */

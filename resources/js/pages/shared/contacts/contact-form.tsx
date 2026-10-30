@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-export type ContactRow = { id: number; code: string; name: string; phone: string | null; note: string | null; roles: string[] }
+export type ContactRow = { id: number; code: string; name: string; phone: string | null; note: string | null; roles: string[]; active: boolean }
 
 /** Add or edit a contact in a dialog; also the supplier quick-add of the purchase form, which stays on its page meanwhile. */
 export function ContactForm({ contact, roles, presetRoles = [], onClose, onSaved }: {
@@ -17,7 +17,7 @@ export function ContactForm({ contact, roles, presetRoles = [], onClose, onSaved
   onClose: () => void
   onSaved?: (code: string) => void
 }) {
-  const form = useForm({ code: contact?.code ?? '', name: contact?.name ?? '', phone: contact?.phone ?? '', note: contact?.note ?? '', roles: contact?.roles ?? presetRoles })
+  const form = useForm({ code: contact?.code ?? '', name: contact?.name ?? '', phone: contact?.phone ?? '', note: contact?.note ?? '', roles: contact?.roles ?? presetRoles, active: contact?.active ?? true })
   const errors = form.errors as Record<string, string | undefined>
   const toggle = (role: string, on: boolean) => form.setData('roles', on ? [...form.data.roles, role] : form.data.roles.filter(r => r !== role))
   const submit = () => {
@@ -54,6 +54,12 @@ export function ContactForm({ contact, roles, presetRoles = [], onClose, onSaved
               ))}
             </div>
           </Field>
+          {contact && (
+            <Label className="font-normal sm:col-span-2">
+              <Checkbox checked={form.data.active} onCheckedChange={on => form.setData('active', on)} /> Aktif
+              <span className="text-xs text-muted-foreground">· matikan untuk yang sudah keluar: hilang dari pilihan dan papan, tetap ada di dokumen lama</span>
+            </Label>
+          )}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Batal</Button>

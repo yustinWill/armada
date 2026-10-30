@@ -42,10 +42,10 @@ class KasirController extends Controller
         ]);
     }
 
-    /** Who may buy on credit: staff, drivers and mechanics. */
+    /** Who may buy on credit: active staff, drivers and mechanics. */
     private static function buyers()
     {
-        return Contact::where(fn ($q) => $q->role('staff')->orWhere('is_driver', true)->orWhere('is_mechanic', true));
+        return Contact::where('active', true)->where(fn ($q) => $q->role('staff')->orWhere('is_driver', true)->orWhere('is_mechanic', true));
     }
 
     public function store(Request $request, Company $company)
