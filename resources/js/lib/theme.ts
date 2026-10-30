@@ -1,11 +1,11 @@
-// Light/dark: follows the system unless the user picked one (stored per browser).
+// Light/dark: light unless the user picked dark or 'Ikuti sistem' in the account menu (stored per browser; user, 2026-10-30).
 type Theme = 'light' | 'dark' | 'system'
 
 const read = (): Theme => {
   try {
-    return (localStorage.getItem('theme') as Theme) || 'system'
+    return (localStorage.getItem('theme') as Theme) || 'light'
   } catch {
-    return 'system'
+    return 'light'
   }
 }
 
