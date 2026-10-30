@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Services\Hauling;
+
+use App\Models\Company;
+use App\Models\Hauling\Trip;
+use App\Models\Hauling\Truck;
+use App\Models\Workshop\WorkOrder;
+use Illuminate\Support\Collection;
+
+/**
+ * What each truck is doing now, for the Dasbor: on a trip (an open surat tugas), in the workshop (an unfinished work
+ * order on the internal vehicle with the same code, as WorkshopBilling matches them), ready, or switched off.
+ * A ready truck idle IDLE_DAYS or more since its last trip is flagged.
+ */
+class TruckStatus
+{
+    public const STATUSES = ['trip' => 'Jalan', 'workshop' => 'Di bengkel', 'idle' => 'Siap', 'inactive' => 'Nonaktif'];
+
+    public const IDLE_DAYS = 3;
+
+    /** @param  Collection  $period  TruckProfit::forPeriod rows keyed by truck id (trips and profit this period) */
+    public static function all(Collection $period): array
+    {
+        $trucks = Truck::with('partner')->orderBy('code')->get();
+        $open = Trip::with('route.origin', 'route.destination', 'driver')->where('status', 'open')->orderBy('date')->get()->keyBy('truck_id');
+        $last = Trip::where('status', 'done')->groupBy('truck_id')->selectRaw('truck_id, MAX(date) last')->pluck('last', 'truck_id');
+        // the workshop's rows: without the company scope, which here is Hauling's
+        $vehicles = fn ($q) => $q->withoutGlobalScopes();
+        $workshop = WorkOrder::withoutGlobalScopes()->with(['vehicle' => $vehicles])->whereNull('out_at')
+            ->whereHas('vehicle', fn ($q) => $vehicles($q)->where('type', 'internal')->whereIn('code', $trucks->pluck('code')))
+            ->whereHas('company', fn ($q) => $q->where('code', Company::WORKSHOP))
+            ->orderBy('in_at')->get()->keyBy(fn (WorkOrder $wo) => $wo->vehicle->code);
+
+        return $trucks->map(function (Truck $t) use ($open, $last, $workshop, $period) {
+            $trip = $open[$t->id] ?? null;
+            $job = $workshop[$t->code] ?? null;
+            $idle = isset($last[$t->id]) ? (int) today()->diffInDays($last[$t->id], true) : null;
+            [$status, $detail, $since] = match (true) {
+                ! $t->active => ['inactive', 'Tidak dipakai', null],
+                (bool) $trip => ['trip', "{$trip->number} · {$trip->route->origin->name} → {$trip->route->destination->name} · {$trip->driver->name}", $trip->date->translatedFormat('j M')],
+                (bool) $job => ['workshop', "{$job->number}".($job->complaint ? " · {$job->complaint}" : ''), $job->in_at->translatedFormat('j M H:i')],
+                default => ['idle', $idle === null ? 'Belum pernah jalan' : ($idle === 0 ? 'Jalan terakhir hari ini' : "Jalan terakhir {$idle} hari lalu"), null],
+            };
+            $p = $period[$t->id] ?? null;
+
+            return [
+                'id' => $t->id, 'code' => $t->code, 'plate' => $t->plate, 'own' => $t->isOwn(), 'partner' => $t->partner?->name,
+                'status' => $status, 'detail' => $detail, 'since' => $since,
+                'idleLong' => $status === 'idle' && $idle !== null && $idle >= self::IDLE_DAYS,
+                'trips' => $p['trips'] ?? 0, 'profit' => $p['profit'] ?? null, 'fuelVariance' => $p['fuel_variance'] ?? 0,
+                'tripId' => $trip?->id, 'workOrderId' => $job?->id,
+            ];
+        })->values()->all();
+    }
+}

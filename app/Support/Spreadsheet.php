@@ -7,9 +7,9 @@ use SimpleXMLElement;
 use ZipArchive;
 
 /**
- * Just enough Excel for the import templates, with no library: an .xlsx is a zip of XML. Reads the first sheet
- * (or a .csv, comma or semicolon) and writes one plain sheet.
- * ponytail: no styles, dates come back as Excel serial numbers; add a library if a template ever needs either.
+ * Just enough Excel for the one-time go-live import from Lark, with no library: an .xlsx is a zip of XML.
+ * Reads the first sheet, or a .csv (comma or semicolon).
+ * ponytail: dates come back as Excel serial numbers; add a library if an import ever needs them.
  */
 class Spreadsheet
 {
@@ -103,53 +103,5 @@ class Spreadsheet
         }
 
         return $rows;
-    }
-
-    /** One sheet named $title from $rows (strings and numbers; null = empty), as .xlsx bytes. */
-    public static function write(string $title, array $rows): string
-    {
-        $esc = fn ($v) => htmlspecialchars((string) $v, ENT_XML1 | ENT_QUOTES);
-        $xmlRows = '';
-        foreach (array_values($rows) as $r => $row) {
-            $cells = '';
-            foreach (array_values($row) as $c => $v) {
-                $ref = self::letters($c).($r + 1);
-                $cells .= match (true) {
-                    $v === null => '',
-                    is_int($v) || is_float($v) => "<c r=\"{$ref}\"><v>{$v}</v></c>",
-                    default => "<c r=\"{$ref}\" t=\"inlineStr\"><is><t xml:space=\"preserve\">{$esc($v)}</t></is></c>",
-                };
-            }
-            $xmlRows .= '<row r="'.($r + 1).'">'.$cells.'</row>';
-        }
-
-        $files = [
-            '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
-            '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-            'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'.self::RELATIONSHIPS.'"><sheets><sheet name="'.$esc(mb_substr($title, 0, 31)).'" sheetId="1" r:id="rId1"/></sheets></workbook>',
-            'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
-            'xl/worksheets/sheet1.xml' => '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="24" customWidth="1"/><col min="2" max="2" width="40" customWidth="1"/><col min="3" max="20" width="14" customWidth="1"/></cols><sheetData>'.$xmlRows.'</sheetData></worksheet>',
-        ];
-        $path = tempnam(sys_get_temp_dir(), 'xlsx');
-        $zip = new ZipArchive;
-        $zip->open($path, ZipArchive::OVERWRITE);
-        foreach ($files as $name => $xml) {
-            $zip->addFromString($name, $xml);
-        }
-        $zip->close();
-        $bytes = file_get_contents($path);
-        unlink($path);
-
-        return $bytes;
-    }
-
-    private static function letters(int $column): string
-    {
-        $s = '';
-        for ($n = $column + 1; $n > 0; $n = intdiv($n - 1, 26)) {
-            $s = chr(65 + ($n - 1) % 26).$s;
-        }
-
-        return $s;
     }
 }

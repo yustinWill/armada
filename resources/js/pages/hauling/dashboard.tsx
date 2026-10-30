@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react'
 import { ArrowRight, Fuel } from 'lucide-react'
 import AppLayout from '@/layouts/app-layout'
 import { ClaimVariance } from './claim-variance'
+import { type TruckRow, TruckStatusBoard } from './truck-status'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
@@ -16,6 +17,8 @@ type Props = {
   daily: { day: number; t: number; trips: number; income: number }[]
   pendingClaims: { id: number; date: string; truck: string; driver: string; variance: number; over: boolean; amount: number; liters: number; standard: number; trips: number }[]
   claimsUrl: string
+  trucks: TruckRow[]
+  tolerance: number
 }
 
 function Stat({ label, value, note, tone, href }: { label: string; value: string; note?: string; tone?: 'good' | 'bad' | 'warn'; href?: string }) {
@@ -36,7 +39,7 @@ const chartConfig = {
   trips: { label: 'Ritase', color: '#f59e0b' },
 } satisfies ChartConfig
 
-export default function Dashboard({ period, kpis: k, daily, pendingClaims, claimsUrl }: Props) {
+export default function Dashboard({ period, kpis: k, daily, pendingClaims, claimsUrl, trucks, tolerance }: Props) {
   return (
     <AppLayout title="Dasbor" description={period ? `Periode berjalan: ${period}` : 'Belum ada periode'}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -48,6 +51,8 @@ export default function Dashboard({ period, kpis: k, daily, pendingClaims, claim
         <Stat label="Klaim solar menunggu" value={num(k.pendingClaims)} tone={k.pendingClaims ? 'warn' : undefined} />
         <Stat label="Piutang pelanggan" value={jt(k.receivable)} />
       </div>
+
+      <TruckStatusBoard trucks={trucks} tolerance={tolerance} />
 
       <div className="grid gap-5 xl:grid-cols-5">
         <Card className="xl:col-span-3">

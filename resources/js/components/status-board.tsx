@@ -1,0 +1,69 @@
+import type { LucideIcon } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
+
+export type StatusStyle = { label: string; dot: string; tile: string; icon: LucideIcon }
+
+export type BoardTile = {
+  id: number; title: string; subtitle?: ReactNode; status: string; detail: string; since: string | null
+  /** ready but idle for days: tinted amber and counted in its own chip */
+  idleLong: boolean
+  footer?: ReactNode
+}
+
+const IDLE_TILE = 'border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10'
+
+/** "What is each one doing now": one tile per truck or mechanic, coloured by status; the counts filter the board. */
+export function StatusBoard({ title, description, statuses, tiles, idleLabel }: {
+  title: string; description: ReactNode; statuses: Record<string, StatusStyle>; tiles: BoardTile[]; idleLabel: string
+}) {
+  const [only, setOnly] = useState<string | null>(null)
+  const idle = tiles.filter(t => t.idleLong).length
+  const shown = tiles.filter(t => !only || (only === 'idleLong' ? t.idleLong : t.status === only))
+  const chip = (key: string, label: string, n: number, dot: string) => (
+    <button key={key} type="button" aria-pressed={only === key} onClick={() => setOnly(only === key ? null : key)}
+      className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors', only === key ? 'border-foreground bg-foreground text-background' : 'hover:bg-muted')}>
+      <span className={cn('size-2.5 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
+    </button>
+  )
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description} Klik status untuk menyaring.</CardDescription>
+        <div className="flex flex-wrap gap-2 pt-1">
+          {Object.entries(statuses).map(([key, s]) => chip(key, s.label, tiles.filter(t => t.status === key).length, s.dot))}
+          {idle > 0 && chip('idleLong', idleLabel, idle, 'bg-amber-500')}
+        </div>
+      </CardHeader>
+      <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        {shown.map(t => {
+          const s = statuses[t.status]
+          return (
+            <div key={t.id} className={cn('grid gap-2 rounded-lg border p-3', t.idleLong ? IDLE_TILE : s.tile)}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold">{t.title}</div>
+                  {t.subtitle && <div className="text-xs text-muted-foreground">{t.subtitle}</div>}
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-background/80 px-2 py-0.5 text-xs font-medium">
+                  <s.icon className="size-3.5" /> {s.label}
+                </span>
+              </div>
+              <div className="min-h-8 text-xs">
+                <div className="line-clamp-2">{t.detail}</div>
+                {t.since && <div className="text-muted-foreground">sejak {t.since}</div>}
+                {t.idleLong && <div className="mt-0.5 flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400"><AlertTriangle className="size-3.5" /> nganggur</div>}
+              </div>
+              {t.footer && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-current/10 pt-2 text-xs text-muted-foreground">{t.footer}</div>}
+            </div>
+          )
+        })}
+        {shown.length === 0 && <p className="col-span-full py-6 text-center text-sm text-muted-foreground">Tidak ada dengan status ini.</p>}
+      </CardContent>
+    </Card>
+  )
+}

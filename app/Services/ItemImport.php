@@ -7,15 +7,15 @@ use App\Models\Item;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Barang & Stok from Excel (spec §7): parts, services and canteen goods with their prices and, optionally, the physical
- * count. check() validates every row against the company's items and writes nothing; apply() writes a file that checked
- * clean. A row matches an item by code, compared trimmed, upper-case and without spaces (`HRN12` = `HRN 12`, spec §12).
+ * Barang & Stok from the Lark export, once at go-live (spec §7; `php artisan golive:import-items`): parts, services and
+ * canteen goods with their prices and, optionally, the physical count. check() validates every row against the
+ * company's items and writes nothing; apply() writes a file that checked clean. A row matches an item by code, compared trimmed, upper-case and without spaces (`HRN12` = `HRN 12`, spec §12).
  * "Stok fisik" is the count on the import date: the difference from the system posts as an opening movement at the
  * row's buy price, so importing the same count twice changes nothing.
  */
 class ItemImport
 {
-    /** field => template header. */
+    /** field => column header, as the messages name it. */
     public const COLUMNS = [
         'code' => 'Kode', 'name' => 'Nama', 'kind' => 'Jenis', 'unit' => 'Satuan',
         'buy_price' => 'Harga beli', 'sell_price' => 'Harga jual', 'min_stock' => 'Stok minimum', 'stock' => 'Stok fisik',
@@ -38,17 +38,6 @@ class ItemImport
     public static function key(string $code): string
     {
         return preg_replace('/\s+/', '', mb_strtoupper(trim($code)));
-    }
-
-    /** The template: every column, one row per current item with its count as of today, so it can be edited and imported back. */
-    public static function template(): array
-    {
-        $rows = [array_values(self::COLUMNS)];
-        foreach (Item::withSum('movements as on_hand', 'qty')->orderBy('code')->get() as $i) {
-            $rows[] = [$i->code, $i->name, Item::KINDS[$i->kind], $i->unit, $i->buy_price, $i->sell_price, $i->min_stock, $i->kind === 'service' ? null : (float) $i->on_hand];
-        }
-
-        return $rows;
     }
 
     /**
@@ -136,7 +125,7 @@ class ItemImport
 
         $onHand = (float) ($item->on_hand ?? 0);
         if (($v['stock'] ?? 0) < 0) {
-            // the template carries a minus the system already has; that row passes unchanged, any other minus count is wrong
+            // a minus the system already has passes unchanged (a re-run); any other minus count is wrong
             $item && $v['stock'] == $onHand
                 ? $warnings[] = 'Stok sistem minus ('.$v['stock'].'): isi hasil hitung fisik.'
                 : $errors[] = 'Stok fisik tidak boleh minus.';

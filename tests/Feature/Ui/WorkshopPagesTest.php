@@ -143,6 +143,20 @@ class WorkshopPagesTest extends TestCase
         $this->get("/WS/papan-mekanik?mechanic={$this->m1->id}")->assertInertia(fn (Page $p) => $p->has('log.data', 1)->where('log.data.0.mechanic', 'Agus'));
     }
 
+    public function test_dasbor_shows_each_mechanic_working_or_idle(): void
+    {
+        // a job both did, finished 5 days ago; then Agus is put on a new one
+        $this->post('/WS/work-order', $this->form(['in_at' => now()->subDays(6)->format('Y-m-d\TH:i'), 'out_at' => now()->subDays(5)->format('Y-m-d\TH:i')]));
+        $this->post('/WS/work-order', $this->form(['mechanics' => [$this->m1->id], 'complaint' => 'Kopling slip']))->assertSessionHas('success');
+        $open = WorkOrder::whereNull('out_at')->sole();
+
+        $this->get('/WS')->assertInertia(fn (Page $p) => $p->component('workshop/dashboard')
+            ->where('mechanics.0', fn ($m) => $m['name'] === 'Agus' && $m['status'] === 'working' && ! $m['idleLong']
+                && $m['detail'] === "{$open->number} · KT 1 AB · Kopling slip" && $m['since'] === $open->in_at->translatedFormat('j M H:i'))
+            ->where('mechanics.1', fn ($m) => $m['name'] === 'Budi' && $m['status'] === 'idle' && $m['idleLong']
+                && $m['detail'] === 'Pekerjaan terakhir 5 hari lalu' && $m['jobs'] === 1));
+    }
+
     public function test_commission_post_and_pay(): void
     {
         $this->post('/WS/work-order', $this->form(['out_at' => now()->format('Y-m-d\TH:i')]));

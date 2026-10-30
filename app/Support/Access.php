@@ -38,7 +38,6 @@ class Access
         'hauling.reports.*' => 'reports',
         'kantin.profit.*' => 'reports',
         'kantin.kasir.*' => 'kasir',
-        'shared.items.import*' => 'masters',
         'workshop.work-orders.create' => 'entry',
         'workshop.work-orders.edit' => 'entry',
         'workshop.opnames.create' => 'approve',
@@ -66,7 +65,6 @@ class Access
         'hauling.settings.*' => 'masters',
         'workshop.mechanics.*' => 'masters',
         'shared.periods.*' => 'masters',
-        'shared.items.import.*' => 'masters',
     ];
 
     /** Pages of an area exist only for its kind of company (route-name prefix => company codes); elsewhere 404. */
