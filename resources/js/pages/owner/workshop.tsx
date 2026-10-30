@@ -28,10 +28,10 @@ export default function OwnerWorkshop({ summary: s, byPeriod, mechanics }: Props
     <OwnerLayout title="Bengkel" active="Bengkel & Kantin" description="Bengkel WSTA: work order selesai di periode terpilih, HPP sparepart rata-rata bergerak, komisi mekanik.">
       {s ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Penjualan" value={jt(s.sales)} note={`${s.orders} WO · sparepart ${jt(s.parts)} · jasa ${jt(s.services)}`} />
-          <Stat label="Margin" value={jt(s.margin)} note={s.zeroLines ? `${s.zeroLines} baris sparepart (${rp(s.zeroSales)}) tanpa HPP` : 'penjualan − HPP'} tone={s.zeroLines ? 'warn' : undefined} />
-          <Stat label="Komisi mekanik" value={jt(s.commission)} note="bagian mekanik dari jasa + rekap sebelum sistem" />
-          <Stat label="Ke Hauling" value={jt(s.toHauling)} note={`${s.sales ? pct(s.toHauling / s.sales, 0, false) : '–'} dari penjualan · ${s.open} kendaraan masih di bengkel`} />
+          <Stat label="Penjualan" value={jt(s.sales)} href={route('workshop.work-orders.index', { company: 'WS', tab: 'done' })} note={`${s.orders} WO · sparepart ${jt(s.parts)} · jasa ${jt(s.services)}`} />
+          <Stat label="Margin" value={jt(s.margin)} href={route('shared.items.index', { company: 'WS' })} note={s.zeroLines ? `${s.zeroLines} baris sparepart (${rp(s.zeroSales)}) tanpa HPP` : 'penjualan − HPP'} tone={s.zeroLines ? 'warn' : undefined} />
+          <Stat label="Komisi mekanik" value={jt(s.commission)} href={route('workshop.commissions.index', { company: 'WS' })} note="bagian mekanik dari jasa + rekap sebelum sistem" />
+          <Stat label="Ke Hauling" value={jt(s.toHauling)} href={route('hauling.expenses.index', { company: 'HL' })} note={`${s.sales ? pct(s.toHauling / s.sales, 0, false) : '–'} dari penjualan · ${s.open} kendaraan masih di bengkel`} />
         </div>
       ) : <p className="text-muted-foreground">Bengkel belum punya periode ini.</p>}
 

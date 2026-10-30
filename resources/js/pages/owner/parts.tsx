@@ -1,6 +1,6 @@
 // Shared parts of the owner pages (not a page): the layout wrapper, KPI tiles, money cells and the report table.
-import { router, usePage } from '@inertiajs/react'
-import { Building2, ChevronDown, ChevronRight, Search } from 'lucide-react'
+import { Link, router, usePage } from '@inertiajs/react'
+import { ArrowRight, Building2, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader } from '@/components/ui/card'
@@ -58,16 +58,26 @@ export const Co = ({ code }: { code: string }) => <span className={cn('rounded p
 /** Money that turns red below zero. */
 export const Signed = ({ v }: { v: number }) => <span className={cn('tabular-nums', v < 0 && 'text-red-600 dark:text-red-400')}>{rp(v)}</span>
 
-export function Stat({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'bad' | 'warn' | 'good' }) {
-  return (
-    <Card size="sm" className="h-full">
+/** A KPI tile; with `href` the whole tile opens where its number comes from. */
+export function Stat({ label, value, note, tone, href }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'bad' | 'warn' | 'good'; href?: string }) {
+  const tile = (
+    <Card size="sm" className={cn('h-full', href && 'transition-colors group-hover:bg-muted/50')}>
       <CardHeader>
-        <CardDescription className="text-xs font-medium tracking-wide uppercase">{label}</CardDescription>
+        <CardDescription className="flex items-center justify-between text-xs font-medium tracking-wide uppercase">
+          {label} {href && <ArrowRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-60" />}
+        </CardDescription>
         <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
         {note && <p className={cn('text-xs', tone ? { good: 'text-emerald-600', bad: 'text-red-600', warn: 'text-amber-600' }[tone] : 'text-muted-foreground')}>{note}</p>}
       </CardHeader>
     </Card>
   )
+  return href ? <Link href={href} className="group">{tile}</Link> : tile
+}
+
+/** An owner page's URL keeping the period picked at the top (?periode=). */
+export function useOwnerRoute() {
+  const { period } = usePage<OwnerProps>().props
+  return (name: string, extra: Record<string, string> = {}) => route(name, { ...(period ? { periode: period } : {}), ...extra })
 }
 
 export type Col<T> = {
@@ -89,7 +99,8 @@ const value = (r: object, key: string) => (r as Record<string, unknown>)[key]
 export function ReportTable<T extends object>({ cols, rows, groups, search = 'Cari…', empty = 'Tidak ada data.', tools }: {
   cols: Col<T>[]; rows?: T[]; groups?: { key: string; label: ReactNode; text: string; rows: T[] }[]; search?: string; empty?: string; tools?: ReactNode
 }) {
-  const [q, setQ] = useState('')
+  // a link can open the table already searched (?cari=), e.g. one truck from the Ringkasan
+  const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get('cari') ?? '')
   const [closed, setClosed] = useState<Record<string, boolean>>({})
   const needle = q.trim().toLowerCase()
   const match = (r: T) => !needle || Object.values(r).some(v => (typeof v === 'string' || typeof v === 'number') && String(v).toLowerCase().includes(needle))
