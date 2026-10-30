@@ -1,25 +1,21 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
 import { Link, router } from '@inertiajs/react'
-import { useState } from 'react'
 import { ArrowRight, Fuel } from 'lucide-react'
 import AppLayout from '@/layouts/app-layout'
 import { ClaimVariance } from './claim-variance'
 import { type TruckRow, TruckStatusBoard } from './truck-status'
+import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { jt, num, pct, rp, today } from '@/lib/format'
+import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { Option } from '@/types'
 
-type Scope = { view: 'period' | 'all' | 'range'; period: string | null; from: string | null; to: string | null; label: string }
 type Point = { label: string; t: number; trips: number; income: number }
 type Props = {
-  scope: Scope
-  periods: Option[]
+  scope: ScopeValue
+  periods: PeriodChoice[]
   kpis: { trips: number; tonnes: number; trucks: number; income: number; profit: number; lossTrucks: number; fuelVariance: number; fuelLiters: number; openTrips: number; pendingClaims: number; receivable: number }
   chart: { by: 'day' | 'month'; points: Point[] }
   pendingClaims: { id: number; date: string; truck: string; driver: string; variance: number; over: boolean; amount: number; liters: number; standard: number; trips: number }[]
@@ -44,42 +40,6 @@ function Stat({ label, value, note, tone, href }: { label: string; value: string
   )
 }
 
-/**
- * One picker for what the figures, the chart and each truck's trips cover: a period (current first), Semua waktu, or
- * Rentang sendiri (two dates, applied with the button). A period keeps its own meaning: the cards open lists filtered to it.
- */
-function ScopeBar({ scope, periods }: { scope: Scope; periods: Option[] }) {
-  const go = (params: Record<string, string>) => router.get(location.pathname, params, { preserveScroll: true, preserveState: true })
-  const current = scope.view === 'period' ? `p:${scope.period}` : scope.view
-  const [picked, setPicked] = useState(current)
-  const [from, setFrom] = useState(scope.from ?? today())
-  const [to, setTo] = useState(scope.to ?? today())
-  const items = [
-    ...periods.map(p => ({ value: `p:${p.value}`, label: p.label })),
-    { value: 'all', label: 'Semua waktu' },
-    { value: 'range', label: 'Rentang sendiri…' },
-  ]
-  const pick = (v: string) => {
-    setPicked(v)
-    if (v === 'all') go({ view: 'all' })
-    else if (v.startsWith('p:')) go({ period: v.slice(2) })
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Select items={items} value={picked} onValueChange={v => pick(String(v))}>
-        <SelectTrigger className="w-64" aria-label="Periode atau rentang"><SelectValue /></SelectTrigger>
-        <SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent>
-      </Select>
-      {picked === 'range' && <>
-        <Input type="date" aria-label="Dari" value={from} max={to} onChange={e => setFrom(e.target.value)} className="w-40" />
-        <span className="text-muted-foreground">–</span>
-        <Input type="date" aria-label="Sampai" value={to} min={from} onChange={e => setTo(e.target.value)} className="w-40" />
-        <Button variant="outline" size="sm" onClick={() => go({ view: 'range', from, to })}>Terapkan</Button>
-      </>}
-    </div>
-  )
-}
-
 const chartConfig = {
   t: { label: 'Ton', color: '#2563eb' },
   trips: { label: 'Ritase', color: '#f59e0b' },
@@ -92,7 +52,7 @@ export default function Dashboard({ scope, periods, kpis: k, chart, pendingClaim
   const unit = chart.by === 'month' ? 'bulan' : 'hari'
 
   return (
-    <AppLayout title="Dasbor" description={`Angka di bawah: ${scope.label}`} actions={<ScopeBar scope={scope} periods={periods} />}>
+    <AppLayout title="Dasbor" description={`Angka di bawah: ${scope.label}`} actions={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Ritase" value={num(k.trips)} note={`${num(k.tonnes)} ton · ${k.trucks} truk`} href={route('hauling.trips.index', { tab: 'done', ...inPeriod })} />
         <Stat label="Pendapatan" value={jt(k.income)} note="per truk di Laba per Truk" href={route('hauling.reports.show', { report: 'laba-truk', ...inPeriod })} />
