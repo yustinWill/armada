@@ -4,6 +4,7 @@ namespace App\Models\Hauling;
 
 use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
+use App\Services\Numbers;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +25,12 @@ class Expense extends Model
     protected function casts(): array
     {
         return ['date' => Day::class, 'amount' => 'float'];
+    }
+
+    /** A new expense numbered BL- on its date. */
+    public static function record(array $data, int $companyId): self
+    {
+        return static::create($data + ['company_id' => $companyId, 'number' => Numbers::next(self::class, $companyId, 'BL', $data['date'])]);
     }
 
     public function truck(): BelongsTo

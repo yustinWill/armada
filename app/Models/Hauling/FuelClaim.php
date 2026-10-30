@@ -6,6 +6,7 @@ use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Contact;
 use App\Models\Deduction;
+use App\Services\Numbers;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
@@ -63,6 +64,26 @@ class FuelClaim extends Model
         $excessLiters = $this->liters() - $this->standard_liters * (1 + $tolerance);
 
         return $excessLiters > 0 && $this->liters() > 0 ? round($excessLiters * $this->amount / $this->liters(), 2) : 0;
+    }
+
+    /** Create or update a claim at the company's current fuel prices, numbered KS-, then link its trips. */
+    public static function record(array $data, int $companyId, ?self $claim = null): self
+    {
+        $tripIds = $data['trip_ids'] ?? [];
+        unset($data['trip_ids']);
+        $s = Setting::for($companyId);
+        $data += ['port_price' => $s->fuel_price_port, 'wsta_price' => $s->fuel_price_wsta];
+        if ($claim) {
+            $claim->update($data);
+        } else {
+            $claim = static::create($data + [
+                'company_id' => $companyId,
+                'number' => Numbers::next(self::class, $companyId, 'KS', $data['date']),
+            ]);
+        }
+        $claim->syncTrips($tripIds);
+
+        return $claim;
     }
 
     /** Recount the standard liters from the linked trips; call after (re)linking trips. */

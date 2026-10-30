@@ -10,7 +10,6 @@ use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
 use App\Services\Hauling\Periods;
-use App\Services\Numbers;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -109,21 +108,7 @@ class FuelClaimResource extends Resource
     /** Save a new or edited claim with today's prices, then link its trips. */
     public static function save(array $data, ?FuelClaim $claim = null): FuelClaim
     {
-        $tripIds = $data['trip_ids'] ?? [];
-        unset($data['trip_ids']);
-        $s = Setting::for(Filament::getTenant()->id);
-        $data += ['port_price' => $s->fuel_price_port, 'wsta_price' => $s->fuel_price_wsta];
-        if ($claim) {
-            $claim->update($data);
-        } else {
-            $claim = FuelClaim::create($data + [
-                'company_id' => Filament::getTenant()->id,
-                'number' => Numbers::next(FuelClaim::class, Filament::getTenant()->id, 'KS', $data['date']),
-            ]);
-        }
-        $claim->syncTrips($tripIds);
-
-        return $claim;
+        return FuelClaim::record($data, Filament::getTenant()->id, $claim);
     }
 
     public static function table(Table $table): Table

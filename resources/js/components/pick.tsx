@@ -14,6 +14,7 @@ export function Pick({ options, value, onChange, placeholder, invalid }: {
   return (
     <Combobox
       items={options}
+      autoHighlight // the first match is highlighted, so Enter picks it instead of submitting the form
       value={selected}
       onValueChange={(o: Option | null) => onChange(o?.value ?? null)}
       itemToStringLabel={(o: Option) => o.label}
