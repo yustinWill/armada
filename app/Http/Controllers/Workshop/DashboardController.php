@@ -9,9 +9,10 @@ use App\Models\Item;
 use App\Models\Workshop\WorkOrder;
 use App\Models\Workshop\WorkOrderLine;
 use App\Services\Workshop\Commissions;
+use App\Services\Workshop\MechanicStatus;
 use Inertia\Inertia;
 
-/** Bengkel WSTA's Dasbor: what is in the workshop now, this period's sales and part margin, receivables, stock to reorder. */
+/** Bengkel WSTA's Dasbor: what is in the workshop now, each mechanic's status, this period's sales and part margin, receivables, stock to reorder. */
 class DashboardController extends Controller
 {
     public function __invoke(Company $company)
@@ -44,6 +45,7 @@ class DashboardController extends Controller
                 ->orderBy('sold')->limit(8)->get()
                 ->map(fn (Item $i) => ['id' => $i->id, 'label' => $i->label, 'onHand' => (float) $i->on_hand, 'sold' => -(float) $i->sold, 'price' => $i->sell_price]),
             'itemsUrl' => route('shared.items.index'),
+            'mechanics' => MechanicStatus::all($company->id),
         ]);
     }
 }

@@ -7,6 +7,7 @@ import AppLayout from '@/layouts/app-layout'
 import { jt, num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { WAITING } from './work-orders/index'
+import { type MechanicRow, MechanicStatusBoard } from './mechanic-status'
 
 type Props = {
   period: string | null
@@ -15,6 +16,7 @@ type Props = {
     credit: number; potong: number; lowStock: number; zeroLines: number; zeroSales: number
   }
   inWorkshop: { id: number; vehicle: string; complaint: string | null; inAt: string; mechanics: string[] }[]
+  mechanics: MechanicRow[]
   zeroCost: { id: number; label: string; onHand: number; sold: number; price: number }[]
   itemsUrl: string
 }
@@ -32,7 +34,7 @@ function Stat({ label, value, note, tone, href }: { label: string; value: string
   return href ? <Link href={href}>{body}</Link> : body
 }
 
-export default function Dashboard({ period, kpis: k, inWorkshop, zeroCost, itemsUrl }: Props) {
+export default function Dashboard({ period, kpis: k, inWorkshop, zeroCost, itemsUrl, mechanics }: Props) {
   return (
     <AppLayout title="Dasbor" description={period ? `Periode: ${period}` : 'Belum ada periode'}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -43,6 +45,8 @@ export default function Dashboard({ period, kpis: k, inWorkshop, zeroCost, items
         <Stat label="Stok di bawah minimum" value={num(k.lowStock)} note="suku cadang, termasuk yang habis / minus" tone={k.lowStock ? 'bad' : undefined} />
         <Stat label="Terjual dengan HPP Rp 0" value={`${num(k.zeroLines)} baris`} note={`${rp(k.zeroSales)} penjualan tanpa harga beli`} tone={k.zeroLines ? 'warn' : undefined} />
       </div>
+
+      <MechanicStatusBoard mechanics={mechanics} />
 
       <div className="grid gap-5 xl:grid-cols-5">
         <Card className="xl:col-span-3">
