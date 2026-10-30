@@ -30,7 +30,7 @@ class HaulingDashboardTest extends TestCase
     public function test_the_figures_follow_the_chosen_scope(): void
     {
         $this->get('/HL')->assertInertia(fn (Page $p) => $p->component('hauling/dashboard')
-            ->where('scope.view', 'period')->where('scope.period', (string) $this->oct->id)->where('scope.label', 'Okt · 1 Okt–31 Okt 2026')
+            ->where('scope.view', 'period')->where('scope.period', (string) $this->oct->id)->where('scope.label', 'Okt · 1–31 Okt 2026')
             ->where('kpis.trips', 1)->where('chart.by', 'day')->has('chart.points', 31)->where('chart.points.4.trips', 1)
             ->has('periods', 2)->where('periods.0', ['id' => (string) $this->sep->id, 'name' => 'Sep', 'from' => '2026-09-01', 'to' => '2026-09-30',
                 'closed' => false, 'started' => true, 'current' => false])->where('periods.1.current', true));
@@ -44,10 +44,18 @@ class HaulingDashboardTest extends TestCase
             ->where('kpis.profit', fn ($profit) => $profit < 6000000 - 2000000)); // wages and 2 × leasing come off
 
         $this->get('/HL?view=range&from=2026-10-31&to=2026-09-11')->assertInertia(fn (Page $p) => $p
-            ->where('scope.from', '2026-09-11')->where('scope.to', '2026-10-31')->where('kpis.trips', 2)->where('scope.label', '11 Sep 2026–31 Okt 2026'));
+            ->where('scope.from', '2026-09-11')->where('scope.to', '2026-10-31')->where('kpis.trips', 2)->where('scope.label', '11 Sep–31 Okt 2026'));
         $this->get('/HL?view=range&from=2026-01-01&to=2026-10-31')->assertInertia(fn (Page $p) => $p->where('chart.by', 'month')
             ->has('chart.points', 10)->where('chart.points.8', fn ($m) => $m['label'] === 'Sep 2026' && $m['trips'] === 2));
         $this->get('/HL?view=range&from=nope')->assertInertia(fn (Page $p) => $p->where('scope.view', 'period')); // a bad range falls back
+
+        // compared with what came just before: the previous period, an equally long range, nothing for all time
+        $this->get('/HL')->assertInertia(fn (Page $p) => $p->where('compare', fn ($c) => $c['label'] === 'Sep · 1–30 Sep 2026'
+            && [$c['trips'], $c['tonnes'], $c['income']] == [2, 40, 4000000] && $c['profit'] < $c['income']));
+        $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('compare', null));
+        $this->get('/HL?view=all')->assertInertia(fn (Page $p) => $p->where('compare', null));
+        $this->get('/HL?view=range&from=2026-09-11&to=2026-10-31')->assertInertia(fn (Page $p) => $p
+            ->where('compare.label', '22 Jul–10 Sep 2026')->where('compare.trips', 1)); // 51 days before 11 Sep: the 10 Sep trip
 
         // "right now" figures are the same whatever the scope
         $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('kpis.openTrips', 0)->where('kpis.receivable', 0));
