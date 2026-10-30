@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react'
-import { AlertTriangle, FileText, Pencil, Plus } from 'lucide-react'
+import { AlertTriangle, FileSpreadsheet, FileText, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { DataTable, type Column } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
@@ -52,7 +52,10 @@ export default function Items({ items, stockValue, filters, options }: Props) {
 
   return (
     <AppLayout title="Barang & Stok" active="Persediaan" description={<>Stok dan HPP rata-rata bergerak dari kartu stok. Nilai seluruh stok <b className="text-foreground">{rp(stockValue)}</b>.</>}
-      actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Tambah barang</Button>}>
+      actions={<>
+        {can('masters') && <Button variant="outline" render={<Link href={route('shared.items.import')} />}><FileSpreadsheet /> Impor Excel</Button>}
+        {can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Tambah barang</Button>}
+      </>}>
       <DataTable
         rows={items}
         columns={columns}
