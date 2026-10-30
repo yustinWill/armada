@@ -3,14 +3,31 @@
 namespace App\Services\Kantin;
 
 use App\Models\Company;
+use App\Models\Contact;
 use App\Models\Item;
 use App\Models\Kantin\DayTotal;
 use App\Models\Kantin\Sale;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /** Kantin laba kotor: sales − moving-average HPP, per day, from the cashier plus the sheet's day totals. */
 class Report
 {
+    public const CREDIT = "(SELECT COALESCE(SUM(s.total), 0) FROM kantin_sales s WHERE s.contact_id = contacts.id AND s.company_id = ? AND s.payment = 'credit' AND s.paid_at IS NULL)";
+
+    public const POTONG = '(SELECT COALESCE(SUM(d.amount), 0) FROM deductions d WHERE d.contact_id = contacts.id AND d.company_id = ? AND d.settled_at IS NULL)';
+
+    /** Contacts owing this company (Siapa Berutang), with credit, potong and owed columns. */
+    public static function owing(int $companyId): Builder
+    {
+        $c = self::CREDIT;
+        $p = self::POTONG;
+
+        return Contact::query()->select('contacts.*')
+            ->selectRaw("{$c} AS credit, {$p} AS potong, {$c} + {$p} AS owed", array_fill(0, 4, $companyId))
+            ->whereRaw("{$c} + {$p} > 0", [$companyId, $companyId]);
+    }
+
     /** [date => ['date', 'count', 'amount', 'hpp', 'margin', 'sheet' => sheet amount]] between $from and $to, oldest first. */
     public static function days(Company $company, $from, $to): Collection
     {

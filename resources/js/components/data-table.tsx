@@ -1,0 +1,107 @@
+import { router } from '@inertiajs/react'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { num } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import type { Paginated } from '@/types'
+
+export type Column<T> = {
+  key: string
+  label: string
+  align?: 'right'
+  /** the server accepts ?sort=<key> */
+  sortable?: boolean
+  className?: string
+  render?: (row: T) => ReactNode
+}
+
+/**
+ * A server-driven table (App\Support\TableQuery): search, sort and paging change the query string and Inertia
+ * reloads only this page's props. `filters` are the current query values the server echoed back.
+ */
+export function DataTable<T extends { id: number | string }>({ rows, columns, filters, toolbar, searchPlaceholder, actions, empty }: {
+  rows: Paginated<T>
+  columns: Column<T>[]
+  filters: Record<string, string | null | undefined>
+  toolbar?: ReactNode
+  searchPlaceholder?: string
+  actions?: (row: T) => ReactNode
+  empty?: ReactNode
+}) {
+  const [q, setQ] = useState(filters.q ?? '')
+  const first = useRef(true)
+
+  const reload = (params: Record<string, string | number | null | undefined>) =>
+    router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
+
+  useEffect(() => {
+    if (first.current) return void (first.current = false)
+    const t = setTimeout(() => reload({ q: q || undefined }), 300)
+    return () => clearTimeout(t)
+  }, [q])
+
+  const sort = (key: string) =>
+    reload({ sort: key, dir: filters.sort === key && filters.dir === 'asc' ? 'desc' : 'asc' })
+
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
+        <div className="flex flex-wrap items-center gap-2">{toolbar}</div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
+          <Input value={q} onChange={e => setQ(e.target.value)} placeholder={searchPlaceholder ?? 'Cari…'} className="w-64 pl-8" />
+        </div>
+      </div>
+      <Table>
+        <TableHeader className="bg-muted/50">
+          <TableRow>
+            {columns.map(c => (
+              <TableHead key={c.key} className={cn('first:pl-4', c.align === 'right' && 'text-right', c.className)}>
+                {c.sortable ? (
+                  <button type="button" onClick={() => sort(c.key)} className="inline-flex items-center gap-1 hover:text-foreground">
+                    {c.label}
+                    {filters.sort === c.key && (filters.dir === 'asc' ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
+                  </button>
+                ) : c.label}
+              </TableHead>
+            ))}
+            {actions && <TableHead className="pr-4" />}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.data.length === 0 && (
+            <TableRow><TableCell colSpan={columns.length + (actions ? 1 : 0)} className="py-10 text-center text-muted-foreground">{empty ?? 'Tidak ada data.'}</TableCell></TableRow>
+          )}
+          {rows.data.map(row => (
+            <TableRow key={row.id}>
+              {columns.map(c => (
+                <TableCell key={c.key} className={cn('first:pl-4', c.align === 'right' && 'text-right tabular-nums', c.className)}>
+                  {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? '–')}
+                </TableCell>
+              ))}
+              {actions && <TableCell className="pr-4 text-right whitespace-nowrap">{actions(row)}</TableCell>}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t p-3 text-sm text-muted-foreground">
+        <span>{rows.total ? `Menampilkan ${num(rows.from)}–${num(rows.to)} dari ${num(rows.total)}` : 'Tidak ada data'}</span>
+        <div className="flex items-center gap-2">
+          <Select items={[25, 50, 100].map(n => ({ value: String(n), label: `${n} / halaman` }))} value={String(rows.per_page)}
+            onValueChange={v => reload({ per_page: String(v) })}>
+            <SelectTrigger size="sm"><SelectValue /></SelectTrigger>
+            <SelectContent>{[25, 50, 100].map(n => <SelectItem key={n} value={String(n)}>{n} / halaman</SelectItem>)}</SelectContent>
+          </Select>
+          <Button variant="outline" size="icon-sm" disabled={rows.current_page <= 1} onClick={() => reload({ page: rows.current_page - 1 })} aria-label="Sebelumnya"><ChevronLeft /></Button>
+          <span className="tabular-nums">{rows.current_page} / {rows.last_page}</span>
+          <Button variant="outline" size="icon-sm" disabled={rows.current_page >= rows.last_page} onClick={() => reload({ page: rows.current_page + 1 })} aria-label="Berikutnya"><ChevronRight /></Button>
+        </div>
+      </div>
+    </Card>
+  )
+}

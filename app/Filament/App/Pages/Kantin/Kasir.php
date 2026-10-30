@@ -9,7 +9,6 @@ use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\Item;
 use App\Models\Kantin\Sale;
-use App\Services\Numbers;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
@@ -184,22 +183,7 @@ class Kasir extends Page implements HasTable
             return;
         }
 
-        $sale = DB::transaction(function () use ($data) {
-            $kt = Filament::getTenant()->id;
-            $sale = Sale::create([
-                'company_id' => $kt,
-                'number' => Numbers::next(Sale::class, $kt, 'KS', $data['date']),
-                'date' => $data['date'],
-                'contact_id' => $data['contact_id'] ?: null,
-                'payment' => $data['payment'],
-            ]);
-            foreach ($this->cart as $l) {
-                $sale->lines()->create(['item_id' => $l['id'], 'qty' => $l['qty'], 'price' => $this->items[$l['id']]->sell_price]);
-            }
-            $sale->post();
-
-            return $sale;
-        });
+        $sale = Sale::ring(Filament::getTenant()->id, $data, array_map(fn ($l) => ['item_id' => $l['id'], 'qty' => $l['qty']], $this->cart));
 
         Notification::make()->success()->title("{$sale->number} tersimpan")
             ->body(Sale::PAYMENTS[$sale->payment].' · Rp '.number_format($sale->total, 0, ',', '.'))->send();

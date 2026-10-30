@@ -6,6 +6,8 @@ use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Contact;
 use App\Models\Deduction;
+use App\Models\Item;
+use App\Services\Numbers;
 use App\Services\Stock;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /** A canteen sale. Cash, credit (paid later in cash) or potong (a Deduction netted on the buyer's next slip). */
@@ -56,6 +59,42 @@ class Sale extends Model
     public function getBuyerAttribute(): string
     {
         return $this->contact?->label ?? 'Umum';
+    }
+
+    /** "Tunai", "Kredit · belum dibayar", "Potong gaji · sudah dipotong"… (needs `deduction` loaded for potong). */
+    public function statusLabel(): string
+    {
+        return self::PAYMENTS[$this->payment].match ($this->payment) {
+            'credit' => $this->paid_at ? ' · lunas' : ' · belum dibayar',
+            'potong' => $this->deduction?->settled_at ? ' · sudah dipotong' : ' · menunggu slip',
+            default => '',
+        };
+    }
+
+    /**
+     * Ring up a sale at the goods' sell prices: number it, then post() it (stock out, potong row).
+     *
+     * @param  array{date: string, contact_id: ?int, payment: string}  $data
+     * @param  array<int, array{item_id: int, qty: float}>  $lines
+     */
+    public static function ring(int $companyId, array $data, array $lines): self
+    {
+        return DB::transaction(function () use ($companyId, $data, $lines) {
+            $sale = self::create([
+                'company_id' => $companyId,
+                'number' => Numbers::next(self::class, $companyId, 'KS', $data['date']),
+                'date' => $data['date'],
+                'contact_id' => ($data['contact_id'] ?? null) ?: null,
+                'payment' => $data['payment'],
+            ]);
+            $prices = Item::withoutGlobalScopes()->whereKey(array_column($lines, 'item_id'))->pluck('sell_price', 'id');
+            foreach ($lines as $l) {
+                $sale->lines()->create(['item_id' => $l['item_id'], 'qty' => $l['qty'], 'price' => $prices[$l['item_id']]]);
+            }
+            $sale->post();
+
+            return $sale;
+        });
     }
 
     /** Post the stock out at moving-average HPP, store each line's cost, and (re)write the potong row. */
