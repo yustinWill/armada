@@ -15,7 +15,10 @@ type Mode = ScopeValue['view']
 const day = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd) } // local, no UTC shift
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => day(d).toLocaleDateString('id-ID', o)
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-const span = (p: PeriodChoice) => `${fmt(p.from, { day: 'numeric' })}–${fmt(p.to, { day: 'numeric', month: 'short' })}`
+/** Days only inside its month tile ("13–30"); the months when a period crosses one ("27 Okt–5 Nov"). */
+const span = (p: PeriodChoice) => p.from.slice(0, 7) === p.to.slice(0, 7)
+  ? `${fmt(p.from, { day: 'numeric' })}–${fmt(p.to, { day: 'numeric' })}`
+  : `${fmt(p.from, { day: 'numeric', month: 'short' })}–${fmt(p.to, { day: 'numeric', month: 'short' })}`
 
 /** Quick ranges for "Rentang tanggal". */
 function presets(): [string, string, string][] {
@@ -40,20 +43,25 @@ export function PeriodPicker({ value, periods, onPick }: { value: ScopeValue; pe
   const [from, setFrom] = useState(value.from ?? today())
   const [to, setTo] = useState(value.to ?? today())
   const pick = (q: Record<string, string>) => (setOpen(false), onPick(q))
+  // one year at a time, so years of periods stay a 12-tile grid
+  const years = [...new Set(periods.map(p => Number(p.from.slice(0, 4))))]
+  const selectedYear = Number((periods.find(p => p.id === value.period)?.from ?? value.from ?? today()).slice(0, 4))
+  const [year, setYear] = useState(selectedYear)
 
   const started = periods.filter(p => p.started)
   const at = started.findIndex(p => p.id === value.period)
   const step = (d: number) => started[at + d] && onPick({ period: started[at + d].id })
-  const months = Object.entries(periods.reduce<Record<string, PeriodChoice[]>>((g, p) => ((g[p.from.slice(0, 7)] ??= []).push(p), g), {}))
+  const byMonth = periods.reduce<Record<string, PeriodChoice[]>>((g, p) => ((g[p.from.slice(0, 7)] ??= []).push(p), g), {})
+  const months = Array.from({ length: 12 }, (_, m) => `${year}-${String(m + 1).padStart(2, '0')}`)
 
   return (
     <div className="flex items-center gap-1">
       {value.view === 'period' && <Button variant="ghost" size="icon-sm" aria-label="Periode sebelumnya" disabled={at <= 0} onClick={() => step(-1)}><ChevronLeft /></Button>}
-      <Popover open={open} onOpenChange={o => (setOpen(o), o && setMode(value.view))}>
+      <Popover open={open} onOpenChange={o => (setOpen(o), o && (setMode(value.view), setYear(selectedYear)))}>
         <PopoverTrigger render={<Button variant="outline" className="max-w-80 justify-between gap-2" aria-label="Periode atau rentang" />}>
           <span className="truncate">{value.label}</span> <ChevronDown className="size-4 opacity-60" />
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-[min(30rem,calc(100vw-2rem))] gap-3 p-4">
+        <PopoverContent align="end" className="w-[min(34rem,calc(100vw-2rem))] gap-3 p-4">
           <div role="tablist" className="grid grid-cols-3 rounded-lg bg-muted p-0.5 text-sm">
             {([['period', 'Per periode'], ['all', 'Semua waktu'], ['range', 'Rentang tanggal']] as [Mode, string][]).map(([m, label]) => (
               <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => (m === 'all' ? pick({ view: 'all' }) : setMode(m))}
@@ -64,15 +72,20 @@ export function PeriodPicker({ value, periods, onPick }: { value: ScopeValue; pe
           </div>
 
           {mode === 'period' && <>
-            <div className="flex items-baseline justify-between">
+            <div className="flex items-center justify-between">
               <div className="font-semibold">Periode</div>
-              {periods.length > 0 && <div className="text-xs text-muted-foreground">{fmt(periods[0].from, { month: 'short', year: 'numeric' })} – {fmt(periods.at(-1)!.to, { month: 'short', year: 'numeric' })}</div>}
+              <div className="flex items-center gap-1">
+                <Button variant="ghost" size="icon-sm" aria-label="Tahun sebelumnya" disabled={year <= Math.min(...years)} onClick={() => setYear(year - 1)}><ChevronLeft /></Button>
+                <span className="w-12 text-center text-sm font-medium tabular-nums">{year}</span>
+                <Button variant="ghost" size="icon-sm" aria-label="Tahun berikutnya" disabled={year >= Math.max(...years)} onClick={() => setYear(year + 1)}><ChevronRight /></Button>
+              </div>
             </div>
-            <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
-              {months.map(([key, ps]) => (
-                <div key={key} className="grid gap-1 rounded-lg border p-2">
-                  <div className="text-xs font-medium text-muted-foreground">{fmt(ps[0].from, { month: 'long', year: 'numeric' })}</div>
-                  {ps.map(p => {
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {months.map(key => (
+                <div key={key} className={cn('grid content-start gap-1 rounded-lg border p-2', !byMonth[key] && 'border-dashed opacity-50')}>
+                  <div className="text-xs font-medium text-muted-foreground">{fmt(`${key}-01`, { month: 'short' })}</div>
+                  {!byMonth[key] && <div className="py-1 text-[11px] text-muted-foreground">–</div>}
+                  {(byMonth[key] ?? []).map(p => {
                     const on = value.view === 'period' && p.id === value.period
                     return (
                       <button key={p.id} type="button" disabled={!p.started} title={p.name} onClick={() => pick({ period: p.id })}
