@@ -17,7 +17,7 @@ use Illuminate\Routing\Controllers\Middleware;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** The owner's all-companies pages under /pemilik. Only is_owner users; every figure comes from App\Services\Owner\Figures. */
+/** The owner's all-companies pages under /pemilik, read-only. The owner and the group accountant (is_accountant, branch ui/roles); every figure comes from App\Services\Owner\Figures. */
 class OwnerController extends Controller implements HasMiddleware
 {
     private const MENU = [
@@ -31,7 +31,7 @@ class OwnerController extends Controller implements HasMiddleware
 
     public static function middleware(): array
     {
-        return [new Middleware(fn (Request $request, $next) => $request->user()?->is_owner ? $next($request) : abort(403))];
+        return [new Middleware(fn (Request $request, $next) => $request->user()?->is_owner || $request->user()?->is_accountant ? $next($request) : abort(403))];
     }
 
     /** Every owner page gets the owner menu (in place of a company's `nav`), the period options and the chosen period code. */

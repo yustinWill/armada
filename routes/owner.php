@@ -3,7 +3,7 @@
 use App\Http\Controllers\Owner\OwnerController;
 use Illuminate\Support\Facades\Route;
 
-// The owner's all-companies pages: no {company} in the URL, so nothing is scoped; OwnerController lets only is_owner in.
+// The owner's all-companies pages: no {company} in the URL, so nothing is scoped; OwnerController lets the owner and the accountant in.
 Route::prefix('pemilik')->name('owner.')->controller(OwnerController::class)->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('truk', 'trucks')->name('trucks');
