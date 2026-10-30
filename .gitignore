@@ -30,3 +30,5 @@ Thumbs.db
 _ide_helper.php
 _sample/
 node_modules/
+/design/shadcn/dist
+/design/shadcn/node_modules

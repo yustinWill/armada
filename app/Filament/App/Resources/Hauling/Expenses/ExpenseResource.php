@@ -9,7 +9,6 @@ use App\Models\Company;
 use App\Models\Hauling\Expense;
 use App\Models\Hauling\Trip;
 use App\Services\Hauling\Periods;
-use App\Services\Numbers;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -96,10 +95,7 @@ class ExpenseResource extends Resource
 
     public static function create(array $data): Expense
     {
-        return Expense::create($data + [
-            'company_id' => Filament::getTenant()->id,
-            'number' => Numbers::next(Expense::class, Filament::getTenant()->id, 'BL', $data['date']),
-        ]);
+        return Expense::record($data, Filament::getTenant()->id);
     }
 
     public static function getPages(): array

@@ -1,0 +1,34 @@
+import { Link, router } from '@inertiajs/react'
+import { Check } from 'lucide-react'
+import { DataTable, type Column } from '@/components/data-table'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import AppLayout from '@/layouts/app-layout'
+import { rp } from '@/lib/format'
+import type { Option, Paginated } from '@/types'
+import { GenerateButton, PeriodFilter } from '../period-tools'
+
+type Row = { id: number; number: string; period: string; partner: string; trucks: string; profit: number; carried: number; dp: number; deductions: number; net: number; paid: string | null }
+type Props = { settlements: Paginated<Row>; filters: Record<string, string>; periods: Option[] }
+
+export default function Settlements({ settlements, filters, periods }: Props) {
+  const columns: Column<Row>[] = [
+    { key: 'period', label: 'Periode' },
+    { key: 'partner', label: 'Mitra', render: s => <Link href={route('hauling.settlements.show', s.id)} className="font-medium hover:underline">{s.partner}</Link> },
+    { key: 'trucks', label: 'Truk', className: 'text-muted-foreground' },
+    { key: 'profit', label: 'Laba truk', align: 'right', render: s => rp(s.profit) },
+    { key: 'carried', label: 'Rugi lalu', align: 'right', render: s => s.carried ? <span className="text-red-600">{rp(s.carried)}</span> : '–' },
+    { key: 'dp', label: '− DP', align: 'right', render: s => rp(s.dp) },
+    { key: 'deductions', label: '− Potongan', align: 'right', render: s => rp(s.deductions) },
+    { key: 'net', label: 'Hasil', align: 'right', sortable: true, render: s => <span className={s.net < 0 ? 'font-semibold text-red-600' : 'font-semibold text-emerald-600'}>{rp(s.net)}</span> },
+    { key: 'paid', label: 'Status', render: s => s.paid ? <Badge variant="secondary">Dibayar</Badge> : s.net < 0 ? <Badge variant="destructive">Dibawa ke periode berikut</Badge> : <Badge variant="outline">Belum dibayar</Badge> },
+  ]
+  return (
+    <AppLayout title="Settlement Mitra" active="Periode" description="Laba truk mitra + rugi periode lalu − cicilan DP − potongan. Hasil minus tidak dibayar; dibawa ke settlement berikutnya."
+      actions={<GenerateButton label="Buat settlement periode" noun="settlement" routeName="hauling.settlements.generate" periods={periods} />}>
+      <DataTable rows={settlements} columns={columns} filters={filters} searchPlaceholder="Cari mitra…"
+        toolbar={<PeriodFilter periods={periods} value={filters.period} filters={filters} />}
+        actions={s => !s.paid && s.net > 0 && <Button size="sm" variant="outline" onClick={() => router.post(route('hauling.settlements.pay', s.id))}><Check /> Tandai dibayar</Button>} />
+    </AppLayout>
+  )
+}

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -72,8 +73,12 @@ class Slip extends Model
         return $this->hasMany(Trip::class);
     }
 
-    public function settledDeductions(): HasMany
+    /**
+     * The potong rows this slip netted (any company). An attribute, not a relation: a relation built from $this->id
+     * is empty when eager-loaded, which hid them on the slip page.
+     */
+    public function getSettledDeductionsAttribute(): Collection
     {
-        return $this->hasMany(Deduction::class, 'contact_id', 'driver_id')->withoutGlobalScopes()->where('settled_by', "slip:{$this->id}");
+        return Deduction::withoutGlobalScopes()->with('company')->where('settled_by', "slip:{$this->id}")->orderBy('date')->get();
     }
 }

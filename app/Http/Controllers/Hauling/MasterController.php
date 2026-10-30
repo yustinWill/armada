@@ -1,0 +1,197 @@
+<?php
+
+namespace App\Http\Controllers\Hauling;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Contact;
+use App\Models\Hauling\Place;
+use App\Models\Hauling\Rate;
+use App\Models\Hauling\Route;
+use App\Models\Hauling\Setting;
+use App\Models\Hauling\Truck;
+use App\Models\Hauling\Wage;
+use App\Services\Hauling\FuelStandards;
+use App\Support\TableQuery;
+use Carbon\CarbonInterface;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+
+/** Hauling masters: trucks, routes with their wages, pits and port, customer rates, and the hauling settings. */
+class MasterController extends Controller
+{
+    private function options(): array
+    {
+        return [
+            'partners' => Contact::role('partner')->orderBy('code')->get()->map(fn ($c) => ['value' => $c->id, 'label' => $c->label]),
+            'customers' => Contact::role('customer')->orderBy('code')->get()->map(fn ($c) => ['value' => $c->id, 'label' => $c->label]),
+            'trucks' => Truck::with('partner')->orderBy('code')->get()->map(fn ($t) => ['value' => $t->id, 'label' => $t->label]),
+            'places' => Place::orderBy('code')->get()->map(fn ($p) => ['value' => $p->id, 'label' => $p->label, 'kind' => $p->kind]),
+        ];
+    }
+
+    private function unique(string $table, Company $company, ?int $ignore = null)
+    {
+        return Rule::unique($table, 'code')->where('company_id', $company->id)->ignore($ignore);
+    }
+
+    // ---- trucks
+
+    public function trucks(Request $request, Company $company)
+    {
+        $query = Truck::with('partner')->withCount(['trips' => fn ($q) => $q->where('status', 'done')])
+            ->withSum(['trips' => fn ($q) => $q->where('status', 'done')], 'income')
+            ->when($request->query('own') === '1', fn ($q) => $q->whereNull('partner_id'))
+            ->when($request->query('own') === '0', fn ($q) => $q->whereNotNull('partner_id'));
+
+        return Inertia::render('hauling/masters/trucks', [
+            'trucks' => TableQuery::paginate($query, $request, ['code', 'plate', 'model'], ['code', 'trips_count', 'leasing_left'], 'code', 'asc')
+                ->through(fn (Truck $t) => $t->only('id', 'code', 'plate', 'model', 'partner_id', 'leasing_per_period', 'leasing_left', 'dp_per_period', 'dp_left', 'active') + [
+                    'partner' => $t->partner?->name, 'inService' => $t->in_service_on?->toDateString(),
+                    'inServiceLabel' => $t->in_service_on?->translatedFormat('M Y'), 'age' => $t->in_service_on?->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE),
+                    'trips' => $t->trips_count, 'income' => (float) $t->trips_sum_income,
+                ]),
+            'filters' => $request->only('q', 'sort', 'dir', 'own'),
+            'options' => fn () => $this->options(),
+        ]);
+    }
+
+    public function saveTruck(Request $request, Company $company, ?Truck $truck = null)
+    {
+        $money = ['required', 'numeric', 'min:0'];
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:20', $this->unique('trucks', $company, $truck?->id)],
+            'plate' => ['nullable', 'string', 'max:20'], 'model' => ['nullable', 'string', 'max:60'],
+            'partner_id' => ['nullable', Rule::exists('contacts', 'id')->where('is_partner', true)],
+            'in_service_on' => ['nullable', 'date'], 'active' => ['boolean'],
+            'leasing_per_period' => $money, 'leasing_left' => $money, 'dp_per_period' => $money, 'dp_left' => $money,
+        ], [], ['code' => 'kode lambung', 'plate' => 'no. polisi', 'partner_id' => 'mitra']);
+        $truck ? $truck->update($data) : Truck::create($data);
+
+        return back()->with('success', "Truk {$data['code']} tersimpan.");
+    }
+
+    // ---- routes and wages
+
+    public function routes(Request $request, Company $company)
+    {
+        return Inertia::render('hauling/masters/routes', [
+            'routes' => Route::with('origin', 'destination', 'wages')->orderBy('code')->get()->map(fn (Route $r) => $r->only('id', 'code', 'origin_id', 'destination_id', 'km', 'standard_liters', 'default_wage') + [
+                'way' => "{$r->origin->name} → {$r->destination->name}",
+                'wages' => $r->wages->map(fn (Wage $w) => ['truck_id' => $w->truck_id, 'amount' => $w->amount])->values(),
+            ]),
+            'options' => $this->options(),
+        ]);
+    }
+
+    public function saveRoute(Request $request, Company $company, ?Route $route = null)
+    {
+        $own = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $company->id);
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:30', $this->unique('hauling_routes', $company, $route?->id)],
+            'origin_id' => ['required', $own('hauling_places')->where('kind', 'pit')],
+            'destination_id' => ['required', $own('hauling_places')->where('kind', 'port')],
+            'km' => ['required', 'numeric', 'min:1'], 'standard_liters' => ['required', 'numeric', 'min:1'], 'default_wage' => ['required', 'numeric', 'min:0'],
+            'wages' => ['array'], 'wages.*.truck_id' => ['required', 'distinct', $own('trucks')], 'wages.*.amount' => ['required', 'numeric', 'min:0'],
+        ], ['wages.*.truck_id.distinct' => 'Truk ini sudah ada di daftar upah.'],
+            ['code' => 'kode', 'origin_id' => 'pit', 'destination_id' => 'pelabuhan', 'standard_liters' => 'standar solar', 'default_wage' => 'upah standar']);
+
+        DB::transaction(function () use ($data, &$route) {
+            $wages = $data['wages'] ?? [];
+            unset($data['wages']);
+            $route ? $route->update($data) : $route = Route::create($data);
+            $route->wages()->delete();
+            $route->wages()->createMany($wages);
+        });
+
+        return back()->with('success', "Rute {$data['code']} tersimpan.");
+    }
+
+    public function calibrate(Request $request, Company $company)
+    {
+        $data = $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after_or_equal:from']], [], ['from' => 'dari', 'to' => 'sampai']);
+        $changes = FuelStandards::calibrate($company->id, $data['from'], $data['to']);
+
+        return back()->with($changes ? 'success' : 'error', $changes
+            ? 'Standar solar diperbarui: '.collect($changes)->map(fn ($c, $code) => "{$code} ".(float) $c['old'].'→'.(float) $c['new'].' L')->implode(', ').'.'
+            : 'Tidak ada klaim solar pada rentang itu.');
+    }
+
+    // ---- pits and port
+
+    public function places(Company $company)
+    {
+        return Inertia::render('hauling/masters/places', [
+            'places' => Place::orderBy('kind')->orderBy('code')->get()->map(fn ($p) => $p->only('id', 'code', 'name', 'kind') + ['kindLabel' => Place::KINDS[$p->kind]]),
+            'kinds' => collect(Place::KINDS)->map(fn ($label, $value) => compact('value', 'label'))->values(),
+        ]);
+    }
+
+    public function savePlace(Request $request, Company $company, ?Place $place = null)
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:20', $this->unique('hauling_places', $company, $place?->id)],
+            'name' => ['required', 'string', 'max:100'], 'kind' => ['required', Rule::in(array_keys(Place::KINDS))],
+        ], [], ['code' => 'kode', 'name' => 'nama', 'kind' => 'jenis']);
+        $place ? $place->update($data) : Place::create($data);
+
+        return back()->with('success', "{$data['name']} tersimpan.");
+    }
+
+    // ---- customer rates
+
+    public function rates(Company $company)
+    {
+        return Inertia::render('hauling/masters/rates', [
+            'rates' => Rate::with('customer')->orderByDesc('valid_from')->get()->map(fn (Rate $r) => $r->only('id', 'customer_id', 'rate_ton_km', 'weight_basis', 'shrink_tolerance_pct') + [
+                'customer' => $r->customer->label, 'validFrom' => $r->valid_from->toDateString(), 'validFromLabel' => $r->valid_from->translatedFormat('j M Y'),
+                'basisLabel' => Rate::BASES[$r->weight_basis],
+            ]),
+            'bases' => collect(Rate::BASES)->map(fn ($label, $value) => compact('value', 'label'))->values(),
+            'customers' => $this->options()['customers'],
+        ]);
+    }
+
+    public function saveRate(Request $request, Company $company, ?Rate $rate = null)
+    {
+        $data = $request->validate([
+            'customer_id' => ['required', Rule::exists('contacts', 'id')->where('is_customer', true)],
+            'valid_from' => ['required', 'date', Rule::unique('hauling_rates')->where('customer_id', $request->integer('customer_id'))->ignore($rate?->id)],
+            'rate_ton_km' => ['required', 'numeric', 'min:1'],
+            'weight_basis' => ['required', Rule::in(array_keys(Rate::BASES))],
+            'shrink_tolerance_pct' => ['required', 'numeric', 'min:0', 'max:100'],
+        ], ['valid_from.unique' => 'Pelanggan ini sudah punya tarif mulai tanggal itu.'],
+            ['customer_id' => 'pelanggan', 'valid_from' => 'berlaku mulai', 'rate_ton_km' => 'tarif', 'weight_basis' => 'berat ditagih', 'shrink_tolerance_pct' => 'toleransi susut']);
+        $data['shrink_tolerance_pct'] /= 100; // entered as %
+        $rate ? $rate->update($data) : Rate::create($data);
+
+        return back()->with('success', 'Tarif tersimpan; berlaku untuk surat tugas mulai tanggal itu.');
+    }
+
+    // ---- settings
+
+    public function settings(Company $company)
+    {
+        $s = Setting::for($company->id);
+
+        return Inertia::render('hauling/masters/settings', ['settings' => [
+            'advance_pct' => $s->advance_pct * 100, 'fuel_tolerance_pct' => $s->fuel_tolerance_pct * 100,
+            'fuel_price_port' => $s->fuel_price_port, 'fuel_price_wsta' => $s->fuel_price_wsta,
+        ]]);
+    }
+
+    public function saveSettings(Request $request, Company $company)
+    {
+        $data = $request->validate([
+            'advance_pct' => ['required', 'numeric', 'min:0', 'max:100'], 'fuel_tolerance_pct' => ['required', 'numeric', 'min:0', 'max:100'],
+            'fuel_price_port' => ['required', 'numeric', 'min:0'], 'fuel_price_wsta' => ['required', 'numeric', 'min:0'],
+        ], [], ['advance_pct' => 'uang jalan', 'fuel_tolerance_pct' => 'toleransi solar', 'fuel_price_port' => 'harga solar pelabuhan', 'fuel_price_wsta' => 'harga solar WSTA']);
+        $data['advance_pct'] /= 100;
+        $data['fuel_tolerance_pct'] /= 100;
+        Setting::for($company->id)->update($data);
+
+        return back()->with('success', 'Pengaturan tersimpan; berlaku untuk surat tugas dan klaim berikutnya.');
+    }
+}

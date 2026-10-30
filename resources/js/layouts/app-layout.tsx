@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
-import { Check, ChevronDown, ExternalLink, LogOut, Menu, Monitor, Moon, Sun, Truck } from 'lucide-react'
+import { ChevronDown, ExternalLink, LogOut, Menu, Monitor, Moon, Sun, Truck } from 'lucide-react'
 import { type ReactNode, useEffect } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -35,7 +35,7 @@ export default function AppLayout({ title, description, actions, active, childre
   return (
     <div className="min-h-svh bg-muted/40">
       <Head title={title} />
-      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
+      <header className="sticky top-0 z-40 border-b print:hidden bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
         <div className="flex h-14 items-center gap-1 px-3 md:px-6">
           <Sheet>
             <SheetTrigger render={<Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menu" />}><Menu /></SheetTrigger>
@@ -58,25 +58,18 @@ export default function AppLayout({ title, description, actions, active, childre
             <span className="hidden sm:inline">armada</span>
           </Link>
 
-          {company && (
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="font-semibold" />}>
-                {company.name} {companies.length > 1 && <ChevronDown className="size-3.5 opacity-60" />}
-              </DropdownMenuTrigger>
-              {companies.length > 1 && (
-                <DropdownMenuContent>
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>Perusahaan</DropdownMenuLabel>
-                    {companies.map(c => (
-                      <DropdownMenuItem key={c.code} onClick={() => router.visit(route('dashboard', { company: c.code }))}>
-                        {c.name} {c.code === company.code && <Check className="ml-auto" />}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              )}
-            </DropdownMenu>
-          )}
+          {/* company switch: one click between the user's companies; a single-company user just sees its name */}
+          {company && (companies.length > 1 ? (
+            <div role="tablist" aria-label="Perusahaan" className="flex items-center rounded-lg bg-muted p-0.5">
+              {companies.map(c => (
+                <Link key={c.code} href={route('dashboard', { company: c.code })} role="tab" aria-selected={c.code === company.code} title={c.name}
+                  className={cn('rounded-md px-2.5 py-1 text-sm font-medium transition-colors',
+                    c.code === company.code ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                  {c.short}
+                </Link>
+              ))}
+            </div>
+          ) : <span className="px-2 text-sm font-semibold">{company.name}</span>)}
 
           <nav className="ml-2 hidden items-center gap-0.5 lg:flex">
             {company && (
