@@ -41,6 +41,10 @@ return [
 
     'debug' => (bool) env('APP_DEBUG', false),
 
+    // while we build (user, 2026-11-01): no sign-in, a visitor is the owner and the account menu switches user.
+    // On by default only locally; never set DEV_LOGIN=true where real data lives.
+    'dev_login' => (bool) env('DEV_LOGIN', env('APP_ENV') === 'local'),
+
     /*
     |--------------------------------------------------------------------------
     | Application URL

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Company;
+use App\Models\User;
 use App\Support\Access;
 use App\Support\Navigation;
 use Illuminate\Http\Request;
@@ -53,6 +54,11 @@ class HandleInertiaRequests extends Middleware
             // "Semua": the owner dashboards, once they exist (routes/owner.php)
             'groupUrl' => $user && ($user->is_owner || $user->is_accountant) && collect(Route::getRoutes())->contains(fn ($r) => $r->uri() === 'pemilik') ? url('/pemilik') : null,
             'canManageUsers' => (bool) $user?->is_owner,
+            // the user toggle while sign-in is off (config/app.php dev_login)
+            'devUsers' => $user && config('app.dev_login') ? User::with('companies')->orderBy('id')->get()->map(fn (User $u) => [
+                'id' => $u->id, 'name' => $u->name,
+                'role' => $u->is_owner ? 'Pemilik' : ($u->is_accountant ? 'Akuntan' : $u->companies->map(fn ($c) => Access::ROLES[$c->pivot->role].' '.$c->short)->join(', ')),
+            ]) : null,
             'flash' => ['success' => $request->session()->get('success'), 'error' => $request->session()->get('error')],
         ];
     }
