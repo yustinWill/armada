@@ -1,28 +1,26 @@
 // Shared parts of the owner pages (not a page): the layout wrapper, KPI tiles, money cells and the report table.
 import { Link, router, usePage } from '@inertiajs/react'
-import { ArrowRight, Building2, ChevronDown, ChevronRight, Search } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader } from '@/components/ui/card'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
 import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { Option, SharedProps } from '@/types'
+import type { Option } from '@/types'
 
 export type OwnerProps = { periods: Option[]; period: string | null }
 
 /**
  * AppLayout for /pemilik: no company, the owner menu comes in as the page's `nav` prop, plus a period picker
- * and links into each company. Company links are full page loads: Ziggy's `company` default only refreshes on one.
+ * (the top bar's Semua · Hauling · Bengkel · Kantin tabs open each company).
  */
 export function OwnerLayout({ title, description, active, withPeriod = true, actions, children }: {
   title: string; description?: ReactNode; active: string; withPeriod?: boolean; actions?: ReactNode; children: ReactNode
 }) {
-  const { periods, period, companies } = usePage<SharedProps & OwnerProps>().props
+  const { periods, period } = usePage<OwnerProps>().props
   return (
     <AppLayout title={title} description={description} active={active} actions={<>
       {actions}
@@ -32,15 +30,6 @@ export function OwnerLayout({ title, description, active, withPeriod = true, act
           <SelectContent>{periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}</SelectContent>
         </Select>
       )}
-      <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}><Building2 /> Semua perusahaan <ChevronDown className="size-3.5 opacity-60" /></DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Buka perusahaan</DropdownMenuLabel>
-            {companies.map(c => <DropdownMenuItem key={c.code} render={<a href={`/${c.code}`} />}>{c.name}</DropdownMenuItem>)}
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
     </>}>
       {children}
     </AppLayout>
