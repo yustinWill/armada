@@ -29,19 +29,12 @@ class DashboardController extends Controller
 
     public function __invoke(Request $request, Company $company)
     {
-        [$view, $period, $from, $to] = $this->scope($request);
+        [$view, $period, $from, $to] = self::scope($request);
         $rows = $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to)) : collect();
         $tolerance = Setting::for($company->id)->fuel_tolerance_pct;
 
         return Inertia::render('hauling/dashboard', [
-            'scope' => [
-                'view' => $view, 'period' => $period ? (string) $period->id : null, 'from' => $from, 'to' => $to,
-                'label' => match (true) {
-                    ! $from => 'Belum ada data',
-                    (bool) $period => "{$period->name} · ".self::span($period->starts_on, $period->ends_on),
-                    default => ($view === 'all' ? 'Semua waktu · ' : '').self::span(Carbon::parse($from), Carbon::parse($to)),
-                },
-            ],
+            'scope' => self::scopeProp($view, $period, $from, $to),
             'periods' => self::periods(),
             'kpis' => [
                 'trips' => $rows->sum('trips'), 'tonnes' => round($rows->sum('tonnes')), 'trucks' => $rows->where('trips', '>', 0)->count(),
@@ -68,7 +61,7 @@ class DashboardController extends Controller
     }
 
     /** "1–27 Okt 2026", "13 Sep–30 Okt 2026", "20 Des 2026–5 Jan 2027": a month or year written once when shared. */
-    private static function span(Carbon $a, Carbon $b): string
+    public static function span(Carbon $a, Carbon $b): string
     {
         return match (true) {
             $a->isSameMonth($b) => $a->format('j').'–'.$b->translatedFormat('j M Y'),
@@ -88,8 +81,21 @@ class DashboardController extends Controller
         ])->all();
     }
 
+    /** What PeriodPicker shows as its value. */
+    public static function scopeProp(string $view, ?Period $period, ?string $from, ?string $to): array
+    {
+        return [
+            'view' => $view, 'period' => $period ? (string) $period->id : null, 'from' => $from, 'to' => $to,
+            'label' => match (true) {
+                ! $from => 'Belum ada data',
+                (bool) $period => "{$period->name} · ".self::span($period->starts_on, $period->ends_on),
+                default => ($view === 'all' ? 'Semua waktu · ' : '').self::span(Carbon::parse($from), Carbon::parse($to)),
+            },
+        ];
+    }
+
     /** @return array{0: string, 1: ?Period, 2: ?string, 3: ?string} view, the period (period view), from, to */
-    private function scope(Request $request): array
+    public static function scope(Request $request): array
     {
         $date = fn (string $key) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query($key)) ? $request->query($key) : null;
         $view = in_array($request->query('view'), ['period', 'all', 'range'], true) ? $request->query('view') : 'period';

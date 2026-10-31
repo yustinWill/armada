@@ -1,0 +1,219 @@
+import { router } from '@inertiajs/react'
+import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
+import type { ReactNode } from 'react'
+import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import AppLayout from '@/layouts/app-layout'
+import { jt, num, pct, rp } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { type Col, ReportTable } from '../../owner/parts'
+import { Figures } from '../period-tools'
+import { STATUS, type TruckRow } from '../truck-status'
+
+type Sum = { trips: number; tonnes: number; income: number; wages: number }
+type Trip = { id: number; number: string; date: string; status: string; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null }
+type Job = { id: number; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
+type Claim = { number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; amount: number; status: string }
+
+type Props = {
+  truck: { id: number; code: string; plate: string | null; model: string | null; partner: string | null; own: boolean; active: boolean; inService: string | null; leasing: number; leasingLeft: number }
+  status: TruckRow | null
+  scope: ScopeValue
+  periods: PeriodChoice[]
+  tolerance: number
+  kpis: Sum & { profit: number | null }
+  byPeriod: { name: string; income?: number; wages?: number; fuel?: number; workshop?: number; other?: number; leasing?: number; profit?: number }[]
+  byMonth: { month: string; trips: number; tonnes: number; wsta: number; outside: number }[]
+  trips: Trip[]
+  drivers: Named[]
+  routes: Named[]
+  jobs: Job[]
+  outside: { number: string; date: string; note: string | null; amount: number }[]
+  claims: Claim[]
+}
+
+const money = { tickFormatter: (v: number) => `${num(v / 1e6)} jt`, width: 52 }
+const periodConfig = {
+  wages: { label: 'Upah', color: '#94a3b8' }, fuel: { label: 'Solar', color: '#f59e0b' }, workshop: { label: 'Bengkel', color: '#f97316' },
+  other: { label: 'Lain', color: '#a78bfa' }, leasing: { label: 'Leasing', color: '#64748b' }, profit: { label: 'Laba', color: '#2563eb' },
+} satisfies ChartConfig
+const workshopConfig = { wsta: { label: 'Bengkel WSTA', color: '#f97316' }, outside: { label: 'Bengkel luar', color: '#fdba74' } } satisfies ChartConfig
+const workConfig = { tonnes: { label: 'Ton', color: '#93c5fd' }, trips: { label: 'Rit', color: '#2563eb' } } satisfies ChartConfig
+const fuelConfig = { liters: { label: 'Solar diklaim (L)', color: '#f59e0b' }, standard: { label: 'Standar (L)', color: '#94a3b8' } } satisfies ChartConfig
+
+function Chart({ title, note, children, className }: { title: string; note: string; children: ReactNode; className?: string }) {
+  return (
+    <Card className={className}>
+      <CardHeader><CardTitle>{title}</CardTitle><CardDescription>{note}</CardDescription></CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  )
+}
+
+const Empty = ({ children }: { children: ReactNode }) => <p className="py-10 text-center text-sm text-muted-foreground">{children}</p>
+
+type Named = Sum & { name: string }
+const sumCols = (label: string): Col<Named>[] => [
+  { key: 'name', label, cell: r => <span className="font-medium">{r.name}</span> },
+  { key: 'trips', label: 'Rit', num: true, total: n => num(n) },
+  { key: 'tonnes', label: 'Ton', num: true, total: n => num(n, 1), cell: r => num(r.tonnes, 1) },
+  { key: 'income', label: 'Pendapatan', num: true, total: true, cell: r => rp(r.income) },
+  { key: 'wages', label: 'Upah', num: true, total: true, cell: r => rp(r.wages) },
+]
+
+/** One truck (user, 2026-10-31): status now, the money per period, workshop and work per month, and the logs of the scope picked. */
+export default function TruckShow({ truck: t, status, scope, periods, tolerance, kpis, byPeriod, byMonth, trips, drivers, routes, jobs, outside, claims }: Props) {
+  const s = status && STATUS[status.status]
+  const fuelChart = claims.map(c => ({ ...c, label: `${c.number} · ${c.date}` }))
+
+  return (
+    <AppLayout title={`Truk ${t.code}`} active="Master"
+      description={[t.plate, t.model, t.partner ? `mitra ${t.partner}` : 'milik sendiri', t.inService && `sejak ${t.inService}`, t.leasing > 0 && `leasing ${rp(t.leasing)}/periode, sisa ${rp(t.leasingLeft)}`].filter(Boolean).join(' · ')}
+      actions={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
+
+      {status && s && (
+        <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-sm', s.tile)}>
+          <span className="inline-flex items-center gap-2 font-medium"><span className={cn('size-2 rounded-full', s.dot)} /> {s.label}</span>
+          <span>{status.detail}</span>
+          {status.since && <span className="text-muted-foreground">sejak {status.since}</span>}
+          {!t.active && <Badge variant="secondary">Nonaktif</Badge>}
+        </div>
+      )}
+
+      <Figures items={[
+        { label: 'Rit', value: num(kpis.trips), note: `${num(kpis.tonnes, 1)} ton` },
+        { label: 'Pendapatan', value: jt(kpis.income), note: `upah sopir ${jt(kpis.wages)}` },
+        { label: 'Laba', value: kpis.profit === null ? '–' : jt(kpis.profit), strong: true, tone: kpis.profit === null ? undefined : kpis.profit < 0 ? 'bad' : 'good',
+          note: t.own ? 'setelah upah, solar, bengkel, biaya lain, leasing' : 'milik mitra lewat settlement' },
+        { label: 'Laba per rit', value: kpis.profit === null || !kpis.trips ? '–' : rp(Math.round(kpis.profit / kpis.trips)), note: scope.label },
+      ]} />
+
+      <Chart title="Laba dan biaya per periode" note="Semua periode sejak data ada: biaya bertumpuk, garis = laba yang tersisa">
+        {byPeriod.length ? (
+          <ChartContainer config={periodConfig} className="h-72 w-full">
+            <ComposedChart data={byPeriod}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={11} />
+              <YAxis tickLine={false} axisLine={false} {...money} />
+              <ReferenceLine y={0} stroke="var(--border)" />
+              <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => <span className="flex w-full justify-between gap-4"><span>{periodConfig[n as keyof typeof periodConfig]?.label}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
+              <ChartLegend content={<ChartLegendContent />} />
+              {(['wages', 'fuel', 'workshop', 'other', 'leasing'] as const).map(k => <Bar key={k} dataKey={k} stackId="cost" fill={`var(--color-${k})`} maxBarSize={64} />)}
+              <Line dataKey="profit" type="monotone" stroke="var(--color-profit)" strokeWidth={2.5} dot={{ r: 3 }} />
+            </ComposedChart>
+          </ChartContainer>
+        ) : <Empty>Belum ada periode.</Empty>}
+      </Chart>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Chart title="Biaya bengkel per bulan" note="Semua waktu: tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua.">
+          {byMonth.some(m => m.wsta || m.outside) ? (
+            <ChartContainer config={workshopConfig} className="h-60 w-full">
+              <BarChart data={byMonth}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} />
+                <YAxis tickLine={false} axisLine={false} {...money} />
+                <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => <span className="flex w-full justify-between gap-4"><span>{workshopConfig[n as keyof typeof workshopConfig]?.label}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar dataKey="wsta" stackId="w" fill="var(--color-wsta)" maxBarSize={40} />
+                <Bar dataKey="outside" stackId="w" fill="var(--color-outside)" radius={[3, 3, 0, 0]} maxBarSize={40} />
+              </BarChart>
+            </ChartContainer>
+          ) : <Empty>Belum ada biaya bengkel.</Empty>}
+        </Chart>
+        <Chart title="Rit dan ton per bulan" note="Semua waktu: seberapa sering truk ini jalan">
+          {byMonth.some(m => m.trips) ? (
+            <ChartContainer config={workConfig} className="h-60 w-full">
+              <ComposedChart data={byMonth}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} />
+                <YAxis yAxisId="t" tickLine={false} axisLine={false} width={44} />
+                <YAxis yAxisId="r" orientation="right" tickLine={false} axisLine={false} width={32} allowDecimals={false} />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar yAxisId="t" dataKey="tonnes" fill="var(--color-tonnes)" radius={3} maxBarSize={40} />
+                <Line yAxisId="r" dataKey="trips" type="monotone" stroke="var(--color-trips)" strokeWidth={2} dot={{ r: 2.5 }} />
+              </ComposedChart>
+            </ChartContainer>
+          ) : <Empty>Belum ada ritase.</Empty>}
+        </Chart>
+      </div>
+
+      <Chart title="Solar vs standar per klaim" note={`${scope.label}: liter diklaim dibanding standar rutenya; toleransi ${pct(tolerance, 0, false)}`}>
+        {claims.length ? <>
+          <ChartContainer config={fuelConfig} className="h-56 w-full">
+            <BarChart data={fuelChart}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
+              <YAxis tickLine={false} axisLine={false} width={44} />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <ChartLegend content={<ChartLegendContent />} />
+              <Bar dataKey="standard" fill="var(--color-standard)" radius={3} />
+              <Bar dataKey="liters" fill="var(--color-liters)" radius={3} />
+            </BarChart>
+          </ChartContainer>
+          <ReportTable<Claim> rows={claims} search="Cari klaim, sopir…" cols={[
+            { key: 'number', label: 'Klaim', cell: c => <span className="font-medium">{c.number}</span> },
+            { key: 'date', label: 'Tanggal' }, { key: 'driver', label: 'Sopir' },
+            { key: 'liters', label: 'Liter', num: true, total: n => num(n), cell: c => num(c.liters) },
+            { key: 'standard', label: 'Standar', num: true, total: n => num(n), cell: c => num(c.standard) },
+            { key: 'variance', label: 'Selisih', num: true, cell: c => <span className={cn(c.variance > tolerance && 'font-medium text-amber-600')}>{pct(c.variance, 1)}</span> },
+            { key: 'amount', label: 'Jumlah', num: true, total: true, cell: c => rp(c.amount) },
+            { key: 'status', label: 'Status' },
+          ]} />
+        </> : <Empty>Tidak ada klaim solar di {scope.label.toLowerCase()}.</Empty>}
+      </Chart>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <ReportTable rows={drivers} search="Cari sopir…" empty="Belum ada ritase selesai." cols={sumCols('Sopir')} />
+        <ReportTable rows={routes} search="Cari rute…" empty="Belum ada ritase selesai." cols={sumCols('Rute')} />
+      </div>
+
+      <div>
+        <h2 className="text-lg font-semibold">Ritase</h2>
+        <p className="text-sm text-muted-foreground">{scope.label}, terbaru di atas. Surat tugas yang masih jalan ikut tampil; yang batal tidak.</p>
+      </div>
+      <ReportTable<Trip> rows={trips} search="Cari surat tugas, rute, sopir…" empty="Tidak ada ritase." cols={[
+        { key: 'number', label: 'Surat tugas', cell: r => <span className="font-medium whitespace-nowrap">{r.number}</span> },
+        { key: 'date', label: 'Tanggal', cell: r => <span className="whitespace-nowrap">{r.date}</span> },
+        { key: 'route', label: 'Rute' }, { key: 'driver', label: 'Sopir' },
+        { key: 'tonnes', label: 'Ton', num: true, total: n => num(n, 1), cell: r => num(r.tonnes, 1) },
+        { key: 'income', label: 'Pendapatan', num: true, total: true, cell: r => rp(r.income) },
+        { key: 'wage', label: 'Upah', num: true, total: true, cell: r => rp(r.wage) },
+        { key: 'claim', label: 'Klaim solar', cell: r => r.claim ?? <span className="text-muted-foreground">belum</span> },
+        { key: 'status', label: 'Status', cell: r => r.status === 'open' ? <Badge variant="outline">jalan</Badge> : 'selesai' },
+      ]} />
+
+      <div>
+        <h2 className="text-lg font-semibold">Servis</h2>
+        <p className="text-sm text-muted-foreground">Work order Bengkel WSTA (yang masih di bengkel selalu tampil) dan tagihan bengkel luar, {scope.label}.</p>
+      </div>
+      {jobs.length === 0 && outside.length === 0 && <Card><CardContent><Empty>Tidak ada servis.</Empty></CardContent></Card>}
+      <div className="grid gap-5 lg:grid-cols-2">
+        {jobs.map(j => (
+          <Card key={j.id} size="sm">
+            <CardHeader>
+              <CardTitle className="flex flex-wrap items-center gap-2">{j.number} {!j.out && <Badge variant="outline" className="border-orange-300 text-orange-700 dark:text-orange-300">masih di bengkel</Badge>}</CardTitle>
+              <CardDescription>Masuk {j.in}{j.out ? ` · selesai ${j.out}` : ''}{j.mechanics && ` · ${j.mechanics}`}{j.complaint && <span className="block text-foreground">{j.complaint}</span>}</CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm">
+              <ul className="divide-y">
+                {j.lines.map((l, i) => <li key={i} className="flex justify-between gap-3 py-1"><span>{l.item} <span className="text-muted-foreground">× {num(l.qty)}</span></span><span className="tabular-nums">{rp(l.amount)}</span></li>)}
+                <li className="flex justify-between gap-3 pt-1.5 font-medium"><span>Total{!j.out && ' sejauh ini'}</span><span className="tabular-nums">{rp(j.total)}</span></li>
+              </ul>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      {outside.length > 0 && (
+        <ReportTable rows={outside} search="Cari tagihan bengkel luar…" cols={[
+          { key: 'number', label: 'Bengkel luar', cell: r => <span className="font-medium">{r.number}</span> },
+          { key: 'date', label: 'Tanggal' }, { key: 'note', label: 'Keterangan' },
+          { key: 'amount', label: 'Jumlah', num: true, total: true, cell: r => rp(r.amount) },
+        ]} />
+      )}
+    </AppLayout>
+  )
+}
