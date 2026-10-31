@@ -1,0 +1,68 @@
+<?php
+
+namespace Tests\Feature\Ui;
+
+use App\Models\Company;
+use App\Models\Hauling\Trip;
+use App\Models\Hauling\Truck;
+use App\Models\Period;
+use App\Models\User;
+use App\Services\Hauling\Periods;
+use App\Services\Hauling\TruckProfit;
+use App\Services\Owner\Figures;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Inertia\Testing\AssertableInertia as Page;
+use Tests\TestCase;
+
+/** /HL/truk/{truck}: one truck's status, money per period, workshop and work per month, and the logs of the scope picked. */
+class HaulingTruckDetailTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Truck $truck;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        Carbon::setTestNow('2026-10-30 10:00');
+        // a truck of the sample that is in the workshop now
+        $code = array_key_first(app(Figures::class)->inWorkshop());
+        $this->truck = Truck::withoutGlobalScopes()->where('code', $code)->sole();
+    }
+
+    public function test_the_page_ties_to_truck_profit_and_shows_the_open_job(): void
+    {
+        $this->actingAs(User::where('email', 'hauling@armada.test')->first());
+        app()->instance(Company::CURRENT, Company::where('code', Company::HAULING)->first()); // for Periods and the scoped models below
+        $current = Periods::current();
+        $profit = TruckProfit::forPeriod($current)[$this->truck->id]['profit'] ?? null;
+        $trips = Trip::where('truck_id', $this->truck->id)->where('status', '!=', 'cancelled')->whereBetween('date', [$current->starts_on->toDateString(), $current->ends_on->toDateString()])->count();
+        $periods = Period::where('starts_on', '<=', today())->orderBy('starts_on')->get();
+        $lifetime = $periods->sum(fn ($p) => TruckProfit::forPeriod($p)[$this->truck->id]['profit'] ?? 0);
+
+        $this->get("/HL/truk/{$this->truck->id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/trucks/show')
+            ->where('truck.code', $this->truck->code)->where('status.status', 'workshop')
+            ->where('scope.period', (string) $current->id)
+            ->where('kpis.profit', fn ($v) => abs($v - $profit) < 0.01)
+            ->has('trips', $trips)
+            ->has('byPeriod', $periods->count())
+            ->where('byPeriod', fn ($rows) => abs(collect($rows)->sum('profit') - $lifetime) < 0.01)
+            ->where('jobs', fn ($jobs) => collect($jobs)->contains(fn ($j) => $j['out'] === null && count($j['lines']) >= 0))
+            ->where('byMonth', fn ($months) => count($months) > 0));
+
+        // all time: every trip that was not cancelled
+        $this->get("/HL/truk/{$this->truck->id}?view=all")->assertOk()->assertInertia(fn (Page $p) => $p->where('scope.view', 'all')
+            ->has('trips', Trip::where('truck_id', $this->truck->id)->where('status', '!=', 'cancelled')->count()));
+    }
+
+    public function test_the_owner_opens_it_and_the_kantin_does_not(): void
+    {
+        $this->actingAs(User::where('email', 'owner@armada.test')->first())->get("/HL/truk/{$this->truck->id}")->assertOk();
+        app()->forgetInstance(Company::CURRENT);
+        $this->actingAs(User::where('email', 'kantin@armada.test')->first());
+        $this->assertContains($this->get("/HL/truk/{$this->truck->id}")->status(), [403, 404]);
+    }
+}

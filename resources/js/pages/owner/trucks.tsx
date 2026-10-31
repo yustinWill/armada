@@ -20,7 +20,8 @@ type Props = { rows: Row[]; lifetime: Lifetime[]; periodCodes: string[]; idle: {
 const TONE = { ok: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300', warn: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', bad: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' }
 const Signal = ({ l }: { l: Lifetime | null }) => l && <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', TONE[l.tone])}>{l.signal}</span>
 const Trend = ({ v }: { v: number }) => <span className={cn('tabular-nums whitespace-nowrap', v < 0 ? 'text-red-600' : 'text-emerald-600')}>{v < 0 ? '▼' : '▲'} {jt(Math.abs(v))}</span>
-const Truck = ({ r }: { r: { truck: string; partner: string | null } }) => <span className="font-medium whitespace-nowrap">{r.truck} {r.partner && <Badge variant="secondary">{r.partner}</Badge>}</span>
+// a full page load: the truck page is Hauling's, and Ziggy's company default only refreshes on one
+const Truck = ({ r }: { r: { truck_id: number; truck: string; partner: string | null } }) => <span className="font-medium whitespace-nowrap"><a href={route('hauling.trucks.show', { company: 'HL', truck: r.truck_id })} className="text-primary hover:underline">{r.truck}</a> {r.partner && <Badge variant="secondary">{r.partner}</Badge>}</span>
 const chartConfig = { profit: { label: 'Laba', color: '#2563eb' } } satisfies ChartConfig
 
 /** A truck in the workshop now: its repair is not in its profit yet (user, 2026-10-31). */

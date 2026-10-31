@@ -10,7 +10,7 @@ export type TruckRow = {
   trips: number; profit: number | null; fuelVariance: number
 }
 
-const STATUS: Record<TruckRow['status'], StatusStyle> = {
+export const STATUS: Record<TruckRow['status'], StatusStyle> = {
   trip: { label: 'Jalan', dot: 'bg-sky-500', tile: 'border-sky-300 bg-sky-50 dark:border-sky-500/40 dark:bg-sky-500/10', icon: TruckIcon },
   workshop: { label: 'Di bengkel', dot: 'bg-orange-500', tile: 'border-orange-300 bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/10', icon: Wrench },
   idle: { label: 'Siap', dot: 'bg-emerald-500', tile: 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-500/40 dark:bg-emerald-500/10', icon: TruckIcon },
@@ -25,7 +25,7 @@ export function TruckStatusBoard({ trucks, tolerance, scope }: { trucks: TruckRo
     <StatusBoard title="Status truk sekarang" statuses={STATUS} idleLabel="Nganggur ≥3 hari"
       description="Jalan = ada surat tugas belum selesai · Di bengkel = work order belum keluar · Siap = bebas."
       tiles={[...trucks].sort((a, b) => rank(a) - rank(b)).map(t => ({
-        id: t.id, title: t.code, subtitle: `${t.plate ?? '–'} · ${t.own ? 'Milik sendiri' : t.partner ?? 'Mitra'}`,
+        id: t.id, href: route('hauling.trucks.show', { truck: t.id }), title: t.code, subtitle: `${t.plate ?? '–'} · ${t.own ? 'Milik sendiri' : t.partner ?? 'Mitra'}`,
         status: t.status, detail: t.detail, since: t.since, idleLong: t.idleLong, search: `${t.plate ?? ''} ${t.partner ?? ''}`,
         footer: <>
           <span>{num(t.trips)} rit {scope}</span>

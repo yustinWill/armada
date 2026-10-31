@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers\Hauling;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Hauling\Expense;
+use App\Models\Hauling\FuelClaim;
+use App\Models\Hauling\Setting;
+use App\Models\Hauling\Trip;
+use App\Models\Hauling\Truck;
+use App\Models\Period;
+use App\Models\Workshop\WorkOrder;
+use App\Services\Hauling\TruckProfit;
+use App\Services\Hauling\TruckStatus;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Inertia\Inertia;
+
+/**
+ * One truck (user, 2026-10-31): its status now, profit and costs per period, workshop cost and work per month (all time),
+ * and for the scope picked as on the Dasbor its trips, drivers, routes, workshop jobs and fuel claims.
+ */
+class TruckController extends Controller
+{
+    public function show(Request $request, Company $company, Truck $truck)
+    {
+        [$view, $period, $from, $to] = DashboardController::scope($request);
+        $in = fn ($q) => $from ? $q->whereBetween('date', [$from, $to]) : $q->whereRaw('1 = 0');
+        $trips = $in(Trip::with('route.origin', 'route.destination', 'driver', 'fuelClaim')->where('truck_id', $truck->id)->where('status', '!=', 'cancelled'))
+            ->orderByDesc('date')->orderByDesc('number')->get();
+        $done = $trips->where('status', 'done');
+        $routeName = fn (Trip $t) => "{$t->route->origin->name} → {$t->route->destination->name}";
+        $sum = fn ($rows) => ['trips' => $rows->count(), 'tonnes' => $rows->sum('billed_kg') / 1000, 'income' => $rows->sum('income'), 'wages' => $rows->sum('wage')];
+
+        // the workshop's own rows (vehicle, items, mechanics): without the company scope, which here is Hauling's
+        $vehicles = fn ($q) => $q->withoutGlobalScopes();
+        $jobs = WorkOrder::withoutGlobalScopes()->with(['lines.item' => $vehicles, 'mechanics' => $vehicles])
+            ->whereHas('company', fn ($q) => $q->where('code', Company::WORKSHOP))
+            ->whereHas('vehicle', fn ($q) => $vehicles($q)->where('type', 'internal')->where('code', $truck->code))
+            ->where(fn ($q) => $q->whereNull('out_at')->orWhere(fn ($q) => $in($q)))
+            ->orderByDesc('in_at')->get();
+        $outside = $in(Expense::where('truck_id', $truck->id)->where('kind', 'workshop')->whereNull('work_order_id'))->orderByDesc('date')->get();
+        $claims = $in(FuelClaim::where('truck_id', $truck->id))->with('driver')->orderBy('date')->get();
+
+        $periods = Period::where('starts_on', '<=', today())->orderBy('starts_on')->get();
+
+        return Inertia::render('hauling/trucks/show', [
+            'truck' => [
+                'id' => $truck->id, 'code' => $truck->code, 'plate' => $truck->plate, 'model' => $truck->model, 'partner' => $truck->partner?->name,
+                'own' => $truck->isOwn(), 'active' => $truck->active, 'inService' => $truck->in_service_on?->translatedFormat('M Y'),
+                'leasing' => $truck->leasing_per_period, 'leasingLeft' => $truck->leasing_left,
+            ],
+            'status' => collect(TruckStatus::all(collect()))->firstWhere('id', $truck->id),
+            'scope' => DashboardController::scopeProp($view, $period, $from, $to),
+            'periods' => DashboardController::periods(),
+            'tolerance' => (float) Setting::for($company->id)->fuel_tolerance_pct,
+            'kpis' => $sum($done) + ['profit' => $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to))[$truck->id]['profit'] ?? null : null],
+            // all time, one entry per started period: what the truck kept and where its money went
+            'byPeriod' => $periods->map(fn (Period $p) => ['name' => $p->name] + collect(TruckProfit::forPeriod($p)[$truck->id] ?? [])
+                ->only('income', 'wages', 'fuel', 'workshop', 'other', 'leasing', 'profit')->all())->values(),
+            'byMonth' => $this->byMonth($truck),
+            'trips' => $trips->map(fn (Trip $t) => [
+                'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M Y'), 'status' => $t->status, 'route' => $routeName($t),
+                'driver' => $t->driver->name, 'tonnes' => $t->billed_kg / 1000, 'income' => $t->income, 'wage' => $t->wage, 'claim' => $t->fuelClaim?->number,
+            ])->values(),
+            'drivers' => $done->groupBy('driver_id')->map(fn ($rows) => ['name' => $rows->first()->driver->name] + $sum($rows))->sortByDesc('trips')->values(),
+            'routes' => $done->groupBy('route_id')->map(fn ($rows) => ['name' => $routeName($rows->first())] + $sum($rows))->sortByDesc('trips')->values(),
+            'jobs' => $jobs->map(fn (WorkOrder $wo) => [
+                'id' => $wo->id, 'number' => $wo->number, 'in' => $wo->in_at->translatedFormat('j M Y H:i'), 'out' => $wo->out_at?->translatedFormat('j M Y'),
+                'complaint' => $wo->complaint, 'mechanics' => $wo->mechanics->pluck('name')->join(', '), 'total' => $wo->total,
+                'lines' => $wo->lines->map(fn ($l) => ['item' => $l->item->label, 'qty' => $l->qty, 'amount' => $l->amount])->values(),
+            ])->values(),
+            'outside' => $outside->map(fn (Expense $e) => ['number' => $e->number, 'date' => $e->date->translatedFormat('j M Y'), 'note' => $e->note, 'amount' => $e->amount])->values(),
+            'claims' => $claims->map(fn (FuelClaim $c) => [
+                'number' => $c->number, 'date' => $c->date->translatedFormat('j M'), 'driver' => $c->driver?->name, 'liters' => $c->liters(),
+                'standard' => $c->standard_liters, 'variance' => $c->variance(), 'amount' => $c->amount, 'status' => FuelClaim::STATUSES[$c->status],
+            ])->values(),
+        ]);
+    }
+
+    /** Per month since the first trip: rit and tonnes (done trips), and workshop cost (WSTA bills and outside workshops). */
+    private function byMonth(Truck $truck): array
+    {
+        $month = fn ($rows, string $date) => $rows->groupBy(fn ($r) => substr((string) $r->{$date}, 0, 7));
+        $trips = $month(Trip::where('truck_id', $truck->id)->where('status', 'done')->get(['date', 'billed_kg']), 'date');
+        $costs = $month(Expense::where('truck_id', $truck->id)->where('kind', 'workshop')->get(['date', 'amount', 'work_order_id']), 'date');
+        $keys = $trips->keys()->merge($costs->keys())->unique()->sort()->values();
+        if ($keys->isEmpty()) {
+            return [];
+        }
+
+        // every month in between, so a month without work shows as a gap rather than disappearing
+        $months = collect();
+        for ($m = Carbon::parse($keys->first().'-01'); $m->format('Y-m') <= $keys->last(); $m->addMonth()) {
+            $months->push($m->format('Y-m'));
+        }
+
+        return $months->map(fn ($key) => [
+            'month' => Carbon::parse("{$key}-01")->translatedFormat('M y'),
+            'trips' => isset($trips[$key]) ? $trips[$key]->count() : 0,
+            'tonnes' => isset($trips[$key]) ? round($trips[$key]->sum('billed_kg') / 1000, 1) : 0,
+            'wsta' => isset($costs[$key]) ? $costs[$key]->whereNotNull('work_order_id')->sum('amount') : 0,
+            'outside' => isset($costs[$key]) ? $costs[$key]->whereNull('work_order_id')->sum('amount') : 0,
+        ])->all();
+    }
+}

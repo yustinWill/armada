@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react'
+import { Link, router, useForm } from '@inertiajs/react'
 import { Loader2, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { DataTable, type Column } from '@/components/data-table'
@@ -27,7 +27,7 @@ export default function Trucks({ trucks, filters, options }: Props) {
   const can = useCan()
   const [editing, setEditing] = useState<Truck | 'new' | null>(null)
   const columns: Column<Truck>[] = [
-    { key: 'code', label: 'Truk', sortable: true, render: t => <div><div className="font-semibold">{t.code}</div><div className="text-xs text-muted-foreground">{t.plate}</div></div> },
+    { key: 'code', label: 'Truk', sortable: true, render: t => <div><Link href={route('hauling.trucks.show', { truck: t.id })} className="font-semibold text-primary hover:underline">{t.code}</Link><div className="text-xs text-muted-foreground">{t.plate}</div></div> },
     { key: 'model', label: 'Tipe', className: 'text-muted-foreground' },
     { key: 'partner', label: 'Kepemilikan', render: t => t.partner ? <Badge>{t.partner}</Badge> : <Badge variant="secondary">Milik sendiri</Badge> },
     { key: 'inService', label: 'Beroperasi', render: t => t.inServiceLabel ? <div>{t.inServiceLabel}<div className="text-xs text-muted-foreground">{t.age}</div></div> : '–' },

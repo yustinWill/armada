@@ -10,6 +10,7 @@ use App\Http\Controllers\Hauling\ReportController;
 use App\Http\Controllers\Hauling\SettlementController;
 use App\Http\Controllers\Hauling\SlipController;
 use App\Http\Controllers\Hauling\TripController;
+use App\Http\Controllers\Hauling\TruckController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('surat-tugas')->name('hauling.trips.')->controller(TripController::class)->group(function () {
@@ -67,6 +68,9 @@ Route::controller(MasterController::class)->name('hauling.')->group(function () 
     Route::get('/truk', 'trucks')->name('trucks.index');
     Route::post('/truk', 'saveTruck')->name('trucks.store');
     Route::put('/truk/{truck}', 'saveTruck')->name('trucks.update');
+});
+Route::get('/truk/{truck}', [TruckController::class, 'show'])->name('hauling.trucks.show');
+Route::controller(MasterController::class)->name('hauling.')->group(function () {
     Route::get('/rute', 'routes')->name('routes.index');
     Route::post('/rute', 'saveRoute')->name('routes.store');
     Route::put('/rute/{route}', 'saveRoute')->name('routes.update');
