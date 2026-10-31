@@ -14,7 +14,7 @@ type Company = { code: string; name: string; sales: number; margin: number; marg
 type Props = {
   perCompany: Company[]
   intercompany: number
-  hauling: { trips: number; tonnes: number; trucks: number }
+  hauling: { trips: number; tonnes: number; trucks: number; partner: number }
   lossTrucks: { truck: string; partner: string | null; profit: number }[]
   fuelOver: { truck: string; variance: number; liters: number }[]
   tolerance: number
@@ -67,7 +67,8 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
         <Stat label="Pendapatan 3 perusahaan" value={jt(sum('sales'))} href={to('owner.profit')}
           note={intercompany ? `termasuk ${jt(intercompany)} bengkel ke Hauling (antarperusahaan)` : 'tanpa transaksi antarperusahaan'} />
         <Stat label="Laba truk hauling" value={jt(hl.margin)} href={to('owner.trucks')} tone={hl.margin < 0 ? 'bad' : lossTrucks.length ? 'warn' : 'good'}
-          note={`${num(hauling.trips)} rit · ${num(hauling.tonnes)} ton · ${lossTrucks.length} truk rugi`} />
+          note={<>{num(hauling.trips)} rit · {num(hauling.tonnes)} ton · {lossTrucks.length} truk rugi
+            {hauling.partner !== 0 && <span className="block text-muted-foreground">termasuk truk mitra {jt(hauling.partner)}; di Laba Rugi itu bagian mitra</span>}</>} />
         <Stat label="Margin bengkel + kantin" value={jt(ws.margin + kt.margin)} href={to('owner.profit')} note={ws.sales + kt.sales ? 'penjualan − HPP' : 'belum ada penjualan di periode ini'} />
         <Stat label="Piutang terbuka" value={jt(sum('receivable'))} href={to('owner.receivables')} tone={sum('overdue') ? 'bad' : 'good'}
           note={sum('overdue') ? `${jt(sum('overdue'))} lewat jatuh tempo` : 'belum ada yang lewat jatuh tempo'} />
@@ -131,7 +132,8 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
           <TableBody>
             {perCompany.map(c => (
               <TableRow key={c.code}>
-                <TableCell className="pl-4"><Link href={route(PAGE[c.code])} className="font-medium text-primary hover:underline">{c.name}</Link> <span className="text-xs text-muted-foreground">{c.marginNote}</span></TableCell>
+                <TableCell className="pl-4"><Link href={route(PAGE[c.code])} className="font-medium text-primary hover:underline">{c.name}</Link> <span className="text-xs text-muted-foreground">{c.marginNote}</span>
+                  {c.code === 'HL' && hauling.partner !== 0 && <> <InfoTip label="Laba truk dan Laba Rugi">Termasuk truk mitra {jt(hauling.partner)}. Di Laba Rugi bagian itu milik mitra (lewat settlement), jadi laba Hauling di sana {jt(c.margin - hauling.partner)} sebelum gaji.</InfoTip></>}</TableCell>
                 <TableCell className="text-right tabular-nums">{rp(c.sales)}</TableCell>
                 <TableCell className="text-right"><Signed v={c.margin} /></TableCell>
                 <TableCell className="text-right tabular-nums">{rp(c.receivable)}</TableCell>

@@ -108,7 +108,13 @@ class OwnerReconcileTest extends TestCase
     {
         $props = $this->props('/pemilik/laba-rugi');
         foreach ($props['columns'] as $column) {
-            $ringkasan = collect($this->props("/pemilik?periode={$column['value']}")['perCompany'])->keyBy('code');
+            $page = $this->props("/pemilik?periode={$column['value']}");
+            $ringkasan = collect($page['perCompany'])->keyBy('code');
+            // the bridge the page shows: laba truk − truk mitra = Laba Rugi's Hauling before gaji
+            $hl = collect($props['perCompany'])->firstWhere('code', Company::HAULING)['pnl'][$column['value']];
+            $gaji = collect($hl['beban'])->first(fn ($b) => str_starts_with($b[0], 'Gaji karyawan'))[1] ?? 0;
+            $this->assertEqualsWithDelta(collect($hl['pendapatan'])->sum(1) - collect($hl['hpp'])->sum(1) - collect($hl['beban'])->sum(1) + $gaji,
+                $ringkasan[Company::HAULING]['margin'] - $page['hauling']['partner'], 0.01, "{$column['value']}: laba truk − truk mitra = Laba Rugi Hauling");
             foreach ($props['perCompany'] as $company) {
                 $pnl = $company['pnl'][$column['value']];
                 if (! $pnl) {
