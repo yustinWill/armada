@@ -122,6 +122,17 @@ class OwnerReconcileTest extends TestCase
                 }
                 $this->assertEqualsWithDelta(collect($pnl['pendapatan'])->sum(1), $ringkasan[$company['code']]['sales'], 0.01, "{$column['value']} {$company['code']}: pendapatan");
             }
+            // Hauling's "Bengkel WSTA" is what the workshop billed it, the same figure the combined P&L eliminates
+            $wsta = collect($hl['hpp'])->firstWhere(0, 'Bengkel WSTA')[1];
+            $this->assertEqualsWithDelta($props['intercompany'][$column['value']], $wsta, 0.01, "{$column['value']}: Bengkel WSTA = antarperusahaan");
         }
+        $this->assertGreaterThan(0, collect($props['intercompany'])->sum());
+    }
+
+    public function test_laba_per_truk_marks_trucks_whose_repair_is_not_billed_yet(): void
+    {
+        $newest = $this->props('/pemilik/truk');
+        $this->assertNotEmpty((array) $newest['inWorkshop'], 'the sample has HL trucks in the workshop');
+        $this->assertEmpty((array) $this->props('/pemilik/truk?periode=2026-09-P2')['inWorkshop'], 'an older period is already billed');
     }
 }
