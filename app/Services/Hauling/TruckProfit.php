@@ -46,7 +46,7 @@ class TruckProfit
             ->get()->keyBy('truck_id');
         $costs = Expense::withoutGlobalScopes()->where('company_id', $company)->whereBetween('date', [$from, $to])
             ->groupBy('truck_id')
-            ->selectRaw("truck_id, SUM(CASE WHEN kind = 'workshop' THEN amount ELSE 0 END) workshop, SUM(CASE WHEN kind = 'workshop' THEN 0 ELSE amount END) other")
+            ->selectRaw("truck_id, SUM(CASE WHEN kind = 'workshop' THEN amount ELSE 0 END) workshop, SUM(CASE WHEN work_order_id IS NOT NULL THEN amount ELSE 0 END) wsta, SUM(CASE WHEN kind = 'workshop' THEN 0 ELSE amount END) other")
             ->get()->keyBy('truck_id');
 
         $ids = $trips->keys()->merge($fuel->keys())->merge($costs->keys())->unique();
@@ -63,7 +63,7 @@ class TruckProfit
                     'partner_id' => $truck->partner_id, 'partner' => $truck->partner?->name,
                     'trips' => (int) ($t->trips ?? 0), 'tonnes' => (float) ($t->kg ?? 0) / 1000,
                     'income' => (float) ($t->income ?? 0), 'wages' => (float) ($t->wages ?? 0),
-                    'fuel' => (float) ($f->amount ?? 0), 'workshop' => (float) ($c->workshop ?? 0), 'other' => (float) ($c->other ?? 0),
+                    'fuel' => (float) ($f->amount ?? 0), 'workshop' => (float) ($c->workshop ?? 0), 'wsta' => (float) ($c->wsta ?? 0), 'other' => (float) ($c->other ?? 0),
                     'leasing' => $truck->leasing_per_period * $leasingPeriods,
                     'active_days' => (int) ($t->active_days ?? 0), 'occupancy' => ($t->active_days ?? 0) / $days,
                     'fuel_liters' => (float) ($f->liters ?? 0), 'standard_liters' => (float) ($f->standard ?? 0),

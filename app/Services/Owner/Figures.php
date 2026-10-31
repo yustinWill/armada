@@ -100,6 +100,15 @@ class Figures
         })->sortBy('lifetime')->values();
     }
 
+    /** HL trucks with an open WSTA work order now, by truck code: its cost reaches the truck only once the work order is billed. */
+    public function inWorkshop(): array
+    {
+        return WorkOrder::withoutGlobalScopes()->where('company_id', $this->companies[Company::WORKSHOP]->id)->whereNull('out_at')
+            ->with(['vehicle' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('in_at')->get()
+            ->filter(fn (WorkOrder $wo) => $wo->vehicle?->type === 'internal')
+            ->mapWithKeys(fn (WorkOrder $wo) => [$wo->vehicle->code => ['number' => $wo->number, 'since' => $wo->in_at->translatedFormat('j M'), 'total' => (float) $wo->total]])->all();
+    }
+
     /** Bengkel WSTA in its period of this code: finished work orders, part HPP, commission, what went to hauling. */
     public function workshop(?string $code): ?array
     {
@@ -216,7 +225,7 @@ class Figures
 
             return [
                 'pendapatan' => [['Pendapatan angkutan', $rows->sum('income')]],
-                'hpp' => [['Upah sopir', $rows->sum('wages')], ['Solar', $rows->sum('fuel')], ['Bengkel WSTA', $rows->sum('workshop')], ['Biaya lain truk', $rows->sum('other')]],
+                'hpp' => [['Upah sopir', $rows->sum('wages')], ['Solar', $rows->sum('fuel')], ['Bengkel WSTA', $rows->sum('wsta')], ['Bengkel luar', $rows->sum('workshop') - $rows->sum('wsta')], ['Biaya lain truk', $rows->sum('other')]],
                 'beban' => [['Leasing truk', $rows->sum('leasing')], ['Bagian mitra (laba truk mitra)', $rows->where('own', false)->sum('profit')]],
             ];
         }

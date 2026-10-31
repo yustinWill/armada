@@ -106,6 +106,8 @@ class OwnerController extends Controller implements HasMiddleware
                 ->whereNotIn('id', $rows->keys())->orderBy('code')->get()
                 ->map(fn (Truck $t) => ['code' => $t->code, 'partner' => $t->partner?->name, 'leasing' => $t->leasing_per_period]),
             'tolerance' => (float) Setting::for($hl->id)->fuel_tolerance_pct,
+            // only on the newest period: an older one is already billed
+            'inWorkshop' => $code === $this->figures->periods()->first()['value'] ? $this->figures->inWorkshop() : (object) [],
         ]);
     }
 
