@@ -75,7 +75,8 @@ class OwnerController extends Controller implements HasMiddleware
                 'potong' => $deductions->where('company', $c[0])->sum('amount'),
             ]),
             'intercompany' => $this->figures->intercompany($code),
-            'hauling' => ['trips' => $trucks->sum('trips'), 'tonnes' => $trucks->sum('tonnes'), 'trucks' => $trucks->count()],
+            // partner trucks are in the truck total but are the partner's in Laba Rugi (settlement): the page bridges the two
+            'hauling' => ['trips' => $trucks->sum('trips'), 'tonnes' => $trucks->sum('tonnes'), 'trucks' => $trucks->count(), 'partner' => $trucks->where('own', false)->sum('profit')],
             'lossTrucks' => $trucks->where('profit', '<', 0)->sortBy('profit')->values()->map(fn ($r) => Arr::only($r, ['truck', 'partner', 'profit'])),
             'fuelOver' => $trucks->where('fuel_variance', '>', $tolerance)->sortByDesc('fuel_variance')->values()
                 ->map(fn ($r) => ['truck' => $r['truck'], 'variance' => $r['fuel_variance'], 'liters' => $r['fuel_liters'] - $r['standard_liters']]),

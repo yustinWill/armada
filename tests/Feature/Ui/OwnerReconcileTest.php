@@ -1,0 +1,127 @@
+<?php
+
+namespace Tests\Feature\Ui;
+
+use App\Models\Company;
+use App\Models\Period;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+/**
+ * Ringkasan (/pemilik) against the company pages a kepala or admin reads for the same period (user, 2026-10-31):
+ * if the owner and a company ever see two different numbers for one thing, this fails before they do.
+ */
+class OwnerReconcileTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        Carbon::setTestNow('2026-10-30 10:00');
+        $this->actingAs(User::where('email', 'owner@armada.test')->first());
+    }
+
+    /** The props of an Inertia page. Each request is fresh in production: the company a company page bound must not leak into /pemilik. */
+    private function props(string $url): array
+    {
+        app()->forgetInstance(Company::CURRENT);
+
+        return $this->get($url)->assertOk()->viewData('page')['props'];
+    }
+
+    /** The owner's Ringkasan row of this company, for the period with this code. */
+    private function ringkasan(string $company, string $code): array
+    {
+        $props = $this->props("/pemilik?periode={$code}");
+        $this->assertSame($code, $props['period']);
+
+        return collect($props['perCompany'])->firstWhere('code', $company);
+    }
+
+    private function code(string $company, int|string $periodId): string
+    {
+        return Period::withoutGlobalScopes()->where('company_id', Company::where('code', $company)->value('id'))->findOrFail($periodId)->code;
+    }
+
+    private function codeByLabel(string $company, ?string $label): string
+    {
+        $this->assertNotNull($label, "{$company}: the dashboard shows no period");
+        $period = Period::withoutGlobalScopes()->where('company_id', Company::where('code', $company)->value('id'))->get()
+            ->first(fn (Period $p) => $label === "{$p->name} · {$p->starts_on->translatedFormat('j M')}–{$p->ends_on->translatedFormat('j M Y')}");
+        $this->assertNotNull($period, "{$company}: no period labelled {$label}");
+
+        return $period->code;
+    }
+
+    public function test_hauling_dashboard_and_ringkasan_agree_in_every_started_period(): void
+    {
+        $periods = Period::withoutGlobalScopes()->where('company_id', Company::where('code', Company::HAULING)->value('id'))
+            ->where('starts_on', '<=', today())->get();
+        $this->assertGreaterThan(1, $periods->count());
+
+        foreach ($periods as $period) {
+            $kpis = $this->props("/HL?period={$period->id}")['kpis'];
+            $hl = $this->ringkasan(Company::HAULING, $period->code);
+            $this->assertEqualsWithDelta($kpis['income'], $hl['sales'], 1, "{$period->code}: pendapatan");
+            $this->assertEqualsWithDelta($kpis['profit'], $hl['margin'], 1, "{$period->code}: laba truk");
+            $this->assertEqualsWithDelta($kpis['receivable'], $hl['receivable'], 1, 'piutang Hauling');
+        }
+    }
+
+    public function test_bengkel_dashboard_and_ringkasan_agree(): void
+    {
+        $dashboard = $this->props('/WS');
+        $ws = $this->ringkasan(Company::WORKSHOP, $this->codeByLabel(Company::WORKSHOP, $dashboard['period']));
+        $k = $dashboard['kpis'];
+
+        $this->assertGreaterThan(0, $k['sales']);
+        $this->assertEqualsWithDelta($k['sales'], $ws['sales'], 0.01, 'penjualan bengkel');
+        $this->assertEqualsWithDelta($k['credit'], $ws['receivable'], 0.01, 'piutang bengkel');
+        $this->assertEqualsWithDelta($k['potong'], $ws['potong'], 0.01, 'potong bengkel');
+
+        $receivables = $this->props('/WS/piutang');
+        $this->assertEqualsWithDelta(collect($receivables['groups'])->sum('left'), $ws['receivable'], 0.01, 'halaman Piutang bengkel');
+    }
+
+    public function test_kantin_pages_and_ringkasan_agree(): void
+    {
+        $profit = $this->props('/KT/laba-rugi');
+        $code = $this->code(Company::KANTIN, $profit['period']);
+        $kt = $this->ringkasan(Company::KANTIN, $code);
+
+        $this->assertGreaterThan(0, $profit['total']['amount']);
+        $this->assertEqualsWithDelta($profit['total']['amount'], $kt['sales'], 0.01, 'penjualan kantin');
+        $this->assertEqualsWithDelta($profit['total']['margin'], $kt['margin'], 0.01, 'laba kotor kantin');
+
+        $dashboard = $this->props('/KT');
+        $this->assertSame($code, $this->codeByLabel(Company::KANTIN, $dashboard['period']), 'Dasbor and Laba Rugi open on the same period');
+        $this->assertEqualsWithDelta($dashboard['sum']['amount'], $kt['sales'], 0.01, 'Dasbor kantin');
+        $this->assertEqualsWithDelta($dashboard['owing']['credit'], $kt['receivable'], 0.01, 'kredit kantin = piutang di Ringkasan');
+    }
+
+    public function test_laba_rugi_columns_agree_with_ringkasan(): void
+    {
+        $props = $this->props('/pemilik/laba-rugi');
+        foreach ($props['columns'] as $column) {
+            $page = $this->props("/pemilik?periode={$column['value']}");
+            $ringkasan = collect($page['perCompany'])->keyBy('code');
+            // the bridge the page shows: laba truk − truk mitra = Laba Rugi's Hauling before gaji
+            $hl = collect($props['perCompany'])->firstWhere('code', Company::HAULING)['pnl'][$column['value']];
+            $gaji = collect($hl['beban'])->first(fn ($b) => str_starts_with($b[0], 'Gaji karyawan'))[1] ?? 0;
+            $this->assertEqualsWithDelta(collect($hl['pendapatan'])->sum(1) - collect($hl['hpp'])->sum(1) - collect($hl['beban'])->sum(1) + $gaji,
+                $ringkasan[Company::HAULING]['margin'] - $page['hauling']['partner'], 0.01, "{$column['value']}: laba truk − truk mitra = Laba Rugi Hauling");
+            foreach ($props['perCompany'] as $company) {
+                $pnl = $company['pnl'][$column['value']];
+                if (! $pnl) {
+                    continue;
+                }
+                $this->assertEqualsWithDelta(collect($pnl['pendapatan'])->sum(1), $ringkasan[$company['code']]['sales'], 0.01, "{$column['value']} {$company['code']}: pendapatan");
+            }
+        }
+    }
+}
