@@ -27,6 +27,8 @@ export type SharedProps = {
   /** the owner dashboards ("Semua") for owner and accountant, once they exist */
   groupUrl: string | null
   canManageUsers: boolean
+  /** while sign-in is off (DEV_LOGIN): every user, for the account menu's toggle */
+  devUsers: { id: number; name: string; role: string }[] | null
   nav: NavGroup[]
   flash: { success: string | null; error: string | null }
 }

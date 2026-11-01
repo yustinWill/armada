@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
-import { ChevronDown, LogOut, Menu, Monitor, Moon, Sun, Users } from 'lucide-react'
+import { Check, ChevronDown, LogOut, Menu, Monitor, Moon, Sun, Users } from 'lucide-react'
 import { type ReactNode, useEffect } from 'react'
 import { toast } from 'sonner'
 import { BrandMark } from '@/components/brand-mark'
@@ -22,7 +22,7 @@ export default function AppLayout({ title, description, actions, active, childre
   active?: string
   children: ReactNode
 }) {
-  const { auth, companies, company, role, groupUrl, canManageUsers, nav, flash } = usePage<SharedProps>().props
+  const { auth, companies, company, role, groupUrl, canManageUsers, devUsers, nav, flash } = usePage<SharedProps>().props
 
   useEffect(() => {
     flash.success && toast.success(flash.success)
@@ -112,7 +112,17 @@ export default function AppLayout({ title, description, actions, active, childre
                 <DropdownMenuItem onClick={() => setTheme('dark')}><Moon /> Gelap</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTheme('system')}><Monitor /> Ikuti sistem</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => router.post(route('logout'))}><LogOut /> Keluar</DropdownMenuItem>
+                {devUsers ? (
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Masuk sebagai</DropdownMenuLabel>
+                    {devUsers.map(u => (
+                      <DropdownMenuItem key={u.id} onClick={() => u.id !== auth.user?.id && router.post(route('login.switch', { user: u.id }))}>
+                        <Check className={cn(u.id !== auth.user?.id && 'invisible')} />
+                        <span>{u.name} <span className="text-xs text-muted-foreground">· {u.role || 'tanpa peran'}</span></span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                ) : <DropdownMenuItem onClick={() => router.post(route('logout'))}><LogOut /> Keluar</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

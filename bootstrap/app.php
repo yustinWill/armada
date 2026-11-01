@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\DevLogin;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\UseCompany;
 use Illuminate\Foundation\Application;
@@ -16,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [HandleInertiaRequests::class]);
+        $middleware->web(append: [DevLogin::class, HandleInertiaRequests::class]);
         $middleware->redirectGuestsTo('/masuk');
         $middleware->redirectUsersTo('/');
         $middleware->prependToPriorityList(SubstituteBindings::class, UseCompany::class);
