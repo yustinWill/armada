@@ -51,27 +51,25 @@ function Shift({ shift: s }: { shift: Props['shift'] }) {
           </div>
         </div>
       </CardHeader>
-      <div className="max-h-96 overflow-y-auto">
-        <Table>
-          <TableHeader className="sticky top-0 bg-muted"><TableRow>
-            <TableHead className="pl-6">Jam</TableHead><TableHead>Nota</TableHead><TableHead>Pembeli</TableHead><TableHead>Barang</TableHead>
-            <TableHead>Pembayaran</TableHead><TableHead className="pr-6 text-right">Total</TableHead>
-          </TableRow></TableHeader>
-          <TableBody>
-            {s.rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">Tidak ada nota di jam ini.</TableCell></TableRow>}
-            {s.rows.map(r => (
-              <TableRow key={r.id}>
-                <TableCell className="pl-6 tabular-nums">{r.time}</TableCell>
-                <TableCell><Link href={route('kantin.sales.show', r.id)} className="font-mono text-xs hover:underline">{r.number}</Link></TableCell>
-                <TableCell>{r.buyer ?? 'Umum'}</TableCell>
-                <TableCell className="max-w-80 truncate text-muted-foreground" title={r.items}>{r.items}</TableCell>
-                <TableCell><span className={statusClass(r.payment)}>{r.status}</span></TableCell>
-                <TableCell className="pr-6 text-right font-medium tabular-nums">{rp(r.total)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <Table>
+        <TableHeader className="bg-muted/50"><TableRow>
+          <TableHead className="pl-6">Jam</TableHead><TableHead>Nota</TableHead><TableHead>Pembeli</TableHead><TableHead>Barang</TableHead>
+          <TableHead>Pembayaran</TableHead><TableHead className="pr-6 text-right">Total</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>
+          {s.rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">Tidak ada nota di jam ini.</TableCell></TableRow>}
+          {s.rows.map(r => (
+            <TableRow key={r.id}>
+              <TableCell className="pl-6 tabular-nums">{r.time}</TableCell>
+              <TableCell><Link href={route('kantin.sales.show', r.id)} className="font-mono text-xs hover:underline">{r.number}</Link></TableCell>
+              <TableCell>{r.buyer ?? 'Umum'}</TableCell>
+              <TableCell className="max-w-80 truncate text-muted-foreground" title={r.items}>{r.items}</TableCell>
+              <TableCell><span className={statusClass(r.payment)}>{r.status}</span></TableCell>
+              <TableCell className="pr-6 text-right font-medium tabular-nums">{rp(r.total)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </Card>
   )
 }
