@@ -48,16 +48,6 @@ class OwnerReconcileTest extends TestCase
         return Period::withoutGlobalScopes()->where('company_id', Company::where('code', $company)->value('id'))->findOrFail($periodId)->code;
     }
 
-    private function codeByLabel(string $company, ?string $label): string
-    {
-        $this->assertNotNull($label, "{$company}: the dashboard shows no period");
-        $period = Period::withoutGlobalScopes()->where('company_id', Company::where('code', $company)->value('id'))->get()
-            ->first(fn (Period $p) => $label === "{$p->name} · {$p->starts_on->translatedFormat('j M')}–{$p->ends_on->translatedFormat('j M Y')}");
-        $this->assertNotNull($period, "{$company}: no period labelled {$label}");
-
-        return $period->code;
-    }
-
     public function test_hauling_dashboard_and_ringkasan_agree_in_every_started_period(): void
     {
         $periods = Period::withoutGlobalScopes()->where('company_id', Company::where('code', Company::HAULING)->value('id'))
@@ -76,7 +66,7 @@ class OwnerReconcileTest extends TestCase
     public function test_bengkel_dashboard_and_ringkasan_agree(): void
     {
         $dashboard = $this->props('/WS');
-        $ws = $this->ringkasan(Company::WORKSHOP, $this->codeByLabel(Company::WORKSHOP, $dashboard['period']));
+        $ws = $this->ringkasan(Company::WORKSHOP, $this->code(Company::WORKSHOP, $dashboard['scope']['period']));
         $k = $dashboard['kpis'];
 
         $this->assertGreaterThan(0, $k['sales']);
@@ -99,9 +89,23 @@ class OwnerReconcileTest extends TestCase
         $this->assertEqualsWithDelta($profit['total']['margin'], $kt['margin'], 0.01, 'laba kotor kantin');
 
         $dashboard = $this->props('/KT');
-        $this->assertSame($code, $this->codeByLabel(Company::KANTIN, $dashboard['period']), 'Dasbor and Laba Rugi open on the same period');
+        $this->assertSame($code, $this->code(Company::KANTIN, $dashboard['scope']['period']), 'Dasbor and Laba Rugi open on the same period');
         $this->assertEqualsWithDelta($dashboard['sum']['amount'], $kt['sales'], 0.01, 'Dasbor kantin');
         $this->assertEqualsWithDelta($dashboard['owing']['credit'], $kt['receivable'], 0.01, 'kredit kantin = piutang di Ringkasan');
+    }
+
+    /** The Bengkel and Kantin Dasbor follow the period picker (user, 2026-11-03): in every started period they match Ringkasan. */
+    public function test_bengkel_and_kantin_dashboards_follow_the_picker_in_every_period(): void
+    {
+        foreach ([Company::WORKSHOP => fn ($p) => $p['kpis']['sales'], Company::KANTIN => fn ($p) => $p['sum']['amount']] as $company => $sales) {
+            $periods = Period::withoutGlobalScopes()->where('company_id', Company::where('code', $company)->value('id'))->where('starts_on', '<=', today())->get();
+            $this->assertGreaterThan(1, $periods->count());
+            foreach ($periods as $period) {
+                $dashboard = $this->props("/{$company}?period={$period->id}");
+                $this->assertSame((string) $period->id, $dashboard['scope']['period']);
+                $this->assertEqualsWithDelta($this->ringkasan($company, $period->code)['sales'], $sales($dashboard), 0.01, "{$company} {$period->code}: penjualan");
+            }
+        }
     }
 
     public function test_laba_rugi_columns_agree_with_ringkasan(): void
