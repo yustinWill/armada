@@ -33,6 +33,13 @@ class DevLoginTest extends TestCase
         $this->assertAuthenticatedAs($kantin);
     }
 
+    public function test_on_a_link_straight_to_a_page_opens_that_page(): void
+    {
+        config(['app.dev_login' => true]);
+        $this->get('/HL/status-truk')->assertOk();
+        $this->assertAuthenticatedAs(User::where('is_owner', true)->orderBy('id')->first());
+    }
+
     public function test_off_the_sign_in_stays_and_the_toggle_is_gone(): void
     {
         config(['app.dev_login' => false]);
