@@ -15,6 +15,7 @@ use App\Models\Workshop\WorkOrder;
 use App\Services\Hauling\FuelBalance;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
+use App\Support\Scope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -28,12 +29,12 @@ class TruckController extends Controller
     /** The whole fleet now, one tile per truck (the Dasbor shows only the counts and the trucks that need a look); its numbers follow the scope picked. */
     public function status(Request $request, Company $company)
     {
-        [$view, $period, $from, $to] = DashboardController::scope($request);
+        [$view, $period, $from, $to] = Scope::read($request, first: fn () => Trip::where('status', 'done')->min('date'));
         $rows = $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to)) : collect();
 
         return Inertia::render('hauling/trucks/status', [
-            'scope' => DashboardController::scopeProp($view, $period, $from, $to),
-            'periods' => DashboardController::periods(),
+            'scope' => Scope::prop($view, $period, $from, $to),
+            'periods' => Scope::periods(),
             'trucks' => TruckStatus::all($rows),
             'tolerance' => (float) Setting::for($company->id)->fuel_tolerance_pct,
             'status' => $request->query('status'),
@@ -43,7 +44,7 @@ class TruckController extends Controller
 
     public function show(Request $request, Company $company, Truck $truck)
     {
-        [$view, $period, $from, $to] = DashboardController::scope($request);
+        [$view, $period, $from, $to] = Scope::read($request, first: fn () => Trip::where('status', 'done')->min('date'));
         $in = fn ($q) => $from ? $q->whereBetween('date', [$from, $to]) : $q->whereRaw('1 = 0');
         $trips = $in(Trip::with('route.origin', 'route.destination', 'driver', 'fuelClaim')->where('truck_id', $truck->id)->where('status', '!=', 'cancelled'))
             ->orderByDesc('date')->orderByDesc('number')->get();
@@ -73,8 +74,8 @@ class TruckController extends Controller
                 'leasing' => $truck->leasing_per_period, 'leasingLeft' => $truck->leasing_left,
             ],
             'status' => collect(TruckStatus::all(collect()))->firstWhere('id', $truck->id),
-            'scope' => DashboardController::scopeProp($view, $period, $from, $to),
-            'periods' => DashboardController::periods(),
+            'scope' => Scope::prop($view, $period, $from, $to),
+            'periods' => Scope::periods(),
             'tolerance' => (float) Setting::for($company->id)->fuel_tolerance_pct,
             'kpis' => $sum($done) + ['profit' => $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to))[$truck->id]['profit'] ?? null : null],
             // all time, one entry per started period: what the truck kept and where its money went; `picked` = inside the scope picked

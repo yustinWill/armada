@@ -1,3 +1,4 @@
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { Link, router } from '@inertiajs/react'
 import { Check } from 'lucide-react'
 import { DataTable, type Column } from '@/components/data-table'
@@ -7,12 +8,12 @@ import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { rp } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
-import { GenerateButton, PeriodFilter } from '../period-tools'
+import { GenerateButton } from '../period-tools'
 
 type Row = { id: number; number: string; period: string; partner: string; trucks: string; profit: number; carried: number; dp: number; deductions: number; net: number; paid: string | null }
-type Props = { settlements: Paginated<Row>; filters: Record<string, string>; periods: Option[] }
+type Props = { settlements: Paginated<Row>; filters: Record<string, string>; periods: Option[]; scope: ScopeValue; choices: PeriodChoice[] }
 
-export default function Settlements({ settlements, filters, periods }: Props) {
+export default function Settlements({ settlements, filters, periods, scope, choices }: Props) {
   const can = useCan()
   const columns: Column<Row>[] = [
     { key: 'period', label: 'Periode' },
@@ -29,7 +30,7 @@ export default function Settlements({ settlements, filters, periods }: Props) {
     <AppLayout title="Settlement Mitra" active="Periode" description="Laba truk mitra + rugi periode lalu − cicilan DP − potongan. Hasil minus tidak dibayar; dibawa ke settlement berikutnya."
       actions={can('period') && <GenerateButton label="Buat settlement periode" noun="settlement" routeName="hauling.settlements.generate" periods={periods} kantin />}>
       <DataTable rows={settlements} columns={columns} filters={filters} searchPlaceholder="Cari mitra…"
-        toolbar={<PeriodFilter periods={periods} value={filters.period} filters={filters} />}
+        toolbar={<PeriodFilter scope={scope} periods={choices} filters={filters} modes={['period', 'all']} />}
         actions={s => can('period') && !s.paid && s.net > 0 && <Button size="sm" variant="outline" onClick={() => router.post(route('hauling.settlements.pay', s.id))}><Check /> Tandai dibayar</Button>} />
     </AppLayout>
   )

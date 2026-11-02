@@ -166,6 +166,20 @@ class HaulingTruckDetailTest extends TestCase
         $this->get("/HL/klaim-solar/{$second->id}")->assertInertia(fn (Page $p) => $p->where('claim.twins.0.number', $first->number));
     }
 
+    /** The lists take the standard picker (user, 2026-11-03): Semua waktu by default, a period, or a date range. */
+    public function test_the_trip_list_follows_the_standard_period_picker(): void
+    {
+        $this->actingAs(User::where('email', 'hauling@armada.test')->first());
+        app()->instance(Company::CURRENT, Company::where('code', Company::HAULING)->first());
+        $count = fn (string $q) => $this->get("/HL/surat-tugas?tab=all&per_page=100{$q}")->assertOk()->viewData('page')['props']['trips']['total'];
+        $current = Periods::current();
+
+        $this->assertSame(Trip::count(), $count(''), 'opens on Semua waktu');
+        $this->assertSame(Trip::whereBetween('date', [$current->starts_on->toDateString(), $current->ends_on->toDateString()])->count(), $count("&period={$current->id}"));
+        $this->assertSame(Trip::whereBetween('date', ['2026-10-01', '2026-10-05'])->count(), $count('&view=range&from=2026-10-05&to=2026-10-01'), 'a range either way round');
+        $this->get('/HL/surat-tugas')->assertInertia(fn (Page $p) => $p->where('scope.view', 'all')->where('scope.label', 'Semua waktu'));
+    }
+
     public function test_status_truk_lists_the_whole_fleet_and_opens_on_the_status_asked(): void
     {
         $this->actingAs(User::where('email', 'hauling@armada.test')->first());

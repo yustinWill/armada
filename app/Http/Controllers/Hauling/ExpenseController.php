@@ -7,7 +7,7 @@ use App\Models\Company;
 use App\Models\Hauling\Expense;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
-use App\Services\Hauling\Periods;
+use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,10 +18,10 @@ class ExpenseController extends Controller
 {
     public function index(Request $request, Company $company)
     {
-        $period = $request->filled('period') ? Periods::find($request->query('period')) : null;
+        [$view, $period, $from, $to] = Scope::read($request, 'all');
         $query = Expense::with('truck', 'trip')
             ->when($request->filled('kind'), fn ($q) => $q->where('kind', $request->query('kind')))
-            ->when($period, fn ($q) => $q->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]));
+            ->when($from, fn ($q) => $q->whereBetween('date', [$from, $to]));
         $total = (clone $query)->sum('amount');
 
         return Inertia::render('hauling/expenses/index', [
@@ -32,8 +32,9 @@ class ExpenseController extends Controller
                     'tripId' => $e->trip_id, 'trip' => $e->trip?->number, 'amount' => $e->amount, 'note' => $e->note, 'fromWorkshop' => $e->work_order_id !== null,
                 ]),
             'total' => $total,
-            'filters' => $request->only('q', 'period', 'kind', 'sort', 'dir'),
-            'periods' => collect(Periods::options())->map(fn ($label, $id) => ['value' => (string) $id, 'label' => $label])->values(),
+            'filters' => $request->only('q', 'kind', 'sort', 'dir', 'view', 'period', 'from', 'to'),
+            'scope' => Scope::prop($view, $period, $from, $to),
+            'periods' => Scope::periods(),
             'kinds' => collect(Expense::KINDS)->map(fn ($label, $value) => compact('value', 'label'))->values(),
             'trucks' => fn () => Truck::with('partner')->where('active', true)->orderBy('code')->get()->map(fn ($t) => ['value' => $t->id, 'label' => $t->label]),
             'trips' => fn () => Trip::where('date', '>=', now()->subDays(45)->toDateString())->orderByDesc('date')->get(['id', 'number', 'date', 'truck_id'])

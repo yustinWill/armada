@@ -1,4 +1,5 @@
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { router } from '@inertiajs/react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -37,7 +38,11 @@ function presets(): [string, string, string][] {
  * through the periods; the popover picks a period from month tiles (berjalan / ditutup / belum mulai), Semua waktu, or a
  * date range with quick presets. `onPick` gets the query to load: {period}, {view: 'all'} or {view: 'range', from, to}.
  */
-export function PeriodPicker({ value, periods, onPick }: { value: ScopeValue; periods: PeriodChoice[]; onPick: (q: Record<string, string>) => void }) {
+export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all', 'range'] }: {
+  value: ScopeValue; periods: PeriodChoice[]; onPick: (q: Record<string, string>) => void
+  /** what the page can show: a document made per period (slips, payroll) offers only ['period'] */
+  modes?: Mode[]
+}) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<Mode>(value.view)
   const [from, setFrom] = useState(value.from ?? today())
@@ -62,14 +67,14 @@ export function PeriodPicker({ value, periods, onPick }: { value: ScopeValue; pe
           <span className="truncate">{value.label}</span> <ChevronDown className="size-4 opacity-60" />
         </PopoverTrigger>
         <PopoverContent align="end" className="w-[min(34rem,calc(100vw-2rem))] gap-3 p-4">
-          <div role="tablist" className="grid grid-cols-3 rounded-lg bg-muted p-0.5 text-sm">
-            {([['period', 'Per periode'], ['all', 'Semua waktu'], ['range', 'Rentang tanggal']] as [Mode, string][]).map(([m, label]) => (
+          {modes.length > 1 && <div role="tablist" className={cn('grid rounded-lg bg-muted p-0.5 text-sm', modes.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+            {([['period', 'Per periode'], ['all', 'Semua waktu'], ['range', 'Rentang tanggal']] as [Mode, string][]).filter(([m]) => modes.includes(m)).map(([m, label]) => (
               <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => (m === 'all' ? pick({ view: 'all' }) : setMode(m))}
                 className={cn('rounded-md px-2 py-1.5 font-medium transition-colors', mode === m ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
                 {label}
               </button>
             ))}
-          </div>
+          </div>}
 
           {mode === 'period' && <>
             <div className="flex items-center justify-between">
@@ -125,4 +130,10 @@ export function PeriodPicker({ value, periods, onPick }: { value: ScopeValue; pe
       {value.view === 'period' && <Button variant="ghost" size="icon-sm" aria-label="Periode berikutnya" disabled={at < 0 || at >= started.length - 1} onClick={() => step(1)}><ChevronRight /></Button>}
     </div>
   )
+}
+
+/** The standard period picker on a list (user, 2026-11-03): it replaces the list's scope (?period, ?view, ?from, ?to) and keeps its other filters. */
+export function PeriodFilter({ scope, periods, filters, modes }: { scope: ScopeValue; periods: PeriodChoice[]; filters: Record<string, unknown>; modes?: ScopeValue['view'][] }) {
+  const rest = Object.fromEntries(Object.entries(filters).filter(([k]) => !['view', 'period', 'from', 'to', 'page'].includes(k)))
+  return <PeriodPicker value={scope} periods={periods} modes={modes} onPick={q => router.get(location.pathname, { ...rest, ...q } as Record<string, string>, { preserveState: true, replace: true })} />
 }

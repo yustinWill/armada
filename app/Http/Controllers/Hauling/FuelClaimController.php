@@ -9,7 +9,7 @@ use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
-use App\Services\Hauling\Periods;
+use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -24,11 +24,11 @@ class FuelClaimController extends Controller
     public function index(Request $request, Company $company)
     {
         $tab = in_array($request->query('tab'), ['pending', 'approved', 'deducted', 'all'], true) ? $request->query('tab') : 'pending';
-        $period = $request->filled('period') ? Periods::find($request->query('period')) : null;
+        [$view, $period, $from, $to] = Scope::read($request, 'all');
         $s = Setting::for($company->id);
         $query = FuelClaim::with('truck', 'driver')->withCount('trips')
             ->when($tab !== 'all', fn ($q) => $q->where('status', $tab))
-            ->when($period, fn ($q) => $q->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]))
+            ->when($from, fn ($q) => $q->whereBetween('date', [$from, $to]))
             ->when($request->boolean('over'), fn ($q) => $q->whereRaw('(port_liters + wsta_liters) > standard_liters * ?', [1 + $s->fuel_tolerance_pct]));
 
         $page = TableQuery::paginate($query, $request, ['number', 'truck.code', 'driver.name'], ['date', 'amount', 'number'], 'date');
@@ -44,8 +44,9 @@ class FuelClaimController extends Controller
                 'twins' => $twins[$c->id] ?? [],
             ]),
             'counts' => FuelClaim::selectRaw("SUM(status = 'pending') pending, SUM(status = 'approved') approved, SUM(status = 'deducted') deducted")->first(),
-            'filters' => $request->only('tab', 'q', 'period', 'sort', 'dir', 'over') + ['tab' => $tab],
-            'periods' => collect(Periods::options())->map(fn ($label, $id) => ['value' => (string) $id, 'label' => $label])->values(),
+            'filters' => $request->only('tab', 'q', 'sort', 'dir', 'over', 'view', 'period', 'from', 'to') + ['tab' => $tab],
+            'scope' => Scope::prop($view, $period, $from, $to),
+            'periods' => Scope::periods(),
             'settings' => ['tolerance' => $s->fuel_tolerance_pct, 'portPrice' => $s->fuel_price_port, 'wstaPrice' => $s->fuel_price_wsta],
             'options' => fn () => [
                 'trucks' => Truck::with('partner')->where('active', true)->orderBy('code')->get()->map(fn ($t) => ['value' => $t->id, 'label' => $t->label]),

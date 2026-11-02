@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Hauling\Settlement;
 use App\Models\Period;
 use App\Services\Hauling\TruckProfit;
+use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,7 +19,8 @@ class SettlementController extends Controller
 
     public function index(Request $request, Company $company)
     {
-        $query = Settlement::with('partner', 'period')->when($request->filled('period'), fn ($q) => $q->where('period_id', $request->query('period')));
+        [$view, $period, $from, $to] = Scope::read($request, 'all'); // per period, or every period
+        $query = Settlement::with('partner', 'period')->when($view === 'period' && $period, fn ($q) => $q->where('period_id', $period->id));
 
         return Inertia::render('hauling/settlements/index', [
             'settlements' => TableQuery::paginate($query, $request, ['number', 'partner.name'], ['net', 'id'], 'id')
@@ -27,8 +29,9 @@ class SettlementController extends Controller
                     'trucks' => collect($s->lines)->pluck('truck')->implode(', '), 'profit' => $s->profit, 'carried' => $s->carried_loss,
                     'dp' => $s->dp, 'deductions' => $s->deductions, 'net' => $s->net, 'paid' => $s->paid_at?->translatedFormat('j M Y'),
                 ]),
-            'filters' => $request->only('q', 'sort', 'dir', 'period'),
+            'filters' => $request->only('q', 'sort', 'dir', 'view', 'period'),
             'periods' => $this->periodOptions(),
+            'scope' => Scope::prop($view === 'range' ? 'all' : $view, $period, $view === 'all' ? null : $from, $to), 'choices' => Scope::periods(),
             'kantin' => $this->kantinPeople($request, fn (Period $p) => TruckProfit::forPeriod($p, carry: false)->reject(fn ($r) => $r['own'])
                 ->pluck('partner_id')->unique()->diff(Settlement::where('period_id', $p->id)->pluck('partner_id'))),
         ]);

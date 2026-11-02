@@ -1,3 +1,4 @@
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { Link, router, useForm } from '@inertiajs/react'
 import { AlertTriangle, Ban, Loader2, Pencil, Plus, Printer, Scale } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -37,7 +38,8 @@ type Props = {
   trips: Paginated<Trip>
   counts: { open: number; done: number; total: number }
   filters: { tab: string; q: string; period: string | null; sort: string | null; dir: string | null }
-  periods: Option[]
+  periods: PeriodChoice[]
+  scope: ScopeValue
   options: Options
 }
 
@@ -49,7 +51,7 @@ export const TRIP_STATUS = {
 
 const shrinkLabel = (s: number | null) => (s === null ? '–' : num(s * 100, 2) + '%')
 
-export default function Trips({ trips, counts, filters, periods, options }: Props) {
+export default function Trips({ trips, counts, filters, periods, scope, options }: Props) {
   const [editing, setEditing] = useState<Trip | 'new' | null>(null)
   const [weighing, setWeighing] = useState<Trip | null>(null)
   const [cancelling, setCancelling] = useState<Trip | null>(null)
@@ -99,13 +101,7 @@ export default function Trips({ trips, counts, filters, periods, options }: Prop
               <TabsTrigger value="all">Semua</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Select items={[{ value: '', label: 'Semua periode' }, ...periods]} value={filters.period ?? ''} onValueChange={v => reload({ period: String(v) || undefined })}>
-            <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">Semua periode</SelectItem>
-              {periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <PeriodFilter scope={scope} periods={periods} filters={filters} />
         </>}
         empty={filters.tab === 'open' ? 'Tidak ada surat tugas yang menunggu tiba.' : undefined}
         actions={t => <>

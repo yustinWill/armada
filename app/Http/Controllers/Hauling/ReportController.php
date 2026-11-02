@@ -8,6 +8,7 @@ use App\Models\Period;
 use App\Services\Hauling\Periods;
 use App\Services\Hauling\Productivity;
 use App\Services\Hauling\TruckProfit;
+use App\Support\Scope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -29,12 +30,12 @@ class ReportController extends Controller
     public function show(Request $request, Company $company, string $report)
     {
         abort_unless(isset(self::REPORTS[$report]), 404);
-        $period = Periods::find($request->query('period'));
+        [, $period, $from, $to] = Scope::read($request); // the reports are per period
         $rows = $period ? $this->rows($report, $period) : collect();
 
         return Inertia::render('hauling/reports/show', [
             'report' => $report, 'title' => self::REPORTS[$report][0], 'description' => self::REPORTS[$report][1],
-            'period' => (string) $period?->id, 'periods' => $this->periodOptions(),
+            'period' => (string) $period?->id, 'scope' => Scope::prop('period', $period, $from, $to), 'choices' => Scope::periods(),
             'columns' => $this->columns($report), 'rows' => $rows->values(), 'totals' => $this->totals($report, $rows),
         ]);
     }

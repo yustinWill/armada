@@ -7,7 +7,7 @@ use App\Models\Company;
 use App\Models\Hauling\Slip;
 use App\Models\Hauling\Trip;
 use App\Models\Period;
-use App\Services\Hauling\Periods;
+use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,7 +19,8 @@ class SlipController extends Controller
 
     public function index(Request $request, Company $company)
     {
-        $periodId = $request->query('period', Periods::current()?->id);
+        [, $period, $from, $to] = Scope::read($request); // slips are made per period: one period at a time
+        $periodId = $period?->id;
         $query = Slip::with('driver', 'period')->when($periodId, fn ($q) => $q->where('period_id', $periodId));
         $totals = (clone $query)->selectRaw('SUM(wages) wages, SUM(advances) advances, SUM(deductions) deductions, SUM(net) net')->first();
 
@@ -33,6 +34,7 @@ class SlipController extends Controller
             'totals' => $totals,
             'filters' => $request->only('q', 'sort', 'dir') + ['period' => (string) $periodId],
             'periods' => $this->periodOptions(),
+            'scope' => Scope::prop('period', $period, $from, $to), 'choices' => Scope::periods(),
             'kantin' => $this->kantinPeople($request, fn (Period $p) => Trip::where('status', 'done')->whereNull('slip_id')
                 ->whereBetween('date', [$p->starts_on->toDateString(), $p->ends_on->toDateString()])
                 ->whereNotIn('driver_id', Slip::where('period_id', $p->id)->select('driver_id'))->distinct()->pluck('driver_id')),

@@ -1,3 +1,4 @@
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { router, useForm } from '@inertiajs/react'
 import { Loader2, Pencil, Plus, Trash2, Wrench } from 'lucide-react'
 import { useState } from 'react'
@@ -23,13 +24,14 @@ type Props = {
   expenses: Paginated<Expense>
   total: number
   filters: Record<string, string | undefined>
-  periods: Option[]
+  periods: PeriodChoice[]
+  scope: ScopeValue
   kinds: Option[]
   trucks: Option[]
   trips: (Option & { truckId: number })[]
 }
 
-export default function Expenses({ expenses, total, filters, periods, kinds, trucks, trips }: Props) {
+export default function Expenses({ expenses, total, filters, periods, scope, kinds, trucks, trips }: Props) {
   const [editing, setEditing] = useState<Expense | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Expense | null>(null)
   const can = useCan()
@@ -60,7 +62,7 @@ export default function Expenses({ expenses, total, filters, periods, kinds, tru
       description={<>Biaya jalan per truk; tagihan Bengkel WSTA masuk otomatis dari work order. Total tersaring: <b className="text-foreground">{rp(total)}</b></>}
       actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Catat biaya</Button>}>
       <DataTable rows={expenses} columns={columns} filters={filters} searchPlaceholder="Cari no., truk, keterangan…"
-        toolbar={<>{select('period', 'Semua periode', periods, 'w-64')}{select('kind', 'Semua jenis', kinds)}</>}
+        toolbar={<><PeriodFilter scope={scope} periods={periods} filters={filters} />{select('kind', 'Semua jenis', kinds)}</>}
         actions={e => e.fromWorkshop
           ? <span className="text-xs text-muted-foreground">dari work order</span>
           : can('entry') && <>

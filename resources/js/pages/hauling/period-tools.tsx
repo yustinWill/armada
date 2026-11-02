@@ -10,16 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 
-/** A period filter that reloads the list. */
-export function PeriodFilter({ periods, value, all = 'Semua periode', filters }: { periods: Option[]; value?: string; all?: string | false; filters: Record<string, unknown> }) {
-  const items = all === false ? periods : [{ value: '', label: all }, ...periods]
-  return (
-    <Select items={items} value={value ?? ''} onValueChange={v => router.get(location.pathname, { ...filters, page: undefined, period: String(v) || undefined }, { preserveState: true, replace: true })}>
-      <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
-      <SelectContent>{items.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}</SelectContent>
-    </Select>
-  )
-}
 
 /**
  * "Buat … periode": pick a period and let the server make that period's documents. With `kantin`, the dialog also

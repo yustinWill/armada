@@ -1,3 +1,4 @@
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { Link, router, useForm } from '@inertiajs/react'
 import { Check, Loader2, Pencil, Plus, Scissors } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -31,7 +32,8 @@ type Props = {
   claims: Paginated<Claim>
   counts: { pending: number; approved: number; deducted: number }
   filters: Record<string, string | undefined>
-  periods: Option[]
+  periods: PeriodChoice[]
+  scope: ScopeValue
   settings: { tolerance: number; portPrice: number; wstaPrice: number }
   options: { trucks: Option[]; drivers: Option[] }
 }
@@ -51,7 +53,7 @@ export function Twins({ twins }: { twins: Twin[] }) {
     className="ml-1.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">dobel?</span>
 }
 
-export default function FuelClaims({ claims, counts, filters, periods, settings, options }: Props) {
+export default function FuelClaims({ claims, counts, filters, periods, scope, settings, options }: Props) {
   const [editing, setEditing] = useState<Claim | 'new' | null>(null)
   const [deciding, setDeciding] = useState<{ claim: Claim; action: 'approve' | 'deduct' } | null>(null)
   const can = useCan()
@@ -85,13 +87,7 @@ export default function FuelClaims({ claims, counts, filters, periods, settings,
               <TabsTrigger value="all">Semua</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Select items={[{ value: '', label: 'Semua periode' }, ...periods]} value={filters.period ?? ''} onValueChange={v => reload({ period: String(v) || undefined })}>
-            <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">Semua periode</SelectItem>
-              {periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <PeriodFilter scope={scope} periods={periods} filters={filters} />
           <Label className="font-normal">
             <Checkbox checked={filters.over === '1'} onCheckedChange={v => reload({ over: v ? '1' : undefined })} /> Melewati batas
           </Label>

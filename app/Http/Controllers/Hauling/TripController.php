@@ -12,8 +12,8 @@ use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Hauling\Wage;
-use App\Services\Hauling\Periods;
 use App\Support\Access;
+use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -29,10 +29,10 @@ class TripController extends Controller
     public function index(Request $request, Company $company)
     {
         $tab = in_array($request->query('tab'), ['open', 'done', 'all'], true) ? $request->query('tab') : 'open';
-        $period = $request->filled('period') ? Periods::find($request->query('period')) : null;
+        [$view, $period, $from, $to] = Scope::read($request, 'all');
         $query = Trip::with('truck', 'driver', 'route', 'customer')
             ->when($tab !== 'all', fn ($q) => $q->where('status', $tab))
-            ->when($period, fn ($q) => $q->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]));
+            ->when($from, fn ($q) => $q->whereBetween('date', [$from, $to]));
 
         return Inertia::render('hauling/trips/index', [
             'trips' => TableQuery::paginate($query, $request, ['number', 'do_number', 'truck.code', 'driver.name', 'route.code', 'customer.name'], ['date', 'number', 'income', 'destination_kg'], 'date')
@@ -45,8 +45,9 @@ class TripController extends Controller
                     'advance' => $t->advance, 'income' => $t->income,
                 ]),
             'counts' => Trip::selectRaw("SUM(status = 'open') open, SUM(status = 'done') done, COUNT(*) total")->first(),
-            'filters' => ['tab' => $tab, 'q' => $request->query('q', ''), 'period' => $request->query('period'), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
-            'periods' => collect(Periods::options())->map(fn ($label, $id) => ['value' => (string) $id, 'label' => $label])->values(),
+            'filters' => ['tab' => $tab, 'q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')] + $request->only('view', 'period', 'from', 'to'),
+            'scope' => Scope::prop($view, $period, $from, $to),
+            'periods' => Scope::periods(),
             'options' => fn () => $this->options($company),
         ]);
     }

@@ -8,6 +8,7 @@ use App\Models\Period;
 use App\Models\Workshop\Commission;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Workshop\Commissions;
+use App\Support\Scope;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -29,7 +30,7 @@ class CommissionController extends Controller
         return Inertia::render('workshop/commissions', [
             'period' => $period ? ['id' => (string) $period->id, 'name' => $period->name] : null,
             'rows' => $period ? Commissions::forPeriod($period)->values() : [],
-            'periods' => Period::orderByDesc('starts_on')->get()->map(fn ($p) => ['value' => (string) $p->id, 'label' => $p->name]),
+            ...Scope::forPeriod($period),
             'mechanicShare' => WorkOrder::MECHANIC_SHARE,
         ]);
     }

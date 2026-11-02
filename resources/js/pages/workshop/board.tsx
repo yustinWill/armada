@@ -1,4 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react'
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { Loader2, Plus, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { DataTable, type Column } from '@/components/data-table'
@@ -25,7 +26,8 @@ type Props = {
   mechanics: Option[]
   log: Paginated<LogRow>
   filters: { period: string | number | null; mechanic: number | null; q: string; sort: string | null; dir: string | null }
-  periods: Option[]
+  periods: PeriodChoice[]
+  scope: ScopeValue
   mechanicShare: number
 }
 
@@ -43,7 +45,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   )
 }
 
-export default function Board({ stats, waiting, board, open, mechanics, log, filters, periods, mechanicShare }: Props) {
+export default function Board({ stats, waiting, board, open, mechanics, log, filters, periods, scope, mechanicShare }: Props) {
   const can = useCan()
   const [assigning, setAssigning] = useState<number | null | 'any'>(null)
   const reload = (params: Record<string, string | undefined>) =>
@@ -104,13 +106,7 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
           filters={filters as Record<string, string | null>}
           searchPlaceholder="Cari mekanik, WO, kendaraan, jasa…"
           toolbar={<>
-            <Select items={[{ value: '', label: 'Semua periode' }, ...periods]} value={String(filters.period ?? '')} onValueChange={v => reload({ period: String(v) })}>
-              <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">Semua periode</SelectItem>
-                {periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <PeriodFilter scope={scope} periods={periods} filters={filters as Record<string, unknown>} />
             <div className="w-56"><Pick options={mechanics} value={filters.mechanic} onChange={v => reload({ mechanic: v ? String(v) : undefined })} placeholder="Semua mekanik" /></div>
           </>}
           empty="Belum ada jasa di periode ini."

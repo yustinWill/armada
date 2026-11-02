@@ -1,3 +1,4 @@
+import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 // Shared parts of the owner pages (not a page): the layout wrapper, KPI tiles, money cells and the report table.
 import { Link, router, usePage } from '@inertiajs/react'
 import { ArrowRight, ChevronDown, ChevronRight, Search } from 'lucide-react'
@@ -11,7 +12,7 @@ import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 
-export type OwnerProps = { periods: Option[]; period: string | null }
+export type OwnerProps = { periods: Option[]; period: string | null; scope: ScopeValue; choices: PeriodChoice[] }
 
 /**
  * AppLayout for /pemilik: no company, the owner menu comes in as the page's `nav` prop, plus a period picker
@@ -20,15 +21,12 @@ export type OwnerProps = { periods: Option[]; period: string | null }
 export function OwnerLayout({ title, description, active, withPeriod = true, actions, children }: {
   title: string; description?: ReactNode; active: string; withPeriod?: boolean; actions?: ReactNode; children: ReactNode
 }) {
-  const { periods, period } = usePage<OwnerProps>().props
+  const { scope, choices } = usePage<OwnerProps>().props
   return (
     <AppLayout title={title} description={description} active={active} actions={<>
       {actions}
       {withPeriod && (
-        <Select items={periods} value={period ?? ''} onValueChange={v => router.get(window.location.pathname, { periode: String(v) }, { preserveScroll: true })}>
-          <SelectTrigger className="w-72" aria-label="Periode"><SelectValue placeholder="Belum ada periode" /></SelectTrigger>
-          <SelectContent>{periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}</SelectContent>
-        </Select>
+        <PeriodPicker value={scope} periods={choices} modes={['period']} onPick={q => router.get(window.location.pathname, { periode: q.period }, { preserveScroll: true })} />
       )}
     </>}>
       {children}

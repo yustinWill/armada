@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react'
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { Check, CheckCheck } from 'lucide-react'
 import { useState } from 'react'
 import { KantinDebts } from '@/components/kantin-debts'
@@ -17,7 +18,7 @@ type Row = {
   id: number; mechanic: string; service_lines: number; days: number; occupancy: number; fees: number; recap: number
   share: number; deductions: number; net: number; kantin: number; posted: boolean; paid: boolean; commission_id: number | null
 }
-type Props = { period: { id: string; name: string } | null; rows: Row[]; periods: Option[]; mechanicShare: number }
+type Props = { period: { id: string; name: string } | null; rows: Row[]; scope: ScopeValue; choices: PeriodChoice[]; mechanicShare: number }
 
 const STATUS = {
   paid: ['Dibayar', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'],
@@ -25,7 +26,7 @@ const STATUS = {
   open: ['Belum diposting', 'bg-muted text-muted-foreground'],
 } as const
 
-export default function Commissions({ period, rows, periods, mechanicShare }: Props) {
+export default function Commissions({ period, rows, scope, choices, mechanicShare }: Props) {
   const can = useCan()
   const [confirm, setConfirm] = useState<'post' | Row | null>(null)
   const [kantin, setKantin] = useState<number[]>([])
@@ -40,10 +41,7 @@ export default function Commissions({ period, rows, periods, mechanicShare }: Pr
       actions={can('period') && <Button disabled={!period || !unposted} onClick={() => (setKantin([]), setConfirm('post'))}><CheckCheck /> Posting komisi periode</Button>}>
       <Card className="gap-0 overflow-hidden py-0">
         <div className="flex flex-wrap items-center gap-3 border-b p-3">
-          <Select items={periods} value={period?.id ?? ''} onValueChange={v => router.get(location.pathname, { period: String(v) }, { preserveState: true, replace: true })}>
-            <SelectTrigger className="w-64"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
-            <SelectContent>{periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}</SelectContent>
-          </Select>
+          <PeriodFilter scope={scope} periods={choices} filters={{}} modes={['period']} />
           <span className="text-sm text-muted-foreground">{unposted ? `${unposted} mekanik belum diposting` : 'Semua komisi periode ini sudah diposting'}</span>
         </div>
         <Table>
