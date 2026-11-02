@@ -66,6 +66,25 @@ class HaulingTruckDetailTest extends TestCase
         $this->assertContains($this->get("/HL/truk/{$this->truck->id}")->status(), [403, 404]);
     }
 
+    /** The Servis figure (done jobs + outside bills listed) is the bengkel cost inside Laba, for every truck in every started period. */
+    public function test_servis_billed_equals_the_workshop_cost_in_laba(): void
+    {
+        $this->actingAs(User::where('email', 'hauling@armada.test')->first());
+        app()->instance(Company::CURRENT, Company::where('code', Company::HAULING)->first());
+        $checked = 0;
+        foreach (Period::where('starts_on', '<=', today())->get() as $period) {
+            $profit = TruckProfit::forPeriod($period);
+            foreach (Truck::all() as $truck) {
+                $props = $this->get("/HL/truk/{$truck->id}?period={$period->id}")->assertOk()->viewData('page')['props'];
+                $billed = collect($props['jobs'])->whereNotNull('out')->sum('total') + collect($props['outside'])->sum('amount');
+                $this->assertEqualsWithDelta($profit[$truck->id]['workshop'] ?? 0, $billed, 0.01, "{$truck->code} {$period->name}");
+                $this->assertSame([$period->name], collect($props['byPeriod'])->where('picked', true)->pluck('name')->all());
+                $checked += $billed > 0;
+            }
+        }
+        $this->assertGreaterThan(0, $checked, 'the sample has billed workshop jobs');
+    }
+
     public function test_status_truk_lists_the_whole_fleet_and_opens_on_the_status_asked(): void
     {
         $this->actingAs(User::where('email', 'hauling@armada.test')->first());

@@ -71,10 +71,10 @@ class TruckController extends Controller
             'periods' => DashboardController::periods(),
             'tolerance' => (float) Setting::for($company->id)->fuel_tolerance_pct,
             'kpis' => $sum($done) + ['profit' => $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to))[$truck->id]['profit'] ?? null : null],
-            // all time, one entry per started period: what the truck kept and where its money went
-            'byPeriod' => $periods->map(fn (Period $p) => ['name' => $p->name] + collect(TruckProfit::forPeriod($p)[$truck->id] ?? [])
+            // all time, one entry per started period: what the truck kept and where its money went; `picked` = inside the scope picked
+            'byPeriod' => $periods->map(fn (Period $p) => ['name' => $p->name, 'picked' => $from && $p->starts_on->toDateString() <= $to && $p->ends_on->toDateString() >= $from] + collect(TruckProfit::forPeriod($p)[$truck->id] ?? [])
                 ->only('income', 'wages', 'fuel', 'workshop', 'other', 'leasing', 'profit')->all())->values(),
-            'byMonth' => $this->byMonth($truck),
+            'byMonth' => $this->byMonth($truck, $from, $to),
             'trips' => $trips->map(fn (Trip $t) => [
                 'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M Y'), 'status' => $t->status, 'route' => $routeName($t),
                 'driver' => $t->driver->name, 'tonnes' => $t->billed_kg / 1000, 'income' => $t->income, 'wage' => $t->wage, 'claim' => $t->fuelClaim?->number,
@@ -94,8 +94,8 @@ class TruckController extends Controller
         ]);
     }
 
-    /** Per month since the first trip: rit and tonnes (done trips), and workshop cost (WSTA bills and outside workshops). */
-    private function byMonth(Truck $truck): array
+    /** Per month since the first trip: rit and tonnes (done trips), and workshop cost (WSTA bills and outside workshops); `picked` = a month the scope touches. */
+    private function byMonth(Truck $truck, ?string $from, ?string $to): array
     {
         $month = fn ($rows, string $date) => $rows->groupBy(fn ($r) => substr((string) $r->{$date}, 0, 7));
         $trips = $month(Trip::where('truck_id', $truck->id)->where('status', 'done')->get(['date', 'billed_kg']), 'date');
@@ -113,6 +113,7 @@ class TruckController extends Controller
 
         return $months->map(fn ($key) => [
             'month' => Carbon::parse("{$key}-01")->translatedFormat('M y'),
+            'picked' => $from && $key >= substr($from, 0, 7) && $key <= substr($to, 0, 7),
             'trips' => isset($trips[$key]) ? $trips[$key]->count() : 0,
             'tonnes' => isset($trips[$key]) ? round($trips[$key]->sum('billed_kg') / 1000, 1) : 0,
             'wsta' => isset($costs[$key]) ? $costs[$key]->whereNotNull('work_order_id')->sum('amount') : 0,

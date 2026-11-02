@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react'
-import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
 import type { ReactNode } from 'react'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Badge } from '@/components/ui/badge'
@@ -24,8 +24,8 @@ type Props = {
   periods: PeriodChoice[]
   tolerance: number
   kpis: Sum & { profit: number | null }
-  byPeriod: { name: string; income?: number; wages?: number; fuel?: number; workshop?: number; other?: number; leasing?: number; profit?: number }[]
-  byMonth: { month: string; trips: number; tonnes: number; wsta: number; outside: number }[]
+  byPeriod: { name: string; picked: boolean; income?: number; wages?: number; fuel?: number; workshop?: number; other?: number; leasing?: number; profit?: number }[]
+  byMonth: { month: string; picked: boolean; trips: number; tonnes: number; wsta: number; outside: number }[]
   trips: Trip[]
   drivers: Named[]
   routes: Named[]
@@ -43,9 +43,12 @@ const workshopConfig = { wsta: { label: 'Bengkel WSTA', color: '#f97316' }, outs
 const workConfig = { tonnes: { label: 'Ton', color: '#93c5fd' }, trips: { label: 'Rit', color: '#2563eb' } } satisfies ChartConfig
 const fuelConfig = { liters: { label: 'Solar diklaim (L)', color: '#f59e0b' }, standard: { label: 'Standar (L)', color: '#94a3b8' } } satisfies ChartConfig
 
-function Chart({ title, note, children, className }: { title: string; note: string; children: ReactNode; className?: string }) {
+/** Bars outside the scope picked fade, so an all-time chart still shows where the page's figures sit. */
+const fade = (rows: { picked: boolean }[], fill: string) => rows.map((r, i) => <Cell key={i} fill={fill} fillOpacity={r.picked ? 1 : 0.3} />)
+
+function Chart({ id, title, note, children, className }: { id?: string; title: string; note: string; children: ReactNode; className?: string }) {
   return (
-    <Card className={className}>
+    <Card id={id} className={cn('scroll-mt-20', className)}>
       <CardHeader><CardTitle>{title}</CardTitle><CardDescription>{note}</CardDescription></CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -67,6 +70,11 @@ const sumCols = (label: string): Col<Named>[] => [
 export default function TruckShow({ truck: t, status, scope, periods, tolerance, kpis, byPeriod, byMonth, trips, drivers, routes, jobs, outside, claims }: Props) {
   const s = status && STATUS[status.status]
   const fuelChart = claims.map(c => ({ ...c, label: `${c.number} · ${c.date}` }))
+  const liters = claims.reduce((n, c) => n + c.liters, 0), standard = claims.reduce((n, c) => n + c.standard, 0)
+  const fuel = standard ? (liters - standard) / standard : null
+  // what the Servis section lists as billed = the bengkel cost inside Laba (an open job is not billed yet)
+  const billed = jobs.reduce((n, j) => n + (j.out ? j.total : 0), 0) + outside.reduce((n, o) => n + o.amount, 0)
+  const inWorkshop = jobs.filter(j => !j.out).length
 
   return (
     <AppLayout title={`Truk ${t.code}`} active="Master"
@@ -83,14 +91,19 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       )}
 
       <Figures items={[
-        { label: 'Rit', value: num(kpis.trips), note: `${num(kpis.tonnes, 1)} ton` },
-        { label: 'Pendapatan', value: jt(kpis.income), note: `upah sopir ${jt(kpis.wages)}` },
-        { label: 'Laba', value: kpis.profit === null ? '–' : jt(kpis.profit), strong: true, tone: kpis.profit === null ? undefined : kpis.profit < 0 ? 'bad' : 'good',
-          note: t.own ? 'setelah upah, solar, bengkel, biaya lain, leasing' : 'milik mitra lewat settlement' },
-        { label: 'Laba per rit', value: kpis.profit === null || !kpis.trips ? '–' : rp(Math.round(kpis.profit / kpis.trips)), note: scope.label },
+        { label: 'Rit', value: num(kpis.trips), note: `${num(kpis.tonnes, 1)} ton`, href: '#ritase' },
+        { label: 'Pendapatan', value: jt(kpis.income), note: `upah sopir ${jt(kpis.wages)}`, href: '#ritase' },
+        { label: 'Laba', value: kpis.profit === null ? '–' : jt(kpis.profit), strong: true, tone: kpis.profit === null ? undefined : kpis.profit < 0 ? 'bad' : 'good', href: '#laba',
+          note: <>{kpis.profit !== null && kpis.trips > 0 && `${rp(Math.round(kpis.profit / kpis.trips))} per rit · `}{t.own ? 'setelah semua biaya' : 'milik mitra lewat settlement'}</> },
+        { label: 'Solar vs standar', value: fuel === null ? '–' : pct(fuel, 1), tone: fuel !== null && fuel > tolerance ? 'bad' : undefined, href: '#solar',
+          note: claims.length ? `${num(claims.length)} klaim · ${num(liters)} L, standar ${num(standard)} L` : 'belum ada klaim' },
+        { label: 'Servis', value: num(jobs.length + outside.length), href: '#servis',
+          note: `${rp(billed)} ditagih${inWorkshop ? ` · ${inWorkshop} masih di bengkel` : ''}` },
+        { label: 'Sopir', value: num(drivers.length), href: '#sopir',
+          note: drivers[0] ? `terbanyak ${drivers[0].name} · ${num(drivers[0].trips)} rit` : 'belum ada ritase selesai' },
       ]} />
 
-      <Chart title="Laba dan biaya per periode" note="Semua periode sejak data ada: biaya bertumpuk, garis = laba yang tersisa">
+      <Chart id="laba" title="Laba dan biaya per periode" note="Semua periode sejak data ada (yang dipilih tebal): biaya bertumpuk, garis = laba yang tersisa">
         {byPeriod.length ? (
           <ChartContainer config={periodConfig} className="h-72 w-full">
             <ComposedChart data={byPeriod}>
@@ -100,7 +113,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
               <ReferenceLine y={0} stroke="var(--border)" />
               <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => <span className="flex w-full justify-between gap-4"><span>{periodConfig[n as keyof typeof periodConfig]?.label}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
               <ChartLegend content={<ChartLegendContent />} />
-              {(['wages', 'fuel', 'workshop', 'other', 'leasing'] as const).map(k => <Bar key={k} dataKey={k} stackId="cost" fill={`var(--color-${k})`} maxBarSize={64} />)}
+              {(['wages', 'fuel', 'workshop', 'other', 'leasing'] as const).map(k => <Bar key={k} dataKey={k} stackId="cost" fill={`var(--color-${k})`} maxBarSize={64}>{fade(byPeriod, `var(--color-${k})`)}</Bar>)}
               <Line dataKey="profit" type="monotone" stroke="var(--color-profit)" strokeWidth={2.5} dot={{ r: 3 }} />
             </ComposedChart>
           </ChartContainer>
@@ -108,7 +121,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       </Chart>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Chart title="Biaya bengkel per bulan" note="Semua waktu: tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua.">
+        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua.">
           {byMonth.some(m => m.wsta || m.outside) ? (
             <ChartContainer config={workshopConfig} className="h-60 w-full">
               <BarChart data={byMonth}>
@@ -117,13 +130,13 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
                 <YAxis tickLine={false} axisLine={false} {...money} />
                 <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => <span className="flex w-full justify-between gap-4"><span>{workshopConfig[n as keyof typeof workshopConfig]?.label}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
                 <ChartLegend content={<ChartLegendContent />} />
-                <Bar dataKey="wsta" stackId="w" fill="var(--color-wsta)" maxBarSize={40} />
-                <Bar dataKey="outside" stackId="w" fill="var(--color-outside)" radius={[3, 3, 0, 0]} maxBarSize={40} />
+                <Bar dataKey="wsta" stackId="w" fill="var(--color-wsta)" maxBarSize={40}>{fade(byMonth, 'var(--color-wsta)')}</Bar>
+                <Bar dataKey="outside" stackId="w" fill="var(--color-outside)" radius={[3, 3, 0, 0]} maxBarSize={40}>{fade(byMonth, 'var(--color-outside)')}</Bar>
               </BarChart>
             </ChartContainer>
           ) : <Empty>Belum ada biaya bengkel.</Empty>}
         </Chart>
-        <Chart title="Rit dan ton per bulan" note="Semua waktu: seberapa sering truk ini jalan">
+        <Chart title="Rit dan ton per bulan" note="Semua waktu (bulan yang dipilih tebal): seberapa sering truk ini jalan">
           {byMonth.some(m => m.trips) ? (
             <ChartContainer config={workConfig} className="h-60 w-full">
               <ComposedChart data={byMonth}>
@@ -133,7 +146,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
                 <YAxis yAxisId="r" orientation="right" tickLine={false} axisLine={false} width={32} allowDecimals={false} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <ChartLegend content={<ChartLegendContent />} />
-                <Bar yAxisId="t" dataKey="tonnes" fill="var(--color-tonnes)" radius={3} maxBarSize={40} />
+                <Bar yAxisId="t" dataKey="tonnes" fill="var(--color-tonnes)" radius={3} maxBarSize={40}>{fade(byMonth, 'var(--color-tonnes)')}</Bar>
                 <Line yAxisId="r" dataKey="trips" type="monotone" stroke="var(--color-trips)" strokeWidth={2} dot={{ r: 2.5 }} />
               </ComposedChart>
             </ChartContainer>
@@ -141,7 +154,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         </Chart>
       </div>
 
-      <Chart title="Solar vs standar per klaim" note={`${scope.label}: liter diklaim dibanding standar rutenya; toleransi ${pct(tolerance, 0, false)}`}>
+      <Chart id="solar" title="Solar vs standar per klaim" note={`${scope.label}: liter diklaim dibanding standar rutenya; toleransi ${pct(tolerance, 0, false)}`}>
         {claims.length ? <>
           <ChartContainer config={fuelConfig} className="h-56 w-full">
             <BarChart data={fuelChart}>
@@ -166,12 +179,12 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         </> : <Empty>Tidak ada klaim solar di {scope.label.toLowerCase()}.</Empty>}
       </Chart>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div id="sopir" className="grid scroll-mt-20 gap-5 lg:grid-cols-2">
         <ReportTable rows={drivers} search="Cari sopir…" empty="Belum ada ritase selesai." cols={sumCols('Sopir')} />
         <ReportTable rows={routes} search="Cari rute…" empty="Belum ada ritase selesai." cols={sumCols('Rute')} />
       </div>
 
-      <div>
+      <div id="ritase" className="scroll-mt-20">
         <h2 className="text-lg font-semibold">Ritase</h2>
         <p className="text-sm text-muted-foreground">{scope.label}, terbaru di atas. Surat tugas yang masih jalan ikut tampil; yang batal tidak.</p>
       </div>
@@ -186,7 +199,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         { key: 'status', label: 'Status', cell: r => r.status === 'open' ? <Badge variant="outline">jalan</Badge> : 'selesai' },
       ]} />
 
-      <div>
+      <div id="servis" className="scroll-mt-20">
         <h2 className="text-lg font-semibold">Servis</h2>
         <p className="text-sm text-muted-foreground">Work order Bengkel WSTA (yang masih di bengkel selalu tampil) dan tagihan bengkel luar, {scope.label}.</p>
       </div>
