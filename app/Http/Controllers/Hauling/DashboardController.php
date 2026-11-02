@@ -9,6 +9,7 @@ use App\Models\Hauling\Invoice;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
 use App\Models\Period;
+use App\Services\Hauling\Activity;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
 use App\Support\Scope;
@@ -48,13 +49,7 @@ class DashboardController extends Controller
             ],
             'chart' => $from ? $this->chart($from, $to) : ['by' => 'day', 'points' => []],
             'compare' => $from ? $this->compare($company, $view, $period, $from, $to) : null,
-            'pendingClaims' => FuelClaim::with('truck', 'driver')->withCount('trips')->where('status', 'pending')
-                ->orderByRaw('(port_liters + wsta_liters) / NULLIF(standard_liters, 0) DESC')->limit(6)->get()
-                ->map(fn (FuelClaim $c) => [
-                    'id' => $c->id, 'date' => $c->date->translatedFormat('j M'), 'truck' => $c->truck->code, 'driver' => $c->driver->name,
-                    'variance' => $c->variance(), 'over' => $c->isOver($tolerance), 'amount' => $c->amount,
-                    'liters' => $c->liters(), 'standard' => $c->standard_liters, 'trips' => $c->trips_count,
-                ]),
+            'activity' => Activity::latest(),
             'trucks' => TruckStatus::all($rows),
             'tolerance' => $tolerance,
         ]);

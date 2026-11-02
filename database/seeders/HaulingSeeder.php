@@ -14,6 +14,7 @@ use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Hauling\Wage;
 use App\Models\Period;
+use App\Models\User;
 use App\Services\Numbers;
 use Illuminate\Database\Seeder;
 
@@ -99,6 +100,8 @@ class HaulingSeeder extends Seeder
 
         $trips = $this->tripRows($H, $routes);
         $made = [];
+        // who did what and when, as the admins would have: Berangkat in the morning, Tiba in the afternoon (Aktivitas terbaru)
+        $admin = User::where('email', 'admin.hauling@armada.test')->value('id');
         foreach ($trips as $i => $t) {
             $trip = Trip::issue([
                 'date' => $t['date'], 'truck_id' => $trucks[$t['truck']]->id, 'driver_id' => $contacts[$t['driver']],
@@ -106,7 +109,9 @@ class HaulingSeeder extends Seeder
                 'do_number' => $t['doNo'],
             ]);
             $dest = $t['kgDestination'];
-            $trip->update(['destination_kg' => $dest, 'pit_kg' => round($dest * (1.002 + 0.006 * $this->rnd($i + 1) ** 3), -1)]);
+            $trip->update(['destination_kg' => $dest, 'pit_kg' => round($dest * (1.002 + 0.006 * $this->rnd($i + 1) ** 3), -1),
+                'departed_by' => $admin, 'arrived_by' => $admin, 'arrived_at' => $trip->date->copy()->setTime(13, $i % 60)]);
+            $trip->forceFill(['created_at' => $trip->date->copy()->setTime(6, $i % 60)])->saveQuietly();
             $made[] = ['trip' => $trip, 'port' => $t['fuelPortL'], 'wsta' => $t['fuelWstaL']];
         }
 
@@ -118,7 +123,8 @@ class HaulingSeeder extends Seeder
             Trip::issue([
                 'date' => '2026-10-27', 'truck_id' => $trucks[$truck]->id, 'driver_id' => $contacts[$driver],
                 'route_id' => $routes[$route]->id, 'customer_id' => $contacts[self::CUSTOMER_OF_ROUTE[$route] ?? 'CS-03'], 'do_number' => $do,
-            ]);
+                'departed_by' => $admin,
+            ])->forceFill(['created_at' => '2026-10-27 15:30:00'])->saveQuietly();
         }
     }
 
@@ -176,14 +182,14 @@ class HaulingSeeder extends Seeder
                 'port_price' => $setting->fuel_price_port, 'wsta_price' => $setting->fuel_price_wsta,
             ]);
             $claim->syncTrips($group->pluck('trip.id')->all());
-            $claim->forceFill(['created_at' => $first->date->copy()->setTime(18, 0)])->save(); // entered the evening of the trip
+            $claim->forceFill(['created_at' => $first->date->copy()->setTime(18, 0), 'created_by' => User::where('email', 'admin.hauling@armada.test')->value('id')])->save(); // entered the evening of the trip
             $date = $first->date->toDateString();
             $over = $claim->isOver($setting->fuel_tolerance_pct);
             if ($date >= '2026-10-23' || ($over && $date >= '2026-10-18')) {
                 continue; // pending
             }
             $over ? $claim->deductExcess($setting->fuel_tolerance_pct) : $claim->approve();
-            $claim->update(['decided_at' => $first->date->copy()->addDay()->setTime(9, 0)]); // decided the next morning
+            $claim->update(['decided_at' => $first->date->copy()->addDay()->setTime(9, 0), 'decided_by' => User::where('email', 'hauling@armada.test')->value('id')]); // decided the next morning by the Kepala
         }
     }
 

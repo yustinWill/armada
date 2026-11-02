@@ -123,5 +123,9 @@ class HaulingTripsTest extends TestCase
         $events = FuelBalance::events($this->own);
         $this->assertSame([['fill', 20.0], ['trip', -$trip->standard_liters], ['arrival', 50.0]], $events->map(fn ($e) => [$e['kind'], $e['liters']])->all(),
             'the claim adds only its WSTA litres; the port fill counts once, after its trip');
+
+        // the Dasbor's Aktivitas terbaru says who did each step
+        $did = fn ($feed, string $kind, string $who) => collect($feed)->contains(fn ($a) => $a['kind'] === $kind && $a['who'] === $who);
+        $this->get('/HL')->assertInertia(fn (Page $p) => $p->where('activity', fn ($feed) => $did($feed, 'berangkat', 'Admin Pit') && $did($feed, 'tiba', 'Admin Pelabuhan')));
     }
 }
