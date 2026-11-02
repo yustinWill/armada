@@ -63,19 +63,22 @@ export function GenerateButton({ label, noun, routeName, periods, defaultPeriod,
   </>
 }
 
-/** A row of labelled figures at the top of a document. */
-export function Figures({ items }: { items: { label: string; value: ReactNode; tone?: 'good' | 'bad'; strong?: boolean; note?: ReactNode }[] }) {
+/** A row of labelled figures at the top of a document; `href` (e.g. "#servis") makes one jump to the section it sums. */
+export function Figures({ items }: { items: { label: string; value: ReactNode; tone?: 'good' | 'bad'; strong?: boolean; note?: ReactNode; href?: string }[] }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map(i => (
-        <Card key={i.label} size="sm">
-          <CardHeader>
-            <CardDescription className="text-xs font-medium tracking-wide uppercase">{i.label}</CardDescription>
-            <div className={cn('text-xl font-semibold tracking-tight tabular-nums', i.strong && 'text-2xl', i.tone === 'good' && 'text-emerald-600', i.tone === 'bad' && 'text-red-600')}>{i.value}</div>
-            {i.note && <p className="text-xs text-muted-foreground">{i.note}</p>}
-          </CardHeader>
-        </Card>
-      ))}
+    <div className={cn('grid gap-3 sm:grid-cols-2', items.length > 4 ? 'lg:grid-cols-3 xl:grid-cols-6' : 'lg:grid-cols-4')}>
+      {items.map(i => {
+        const Box = i.href ? 'a' : 'div'
+        return <Box key={i.label} href={i.href} className={cn('rounded-xl', i.href && 'transition-shadow hover:shadow-md')}>
+          <Card size="sm" className="h-full">
+            <CardHeader>
+              <CardDescription className="text-xs font-medium tracking-wide uppercase">{i.label}</CardDescription>
+              <div className={cn('text-xl font-semibold tracking-tight tabular-nums', i.strong && 'text-2xl', i.tone === 'good' && 'text-emerald-600', i.tone === 'bad' && 'text-red-600')}>{i.value}</div>
+              {i.note && <p className="text-xs text-muted-foreground">{i.note}</p>}
+            </CardHeader>
+          </Card>
+        </Box>
+      })}
     </div>
   )
 }
