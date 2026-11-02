@@ -1,4 +1,4 @@
-// Not a page: the Dasbor's mechanic board (App\Services\Workshop\MechanicStatus) on the shared StatusBoard.
+// Not a page: Papan Mekanik's mechanic board (the Dasbor shows only a one-line count) (App\Services\Workshop\MechanicStatus) on the shared StatusBoard.
 import { User, Wrench } from 'lucide-react'
 import { StatusBoard, type StatusStyle } from '@/components/status-board'
 import { num, rp } from '@/lib/format'
