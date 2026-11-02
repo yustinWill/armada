@@ -3,6 +3,7 @@
 use App\Http\Middleware\DevLogin;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\UseCompany;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo('/masuk');
         $middleware->redirectUsersTo('/');
         $middleware->prependToPriorityList(SubstituteBindings::class, UseCompany::class);
+        // sign the visitor in before `auth` checks, so a link straight to a page opens it rather than bouncing via /masuk
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, DevLogin::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // a refused action on the new pages: a toast for a form post, a plain page for a visit
