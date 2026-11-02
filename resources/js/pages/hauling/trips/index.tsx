@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { num, rp, today } from '@/lib/format'
+import { StatusPill } from '@/components/status-pill'
 import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
 
@@ -38,7 +39,7 @@ type Props = {
   options: Options
 }
 
-const STATUS = {
+export const TRIP_STATUS = {
   open: ['Berangkat', 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
   done: ['Selesai', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'],
   cancelled: ['Batal', 'bg-muted text-muted-foreground'],
@@ -61,7 +62,7 @@ export default function Trips({ trips, counts, filters, periods, options }: Prop
     { key: 'driver', label: 'Sopir' },
     { key: 'route', label: 'Rute' },
     { key: 'customer', label: 'Pelanggan', className: 'text-muted-foreground' },
-    { key: 'status', label: 'Status', render: t => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', STATUS[t.status][1])}>{STATUS[t.status][0]}</span> },
+    { key: 'status', label: 'Status', render: t => <StatusPill style={TRIP_STATUS[t.status]} /> },
     { key: 'destination_kg', label: 'Netto tujuan', align: 'right', sortable: true, render: t => (t.destinationKg ? num(t.destinationKg) + ' kg' : '–') },
     {
       key: 'shrink', label: 'Susut', align: 'right',

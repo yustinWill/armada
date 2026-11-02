@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine,
 import { type ReactNode, useState } from 'react'
 import { Confirm } from '@/components/confirm'
 import { Field } from '@/components/field'
+import { StatusPill } from '@/components/status-pill'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,13 +19,15 @@ import { jt, num, pct, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { type Col, ReportTable } from '../../owner/parts'
 import { Figures } from '../period-tools'
+import { CLAIM_STATUS } from '../fuel-claims/index'
 import { STATUS, type TruckRow } from '../truck-status'
+import { TRIP_STATUS } from '../trips/index'
 
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
-type Trip = { id: number; number: string; date: string; status: string; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null }
+type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null }
 type Job = { id: number; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
 type TankRow = { date: string; kind: 'fill' | 'trip' | 'check'; id: number; number: string; driver: string | null; liters: number; balance: number; note?: string }
-type Claim = { number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; amount: number; status: string }
+type Claim = { number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; amount: number; status: keyof typeof CLAIM_STATUS }
 
 type Props = {
   truck: { id: number; code: string; plate: string | null; model: string | null; partner: string | null; own: boolean; active: boolean; inService: string | null; leasing: number; leasingLeft: number }
@@ -90,6 +93,9 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
   const [checking, setChecking] = useState(false)
   const [removing, setRemoving] = useState<TankRow | null>(null)
   const [kind, setKind] = useState<TankRow['kind'] | 'all'>('all')
+  const [claimStatus, setClaimStatus] = useState<keyof typeof CLAIM_STATUS | 'all'>('all')
+  const [overOnly, setOverOnly] = useState(false)
+  const isOver = (c: Claim) => c.variance > tolerance
   const cap = tank.capacity
   // the verdict counts from the latest check in the scope: what came before it was dealt with
   const lastCheck = tank.rows.map(r => r.kind).lastIndexOf('check')
@@ -232,14 +238,26 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
               <Bar dataKey="liters" fill="var(--color-liters)" radius={3} />
             </BarChart>
           </ChartContainer>
-          <ReportTable<Claim> rows={claims} search="Cari klaim, sopir…" cols={[
+          <ReportTable<Claim> rows={claims.filter(c => (claimStatus === 'all' || c.status === claimStatus) && (!overOnly || isOver(c)))} search="Cari klaim, sopir…"
+            tools={<>
+              <Tabs value={claimStatus} onValueChange={v => setClaimStatus(v as typeof claimStatus)}>
+                <TabsList>{(['all', ...Object.keys(CLAIM_STATUS)] as (keyof typeof CLAIM_STATUS | 'all')[]).map(s => (
+                  <TabsTrigger key={s} value={s}>{s === 'all' ? 'Semua' : CLAIM_STATUS[s][0]} <span className="text-muted-foreground tabular-nums">{s === 'all' ? claims.length : claims.filter(c => c.status === s).length}</span></TabsTrigger>
+                ))}</TabsList>
+              </Tabs>
+              <button type="button" aria-pressed={overOnly} onClick={() => setOverOnly(!overOnly)}
+                className={cn('inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm transition-colors', overOnly ? 'border-foreground bg-foreground text-background' : 'hover:bg-muted')}>
+                <span className="size-2.5 rounded-full bg-amber-500" /> Di atas toleransi <b className="tabular-nums">{claims.filter(isOver).length}</b>
+              </button>
+            </>}
+            cols={[
             { key: 'number', label: 'Klaim', cell: c => <span className="font-medium">{c.number}</span> },
             { key: 'date', label: 'Tanggal' }, { key: 'driver', label: 'Sopir' },
             { key: 'liters', label: 'Diklaim (L)', num: true, total: n => num(n), cell: c => num(c.liters) },
             { key: 'standard', label: 'Standar rute (L)', num: true, total: n => num(n), cell: c => num(c.standard) },
             { key: 'variance', label: 'Selisih', num: true, cell: c => <span className={cn(c.variance > tolerance && 'font-medium text-amber-600')}>{pct(c.variance, 1)}</span> },
             { key: 'amount', label: 'Jumlah', num: true, total: true, cell: c => rp(c.amount) },
-            { key: 'status', label: 'Status' },
+            { key: 'status', label: 'Status', cell: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
           ]} />
         </> : <Empty>Tidak ada klaim solar di {scope.label.toLowerCase()}.</Empty>}
       </Chart>
@@ -261,7 +279,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         { key: 'income', label: 'Pendapatan', num: true, total: true, cell: r => rp(r.income) },
         { key: 'wage', label: 'Upah', num: true, total: true, cell: r => rp(r.wage) },
         { key: 'claim', label: 'Klaim solar', cell: r => r.claim ?? <span className="text-muted-foreground">belum</span> },
-        { key: 'status', label: 'Status', cell: r => r.status === 'open' ? <Badge variant="outline">jalan</Badge> : 'selesai' },
+        { key: 'status', label: 'Status', cell: r => <StatusPill style={TRIP_STATUS[r.status]} /> },
       ]} />
 
       <div id="servis" className="scroll-mt-20">

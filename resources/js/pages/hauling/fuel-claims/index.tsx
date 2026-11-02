@@ -17,6 +17,7 @@ import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { ClaimVariance } from '../claim-variance'
 import { num, pct, rp, today } from '@/lib/format'
+import { StatusPill } from '@/components/status-pill'
 import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
 
@@ -35,7 +36,7 @@ type Props = {
   options: { trucks: Option[]; drivers: Option[] }
 }
 
-const STATUS = {
+export const CLAIM_STATUS = {
   pending: ['Menunggu', 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
   approved: ['Disetujui', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'],
   deducted: ['Dipotong', 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'],
@@ -58,7 +59,7 @@ export default function FuelClaims({ claims, counts, filters, periods, settings,
     { key: 'standard', label: 'Standar', align: 'right', render: c => num(c.standard) + ' L' },
     { key: 'variance', label: 'Selisih', align: 'right', render: c => <ClaimVariance claimId={c.id} variance={c.variance} over={c.over} liters={c.liters} standard={c.standard} trips={c.trips} /> },
     { key: 'amount', label: 'Nilai', align: 'right', sortable: true, render: c => rp(c.amount) },
-    { key: 'status', label: 'Status', render: c => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', STATUS[c.status][1])}>{STATUS[c.status][0]}</span> },
+    { key: 'status', label: 'Status', render: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
   ]
 
   return (

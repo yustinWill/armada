@@ -102,7 +102,7 @@ class TruckController extends Controller
             ],
             'claims' => $claims->map(fn (FuelClaim $c) => [
                 'number' => $c->number, 'date' => $c->date->translatedFormat('j M'), 'driver' => $c->driver?->name, 'liters' => $c->liters(),
-                'standard' => $c->standard_liters, 'variance' => $c->variance(), 'amount' => $c->amount, 'status' => FuelClaim::STATUSES[$c->status],
+                'standard' => $c->standard_liters, 'variance' => $c->variance(), 'amount' => $c->amount, 'status' => $c->status,
             ])->values(),
         ]);
     }
