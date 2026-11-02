@@ -3,7 +3,7 @@ import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/p
 import AppLayout from '@/layouts/app-layout'
 import { type TruckRow, TruckStatusBoard } from '../truck-status'
 
-/** Harian → Status Truk: every truck now, one tile each; rit and laba on the tiles follow the scope picked. */
+/** Harian → Status Truk: every truck now, one row each; rit, laba and solar follow the scope picked. */
 export default function TruckStatusPage({ scope, periods, trucks, tolerance, status }: {
   scope: ScopeValue; periods: PeriodChoice[]; trucks: TruckRow[]; tolerance: number; status: string | null
 }) {
