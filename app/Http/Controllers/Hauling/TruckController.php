@@ -23,6 +23,21 @@ use Inertia\Inertia;
  */
 class TruckController extends Controller
 {
+    /** The whole fleet now, one tile per truck (the Dasbor shows only the counts and the trucks that need a look); its numbers follow the scope picked. */
+    public function status(Request $request, Company $company)
+    {
+        [$view, $period, $from, $to] = DashboardController::scope($request);
+        $rows = $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to)) : collect();
+
+        return Inertia::render('hauling/trucks/status', [
+            'scope' => DashboardController::scopeProp($view, $period, $from, $to),
+            'periods' => DashboardController::periods(),
+            'trucks' => TruckStatus::all($rows),
+            'tolerance' => (float) Setting::for($company->id)->fuel_tolerance_pct,
+            'status' => $request->query('status'),
+        ]);
+    }
+
     public function show(Request $request, Company $company, Truck $truck)
     {
         [$view, $period, $from, $to] = DashboardController::scope($request);

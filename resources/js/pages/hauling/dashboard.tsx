@@ -3,7 +3,7 @@ import { Link, router } from '@inertiajs/react'
 import { ArrowRight, Fuel } from 'lucide-react'
 import AppLayout from '@/layouts/app-layout'
 import { ClaimVariance } from './claim-variance'
-import { type TruckRow, TruckStatusBoard } from './truck-status'
+import { type TruckRow, TruckStatusSummary } from './truck-status'
 import { InfoTip } from '@/components/info-tip'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Button } from '@/components/ui/button'
@@ -84,7 +84,7 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, pen
         </div>
       </div>
 
-      <TruckStatusBoard trucks={trucks} tolerance={tolerance} scope={scope.view === 'period' ? 'periode ini' : scope.view === 'all' ? 'semua waktu' : 'rentang ini'} />
+      <TruckStatusSummary trucks={trucks} tolerance={tolerance} query={scope.view === 'period' ? inPeriod : {}} scope={scope.view === 'period' ? 'periode ini' : scope.view === 'all' ? 'semua waktu' : 'rentang ini'} />
 
       <div className="grid gap-5 xl:grid-cols-5">
         <Card className="xl:col-span-3">

@@ -65,4 +65,14 @@ class HaulingTruckDetailTest extends TestCase
         $this->actingAs(User::where('email', 'kantin@armada.test')->first());
         $this->assertContains($this->get("/HL/truk/{$this->truck->id}")->status(), [403, 404]);
     }
+
+    public function test_status_truk_lists_the_whole_fleet_and_opens_on_the_status_asked(): void
+    {
+        $this->actingAs(User::where('email', 'hauling@armada.test')->first());
+        $this->get('/HL/status-truk?status=workshop')->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/trucks/status')
+            ->where('status', 'workshop')
+            ->has('trucks', Truck::withoutGlobalScopes()->where('company_id', $this->truck->company_id)->count())
+            ->where('trucks', fn ($trucks) => collect($trucks)->contains(fn ($t) => $t['code'] === $this->truck->code && $t['status'] === 'workshop'))
+            ->where('nav', fn ($nav) => collect($nav)->firstWhere('group', 'Harian')['items'][0]['label'] === 'Status Truk'));
+    }
 }

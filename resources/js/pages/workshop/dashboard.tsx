@@ -7,7 +7,7 @@ import AppLayout from '@/layouts/app-layout'
 import { jt, num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { WAITING } from './work-orders/index'
-import { type MechanicRow, MechanicStatusBoard } from './mechanic-status'
+import type { MechanicRow } from './mechanic-status'
 
 type Props = {
   period: string | null
@@ -35,6 +35,8 @@ function Stat({ label, value, note, tone, href }: { label: string; value: string
 }
 
 export default function Dashboard({ period, kpis: k, inWorkshop, zeroCost, itemsUrl, mechanics }: Props) {
+  const free = mechanics.filter(m => m.status === 'idle')
+  const idleLong = mechanics.filter(m => m.idleLong).length
   return (
     <AppLayout title="Dasbor" description={period ? `Periode: ${period}` : 'Belum ada periode'}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -46,13 +48,21 @@ export default function Dashboard({ period, kpis: k, inWorkshop, zeroCost, items
         <Stat label="Terjual dengan HPP Rp 0" value={`${num(k.zeroLines)} baris`} note={`${rp(k.zeroSales)} penjualan tanpa harga beli`} tone={k.zeroLines ? 'warn' : undefined} />
       </div>
 
-      <MechanicStatusBoard mechanics={mechanics} />
-
       <div className="grid gap-5 xl:grid-cols-5">
         <Card className="xl:col-span-3">
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Wrench className="size-4" /> Di bengkel sekarang</CardTitle>
-            <CardDescription>Urut dari yang paling lama masuk</CardDescription>
+            <CardDescription>
+              Urut dari yang paling lama masuk.
+              {/* the mechanics in one line; their board is on Papan Mekanik */}
+              {mechanics.length > 0 && (
+                <span className="mt-1 block text-foreground">
+                  Mekanik: <b>{mechanics.length - free.length} kerja</b> · <b className={cn(free.length && inWorkshop.some(w => !w.mechanics.length) && 'text-amber-600')}>{free.length} siap</b>
+                  {free.length > 0 && <span className="text-muted-foreground"> ({free.map(m => m.name).join(', ')})</span>}
+                  {idleLong > 0 && <span className="text-amber-600"> · {idleLong} nganggur ≥3 hari</span>}
+                </span>
+              )}
+            </CardDescription>
             <CardAction><Button variant="ghost" size="sm" render={<Link href={route('workshop.board.index')} />}>Papan mekanik <ArrowRight /></Button></CardAction>
           </CardHeader>
           <CardContent className="px-0">

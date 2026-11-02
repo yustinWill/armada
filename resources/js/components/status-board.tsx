@@ -26,12 +26,16 @@ const LIMIT = 15
 const IDLE_TILE = 'border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10'
 
 /** "What is each one doing now": one tile per truck or mechanic, coloured by status; the counts filter the board. */
-export function StatusBoard({ title, description, statuses, tiles, idleLabel }: {
+export function StatusBoard({ title, description, statuses, tiles, idleLabel, initial = null, showAll = false }: {
   title: string; description: ReactNode; statuses: Record<string, StatusStyle>; tiles: BoardTile[]; idleLabel: string
+  /** the chip already picked, e.g. from a Dasbor link (a status key or "idleLong") */
+  initial?: string | null
+  /** on a page of its own: every tile, no "Tampilkan semua" */
+  showAll?: boolean
 }) {
-  const [only, setOnly] = useState<string | null>(null)
+  const [only, setOnly] = useState<string | null>(initial)
   const [q, setQ] = useState('')
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useState(showAll)
   const idle = tiles.filter(t => t.idleLong).length
   const words = q.toUpperCase().split(/\s+/).filter(Boolean)
   const matching = tiles.filter(t => (!only || (only === 'idleLong' ? t.idleLong : t.status === only))
