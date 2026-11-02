@@ -140,6 +140,7 @@ class FuelClaim extends Model
                 ['Nilai klaim', "{$n($this->port_liters)} L × Rp {$n($this->port_price)} + {$n($this->wsta_liters)} L × Rp {$n($this->wsta_price)}", 'Rp '.$n($this->amount)],
             ])),
             'tank' => $this->tank(),
+            'slip' => $settledSlip?->only('id', 'number'),
             'timeline' => array_values(array_filter([
                 ['Klaim dicatat', $this->created_at?->translatedFormat('j M Y H:i'), $this->creator?->name],
                 $this->status === 'approved' ? ['Disetujui tanpa potongan', $this->decided_at?->translatedFormat('j M Y H:i'), $this->decider?->name] : null,
@@ -148,6 +149,27 @@ class FuelClaim extends Model
                 $this->status === 'pending' ? ['Menunggu keputusan', null, null] : null,
             ])),
         ];
+    }
+
+    /**
+     * Possible double entries (user, 2026-11-03): for each claim, the truck's other claims on the same date. A trip can sit
+     * on only one claim, so the same fill entered twice shows as two claims on one day, each on different trips.
+     *
+     * @return array<int, list<array{id: int, number: string}>>
+     */
+    public static function sameDay(iterable $claims): array
+    {
+        $claims = collect($claims);
+        if ($claims->isEmpty()) {
+            return [];
+        }
+        $key = fn (self $c) => $c->truck_id.'|'.$c->date->toDateString();
+        $all = static::withoutGlobalScopes()->whereIn('truck_id', $claims->pluck('truck_id')->unique())
+            ->whereIn('date', $claims->map(fn (self $c) => $c->date->toDateString())->unique())
+            ->get(['id', 'number', 'truck_id', 'date'])->groupBy($key);
+
+        return $claims->mapWithKeys(fn (self $c) => [$c->id => $all[$key($c)]->where('id', '!=', $c->id)->map->only('id', 'number')->values()->all()])
+            ->filter()->all();
     }
 
     /** The truck's estimated fuel in the tank just before and after this fill (App\Services\Hauling\FuelBalance). */

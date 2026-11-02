@@ -136,6 +136,36 @@ class HaulingTruckDetailTest extends TestCase
         $this->assertSame($kepala->id, TankCheck::onlyTrashed()->sole()->deleted_by);
     }
 
+    /** Each KS and ST opens its own page; the claim page links its trips and the side panel still gets JSON. */
+    public function test_a_claim_and_a_trip_open_their_own_pages(): void
+    {
+        $this->actingAs(User::where('email', 'hauling@armada.test')->first());
+        $claim = FuelClaim::where('truck_id', $this->truck->id)->has('trips')->with('trips')->first();
+        $trip = $claim->trips->first();
+
+        $this->get("/HL/klaim-solar/{$claim->id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/fuel-claims/show')
+            ->where('claim.number', $claim->number)->where('claim.liters', fn ($l) => abs($l - $claim->liters()) < 0.01)
+            ->where('claim.trips', fn ($trips) => collect($trips)->pluck('id')->contains($trip->id)));
+        $this->getJson("/HL/klaim-solar/{$claim->id}")->assertOk()->assertJsonPath('number', $claim->number);
+        $this->get("/HL/surat-tugas/{$trip->id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/trips/show')
+            ->where('trip.number', $trip->number)->where('trip.claim.number', $claim->number));
+    }
+
+    /** The same fill entered twice shows as two claims of one truck on one day: both say "dobel?" and name the other. */
+    public function test_two_claims_of_a_truck_on_one_day_are_marked(): void
+    {
+        $this->actingAs(User::where('email', 'hauling@armada.test')->first());
+        $first = FuelClaim::where('truck_id', $this->truck->id)->first();
+        $this->assertSame([], FuelClaim::sameDay([$first]), 'the sample has one claim a day');
+        $second = $first->replicate(['number'])->fill(['number' => 'KS-DOBEL', 'status' => 'pending', 'deduction_id' => null]);
+        $second->save();
+
+        $twins = FuelClaim::sameDay([$first, $second]);
+        $this->assertSame([['id' => $second->id, 'number' => 'KS-DOBEL']], $twins[$first->id]);
+        $this->assertSame($first->number, $twins[$second->id][0]['number']);
+        $this->get("/HL/klaim-solar/{$second->id}")->assertInertia(fn (Page $p) => $p->where('claim.twins.0.number', $first->number));
+    }
+
     public function test_status_truk_lists_the_whole_fleet_and_opens_on_the_status_asked(): void
     {
         $this->actingAs(User::where('email', 'hauling@armada.test')->first());

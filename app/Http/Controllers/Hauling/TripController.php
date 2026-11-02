@@ -114,6 +114,24 @@ class TripController extends Controller
         return back()->with('success', "Surat tugas {$trip->number} dibatalkan. Uang jalan harus dikembalikan sopir.");
     }
 
+    /** One surat tugas: the trip, its weights and money, and the documents it ended up on (fuel claim, slip, invoice). */
+    public function show(Company $company, Trip $trip)
+    {
+        $trip->load('truck.partner', 'driver', 'route.origin', 'route.destination', 'customer', 'fuelClaim', 'slip', 'invoice');
+        $link = fn ($doc, string $route, string $param) => $doc ? ['id' => $doc->id, 'number' => $doc->number, 'href' => route($route, [$param => $doc->id])] : null;
+
+        return Inertia::render('hauling/trips/show', ['trip' => [
+            'id' => $trip->id, 'number' => $trip->number, 'date' => $trip->date->translatedFormat('j M Y'), 'status' => $trip->status,
+            'truck' => ['id' => $trip->truck_id, 'code' => $trip->truck->code, 'plate' => $trip->truck->plate, 'owner' => $trip->truck->partner?->name ?? 'milik sendiri'],
+            'driver' => $trip->driver->name, 'customer' => $trip->customer->name, 'doNumber' => $trip->do_number,
+            'route' => "{$trip->route->code} · {$trip->route->origin->name} → {$trip->route->destination->name}", 'km' => $trip->km, 'standard' => $trip->standard_liters,
+            'pitKg' => $trip->pit_kg, 'destinationKg' => $trip->destination_kg, 'billedKg' => $trip->billed_kg, 'basis' => Rate::BASES[$trip->weight_basis] ?? $trip->weight_basis,
+            'shrink' => $trip->shrinkPct(), 'shrinkTolerance' => $trip->shrink_tolerance_pct, 'shrinkOver' => $trip->isShrinkOver(),
+            'rate' => $trip->rate_ton_km, 'income' => $trip->income, 'wage' => $trip->wage, 'advance' => $trip->advance,
+            'claim' => $link($trip->fuelClaim, 'hauling.fuel-claims.show', 'claim'), 'slip' => $link($trip->slip, 'hauling.slips.show', 'slip'), 'invoice' => $link($trip->invoice, 'hauling.invoices.show', 'invoice'),
+        ]]);
+    }
+
     public function print(Company $company, Trip $trip)
     {
         $trip->load('truck.partner', 'driver', 'route.origin', 'route.destination', 'customer');

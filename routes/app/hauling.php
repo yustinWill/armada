@@ -19,6 +19,7 @@ Route::prefix('surat-tugas')->name('hauling.trips.')->controller(TripController:
     Route::put('/{trip}', 'update')->name('update');
     Route::put('/{trip}/timbangan', 'weigh')->name('weigh');
     Route::post('/{trip}/batal', 'cancel')->name('cancel');
+    Route::get('/{trip}', 'show')->name('show');
     Route::get('/{trip}/cetak', 'print')->name('print');
 });
 

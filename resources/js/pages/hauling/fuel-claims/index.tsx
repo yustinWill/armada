@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react'
+import { Link, router, useForm } from '@inertiajs/react'
 import { Check, Loader2, Pencil, Plus, Scissors } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Confirm } from '@/components/confirm'
@@ -17,13 +17,14 @@ import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { ClaimVariance } from '../claim-variance'
 import { num, pct, rp, today } from '@/lib/format'
+import { StatusPill } from '@/components/status-pill'
 import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
 
 type Claim = {
   id: number; number: string; date: string; dateLabel: string; truckId: number; truck: string; driverId: number; driver: string
   trips: number; portLiters: number; wstaLiters: number; liters: number; standard: number; variance: number; over: boolean
-  amount: number; excess: number; status: 'pending' | 'approved' | 'deducted'; note: string | null
+  amount: number; excess: number; status: 'pending' | 'approved' | 'deducted'; note: string | null; twins: Twin[]
 }
 type TripOption = Option & { standard: number; driverId: number; onClaim: boolean }
 type Props = {
@@ -35,11 +36,20 @@ type Props = {
   options: { trucks: Option[]; drivers: Option[] }
 }
 
-const STATUS = {
+export const CLAIM_STATUS = {
   pending: ['Menunggu', 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
   approved: ['Disetujui', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'],
   deducted: ['Dipotong', 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'],
 } as const
+
+export type Twin = { id: number; number: string }
+
+/** "dobel?": the truck has another claim on the same date, maybe the same fill entered twice. */
+export function Twins({ twins }: { twins: Twin[] }) {
+  if (!twins.length) return null
+  return <span title={`Ada klaim lain untuk truk ini di tanggal yang sama: ${twins.map(t => t.number).join(', ')}. Cek apakah pengisian yang sama tercatat dua kali.`}
+    className="ml-1.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">dobel?</span>
+}
 
 export default function FuelClaims({ claims, counts, filters, periods, settings, options }: Props) {
   const [editing, setEditing] = useState<Claim | 'new' | null>(null)
@@ -49,7 +59,7 @@ export default function FuelClaims({ claims, counts, filters, periods, settings,
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
 
   const columns: Column<Claim>[] = [
-    { key: 'number', label: 'No.', sortable: true, render: c => <span className="font-mono text-xs text-muted-foreground">{c.number}</span> },
+    { key: 'number', label: 'No.', sortable: true, render: c => <><Link href={route('hauling.fuel-claims.show', c.id)} className="font-mono text-xs text-primary hover:underline">{c.number}</Link><Twins twins={c.twins} /></> },
     { key: 'date', label: 'Tanggal', sortable: true, render: c => c.dateLabel },
     { key: 'truck', label: 'Truk', render: c => <span className="font-semibold">{c.truck}</span> },
     { key: 'driver', label: 'Sopir' },
@@ -58,7 +68,7 @@ export default function FuelClaims({ claims, counts, filters, periods, settings,
     { key: 'standard', label: 'Standar', align: 'right', render: c => num(c.standard) + ' L' },
     { key: 'variance', label: 'Selisih', align: 'right', render: c => <ClaimVariance claimId={c.id} variance={c.variance} over={c.over} liters={c.liters} standard={c.standard} trips={c.trips} /> },
     { key: 'amount', label: 'Nilai', align: 'right', sortable: true, render: c => rp(c.amount) },
-    { key: 'status', label: 'Status', render: c => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', STATUS[c.status][1])}>{STATUS[c.status][0]}</span> },
+    { key: 'status', label: 'Status', render: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
   ]
 
   return (
