@@ -4,6 +4,7 @@ namespace Tests\Feature\Ui;
 
 use App\Models\Company;
 use App\Models\Hauling\FuelClaim;
+use App\Models\Hauling\TankCheck;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Period;
@@ -106,6 +107,33 @@ class HaulingTruckDetailTest extends TestCase
         $panel = $this->getJson("/HL/klaim-solar/{$claim->id}")->assertOk()->json('tank');
         $this->assertEqualsWithDelta($claim->liters(), $panel['after'] - $panel['before'], 0.01);
         $this->assertSame(200.0, (float) $panel['capacity']);
+    }
+
+    /** Cek tangki: the estimate continues from the reading; only Kepala/Pemilik record it; a removed check leaves the estimate and stays on record. */
+    public function test_a_tank_check_restarts_the_estimate_from_its_reading(): void
+    {
+        $kepala = User::where('email', 'hauling@armada.test')->first();
+        app()->instance(Company::CURRENT, Company::where('code', Company::HAULING)->first());
+        $day = Periods::current()->starts_on->addDays(5)->toDateString();
+        $url = "/HL/truk/{$this->truck->id}/cek-tangki";
+
+        $this->actingAs(User::where('email', 'admin.hauling@armada.test')->first())->post($url, ['date' => $day, 'liters' => 50, 'note' => 'x'])->assertForbidden();
+        $this->actingAs($kepala)->post($url, ['date' => $day, 'liters' => 999, 'note' => 'x'])->assertSessionHasErrors('liters'); // above the 200 L tank
+        $this->actingAs($kepala)->post($url, ['date' => $day, 'liters' => 50, 'note' => 'dicek dipstik'])->assertSessionHasNoErrors();
+
+        $rows = collect($this->get("/HL/truk/{$this->truck->id}")->viewData('page')['props']['tank']['rows']);
+        $at = $rows->search(fn ($r) => $r['kind'] === 'check');
+        $this->assertSame(50.0, (float) $rows[$at]['balance']);
+        $this->assertTrue($rows->slice($at + 1)->every(fn ($r) => $r['date'] !== $rows[$at]['date']), 'a check reads the end of its day');
+        $after = $rows->slice($at + 1);
+        $this->assertEqualsWithDelta(50 + $after->sum('liters'), $rows->last()['balance'], 0.01, 'the estimate runs on from the reading');
+
+        $check = TankCheck::sole();
+        $this->delete("{$url}/{$check->id}")->assertRedirect();
+        $tank = $this->get("/HL/truk/{$this->truck->id}")->viewData('page')['props']['tank'];
+        $this->assertFalse(collect($tank['rows'])->contains('kind', 'check'));
+        $this->assertCount(1, $tank['removed']);
+        $this->assertSame($kepala->id, TankCheck::onlyTrashed()->sole()->deleted_by);
     }
 
     public function test_status_truk_lists_the_whole_fleet_and_opens_on_the_status_asked(): void
