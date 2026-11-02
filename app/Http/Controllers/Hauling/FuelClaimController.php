@@ -31,15 +31,18 @@ class FuelClaimController extends Controller
             ->when($period, fn ($q) => $q->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]))
             ->when($request->boolean('over'), fn ($q) => $q->whereRaw('(port_liters + wsta_liters) > standard_liters * ?', [1 + $s->fuel_tolerance_pct]));
 
+        $page = TableQuery::paginate($query, $request, ['number', 'truck.code', 'driver.name'], ['date', 'amount', 'number'], 'date');
+        $twins = FuelClaim::sameDay($page->getCollection());
+
         return Inertia::render('hauling/fuel-claims/index', [
-            'claims' => TableQuery::paginate($query, $request, ['number', 'truck.code', 'driver.name'], ['date', 'amount', 'number'], 'date')
-                ->through(fn (FuelClaim $c) => [
-                    'id' => $c->id, 'number' => $c->number, 'date' => $c->date->toDateString(), 'dateLabel' => $c->date->translatedFormat('j M'),
-                    'truckId' => $c->truck_id, 'truck' => $c->truck->code, 'driverId' => $c->driver_id, 'driver' => $c->driver->name,
-                    'trips' => $c->trips_count, 'portLiters' => $c->port_liters, 'wstaLiters' => $c->wsta_liters, 'liters' => $c->liters(),
-                    'standard' => $c->standard_liters, 'variance' => $c->variance(), 'over' => $c->isOver($s->fuel_tolerance_pct),
-                    'amount' => $c->amount, 'excess' => $c->excessAmount($s->fuel_tolerance_pct), 'status' => $c->status, 'note' => $c->note,
-                ]),
+            'claims' => $page->through(fn (FuelClaim $c) => [
+                'id' => $c->id, 'number' => $c->number, 'date' => $c->date->toDateString(), 'dateLabel' => $c->date->translatedFormat('j M'),
+                'truckId' => $c->truck_id, 'truck' => $c->truck->code, 'driverId' => $c->driver_id, 'driver' => $c->driver->name,
+                'trips' => $c->trips_count, 'portLiters' => $c->port_liters, 'wstaLiters' => $c->wsta_liters, 'liters' => $c->liters(),
+                'standard' => $c->standard_liters, 'variance' => $c->variance(), 'over' => $c->isOver($s->fuel_tolerance_pct),
+                'amount' => $c->amount, 'excess' => $c->excessAmount($s->fuel_tolerance_pct), 'status' => $c->status, 'note' => $c->note,
+                'twins' => $twins[$c->id] ?? [],
+            ]),
             'counts' => FuelClaim::selectRaw("SUM(status = 'pending') pending, SUM(status = 'approved') approved, SUM(status = 'deducted') deducted")->first(),
             'filters' => $request->only('tab', 'q', 'period', 'sort', 'dir', 'over') + ['tab' => $tab],
             'periods' => collect(Periods::options())->map(fn ($label, $id) => ['value' => (string) $id, 'label' => $label])->values(),
@@ -51,13 +54,23 @@ class FuelClaimController extends Controller
         ]);
     }
 
-    /** The calculation behind the claim's Selisih and its timeline (JSON for the side panel). */
-    public function show(Company $company, FuelClaim $claim)
+    /** The calculation behind the claim's Selisih and its timeline: JSON for the side panel, else the claim's own page. */
+    public function show(Request $request, Company $company, FuelClaim $claim)
     {
-        return $claim->load('truck', 'driver')->only('id', 'number', 'status') + [
+        $tolerance = Setting::for($company->id)->fuel_tolerance_pct;
+        $data = $claim->load('truck', 'driver')->only('id', 'number', 'status') + [
             'truck' => $claim->truck->code, 'driver' => $claim->driver->name, 'date' => $claim->date->translatedFormat('j M Y'),
-            'variance' => $claim->variance(), 'tolerance' => Setting::for($company->id)->fuel_tolerance_pct,
-        ] + $claim->explain(Setting::for($company->id)->fuel_tolerance_pct);
+            'variance' => $claim->variance(), 'tolerance' => $tolerance,
+        ] + $claim->explain($tolerance);
+        if ($request->wantsJson()) {
+            return $data;
+        }
+
+        return Inertia::render('hauling/fuel-claims/show', ['claim' => $data + [
+            'truckId' => $claim->truck_id, 'portLiters' => $claim->port_liters, 'wstaLiters' => $claim->wsta_liters, 'liters' => $claim->liters(),
+            'standard' => $claim->standard_liters, 'amount' => $claim->amount, 'excess' => $claim->excessAmount($tolerance), 'note' => $claim->note,
+            'twins' => FuelClaim::sameDay([$claim])[$claim->id] ?? [],
+        ]]);
     }
 
     /** The truck's finished trips a claim may cover: unclaimed, or already on this claim. JSON for the form. */

@@ -61,6 +61,7 @@ class TruckController extends Controller
         $claims = $in(FuelClaim::where('truck_id', $truck->id))->with('driver')->orderBy('date')->get();
 
         $periods = Period::where('starts_on', '<=', today())->orderBy('starts_on')->get();
+        $twins = FuelClaim::sameDay($claims);
         $tank = $from ? FuelBalance::events($truck, $to) : collect();
         $before = $tank->where('date', '<', $from);
 
@@ -81,7 +82,7 @@ class TruckController extends Controller
             'byMonth' => $this->byMonth($truck, $from, $to),
             'trips' => $trips->map(fn (Trip $t) => [
                 'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M Y'), 'status' => $t->status, 'route' => $routeName($t),
-                'driver' => $t->driver->name, 'tonnes' => $t->billed_kg / 1000, 'income' => $t->income, 'wage' => $t->wage, 'claim' => $t->fuelClaim?->number,
+                'driver' => $t->driver->name, 'tonnes' => $t->billed_kg / 1000, 'income' => $t->income, 'wage' => $t->wage, 'claim' => $t->fuelClaim?->number, 'claimId' => $t->fuel_claim_id,
             ])->values(),
             'drivers' => $done->groupBy('driver_id')->map(fn ($rows) => ['name' => $rows->first()->driver->name] + $sum($rows))->sortByDesc('trips')->values(),
             'routes' => $done->groupBy('route_id')->map(fn ($rows) => ['name' => $routeName($rows->first())] + $sum($rows))->sortByDesc('trips')->values(),
@@ -100,8 +101,8 @@ class TruckController extends Controller
                     ->map(fn (TankCheck $c) => "{$c->date->translatedFormat('j M Y')}: ".number_format($c->liters, 0, ',', '.')." L, dihapus {$c->remover?->name} {$c->deleted_at->translatedFormat('j M Y')}")->values(),
                 'rows' => $tank->slice($before->count())->map(fn ($e) => ['date' => Carbon::parse($e['date'])->translatedFormat('j M')] + $e)->values(),
             ],
-            'claims' => $claims->map(fn (FuelClaim $c) => [
-                'number' => $c->number, 'date' => $c->date->translatedFormat('j M'), 'driver' => $c->driver?->name, 'liters' => $c->liters(),
+            'claims' => $claims->map(fn (FuelClaim $c) => ['twins' => $twins[$c->id] ?? []] + [
+                'id' => $c->id, 'number' => $c->number, 'date' => $c->date->translatedFormat('j M'), 'driver' => $c->driver?->name, 'liters' => $c->liters(),
                 'standard' => $c->standard_liters, 'variance' => $c->variance(), 'amount' => $c->amount, 'status' => $c->status,
             ])->values(),
         ]);

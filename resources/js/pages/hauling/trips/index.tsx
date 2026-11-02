@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react'
+import { Link, router, useForm } from '@inertiajs/react'
 import { AlertTriangle, Ban, Loader2, Pencil, Plus, Printer, Scale } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { DataTable, type Column } from '@/components/data-table'
@@ -56,7 +56,7 @@ export default function Trips({ trips, counts, filters, periods, options }: Prop
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
 
   const columns: Column<Trip>[] = [
-    { key: 'number', label: 'No.', sortable: true, render: t => <span className="font-mono text-xs text-muted-foreground">{t.number}</span> },
+    { key: 'number', label: 'No.', sortable: true, render: t => <Link href={route('hauling.trips.show', t.id)} className="font-mono text-xs text-primary hover:underline">{t.number}</Link> },
     { key: 'date', label: 'Tanggal', sortable: true, render: t => t.dateLabel },
     { key: 'truck', label: 'Truk', render: t => <span className="font-semibold">{t.truck}</span> },
     { key: 'driver', label: 'Sopir' },
