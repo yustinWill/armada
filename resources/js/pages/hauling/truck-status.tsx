@@ -1,10 +1,13 @@
-// Not a page: the truck board of Status Truk and the Dasbor's summary of it (App\Services\Hauling\TruckStatus) on the shared StatusBoard.
-import { Link } from '@inertiajs/react'
-import { ArrowRight, Fuel, TrendingDown, Truck as TruckIcon, Wrench } from 'lucide-react'
-import { StatusBoard, type StatusStyle } from '@/components/status-board'
+// Not a page: the truck table of Status Truk and the Dasbor's summary of it (App\Services\Hauling\TruckStatus).
+import { Link, router } from '@inertiajs/react'
+import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Fuel, Search, TrendingDown, Truck as TruckIcon, Wrench } from 'lucide-react'
+import { useState } from 'react'
+import type { StatusStyle } from '@/components/status-board'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { jt, num, pct } from '@/lib/format'
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export type TruckRow = {
@@ -20,26 +23,98 @@ export const STATUS: Record<TruckRow['status'], StatusStyle> = {
   inactive: { label: 'Nonaktif', dot: 'bg-zinc-400', tile: 'border-dashed bg-muted/40 opacity-70', icon: TruckIcon },
 }
 
+const IDLE = 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300'
+
 /** What needs a look first: in the workshop, idle for days, on a trip, ready, switched off. */
 export const rank = (t: TruckRow) => (t.idleLong ? 1 : { workshop: 0, trip: 2, idle: 3, inactive: 4 }[t.status])
 
+type SortKey = 'code' | 'status' | 'trips' | 'profit' | 'fuelVariance'
+
+/** Status Truk: one row per truck so rit, laba and solar line up to compare (user, 2026-11-03); the chips and search filter, the headers sort. */
 export function TruckStatusBoard({ trucks, tolerance, scope, initial }: { trucks: TruckRow[]; tolerance: number; scope: string; initial?: string | null }) {
+  const [only, setOnly] = useState<string | null>(initial ?? null)
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState<[SortKey, 'asc' | 'desc']>(['status', 'asc'])
+  const words = q.toUpperCase().split(/\s+/).filter(Boolean)
+  const value = (t: TruckRow, k: SortKey) => (k === 'status' ? rank(t) : t[k])
+  const rows = trucks
+    .filter(t => (!only || (only === 'idleLong' ? t.idleLong : t.status === only)) && words.every(w => `${t.code} ${t.plate ?? ''} ${t.partner ?? ''}`.toUpperCase().includes(w)))
+    .sort((a, b) => {
+      const [k, dir] = sort
+      const x = value(a, k), y = value(b, k)
+      if (x === null || y === null) return x === y ? a.code.localeCompare(b.code) : x === null ? 1 : -1 // no laba yet: last either way
+      return (x < y ? -1 : x > y ? 1 : a.code.localeCompare(b.code)) * (dir === 'asc' ? 1 : -1)
+    })
+  const chips: [string, string, number, string][] = [
+    ...Object.entries(STATUS).map(([key, s]): [string, string, number, string] => [key, s.label, trucks.filter(t => t.status === key).length, s.dot]),
+    ['idleLong', 'Nganggur ≥3 hari', trucks.filter(t => t.idleLong).length, 'bg-amber-500'],
+  ]
+  const head = (k: SortKey, label: string, className?: string) => (
+    <TableHead className={className} aria-sort={sort[0] === k ? (sort[1] === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <button type="button" onClick={() => setSort([k, sort[0] === k && sort[1] === 'asc' ? 'desc' : 'asc'])} className="inline-flex items-center gap-1 hover:text-foreground">
+        {label}{sort[0] === k && (sort[1] === 'asc' ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
+      </button>
+    </TableHead>
+  )
+  const badge = (t: TruckRow) => {
+    const s = STATUS[t.status]
+    return <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap', t.idleLong ? IDLE : s.tile)}>
+      {t.idleLong ? <AlertTriangle className="size-3.5" /> : <s.icon className="size-3.5" />} {t.idleLong ? 'Nganggur' : s.label}
+    </span>
+  }
+  const profit = (t: TruckRow) => (t.profit === null ? '–' : <span className="inline-flex items-center gap-1">{t.profit < 0 && <TrendingDown className="size-3.5" />}{rp(t.profit)}</span>)
+  const detail = (t: TruckRow) => <>{t.detail}{t.since && <span className="text-muted-foreground"> · sejak {t.since}</span>}</>
+
   return (
-    <StatusBoard title="Status truk sekarang" statuses={STATUS} idleLabel="Nganggur ≥3 hari" initial={initial} showAll
-      description="Jalan = ada surat tugas belum selesai · Di bengkel = work order belum keluar · Siap = bebas."
-      tiles={[...trucks].sort((a, b) => rank(a) - rank(b)).map(t => ({
-        id: t.id, href: route('hauling.trucks.show', { truck: t.id }), title: t.code, subtitle: `${t.plate ?? '–'} · ${t.own ? 'Milik sendiri' : t.partner ?? 'Mitra'}`,
-        status: t.status, detail: t.detail, since: t.since, idleLong: t.idleLong, search: `${t.plate ?? ''} ${t.partner ?? ''}`,
-        footer: <>
-          <span>{num(t.trips)} rit {scope}</span>
-          {t.profit !== null && (
-            <span className={cn('inline-flex items-center gap-1', t.profit < 0 && 'font-medium text-red-600')}>
-              {t.profit < 0 && <TrendingDown className="size-3.5" />}laba {jt(t.profit)}
-            </span>
-          )}
-          {t.fuelVariance > tolerance && <span className="inline-flex items-center gap-1 font-medium text-red-600"><Fuel className="size-3.5" /> solar {pct(t.fuelVariance)}</span>}
-        </>,
-      }))} />
+    <Card className="gap-0 pb-0">
+      <CardHeader className="pb-3">
+        <CardTitle>Status truk sekarang</CardTitle>
+        <CardDescription>Jalan = ada surat tugas belum selesai · Di bengkel = work order belum keluar · Siap = bebas. Klik status untuk menyaring, judul kolom untuk mengurutkan.</CardDescription>
+        <div className="flex flex-wrap gap-2 pt-1">
+          {chips.filter(([key, , n]) => n > 0 || key !== 'idleLong').map(([key, label, n, dot]) => (
+            <button key={key} type="button" aria-pressed={only === key} onClick={() => setOnly(only === key ? null : key)}
+              className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors', only === key ? 'border-foreground bg-foreground text-background' : 'hover:bg-muted')}>
+              <span className={cn('size-2.5 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
+            </button>
+          ))}
+          <div className="relative ml-auto">
+            <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
+            <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Cari truk, plat, mitra…" aria-label="Cari truk" className="h-8 w-56 pl-8" />
+          </div>
+        </div>
+      </CardHeader>
+      <Table>
+        <TableHeader className="bg-muted/50"><TableRow>
+          {head('code', 'Truk', 'pl-4')}
+          {head('status', 'Status')}
+          <TableHead className="hidden md:table-cell">Sedang apa</TableHead>
+          {head('trips', `Rit ${scope}`, 'hidden text-right sm:table-cell')}
+          {head('profit', `Laba ${scope}`, 'hidden text-right sm:table-cell')}
+          {head('fuelVariance', 'Solar vs standar', 'hidden pr-4 text-right sm:table-cell')}
+        </TableRow></TableHeader>
+        <TableBody>
+          {rows.map(t => (
+            <TableRow key={t.id} className={cn('cursor-pointer', t.status === 'inactive' && 'text-muted-foreground')} onClick={() => router.visit(route('hauling.trucks.show', { truck: t.id }))}>
+              <TableCell className="pl-4 align-top whitespace-normal">
+                <Link href={route('hauling.trucks.show', { truck: t.id })} className="font-semibold text-primary hover:underline" onClick={e => e.stopPropagation()}>{t.code}</Link>
+                <div className="text-xs text-muted-foreground">{t.plate ?? '–'} · {t.own ? 'Milik sendiri' : t.partner ?? 'Mitra'}</div>
+                <div className="text-xs md:hidden">{detail(t)}</div>
+              </TableCell>
+              <TableCell className="align-top">{badge(t)}
+                <div className={cn('mt-1 text-xs tabular-nums sm:hidden', t.profit !== null && t.profit < 0 && 'font-medium text-red-600')}>{t.profit !== null && <>laba {profit(t)}</>}</div>
+              </TableCell>
+              <TableCell className="hidden align-top whitespace-normal md:table-cell">{detail(t)}</TableCell>
+              <TableCell className="hidden text-right align-top tabular-nums sm:table-cell">{num(t.trips)}</TableCell>
+              <TableCell className={cn('hidden text-right align-top tabular-nums whitespace-nowrap sm:table-cell', t.profit !== null && t.profit < 0 && 'font-medium text-red-600')}>{profit(t)}</TableCell>
+              <TableCell className={cn('hidden pr-4 text-right align-top tabular-nums sm:table-cell', t.fuelVariance > tolerance && 'font-medium text-red-600')}>
+                {t.fuelVariance ? <span className="inline-flex items-center gap-1">{t.fuelVariance > tolerance && <Fuel className="size-3.5" />}{pct(t.fuelVariance, 1)}</span> : '–'}
+              </TableCell>
+            </TableRow>
+          ))}
+          {rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">Tidak ada truk yang cocok.</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+    </Card>
   )
 }
 
