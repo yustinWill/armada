@@ -74,7 +74,7 @@ class HaulingSeeder extends Seeder
             $h = crc32($t['code']);
             Truck::create($c + [
                 'code' => $t['code'], 'plate' => sprintf('KT %d %s%s', 8000 + $h % 1900, chr(65 + $h % 26), chr(65 + ($h >> 5) % 26)),
-                'model' => self::MODELS[$h % 4], 'partner_id' => $t['own'] ? null : $partners[$t['partner']],
+                'model' => self::MODELS[$h % 4], 'tank_liters' => 200, 'partner_id' => $t['own'] ? null : $partners[$t['partner']],
                 'in_service_on' => '2024-0'.(1 + $h % 9).'-01',
                 'leasing_per_period' => $t['leasingPerPeriod'], 'leasing_left' => $t['leasingLeft'],
                 'dp_per_period' => $t['dpLeft'] ? 1500000 : 0, 'dp_left' => $t['dpLeft'],

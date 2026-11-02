@@ -11,6 +11,7 @@ use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Period;
 use App\Models\Workshop\WorkOrder;
+use App\Services\Hauling\FuelBalance;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
 use Illuminate\Http\Request;
@@ -59,6 +60,8 @@ class TruckController extends Controller
         $claims = $in(FuelClaim::where('truck_id', $truck->id))->with('driver')->orderBy('date')->get();
 
         $periods = Period::where('starts_on', '<=', today())->orderBy('starts_on')->get();
+        $tank = $from ? FuelBalance::events($truck, $to) : collect();
+        $before = $tank->where('date', '<', $from);
 
         return Inertia::render('hauling/trucks/show', [
             'truck' => [
@@ -87,6 +90,13 @@ class TruckController extends Controller
                 'lines' => $wo->lines->map(fn ($l) => ['item' => $l->item->label, 'qty' => $l->qty, 'amount' => $l->amount])->values(),
             ])->values(),
             'outside' => $outside->map(fn (Expense $e) => ['number' => $e->number, 'date' => $e->date->translatedFormat('j M Y'), 'note' => $e->note, 'amount' => $e->amount])->values(),
+            // the estimated fuel in the tank through the scope, carried from before it
+            'tank' => [
+                'capacity' => $truck->tank_liters,
+                'opening' => $before->last()['balance'] ?? 0,
+                'unclaimed' => $from ? Trip::where('truck_id', $truck->id)->where('status', '!=', 'cancelled')->whereNull('fuel_claim_id')->where('date', '<=', $to)->count() : 0,
+                'rows' => $tank->slice($before->count())->map(fn ($e) => ['date' => Carbon::parse($e['date'])->translatedFormat('j M')] + $e)->values(),
+            ],
             'claims' => $claims->map(fn (FuelClaim $c) => [
                 'number' => $c->number, 'date' => $c->date->translatedFormat('j M'), 'driver' => $c->driver?->name, 'liters' => $c->liters(),
                 'standard' => $c->standard_liters, 'variance' => $c->variance(), 'amount' => $c->amount, 'status' => FuelClaim::STATUSES[$c->status],

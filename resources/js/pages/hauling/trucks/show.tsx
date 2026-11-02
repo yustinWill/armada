@@ -15,6 +15,7 @@ import { STATUS, type TruckRow } from '../truck-status'
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; status: string; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null }
 type Job = { id: number; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
+type TankRow = { date: string; kind: 'fill' | 'trip'; id: number; number: string; driver: string | null; liters: number; balance: number }
 type Claim = { number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; amount: number; status: string }
 
 type Props = {
@@ -32,6 +33,7 @@ type Props = {
   jobs: Job[]
   outside: { number: string; date: string; note: string | null; amount: number }[]
   claims: Claim[]
+  tank: { capacity: number | null; opening: number; unclaimed: number; rows: TankRow[] }
 }
 
 const money = { tickFormatter: (v: number) => `${num(v / 1e6)} jt`, width: 52 }
@@ -41,6 +43,7 @@ const periodConfig = {
 } satisfies ChartConfig
 const workshopConfig = { wsta: { label: 'Bengkel WSTA', color: '#f97316' }, outside: { label: 'Bengkel luar', color: '#fdba74' } } satisfies ChartConfig
 const workConfig = { tonnes: { label: 'Ton', color: '#93c5fd' }, trips: { label: 'Rit', color: '#2563eb' } } satisfies ChartConfig
+const tankConfig = { balance: { label: 'Estimasi di tangki (L)', color: '#0ea5e9' } } satisfies ChartConfig
 const fuelConfig = { liters: { label: 'Solar diklaim (L)', color: '#f59e0b' }, standard: { label: 'Standar (L)', color: '#94a3b8' } } satisfies ChartConfig
 
 /** Bars outside the scope picked fade, so an all-time chart still shows where the page's figures sit. */
@@ -67,7 +70,7 @@ const sumCols = (label: string): Col<Named>[] => [
 ]
 
 /** One truck (user, 2026-10-31): status now, the money per period, workshop and work per month, and the logs of the scope picked. */
-export default function TruckShow({ truck: t, status, scope, periods, tolerance, kpis, byPeriod, byMonth, trips, drivers, routes, jobs, outside, claims }: Props) {
+export default function TruckShow({ truck: t, status, scope, periods, tolerance, kpis, byPeriod, byMonth, trips, drivers, routes, jobs, outside, claims, tank }: Props) {
   const s = status && STATUS[status.status]
   const fuelChart = claims.map(c => ({ ...c, label: `${c.number} · ${c.date}` }))
   const liters = claims.reduce((n, c) => n + c.liters, 0), standard = claims.reduce((n, c) => n + c.standard, 0)
@@ -75,6 +78,10 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
   // what the Servis section lists as billed = the bengkel cost inside Laba (an open job is not billed yet)
   const billed = jobs.reduce((n, j) => n + (j.out ? j.total : 0), 0) + outside.reduce((n, o) => n + o.amount, 0)
   const inWorkshop = jobs.filter(j => !j.out).length
+  const cap = tank.capacity
+  const peak = tank.rows.reduce((m, r) => Math.max(m, r.balance), tank.opening)
+  const closing = tank.rows.at(-1)?.balance ?? tank.opening
+  const tone = (b: number) => (cap !== null && b > cap ? 'font-medium text-red-600' : b < 0 ? 'text-amber-600' : undefined)
 
   return (
     <AppLayout title={`Truk ${t.code}`} active="Master"
@@ -154,7 +161,37 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         </Chart>
       </div>
 
-      <Chart id="solar" title="Solar vs standar per klaim" note={`${scope.label}: liter diklaim dibanding standar rutenya; toleransi ${pct(tolerance, 0, false)}`}>
+      <Chart id="solar" title="Estimasi solar di tangki" note={`${scope.label}, diteruskan dari sebelumnya: + liter tiap klaim, − standar rute tiap ritase. Sisa solar terbawa ke pengisian berikutnya, jadi isi ulang tidak terbaca boros.`}>
+        {tank.rows.length ? <>
+          <ChartContainer config={tankConfig} className="h-60 w-full">
+            <ComposedChart data={[{ date: 'awal', balance: tank.opening }, ...tank.rows]}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="date" tickLine={false} axisLine={false} fontSize={11} minTickGap={24} />
+              <YAxis tickLine={false} axisLine={false} width={44} />
+              <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => { const r = p?.[0]?.payload as TankRow | undefined; return r?.number ? `${r.date} · ${r.kind === 'fill' ? 'isi' : 'ritase'} ${r.number} (${r.liters > 0 ? '+' : '−'}${num(Math.abs(r.liters))} L)` : 'Awal' }} />} />
+              <ReferenceLine y={0} stroke="var(--border)" />
+              {cap !== null && <ReferenceLine y={cap} stroke="#dc2626" strokeDasharray="4 4" label={{ value: `kapasitas ${num(cap)} L`, position: 'insideTopLeft', fontSize: 11, fill: '#dc2626' }} />}
+              <Line dataKey="balance" type="stepAfter" stroke="var(--color-balance)" strokeWidth={2} dot={false} />
+            </ComposedChart>
+          </ChartContainer>
+          <p className="pb-3 text-sm">
+            Awal {num(tank.opening)} L · akhir {num(closing)} L · tertinggi <span className={tone(peak)}>{num(peak)} L</span>.{' '}
+            {cap === null ? <span className="text-muted-foreground">Isi kapasitas tangki di Master → Truk untuk menandai pemakaian di atas standar.</span>
+              : peak > cap ? <span className="font-medium text-red-600">Estimasi pernah {num(peak - cap)} L di atas kapasitas {num(cap)} L: solar terpakai setidaknya sebanyak itu lebih dari standar.</span>
+              : <span className="text-emerald-700 dark:text-emerald-400">Tidak pernah melebihi kapasitas {num(cap)} L: pemakaian masih dalam standar.</span>}
+            {closing < 0 && <span className="text-muted-foreground"> Di bawah nol: {tank.unclaimed ? `${num(tank.unclaimed)} ritase belum masuk klaim solar, jadi pengisiannya belum tercatat` : 'pemakaian lebih irit dari standar, atau ada pengisian yang belum diklaim'}.</span>}
+          </p>
+          <ReportTable<TankRow> rows={tank.rows} search="Cari klaim, ritase, sopir…" cols={[
+            { key: 'date', label: 'Tanggal' },
+            { key: 'number', label: 'Kejadian', cell: r => <span className="whitespace-nowrap">{r.kind === 'fill' ? 'Isi' : 'Ritase'} <span className="font-medium">{r.number}</span></span> },
+            { key: 'driver', label: 'Sopir' },
+            { key: 'liters', label: 'Liter', num: true, cell: r => <span className={r.liters > 0 ? 'text-sky-700 dark:text-sky-400' : undefined}>{r.liters > 0 ? '+' : '−'}{num(Math.abs(r.liters))}</span> },
+            { key: 'balance', label: 'Estimasi di tangki', num: true, cell: r => <span className={tone(r.balance)}>{num(r.balance)} L</span> },
+          ]} />
+        </> : <Empty>Tidak ada pengisian atau ritase di {scope.label.toLowerCase()}.</Empty>}
+      </Chart>
+
+      <Chart title="Solar vs standar per klaim" note={`${scope.label}: liter diklaim dibanding standar rutenya; toleransi ${pct(tolerance, 0, false)}`}>
         {claims.length ? <>
           <ChartContainer config={fuelConfig} className="h-56 w-full">
             <BarChart data={fuelChart}>

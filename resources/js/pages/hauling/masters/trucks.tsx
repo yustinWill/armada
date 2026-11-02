@@ -19,7 +19,7 @@ import type { Option, Paginated } from '@/types'
 type Truck = {
   id: number; code: string; plate: string | null; model: string | null; partner_id: number | null; partner: string | null
   inService: string | null; inServiceLabel: string | null; age: string | null; trips: number; income: number; active: boolean
-  leasing_per_period: number; leasing_left: number; dp_per_period: number; dp_left: number
+  tank_liters: number | null; leasing_per_period: number; leasing_left: number; dp_per_period: number; dp_left: number
 }
 type Props = { trucks: Paginated<Truck>; filters: Record<string, string>; options: { partners: Option[] } }
 
@@ -53,7 +53,7 @@ export default function Trucks({ trucks, filters, options }: Props) {
 function TruckForm({ truck: t, partners, onClose }: { truck: Truck | null; partners: Option[]; onClose: () => void }) {
   const form = useForm({
     code: t?.code ?? '', plate: t?.plate ?? '', model: t?.model ?? '', partner_id: t?.partner_id ?? null as number | null,
-    in_service_on: t?.inService ?? '', active: t?.active ?? true,
+    in_service_on: t?.inService ?? '', active: t?.active ?? true, tank_liters: t?.tank_liters == null ? '' : String(t.tank_liters),
     leasing_per_period: String(t?.leasing_per_period ?? 0), leasing_left: String(t?.leasing_left ?? 0), dp_per_period: String(t?.dp_per_period ?? 0), dp_left: String(t?.dp_left ?? 0),
   })
   const d = form.data
@@ -76,6 +76,9 @@ function TruckForm({ truck: t, partners, onClose }: { truck: Truck | null; partn
           </Field>
           <Field label="Mulai beroperasi" error={form.errors.in_service_on} hint="Awal hitungan umur dan laba seumur">
             <Input type="date" value={d.in_service_on} onChange={e => form.setData('in_service_on', e.target.value)} />
+          </Field>
+          <Field label="Kapasitas tangki (L)" error={form.errors.tank_liters} hint="Untuk estimasi solar di tangki">
+            <Input type="number" inputMode="numeric" value={d.tank_liters} onChange={e => form.setData('tank_liters', e.target.value)} />
           </Field>
           <Label className="self-end pb-2 font-normal"><Checkbox checked={d.active} onCheckedChange={v => form.setData('active', !!v)} /> Aktif</Label>
           {money('leasing_per_period', 'Leasing per periode')}{money('leasing_left', 'Sisa leasing')}{money('dp_per_period', 'Cicilan DP per periode')}{money('dp_left', 'Sisa DP')}
