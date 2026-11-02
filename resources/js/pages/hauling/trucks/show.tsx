@@ -49,13 +49,36 @@ type Props = {
 
 const money = { tickFormatter: (v: number) => `${num(v / 1e6)} jt`, width: 52 }
 const periodConfig = {
-  wages: { label: 'Upah', color: '#94a3b8' }, fuel: { label: 'Solar', color: '#f59e0b' }, workshop: { label: 'Bengkel', color: '#f97316' },
-  other: { label: 'Lain', color: '#a78bfa' }, leasing: { label: 'Leasing', color: '#64748b' }, profit: { label: 'Laba', color: '#2563eb' },
+  income: { label: 'Pendapatan', color: '#64748b' },
+  wages: { label: 'Upah sopir', color: '#94a3b8' }, fuel: { label: 'Solar', color: '#f59e0b' }, workshop: { label: 'Bengkel', color: '#f97316' },
+  other: { label: 'Biaya lain', color: '#a78bfa' }, leasing: { label: 'Leasing', color: '#64748b' }, profit: { label: 'Laba', color: '#2563eb' },
 } satisfies ChartConfig
 const workshopConfig = { wsta: { label: 'Bengkel WSTA', color: '#f97316' }, outside: { label: 'Bengkel luar', color: '#fdba74' } } satisfies ChartConfig
 const workConfig = { tonnes: { label: 'Ton', color: '#93c5fd' }, trips: { label: 'Rit', color: '#2563eb' } } satisfies ChartConfig
 const tankConfig = { balance: { label: 'Estimasi di tangki (L)', color: '#0ea5e9' } } satisfies ChartConfig
 const fuelConfig = { liters: { label: 'Solar diklaim (L)', color: '#f59e0b' }, standard: { label: 'Standar (L)', color: '#94a3b8' } } satisfies ChartConfig
+
+type PeriodRow = Props['byPeriod'][number]
+
+/** The period chart's tooltip as a small laba-rugi: Pendapatan, each cost, = Laba. */
+function PnlTooltip({ active, payload }: { active?: boolean; payload?: { payload: PeriodRow }[] }) {
+  if (!active || !payload?.length) return null
+  const r = payload[0].payload
+  const line = (label: string, v: number | undefined, sign: string, strong = false, color?: string) => (
+    <div className={cn('flex items-center justify-between gap-6', strong && 'border-t pt-1 font-semibold')}>
+      <span className="inline-flex items-center gap-1.5">{color && <span className="size-2.5 rounded-[2px]" style={{ background: color }} />}{label}</span>
+      <span className="tabular-nums">{sign}{rp(Math.abs(v ?? 0))}</span>
+    </div>
+  )
+  return (
+    <div className="grid min-w-56 gap-1 rounded-lg border bg-background px-3 py-2 text-xs shadow-xl">
+      <div className="font-medium">{r.name}</div>
+      {line('Pendapatan', r.income, '')}
+      {(['wages', 'fuel', 'workshop', 'other', 'leasing'] as const).map(k => <div key={k}>{line(periodConfig[k].label, r[k], '− ', false, periodConfig[k].color)}</div>)}
+      {line('Laba', r.profit, (r.profit ?? 0) < 0 ? '−' : '', true)}
+    </div>
+  )
+}
 
 /** Bars outside the scope picked fade, so an all-time chart still shows where the page's figures sit. */
 const fade = (rows: { picked: boolean }[], fill: string) => rows.map((r, i) => <Cell key={i} fill={fill} fillOpacity={r.picked ? 1 : 0.3} />)
@@ -141,7 +164,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
           note: drivers[0] ? `terbanyak ${drivers[0].name} · ${num(drivers[0].trips)} rit` : 'belum ada ritase selesai' },
       ]} />
 
-      <Chart id="laba" title="Laba dan biaya per periode" note="Semua periode sejak data ada (yang dipilih tebal): biaya bertumpuk, garis = laba yang tersisa">
+      <Chart id="laba" title="Laba dan biaya per periode" note="Semua periode sejak data ada (yang dipilih tebal). Batang = biaya bertumpuk, garis abu putus-putus = pendapatan, garis biru = laba (pendapatan − semua biaya). Arahkan ke periode untuk rinciannya.">
         {byPeriod.length ? (
           <ChartContainer config={periodConfig} className="h-72 w-full">
             <ComposedChart data={byPeriod}>
@@ -149,9 +172,10 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
               <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={11} />
               <YAxis tickLine={false} axisLine={false} {...money} />
               <ReferenceLine y={0} stroke="var(--border)" />
-              <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => <span className="flex w-full justify-between gap-4"><span>{periodConfig[n as keyof typeof periodConfig]?.label}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
+              <ChartTooltip content={<PnlTooltip />} />
               <ChartLegend content={<ChartLegendContent />} />
               {(['wages', 'fuel', 'workshop', 'other', 'leasing'] as const).map(k => <Bar key={k} dataKey={k} stackId="cost" fill={`var(--color-${k})`} maxBarSize={64}>{fade(byPeriod, `var(--color-${k})`)}</Bar>)}
+              <Line dataKey="income" type="monotone" stroke="var(--color-income)" strokeWidth={1.5} strokeDasharray="5 4" dot={{ r: 2.5 }} />
               <Line dataKey="profit" type="monotone" stroke="var(--color-profit)" strokeWidth={2.5} dot={{ r: 3 }} />
             </ComposedChart>
           </ChartContainer>
