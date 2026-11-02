@@ -26,7 +26,7 @@ type Claim = {
   trips: number; portLiters: number; wstaLiters: number; liters: number; standard: number; variance: number; over: boolean
   amount: number; excess: number; status: 'pending' | 'approved' | 'deducted'; note: string | null; twins: Twin[]
 }
-type TripOption = Option & { standard: number; driverId: number; onClaim: boolean }
+type TripOption = Option & { standard: number; driverId: number; onClaim: boolean; portLiters: number | null; portAmount: number | null }
 type Props = {
   claims: Paginated<Claim>
   counts: { pending: number; approved: number; deducted: number }
@@ -144,9 +144,14 @@ function ClaimForm({ claim, options, settings, onClose }: { claim: Claim | null;
       })
   }, [d.truck_id])
 
-  const standard = (trips ?? []).filter(t => d.trip_ids.includes(t.value as number)).reduce((s, t) => s + t.standard, 0)
-  const liters = Number(d.port_liters || 0) + Number(d.wsta_liters || 0)
-  const amount = Number(d.port_liters || 0) * settings.portPrice + Number(d.wsta_liters || 0) * settings.wstaPrice
+  const picked = (trips ?? []).filter(t => d.trip_ids.includes(t.value as number))
+  const standard = picked.reduce((s, t) => s + t.standard, 0)
+  // every ticked trip had its port fuel recorded at Tiba: the port litres and rupiah come from those receipts
+  const fromTiba = picked.length > 0 && picked.every(t => t.portLiters !== null)
+  const portLiters = fromTiba ? picked.reduce((s, t) => s + (t.portLiters ?? 0), 0) : Number(d.port_liters || 0)
+  useEffect(() => { if (fromTiba) form.setData('port_liters', String(portLiters)) }, [fromTiba, portLiters])
+  const liters = portLiters + Number(d.wsta_liters || 0)
+  const amount = (fromTiba ? picked.reduce((s, t) => s + (t.portAmount ?? 0), 0) : portLiters * settings.portPrice) + Number(d.wsta_liters || 0) * settings.wstaPrice
   const variance = standard ? (liters - standard) / standard : null
   // ticking a trip also fills in its driver when none is chosen yet
   const toggle = (id: number, on: boolean) => form.setData(f => ({
@@ -187,7 +192,9 @@ function ClaimForm({ claim, options, settings, onClose }: { claim: Claim | null;
               ))}
             </div>
           </Field>
-          <Field label="Liter di pelabuhan" error={form.errors.port_liters}><Input type="number" inputMode="decimal" value={d.port_liters} onChange={e => form.setData('port_liters', e.target.value)} /></Field>
+          <Field label="Liter di pelabuhan" error={form.errors.port_liters} hint={fromTiba ? `Dari Tiba ${picked.length} ritase` : undefined}>
+            <Input type="number" inputMode="decimal" value={fromTiba ? String(portLiters) : d.port_liters} disabled={fromTiba} onChange={e => form.setData('port_liters', e.target.value)} />
+          </Field>
           <Field label="Liter dari tangki WSTA" error={form.errors.wsta_liters}><Input type="number" inputMode="decimal" value={d.wsta_liters} onChange={e => form.setData('wsta_liters', e.target.value)} /></Field>
           <Field label="Catatan" className="sm:col-span-2"><Input value={d.note} onChange={e => form.setData('note', e.target.value)} /></Field>
         </form>

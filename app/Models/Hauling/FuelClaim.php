@@ -88,12 +88,20 @@ class FuelClaim extends Model
         return $claim;
     }
 
-    /** Recount the standard liters from the linked trips; call after (re)linking trips. */
+    /**
+     * Recount the standard liters from the linked trips; call after (re)linking trips. When every trip had its port fuel
+     * recorded at Tiba (user, 2026-11-03), the port litres and their price come from those receipts, not from the form.
+     */
     public function syncTrips(array $tripIds): void
     {
         Trip::where('fuel_claim_id', $this->id)->whereNotIn('id', $tripIds)->update(['fuel_claim_id' => null]);
         Trip::whereIn('id', $tripIds)->update(['fuel_claim_id' => $this->id]);
-        $this->update(['standard_liters' => Trip::whereIn('id', $tripIds)->sum('standard_liters')]);
+        $trips = Trip::whereIn('id', $tripIds)->get(['standard_liters', 'port_liters', 'port_fuel_amount']);
+        $fromTiba = $trips->isNotEmpty() && $trips->every(fn (Trip $t) => $t->port_liters !== null);
+        $liters = $trips->sum('port_liters');
+        $this->update(['standard_liters' => $trips->sum('standard_liters')] + ($fromTiba ? [
+            'port_liters' => $liters, 'port_price' => $liters > 0 ? round($trips->sum('port_fuel_amount') / $liters, 2) : $this->port_price,
+        ] : []));
     }
 
     public function deductExcess(float $tolerance): void
@@ -172,12 +180,10 @@ class FuelClaim extends Model
             ->filter()->all();
     }
 
-    /** The truck's estimated fuel in the tank just before and after this fill (App\Services\Hauling\FuelBalance). */
+    /** The truck's estimated fuel in the tank at the end of this claim's day (App\Services\Hauling\FuelBalance). */
     private function tank(): array
     {
-        $after = FuelBalance::events($this->truck, $this->date->toDateString())->first(fn ($e) => $e['kind'] === 'fill' && $e['id'] === $this->id)['balance'] ?? 0;
-
-        return ['capacity' => $this->truck->tank_liters, 'before' => round($after - $this->liters(), 2), 'after' => $after];
+        return ['capacity' => $this->truck->tank_liters, 'level' => FuelBalance::events($this->truck, $this->date->toDateString())->last()['balance'] ?? 0];
     }
 
     public function creator(): BelongsTo

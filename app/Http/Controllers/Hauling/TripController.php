@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Hauling;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attachment;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Hauling\Rate;
@@ -12,8 +13,10 @@ use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Hauling\Wage;
 use App\Services\Hauling\Periods;
+use App\Support\Access;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -53,6 +56,7 @@ class TripController extends Controller
     {
         return [
             'advancePct' => Setting::for($company->id)->advance_pct,
+            'portPrice' => Setting::for($company->id)->fuel_price_port,
             'trucks' => Truck::with('partner')->where('active', true)->orderBy('code')->get()->map(fn ($t) => ['value' => $t->id, 'label' => $t->label]),
             'drivers' => Contact::role('driver')->orderBy('code')->get()->map->option(),
             'customers' => Contact::role('customer')->orderBy('code')->get()->map->option(),
@@ -69,19 +73,23 @@ class TripController extends Controller
     {
         $own = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $company->id);
 
-        return $request->validate([
+        return Arr::except($request->validate([
             'date' => ['required', 'date'],
             'truck_id' => ['required', $own('trucks')],
             'driver_id' => ['required', Rule::exists('contacts', 'id')->where('is_driver', true)],
             'route_id' => ['required', $own('hauling_routes')],
             'customer_id' => ['required', Rule::exists('contacts', 'id')->where('is_customer', true)],
             'do_number' => ['nullable', 'string', 'max:50'],
-        ], [], ['date' => 'tanggal', 'truck_id' => 'truk', 'driver_id' => 'sopir', 'route_id' => 'rute', 'customer_id' => 'pelanggan', 'do_number' => 'no. DO']);
+            'pit_kg' => ['nullable', 'numeric', 'min:1'],
+            'files' => ['array'], 'files.*' => Attachment::RULES,
+        ], [], ['date' => 'tanggal', 'truck_id' => 'truk', 'driver_id' => 'sopir', 'route_id' => 'rute', 'customer_id' => 'pelanggan', 'do_number' => 'no. DO', 'pit_kg' => 'netto tambang', 'files.*' => 'lampiran']), 'files');
     }
 
+    /** Berangkat (pit admin): the surat tugas, its uang jalan, the pit netto and photos of the pit side. */
     public function store(Request $request, Company $company)
     {
-        $trip = Trip::issue($this->validated($request, $company));
+        $trip = Trip::issue($this->validated($request, $company) + ['departed_by' => $request->user()->id]);
+        Attachment::storeFor($trip, 'berangkat', $request->file('files', []), $request->user()->id);
 
         return back()->with('success', "Surat tugas {$trip->number} dibuat. Uang jalan Rp ".number_format($trip->advance, 0, ',', '.').'.');
     }
@@ -91,17 +99,33 @@ class TripController extends Controller
         abort_unless($trip->status === 'open', 409, 'Hanya surat tugas yang belum selesai yang bisa diubah.');
         $data = $this->validated($request, $company);
         $trip->update($data + Trip::snapshot($data));
+        Attachment::storeFor($trip, 'berangkat', $request->file('files', []), $request->user()->id);
 
         return back()->with('success', "Surat tugas {$trip->number} diperbarui.");
     }
 
+    /**
+     * Tiba (port admin): the destination netto, the fuel filled at the port and photos of that side; it closes the trip.
+     * The pit netto is asked here only when Berangkat left it empty. Kepala may correct a finished Tiba until the trip is
+     * on a fuel claim, slip or invoice (those used its numbers).
+     */
     public function weigh(Request $request, Company $company, Trip $trip)
     {
-        abort_unless($trip->status === 'open', 409, 'Timbangan surat tugas ini sudah diisi.');
-        $trip->update($request->validate([
-            'pit_kg' => ['required', 'numeric', 'min:1'],
+        $correcting = $trip->status === 'done';
+        abort_unless($trip->status === 'open' || ($correcting && Access::allows($request->user(), $company, 'approve')), 409, 'Tiba surat tugas ini sudah dicatat.');
+        abort_if($correcting && ($trip->fuel_claim_id || $trip->slip_id || $trip->invoice_id), 409, 'Surat tugas ini sudah masuk klaim solar, slip atau tagihan; Tiba tidak bisa diubah lagi.');
+        $data = $request->validate([
+            'pit_kg' => [$trip->pit_kg === null ? 'required' : 'nullable', 'numeric', 'min:1'],
             'destination_kg' => ['required', 'numeric', 'min:1'],
-        ], [], ['pit_kg' => 'netto tambang', 'destination_kg' => 'netto tujuan']));
+            'port_liters' => ['nullable', 'numeric', 'min:0', 'required_with:port_fuel_amount'],
+            'port_fuel_amount' => ['nullable', 'numeric', 'min:0', 'required_with:port_liters'],
+            'files' => ['array'], 'files.*' => Attachment::RULES,
+        ], [], ['pit_kg' => 'netto tambang', 'destination_kg' => 'netto tujuan', 'port_liters' => 'liter solar pelabuhan', 'port_fuel_amount' => 'nilai nota solar', 'files.*' => 'lampiran']);
+        $trip->update(array_filter(Arr::except($data, 'files'), fn ($v) => $v !== null) + [
+            'port_liters' => $data['port_liters'] ?? null, 'port_fuel_amount' => $data['port_fuel_amount'] ?? null,
+            'arrived_by' => $request->user()->id, 'arrived_at' => now(),
+        ]);
+        Attachment::storeFor($trip, 'tiba', $request->file('files', []), $request->user()->id);
 
         return back()->with('success', "Timbangan {$trip->number} tersimpan; pendapatan Rp ".number_format($trip->income, 0, ',', '.').'.');
     }
@@ -117,10 +141,11 @@ class TripController extends Controller
     /** One surat tugas: the trip, its weights and money, and the documents it ended up on (fuel claim, slip, invoice). */
     public function show(Company $company, Trip $trip)
     {
-        $trip->load('truck.partner', 'driver', 'route.origin', 'route.destination', 'customer', 'fuelClaim', 'slip', 'invoice');
+        $trip->load('truck.partner', 'driver', 'route.origin', 'route.destination', 'customer', 'fuelClaim', 'slip', 'invoice', 'departer', 'arriver', 'attachments.uploader');
+        $files = fn (string $side) => $trip->attachments->where('side', $side)->values()->map->row();
         $link = fn ($doc, string $route, string $param) => $doc ? ['id' => $doc->id, 'number' => $doc->number, 'href' => route($route, [$param => $doc->id])] : null;
 
-        return Inertia::render('hauling/trips/show', ['trip' => [
+        return Inertia::render('hauling/trips/show', ['portPrice' => Setting::for($company->id)->fuel_price_port, 'trip' => [
             'id' => $trip->id, 'number' => $trip->number, 'date' => $trip->date->translatedFormat('j M Y'), 'status' => $trip->status,
             'truck' => ['id' => $trip->truck_id, 'code' => $trip->truck->code, 'plate' => $trip->truck->plate, 'owner' => $trip->truck->partner?->name ?? 'milik sendiri'],
             'driver' => $trip->driver->name, 'customer' => $trip->customer->name, 'doNumber' => $trip->do_number,
@@ -128,6 +153,11 @@ class TripController extends Controller
             'pitKg' => $trip->pit_kg, 'destinationKg' => $trip->destination_kg, 'billedKg' => $trip->billed_kg, 'basis' => Rate::BASES[$trip->weight_basis] ?? $trip->weight_basis,
             'shrink' => $trip->shrinkPct(), 'shrinkTolerance' => $trip->shrink_tolerance_pct, 'shrinkOver' => $trip->isShrinkOver(),
             'rate' => $trip->rate_ton_km, 'income' => $trip->income, 'wage' => $trip->wage, 'advance' => $trip->advance,
+            'portLiters' => $trip->port_liters, 'portFuelAmount' => $trip->port_fuel_amount,
+            'departed' => ['by' => $trip->departer?->name, 'at' => $trip->created_at->translatedFormat('j M Y H:i'), 'files' => $files('berangkat')],
+            'arrived' => $trip->arrived_at || $trip->status === 'done'
+                ? ['by' => $trip->arriver?->name, 'at' => $trip->arrived_at?->translatedFormat('j M Y H:i'), 'files' => $files('tiba')] : null,
+            'correctable' => $trip->status === 'done' && ! $trip->fuel_claim_id && ! $trip->slip_id && ! $trip->invoice_id,
             'claim' => $link($trip->fuelClaim, 'hauling.fuel-claims.show', 'claim'), 'slip' => $link($trip->slip, 'hauling.slips.show', 'slip'), 'invoice' => $link($trip->invoice, 'hauling.invoices.show', 'invoice'),
         ]]);
     }

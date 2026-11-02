@@ -81,7 +81,7 @@ class FuelClaimController extends Controller
             ->orderByDesc('date')->limit(40)->get()
             ->map(fn (Trip $t) => [
                 'value' => $t->id, 'label' => "{$t->number} · {$t->date->translatedFormat('j M')} · {$t->route->code}",
-                'standard' => $t->standard_liters, 'driverId' => $t->driver_id,
+                'standard' => $t->standard_liters, 'driverId' => $t->driver_id, 'portLiters' => $t->port_liters, 'portAmount' => $t->port_fuel_amount,
                 'onClaim' => $request->integer('claim_id') !== 0 && $t->fuel_claim_id === $request->integer('claim_id'),
             ]);
     }

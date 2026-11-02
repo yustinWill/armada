@@ -2,10 +2,15 @@
 
 namespace Tests\Feature\Ui;
 
+use App\Models\Attachment;
 use App\Models\Company;
+use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Trip;
 use App\Models\User;
+use App\Services\Hauling\FuelBalance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\Feature\Hauling\HaulingFixture;
 use Tests\TestCase;
@@ -50,9 +55,12 @@ class HaulingTripsTest extends TestCase
             ->has('trips.data', 1)->where('trips.data.0.number', $trip->number)->where('counts.open', 1)
             ->has('options.trucks', 2)->where('options.advancePct', 0.2));
 
-        $this->put("/HL/surat-tugas/{$trip->id}/timbangan", ['pit_kg' => 20100, 'destination_kg' => 20000])->assertSessionHas('success');
+        $this->post("/HL/surat-tugas/{$trip->id}/timbangan", ['pit_kg' => 20100, 'destination_kg' => 20000])->assertSessionHas('success');
         $this->assertSame(2000000.0, $trip->fresh()->income);
-        $this->put("/HL/surat-tugas/{$trip->id}/timbangan", ['pit_kg' => 1, 'destination_kg' => 1])->assertStatus(409);
+        $clerk = User::create(['name' => 'Admin', 'email' => 'a@test', 'password' => 'x']);
+        $clerk->companies()->attach($this->hl, ['role' => 'admin']);
+        $this->actingAs($clerk)->post("/HL/surat-tugas/{$trip->id}/timbangan", ['destination_kg' => 1])->assertStatus(409); // an admin can't redo Tiba
+        $this->actingAs($this->admin);
 
         $this->post('/HL/surat-tugas', $form)->assertSessionHas('success');
         $open = Trip::where('status', 'open')->sole();
@@ -75,5 +83,45 @@ class HaulingTripsTest extends TestCase
             'route_id' => $this->route->id, 'customer_id' => $this->customer->id])->assertNotFound(); // hauling pages exist only under HL
 
         $this->get("/XX/surat-tugas/{$trip->id}/cetak")->assertNotFound(); // HL's trip under another company's URL
+    }
+
+    /**
+     * Berangkat then Tiba (user, 2026-11-03): the pit admin issues with the pit netto and a photo, the port admin records
+     * the destination netto, the port fuel and the receipt; a claim on that trip takes its port litres and price from Tiba,
+     * and the tank estimate counts the port fill on the trip's own day, once.
+     */
+    public function test_berangkat_then_tiba_with_photos_and_the_port_fuel_feeds_the_claim(): void
+    {
+        Storage::fake('local');
+        $clerk = User::create(['name' => 'Admin Pit', 'email' => 'pit@test', 'password' => 'x']);
+        $clerk->companies()->attach($this->hl, ['role' => 'admin']);
+        $this->actingAs($clerk)->post('/HL/surat-tugas', ['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id,
+            'route_id' => $this->route->id, 'customer_id' => $this->customer->id, 'pit_kg' => 20100, 'files' => [UploadedFile::fake()->image('tiket-pit.jpg')]])->assertSessionHas('success');
+        $trip = Trip::sole();
+        $this->assertSame([20100.0, 'open', $clerk->id], [$trip->pit_kg, $trip->status, $trip->departed_by]);
+
+        $port = User::create(['name' => 'Admin Pelabuhan', 'email' => 'port@test', 'password' => 'x']);
+        $port->companies()->attach($this->hl, ['role' => 'admin']);
+        $this->actingAs($port)->post("/HL/surat-tugas/{$trip->id}/timbangan", ['destination_kg' => 20000, 'port_liters' => 50, 'port_fuel_amount' => 340000,
+            'files' => [UploadedFile::fake()->create('nota.pdf', 200, 'application/pdf')]])->assertSessionHas('success');
+        $trip->refresh();
+        $this->assertSame(['done', 20100.0, 50.0, $port->id], [$trip->status, $trip->pit_kg, $trip->port_liters, $trip->arrived_by]);
+
+        $this->get("/HL/surat-tugas/{$trip->id}")->assertInertia(fn (Page $p) => $p->component('hauling/trips/show')
+            ->where('trip.departed.by', 'Admin Pit')->where('trip.arrived.by', 'Admin Pelabuhan')
+            ->where('trip.departed.files.0.name', 'tiket-pit.jpg')->where('trip.arrived.files.0.name', 'nota.pdf'));
+        $file = Attachment::where('side', 'tiba')->sole();
+        Storage::disk('local')->assertExists($file->path);
+        $this->get("/HL/lampiran/{$file->id}")->assertOk();
+
+        // the claim ignores the port litres typed on the form: they come from Tiba, at the receipt's price
+        $this->actingAs($this->admin)->post('/HL/klaim-solar', ['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id,
+            'trip_ids' => [$trip->id], 'port_liters' => 999, 'wsta_liters' => 20])->assertSessionHas('success');
+        $claim = FuelClaim::sole();
+        $this->assertSame([50.0, 6800.0], [$claim->port_liters, $claim->port_price]);
+
+        $events = FuelBalance::events($this->own);
+        $this->assertSame([['fill', 20.0], ['trip', -$trip->standard_liters], ['arrival', 50.0]], $events->map(fn ($e) => [$e['kind'], $e['liters']])->all(),
+            'the claim adds only its WSTA litres; the port fill counts once, after its trip');
     }
 }

@@ -105,7 +105,7 @@ class HaulingTruckDetailTest extends TestCase
 
         $claim = FuelClaim::where('truck_id', $this->truck->id)->latest('date')->first();
         $panel = $this->getJson("/HL/klaim-solar/{$claim->id}")->assertOk()->json('tank');
-        $this->assertEqualsWithDelta($claim->liters(), $panel['after'] - $panel['before'], 0.01);
+        $this->assertEqualsWithDelta($net('<=', $claim->date->toDateString()), $panel['level'], 0.01, 'the panel reads the estimate at the end of the claim day');
         $this->assertSame(200.0, (float) $panel['capacity']);
     }
 
