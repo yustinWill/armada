@@ -69,6 +69,7 @@ Route::controller(MasterController::class)->name('hauling.')->group(function () 
     Route::post('/truk', 'saveTruck')->name('trucks.store');
     Route::put('/truk/{truck}', 'saveTruck')->name('trucks.update');
 });
+Route::get('/status-truk', [TruckController::class, 'status'])->name('hauling.trucks.status');
 Route::get('/truk/{truck}', [TruckController::class, 'show'])->name('hauling.trucks.show');
 Route::controller(MasterController::class)->name('hauling.')->group(function () {
     Route::get('/rute', 'routes')->name('routes.index');
