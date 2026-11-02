@@ -1,4 +1,5 @@
 import { router, useForm } from '@inertiajs/react'
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { Check, CheckCheck, Loader2, Pencil, UserMinus, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Confirm } from '@/components/confirm'
@@ -22,7 +23,7 @@ type Row = {
   base: number; overtime: number; bonus: number; deductions: number; kantin: number
   net: number | null; posted: boolean; paid: boolean; slipId: number | null; number: string | null
 }
-type Props = { period: { id: string; name: string } | null; rows: Row[]; periods: Option[]; candidates: Option[] }
+type Props = { period: { id: string; name: string } | null; rows: Row[]; scope: ScopeValue; choices: PeriodChoice[]; candidates: Option[] }
 type Extras = Record<number, { overtime: string; bonus: string }>
 
 const STATUS = {
@@ -32,7 +33,7 @@ const STATUS = {
 } as const
 
 /** Gaji Karyawan (App\Services\Payroll): base + lembur + bonus − potongan per period, as the sheet; posting freezes the slips. */
-export default function Payroll({ period, rows, periods, candidates }: Props) {
+export default function Payroll({ period, rows, scope, choices, candidates }: Props) {
   const can = useCan()
   const [extras, setExtras] = useState<Extras>({})
   const [posting, setPosting] = useState(false)
@@ -60,10 +61,7 @@ export default function Payroll({ period, rows, periods, candidates }: Props) {
       </>}>
       <Card className="gap-0 overflow-hidden py-0">
         <div className="flex flex-wrap items-center gap-3 border-b p-3">
-          <Select items={periods} value={period?.id ?? ''} onValueChange={v => router.get(location.pathname, { period: String(v) }, { preserveState: true, replace: true })}>
-            <SelectTrigger className="w-64"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
-            <SelectContent>{periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}</SelectContent>
-          </Select>
+          <PeriodFilter scope={scope} periods={choices} filters={{}} modes={['period']} />
           <span className="text-sm text-muted-foreground">{open.length ? `${open.length} karyawan belum diposting` : rows.length ? 'Semua gaji periode ini sudah diposting' : ''}</span>
         </div>
         <Table>

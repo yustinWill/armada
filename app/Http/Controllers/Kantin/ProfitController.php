@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Period;
 use App\Services\Kantin\Report;
 use App\Services\Payroll;
+use App\Support\Scope;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -24,7 +25,7 @@ class ProfitController extends Controller
 
         return Inertia::render('kantin/profit', [
             'period' => $current?->id,
-            'periods' => $periods->map(fn (Period $p) => ['value' => (string) $p->id, 'label' => $label($p)]),
+            ...Scope::forPeriod($current),
             'days' => $days->values()->map(fn ($d) => $d + ['label' => now()->parse($d['date'])->translatedFormat('D, j M Y')]),
             'total' => $current ? self::withPay(Report::total($days), $current) : Report::total($days),
             'byPeriod' => $periods->map(fn (Period $p) => ['id' => $p->id, 'name' => $p->name, 'range' => str($label($p))->after(' · ')->toString()]

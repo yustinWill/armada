@@ -1,3 +1,4 @@
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { Link, router } from '@inertiajs/react'
 import { Check } from 'lucide-react'
 import { DataTable, type Column } from '@/components/data-table'
@@ -7,12 +8,12 @@ import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { rp } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
-import { GenerateButton, PeriodFilter } from '../period-tools'
+import { GenerateButton } from '../period-tools'
 
 type Slip = { id: number; number: string; period: string; driver: string; trips: number; wages: number; advances: number; deductions: number; net: number; paid: string | null }
-type Props = { slips: Paginated<Slip>; totals: { wages: number; advances: number; deductions: number; net: number }; filters: Record<string, string>; periods: Option[] }
+type Props = { slips: Paginated<Slip>; totals: { wages: number; advances: number; deductions: number; net: number }; filters: Record<string, string>; periods: Option[]; scope: ScopeValue; choices: PeriodChoice[] }
 
-export default function Slips({ slips, totals, filters, periods }: Props) {
+export default function Slips({ slips, totals, filters, periods, scope, choices }: Props) {
   const can = useCan()
   const columns: Column<Slip>[] = [
     { key: 'driver', label: 'Sopir', render: s => <Link href={route('hauling.slips.show', s.id)} className="font-medium hover:underline">{s.driver}</Link> },
@@ -28,7 +29,7 @@ export default function Slips({ slips, totals, filters, periods }: Props) {
       description={<>Upah − uang jalan − potongan (kantin, bengkel, kelebihan solar). Total dibayar: <b className="text-foreground">{rp(totals.net)}</b></>}
       actions={can('period') && <GenerateButton label="Buat slip periode" noun="slip" routeName="hauling.slips.generate" periods={periods} kantin defaultPeriod={filters.period} />}>
       <DataTable rows={slips} columns={columns} filters={filters} searchPlaceholder="Cari sopir…"
-        toolbar={<PeriodFilter periods={periods} value={filters.period} filters={filters} all={false} />}
+        toolbar={<PeriodFilter scope={scope} periods={choices} filters={filters} modes={['period']} />}
         empty="Belum ada slip untuk periode ini. Klik Buat slip periode."
         actions={s => can('period') && !s.paid && s.net > 0 && <Button size="sm" variant="outline" onClick={() => router.post(route('hauling.slips.pay', s.id))}><Check /> Tandai dibayar</Button>} />
     </AppLayout>

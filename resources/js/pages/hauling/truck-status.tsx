@@ -31,10 +31,11 @@ export const rank = (t: TruckRow) => (t.idleLong ? 1 : { workshop: 0, trip: 2, i
 type SortKey = 'code' | 'status' | 'trips' | 'profit' | 'fuelVariance'
 
 /** Status Truk: one row per truck so rit, laba and solar line up to compare (user, 2026-11-03); the chips and search filter, the headers sort. */
-export function TruckStatusBoard({ trucks, tolerance, scope, initial }: { trucks: TruckRow[]; tolerance: number; scope: string; initial?: string | null }) {
+export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: { trucks: TruckRow[]; tolerance: number; scope: string; initial?: string | null; sortBy?: string | null }) {
   const [only, setOnly] = useState<string | null>(initial ?? null)
   const [q, setQ] = useState('')
-  const [sort, setSort] = useState<[SortKey, 'asc' | 'desc']>(['status', 'asc'])
+  // a Dasbor link may open it sorted: ?urut=laba (biggest loss first) or ?urut=solar (most over first)
+  const [sort, setSort] = useState<[SortKey, 'asc' | 'desc']>(sortBy === 'laba' ? ['profit', 'asc'] : sortBy === 'solar' ? ['fuelVariance', 'desc'] : ['status', 'asc'])
   const words = q.toUpperCase().split(/\s+/).filter(Boolean)
   const value = (t: TruckRow, k: SortKey) => (k === 'status' ? rank(t) : t[k])
   const rows = trucks
@@ -118,55 +119,36 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial }: { trucks
   )
 }
 
-/** Why a truck needs a look, worst first; a truck with none is left off the Dasbor. */
-function reasons(t: TruckRow, tolerance: number, scope: string): { text: string; tone: string }[] {
-  return [
-    t.status === 'workshop' && { text: `Di bengkel · ${t.detail}${t.since ? `, sejak ${t.since}` : ''}`, tone: 'text-orange-700 dark:text-orange-400' },
-    t.idleLong && { text: `Nganggur · ${t.detail}`, tone: 'text-amber-700 dark:text-amber-400' },
-    t.profit !== null && t.profit < 0 && { text: `Rugi ${jt(-t.profit)} ${scope}`, tone: 'text-red-600' },
-    t.fuelVariance > tolerance && { text: `Solar ${pct(t.fuelVariance)} di atas standar`, tone: 'text-red-600' },
-  ].filter(r => !!r)
-}
-
-/** The Dasbor's card: the count per status (each opens Status Truk on it) and only the trucks that need a look. */
+/** The Dasbor's card (user, 2026-11-03: only what's needed): the count per status and of the problems, each opening Status Truk on it. */
 export function TruckStatusSummary({ trucks, tolerance, scope, query }: { trucks: TruckRow[]; tolerance: number; scope: string; query: Record<string, unknown> }) {
-  const SHOWN = 8
-  const page = (status?: string) => route('hauling.trucks.status', { ...query, ...(status ? { status } : {}) })
-  const attention = [...trucks].sort((a, b) => rank(a) - rank(b))
-    .map(t => ({ t, why: reasons(t, tolerance, scope) })).filter(x => x.why.length)
+  const page = (q: Record<string, string> = {}) => route('hauling.trucks.status', { ...query, ...q })
+  const losing = trucks.filter(t => t.profit !== null && t.profit < 0).length
+  const fuel = trucks.filter(t => t.fuelVariance > tolerance).length
   const chips: [string, string, number, string][] = [
     ...Object.entries(STATUS).map(([key, s]): [string, string, number, string] => [key, s.label, trucks.filter(t => t.status === key).length, s.dot]),
     ['idleLong', 'Nganggur ≥3 hari', trucks.filter(t => t.idleLong).length, 'bg-amber-500'],
   ]
+  const problems: [string, number, Record<string, string>][] = [['rugi', losing, { urut: 'laba' }], [`solar di atas toleransi ${pct(tolerance, 0, false)}`, fuel, { urut: 'solar' }]]
 
   return (
     <Card className="gap-3">
       <CardHeader>
         <CardTitle>Truk sekarang</CardTitle>
-        <CardDescription>{attention.length ? `${attention.length} truk perlu dilihat; yang lain jalan atau siap.` : 'Tidak ada truk yang perlu dilihat.'}</CardDescription>
         <CardAction><Button variant="ghost" size="sm" render={<Link href={page()} />}>Status truk <ArrowRight /></Button></CardAction>
       </CardHeader>
       <CardContent className="grid gap-3">
         <div className="flex flex-wrap gap-2">
           {chips.filter(([key, , n]) => n > 0 || key !== 'idleLong').map(([key, label, n, dot]) => (
-            <Link key={key} href={page(key)} className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors hover:bg-muted">
+            <Link key={key} href={page({ status: key })} className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors hover:bg-muted">
               <span className={cn('size-2.5 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
             </Link>
           ))}
         </div>
-        {attention.length > 0 && (
-          <ul className="divide-y rounded-lg border">
-            {attention.slice(0, SHOWN).map(({ t, why }) => (
-              <li key={t.id}>
-                <Link href={route('hauling.trucks.show', { truck: t.id })} className="grid gap-x-4 gap-y-0.5 px-3 py-2 text-sm hover:bg-muted/50 sm:grid-cols-[11rem_1fr]">
-                  <span><b>{t.code}</b> <span className="text-xs text-muted-foreground">{t.own ? 'milik sendiri' : t.partner ?? 'mitra'}</span></span>
-                  <span className="flex flex-wrap gap-x-3">{why.map(r => <span key={r.text} className={r.tone}>{r.text}</span>)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        {attention.length > SHOWN && <Link href={page()} className="text-sm text-primary hover:underline">+{attention.length - SHOWN} truk lagi di Status Truk</Link>}
+        <p className="text-sm text-muted-foreground">
+          {losing || fuel ? <>{scope[0].toUpperCase() + scope.slice(1)}:{' '}
+            {problems.filter(([, n]) => n).map(([label, n, q], i) => <span key={label}>{i > 0 && ' · '}<Link href={page(q)} className="font-medium text-red-600 hover:underline">{n} truk {label}</Link></span>)}
+          </> : `${scope[0].toUpperCase() + scope.slice(1)} tidak ada truk rugi atau solar di atas toleransi.`}
+        </p>
       </CardContent>
     </Card>
   )

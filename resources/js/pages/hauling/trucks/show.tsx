@@ -26,7 +26,7 @@ import { TRIP_STATUS } from '../trips/index'
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null; claimId: number | null }
 type Job = { id: number; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
-type TankRow = { date: string; kind: 'fill' | 'trip' | 'check'; id: number; number: string; driver: string | null; liters: number; balance: number; note?: string }
+type TankRow = { date: string; kind: 'fill' | 'trip' | 'arrival' | 'check'; id: number; number: string; driver: string | null; liters: number; balance: number; note?: string }
 type Claim = { id: number; twins: Twin[]; number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; amount: number; status: keyof typeof CLAIM_STATUS }
 
 type Props = {
@@ -123,7 +123,10 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
   const can = useCan()
   const [checking, setChecking] = useState(false)
   const [removing, setRemoving] = useState<TankRow | null>(null)
-  const [kind, setKind] = useState<TankRow['kind'] | 'all'>('all')
+  const [kind, setKind] = useState<'fill' | 'trip' | 'check' | 'all'>('all')
+  // "Isi" = a claim's fill or a port fill recorded at a trip's Tiba
+  const ofKind = (r: TankRow, k: typeof kind) => k === 'all' || r.kind === k || (k === 'fill' && r.kind === 'arrival')
+  const EVENT = { fill: 'Isi', arrival: 'Isi pelabuhan', trip: 'Ritase', check: 'Cek tangki' }
   const [claimStatus, setClaimStatus] = useState<keyof typeof CLAIM_STATUS | 'all'>('all')
   const [overOnly, setOverOnly] = useState(false)
   const [tripStatus, setTripStatus] = useState<keyof typeof TRIP_STATUS | 'all'>('all')
@@ -224,7 +227,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
               <CartesianGrid vertical={false} />
               <XAxis dataKey="date" tickLine={false} axisLine={false} fontSize={11} minTickGap={24} />
               <YAxis tickLine={false} axisLine={false} width={44} />
-              <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => { const r = p?.[0]?.payload as TankRow | undefined; return r?.number ? `${r.date} · ${r.kind === 'fill' ? 'isi' : 'ritase'} ${r.number} (${r.liters > 0 ? '+' : '−'}${num(Math.abs(r.liters))} L)` : 'Awal' }} />} />
+              <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => { const r = p?.[0]?.payload as TankRow | undefined; return r?.number ? `${r.date} · ${EVENT[r.kind].toLowerCase()} ${r.number} (${r.liters > 0 ? '+' : '−'}${num(Math.abs(r.liters))} L)` : 'Awal' }} />} />
               <ReferenceLine y={0} stroke="var(--border)" />
               {cap !== null && <ReferenceLine y={cap} stroke="#dc2626" strokeDasharray="4 4" label={{ value: `kapasitas ${num(cap)} L`, position: 'insideTopLeft', fontSize: 11, fill: '#dc2626' }} />}
               <Line dataKey="balance" type="stepAfter" stroke="var(--color-balance)" strokeWidth={2} dot={false} />
@@ -237,17 +240,17 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
               : <span className="text-emerald-700 dark:text-emerald-400">Tidak pernah melebihi kapasitas {num(cap)} L: pemakaian masih dalam standar.</span>}
             {closing < 0 && <span className="text-muted-foreground"> Di bawah nol: {tank.unclaimed ? `${num(tank.unclaimed)} ritase belum masuk klaim solar, jadi pengisiannya belum tercatat` : 'pemakaian lebih irit dari standar, atau ada pengisian yang belum diklaim'}.</span>}
           </p>
-          <ReportTable<TankRow> rows={kind === 'all' ? tank.rows : tank.rows.filter(r => r.kind === kind)} search="Cari klaim, ritase, sopir…"
+          <ReportTable<TankRow> rows={tank.rows.filter(r => ofKind(r, kind))} search="Cari klaim, ritase, sopir…"
             tools={<Tabs value={kind} onValueChange={v => setKind(v as typeof kind)}>
               <TabsList>{([['all', 'Semua'], ['fill', 'Isi'], ['trip', 'Ritase'], ['check', 'Cek tangki']] as const).map(([k, label]) => (
-                <TabsTrigger key={k} value={k}>{label} <span className="text-muted-foreground tabular-nums">{k === 'all' ? tank.rows.length : tank.rows.filter(r => r.kind === k).length}</span></TabsTrigger>
+                <TabsTrigger key={k} value={k}>{label} <span className="text-muted-foreground tabular-nums">{tank.rows.filter(r => ofKind(r, k)).length}</span></TabsTrigger>
               ))}</TabsList>
             </Tabs>}
             cols={[
             { key: 'date', label: 'Tanggal' },
             { key: 'number', label: 'Kejadian', cell: r => r.kind === 'check'
               ? <div><span className="inline-flex items-center gap-1 font-medium text-violet-700 dark:text-violet-400"><Gauge className="size-3.5" /> Cek tangki</span><div className="text-xs text-muted-foreground">{r.note}</div></div>
-              : <span className="whitespace-nowrap">{r.kind === 'fill' ? 'Isi' : 'Ritase'} <Link href={route(r.kind === 'fill' ? 'hauling.fuel-claims.show' : 'hauling.trips.show', r.id)} className="font-medium text-primary hover:underline">{r.number}</Link></span> },
+              : <span className="whitespace-nowrap">{EVENT[r.kind]} <Link href={route(r.kind === 'fill' ? 'hauling.fuel-claims.show' : 'hauling.trips.show', r.id)} className="font-medium text-primary hover:underline">{r.number}</Link></span> },
             { key: 'driver', label: 'Sopir / dicatat', cell: r => r.driver ?? '–' },
             { key: 'liters', label: 'Liter', num: true, cell: r => <span className={cn(r.kind === 'check' ? 'text-violet-700 dark:text-violet-400' : r.liters > 0 && 'text-sky-700 dark:text-sky-400')}>{r.kind === 'check' && 'koreksi '}{r.liters > 0 ? '+' : '−'}{num(Math.abs(r.liters))}</span> },
             { key: 'balance', label: 'Estimasi di tangki', num: true, cell: r => <span className="inline-flex items-center gap-1">

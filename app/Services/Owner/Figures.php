@@ -47,6 +47,26 @@ class Figures
             ->unique('code')->map(fn (Period $p) => ['value' => $p->code, 'label' => self::label($p)])->values();
     }
 
+    /**
+     * The standard period picker's periods for /pemilik (user, 2026-11-03): one per code across the companies, its id
+     * the code (the owner pages pick by ?periode=<code>), and the picker's value for the chosen one.
+     */
+    public function picker(?string $code): array
+    {
+        $newest = $this->periods()->first()['value'] ?? null;
+        $periods = Period::withoutGlobalScopes()->orderBy('starts_on')->get()->unique('code')->values();
+        $chosen = $periods->firstWhere('code', $code);
+
+        return [
+            'choices' => $periods->map(fn (Period $p) => [
+                'id' => $p->code, 'name' => $p->name, 'from' => $p->starts_on->toDateString(), 'to' => $p->ends_on->toDateString(),
+                'closed' => (bool) $p->closed_at, 'started' => $p->starts_on->lte(today()), 'current' => $p->code === $newest,
+            ])->all(),
+            'scope' => ['view' => 'period', 'period' => $code, 'from' => $chosen?->starts_on->toDateString(), 'to' => $chosen?->ends_on->toDateString(),
+                'label' => $chosen ? self::label($chosen) : 'Belum ada periode'],
+        ];
+    }
+
     /** The requested code if it exists, else the newest started one. */
     public function periodCode(?string $code): ?string
     {

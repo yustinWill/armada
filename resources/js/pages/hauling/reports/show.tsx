@@ -1,3 +1,4 @@
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
@@ -9,18 +10,18 @@ import AppLayout from '@/layouts/app-layout'
 import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
-import { Figures, PeriodFilter } from '../period-tools'
+import { Figures } from '../period-tools'
 
 type Type = 'text' | 'num' | 'num1' | 'num2' | 'pct' | 'money' | 'profit' | 'variance' | 'jt'
 type Props = {
-  report: string; title: string; description: string; period: string; periods: Option[]
+  report: string; title: string; description: string; period: string; scope: ScopeValue; choices: PeriodChoice[]
   columns: { key: string; label: string; type: Type }[]
   rows: Record<string, string | number | boolean | null>[]
   totals: [string, number, Type, 'good' | 'bad' | null][]
 }
 
 /** A period report: totals on top, a sortable and searchable table, and a CSV for Excel. */
-export default function Report({ report, title, description, period, periods, columns, rows, totals }: Props) {
+export default function Report({ report, title, description, period, scope, choices, columns, rows, totals }: Props) {
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
   const shown = useMemo(() => {
@@ -46,7 +47,7 @@ export default function Report({ report, title, description, period, periods, co
   return (
     <AppLayout title={title} active="Laporan" description={description}
       actions={<>
-        <PeriodFilter periods={periods} value={period} filters={{}} all={false} />
+        <PeriodFilter scope={scope} periods={choices} filters={{}} modes={['period']} />
         <Button variant="outline" render={<a href={route('hauling.reports.csv', { report, period })} />}><Download /> Excel (CSV)</Button>
       </>}>
       <Figures items={totals.map(([label, value, type, tone]) => ({ label, value: type === 'variance' ? pct(value) : cell(type, value) as string, tone: tone ?? (type === 'variance' && value > 0.1 ? 'bad' : undefined) }))} />

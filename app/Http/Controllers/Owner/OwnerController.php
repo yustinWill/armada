@@ -42,6 +42,7 @@ class OwnerController extends Controller implements HasMiddleware
                 ->map(fn ($i) => ['label' => $i[0], 'href' => route($i[1])])->all()])->values(),
             'periods' => $this->figures->periods(),
             'period' => $this->code($request),
+            ...$this->figures->picker($this->code($request)),
             ...$props,
         ]);
     }

@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react'
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -12,7 +13,8 @@ type Total = { days: number; count: number; amount: number; hpp: number; margin:
 type Day = { date: string; label: string; count: number; amount: number; hpp: number; margin: number; sheet: number }
 type Props = {
   period: number | null
-  periods: Option[]
+  scope: ScopeValue
+  choices: PeriodChoice[]
   days: Day[]
   total: Total
   byPeriod: (Total & { id: number; name: string; range: string })[]
@@ -22,9 +24,8 @@ type Props = {
 const margin = (t: { amount: number; margin: number }) => (t.amount ? num((t.margin / t.amount) * 100, 1) + '%' : '–')
 const Money = ({ v, className }: { v: number; className?: string }) => <TableCell className={cn('text-right tabular-nums', v < 0 && 'text-destructive', className)}>{rp(v)}</TableCell>
 
-export default function Profit({ period, periods, days, total: t, byPeriod, overpriced }: Props) {
+export default function Profit({ period, scope, choices, days, total: t, byPeriod, overpriced }: Props) {
   const go = (id: string | number) => router.get(location.pathname, { period: id }, { preserveScroll: true, replace: true })
-  const current = periods.find(p => p.value === String(period))
 
   return (
     <AppLayout
@@ -32,10 +33,7 @@ export default function Profit({ period, periods, days, total: t, byPeriod, over
       active="Laporan"
       description="Laba kotor = penjualan − HPP rata-rata bergerak. Laba bersih = laba kotor − gaji karyawan (Gaji Karyawan; perkiraan gaji pokok sampai diposting). Beban lain belum masuk."
       actions={
-        <Select items={periods} value={String(period ?? '')} onValueChange={v => go(String(v))}>
-          <SelectTrigger className="w-72" aria-label="Periode"><SelectValue placeholder="Belum ada periode" /></SelectTrigger>
-          <SelectContent>{periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}</SelectContent>
-        </Select>
+        <PeriodFilter scope={scope} periods={choices} filters={{}} modes={['period']} />
       }
     >
       <PriceNotice items={overpriced} />
@@ -56,7 +54,7 @@ export default function Profit({ period, periods, days, total: t, byPeriod, over
       </div>
 
       <Card className="gap-0 py-0">
-        <CardHeader className="border-b py-4"><CardTitle>Per hari</CardTitle><CardDescription>{current?.label}</CardDescription></CardHeader>
+        <CardHeader className="border-b py-4"><CardTitle>Per hari</CardTitle><CardDescription>{scope.label}</CardDescription></CardHeader>
         <Table>
           <TableHeader className="bg-muted/50"><TableRow>
             <TableHead className="pl-4">Tanggal</TableHead><TableHead className="text-right">Nota</TableHead><TableHead className="text-right">Penjualan</TableHead>

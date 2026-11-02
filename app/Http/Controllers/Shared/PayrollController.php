@@ -9,6 +9,7 @@ use App\Models\Period;
 use App\Models\Shared\Employee;
 use App\Models\Shared\PaySlip;
 use App\Services\Payroll;
+use App\Support\Scope;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -28,7 +29,7 @@ class PayrollController extends Controller
         return Inertia::render('shared/payroll', [
             'period' => $period ? ['id' => (string) $period->id, 'name' => $period->name] : null,
             'rows' => $period ? Payroll::forPeriod($period) : [],
-            'periods' => Period::orderByDesc('starts_on')->get()->map(fn ($p) => ['value' => (string) $p->id, 'label' => $p->name]),
+            ...Scope::forPeriod($period),
             // staff contacts not yet on this company's payroll
             'candidates' => Contact::role('staff')->whereNotIn('id', Employee::select('contact_id'))->orderBy('code')->get()->map->option(),
         ]);

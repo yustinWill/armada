@@ -1,8 +1,10 @@
+import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { Link, router, useForm } from '@inertiajs/react'
 import { AlertTriangle, Ban, Loader2, Pencil, Plus, Printer, Scale } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { DataTable, type Column } from '@/components/data-table'
 import { Field } from '@/components/field'
+import { FilePicker } from '@/components/file-picker'
 import { Pick } from '@/components/pick'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -25,6 +27,7 @@ type Trip = {
   shrink: number | null; shrinkTolerance: number; shrinkOver: boolean; advance: number; income: number
 }
 type Options = {
+  portPrice: number
   advancePct: number
   trucks: Option[]; drivers: Option[]; customers: Option[]
   routes: (Option & { km: number; standardLiters: number; defaultWage: number })[]
@@ -35,7 +38,8 @@ type Props = {
   trips: Paginated<Trip>
   counts: { open: number; done: number; total: number }
   filters: { tab: string; q: string; period: string | null; sort: string | null; dir: string | null }
-  periods: Option[]
+  periods: PeriodChoice[]
+  scope: ScopeValue
   options: Options
 }
 
@@ -47,7 +51,7 @@ export const TRIP_STATUS = {
 
 const shrinkLabel = (s: number | null) => (s === null ? '–' : num(s * 100, 2) + '%')
 
-export default function Trips({ trips, counts, filters, periods, options }: Props) {
+export default function Trips({ trips, counts, filters, periods, scope, options }: Props) {
   const [editing, setEditing] = useState<Trip | 'new' | null>(null)
   const [weighing, setWeighing] = useState<Trip | null>(null)
   const [cancelling, setCancelling] = useState<Trip | null>(null)
@@ -81,7 +85,7 @@ export default function Trips({ trips, counts, filters, periods, options }: Prop
     <AppLayout
       title="Surat Tugas & Ritase"
       active="Harian"
-      description="Terbitkan surat tugas (uang jalan dibayar), cetak, lalu isi timbangan saat truk kembali."
+      description="Berangkat: admin pit menerbitkan surat tugas (uang jalan dibayar) dengan netto tambang. Tiba: admin pelabuhan mencatat netto tujuan dan solar yang diisi di sana."
       actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Buat surat tugas</Button>}
     >
       <DataTable
@@ -92,22 +96,16 @@ export default function Trips({ trips, counts, filters, periods, options }: Prop
         toolbar={<>
           <Tabs value={filters.tab} onValueChange={v => reload({ tab: String(v) })}>
             <TabsList>
-              <TabsTrigger value="open">Berangkat <Badge variant="secondary" className="ml-1 tabular-nums">{num(counts.open)}</Badge></TabsTrigger>
+              <TabsTrigger value="open">Menunggu tiba <Badge variant="secondary" className="ml-1 tabular-nums">{num(counts.open)}</Badge></TabsTrigger>
               <TabsTrigger value="done">Selesai</TabsTrigger>
               <TabsTrigger value="all">Semua</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Select items={[{ value: '', label: 'Semua periode' }, ...periods]} value={filters.period ?? ''} onValueChange={v => reload({ period: String(v) || undefined })}>
-            <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">Semua periode</SelectItem>
-              {periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <PeriodFilter scope={scope} periods={periods} filters={filters} />
         </>}
-        empty={filters.tab === 'open' ? 'Tidak ada surat tugas yang sedang berjalan.' : undefined}
+        empty={filters.tab === 'open' ? 'Tidak ada surat tugas yang menunggu tiba.' : undefined}
         actions={t => <>
-          {t.status === 'open' && can('entry') && <Button size="sm" variant="outline" onClick={() => setWeighing(t)}><Scale /> Isi timbangan</Button>}
+          {t.status === 'open' && can('entry') && <Button size="sm" variant="outline" onClick={() => setWeighing(t)}><Scale /> Catat tiba</Button>}
           <Button size="icon-sm" variant="ghost" aria-label="Cetak" render={<a href={route('hauling.trips.print', t.id)} target="_blank" />}><Printer /></Button>
           {t.status === 'open' && <>
             {can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(t)}><Pencil /></Button>}
@@ -117,7 +115,7 @@ export default function Trips({ trips, counts, filters, periods, options }: Prop
       />
 
       {editing && <TripForm trip={editing === 'new' ? null : editing} options={options} onClose={() => setEditing(null)} />}
-      {weighing && <WeighForm trip={weighing} onClose={() => setWeighing(null)} />}
+      {weighing && <WeighForm trip={weighing} portPrice={options.portPrice} onClose={() => setWeighing(null)} />}
       <Dialog open={!!cancelling} onOpenChange={o => !o && setCancelling(null)}>
         <DialogContent>
           <DialogHeader>
@@ -142,6 +140,8 @@ function TripForm({ trip, options: o, onClose }: { trip: Trip | null; options: O
     route_id: trip?.routeId ?? null as number | null,
     customer_id: trip?.customerId ?? null as number | null,
     do_number: trip?.doNumber ?? '',
+    pit_kg: trip?.pitKg == null ? '' : String(trip.pitKg),
+    files: [] as File[],
   })
   const d = form.data
   const preview = useMemo(() => {
@@ -153,8 +153,10 @@ function TripForm({ trip, options: o, onClose }: { trip: Trip | null; options: O
   const [another, setAnother] = useState(false)
   const submit = (keepOpen: boolean) => {
     setAnother(keepOpen)
-    const done = { onSuccess: () => (keepOpen ? form.reset('truck_id', 'driver_id', 'do_number') : onClose()) }
-    trip ? form.put(route('hauling.trips.update', trip.id), done) : form.post(route('hauling.trips.store'), done)
+    const done = { onSuccess: () => (keepOpen ? form.reset('truck_id', 'driver_id', 'do_number', 'pit_kg', 'files') : onClose()) }
+    // a PUT can't carry files: send it as a POST that says PUT
+    if (trip) form.transform(f => ({ ...f, _method: 'put' }))
+    form.post(trip ? route('hauling.trips.update', trip.id) : route('hauling.trips.store'), done)
   }
 
   return (
@@ -183,6 +185,12 @@ function TripForm({ trip, options: o, onClose }: { trip: Trip | null; options: O
           <Field label="No. DO" error={form.errors.do_number}>
             <Input value={d.do_number} onChange={e => form.setData('do_number', e.target.value)} placeholder="Opsional" />
           </Field>
+          <Field label="Netto tambang (kg)" error={form.errors.pit_kg} hint="Dari tiket timbang pit; bisa diisi saat tiba">
+            <Input type="number" inputMode="numeric" value={d.pit_kg} onChange={e => form.setData('pit_kg', e.target.value)} />
+          </Field>
+          <Field label="Lampiran berangkat" error={form.errors.files ?? Object.entries(form.errors).find(([k]) => k.startsWith('files.'))?.[1]} className="sm:col-span-2" hint="Opsional: foto tiket timbang, DO">
+            <FilePicker files={d.files} onChange={f => form.setData('files', f)} />
+          </Field>
         </form>
         <div className="grid gap-3 rounded-lg border bg-muted/40 p-4 sm:grid-cols-4">
           {[
@@ -207,25 +215,45 @@ function TripForm({ trip, options: o, onClose }: { trip: Trip | null; options: O
   )
 }
 
-function WeighForm({ trip, onClose }: { trip: Trip; onClose: () => void }) {
-  const form = useForm({ pit_kg: '', destination_kg: '' })
-  const pit = Number(form.data.pit_kg)
-  const dest = Number(form.data.destination_kg)
+/** Tiba (port admin): destination netto, the fuel filled at the port, photos; it closes the trip. */
+export function WeighForm({ trip, portPrice, onClose }: {
+  trip: Pick<Trip, 'id' | 'number' | 'truck' | 'driver' | 'route' | 'pitKg' | 'shrinkTolerance'> & { destinationKg?: number | null; portLiters?: number | null; portFuelAmount?: number | null }
+  portPrice: number; onClose: () => void
+}) {
+  // a Kepala correcting a finished Tiba starts from what was recorded
+  const was = (v: number | null | undefined) => (v == null ? '' : String(v))
+  const form = useForm({ pit_kg: '', destination_kg: was(trip.destinationKg), port_liters: was(trip.portLiters), port_fuel_amount: was(trip.portFuelAmount), files: [] as File[] })
+  const d = form.data
+  const pit = trip.pitKg ?? Number(d.pit_kg)
+  const dest = Number(d.destination_kg)
   const shrink = pit > 0 && dest > 0 ? (pit - dest) / pit : null
+  const fileError = form.errors.files ?? Object.entries(form.errors).find(([k]) => k.startsWith('files.'))?.[1]
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Timbangan {trip.number}</DialogTitle>
-          <DialogDescription>{trip.truck} · {trip.driver} · {trip.route}</DialogDescription>
+          <DialogTitle>Tiba {trip.number}</DialogTitle>
+          <DialogDescription>{trip.truck} · {trip.driver} · {trip.route}{trip.pitKg !== null && ` · netto tambang ${num(trip.pitKg)} kg`}</DialogDescription>
         </DialogHeader>
-        <form id="weigh-form" onSubmit={e => (e.preventDefault(), form.put(route('hauling.trips.weigh', trip.id), { onSuccess: onClose }))} className="grid gap-4 sm:grid-cols-2">
-          <Field label="Netto tambang (kg)" required error={form.errors.pit_kg}>
-            <Input type="number" inputMode="numeric" autoFocus value={form.data.pit_kg} onChange={e => form.setData('pit_kg', e.target.value)} />
-          </Field>
+        <form id="weigh-form" onSubmit={e => (e.preventDefault(), form.post(route('hauling.trips.weigh', trip.id), { onSuccess: onClose }))} className="grid gap-4 sm:grid-cols-2">
+          {trip.pitKg === null && (
+            <Field label="Netto tambang (kg)" required error={form.errors.pit_kg} hint="Belum diisi saat berangkat">
+              <Input type="number" inputMode="numeric" value={d.pit_kg} onChange={e => form.setData('pit_kg', e.target.value)} />
+            </Field>
+          )}
           <Field label="Netto tujuan (kg)" required error={form.errors.destination_kg}>
-            <Input type="number" inputMode="numeric" value={form.data.destination_kg} onChange={e => form.setData('destination_kg', e.target.value)} />
+            <Input type="number" inputMode="numeric" autoFocus value={d.destination_kg} onChange={e => form.setData('destination_kg', e.target.value)} />
+          </Field>
+          <Field label="Solar diisi di pelabuhan (L)" error={form.errors.port_liters} hint="Kosongkan kalau tidak isi">
+            <Input type="number" inputMode="decimal" value={d.port_liters}
+              onChange={e => form.setData(f => ({ ...f, port_liters: e.target.value, port_fuel_amount: e.target.value ? String(Math.round(Number(e.target.value) * portPrice)) : '' }))} />
+          </Field>
+          <Field label="Nilai nota solar (Rp)" error={form.errors.port_fuel_amount} hint={`Terisi dari harga pelabuhan Rp ${num(portPrice)}/L; samakan dengan nota`}>
+            <Input type="number" inputMode="numeric" value={d.port_fuel_amount} onChange={e => form.setData('port_fuel_amount', e.target.value)} />
+          </Field>
+          <Field label="Lampiran tiba" error={fileError} className="sm:col-span-2" hint="Opsional: foto tiket timbang tujuan, nota solar">
+            <FilePicker files={d.files} onChange={f => form.setData('files', f)} />
           </Field>
         </form>
         <div className={cn('rounded-lg border p-3 text-sm', shrink !== null && shrink > trip.shrinkTolerance && 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300')}>
@@ -233,7 +261,7 @@ function WeighForm({ trip, onClose }: { trip: Trip; onClose: () => void }) {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Batal</Button>
-          <Button type="submit" form="weigh-form" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Simpan timbangan</Button>
+          <Button type="submit" form="weigh-form" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Simpan tiba</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

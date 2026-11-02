@@ -3,6 +3,7 @@
 // Screens every company shares, inside the /{company} group of routes/web.php. Kontak and Periode are under every company;
 // Barang & Stok and Pembelian only under the workshop and the kantin (another company's URL is a 404).
 
+use App\Http\Controllers\Shared\AttachmentController;
 use App\Http\Controllers\Shared\ContactController;
 use App\Http\Controllers\Shared\ItemController;
 use App\Http\Controllers\Shared\PayrollController;
@@ -12,6 +13,9 @@ use App\Models\Company;
 use Illuminate\Support\Facades\Route;
 
 Route::name('shared.')->group(function () {
+    Route::get('/lampiran/{attachment}', [AttachmentController::class, 'show'])->name('attachments.show');
+    Route::delete('/lampiran/{attachment}', [AttachmentController::class, 'destroy'])->name('attachments.destroy');
+
     Route::prefix('kontak')->name('contacts.')->controller(ContactController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');

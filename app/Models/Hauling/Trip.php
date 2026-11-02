@@ -3,13 +3,16 @@
 namespace App\Models\Hauling;
 
 use App\Casts\Day;
+use App\Models\Attachment;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Contact;
+use App\Models\User;
 use App\Services\Numbers;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -33,6 +36,7 @@ class Trip extends Model
             'date' => Day::class, 'km' => 'float', 'standard_liters' => 'float', 'wage' => 'float', 'advance' => 'float',
             'rate_ton_km' => 'float', 'shrink_tolerance_pct' => 'float',
             'pit_kg' => 'float', 'destination_kg' => 'float', 'billed_kg' => 'float', 'income' => 'float',
+            'port_liters' => 'float', 'port_fuel_amount' => 'float', 'arrived_at' => 'datetime',
         ];
     }
 
@@ -98,6 +102,21 @@ class Trip extends Model
     public function isShrinkOver(): bool
     {
         return $this->shrinkPct() !== null && $this->shrinkPct() > $this->shrink_tolerance_pct;
+    }
+
+    public function departer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'departed_by');
+    }
+
+    public function arriver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'arrived_by');
+    }
+
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
     }
 
     public function truck(): BelongsTo

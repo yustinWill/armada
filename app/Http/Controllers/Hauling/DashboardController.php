@@ -9,9 +9,9 @@ use App\Models\Hauling\Invoice;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
 use App\Models\Period;
-use App\Services\Hauling\Periods;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
+use App\Support\Scope;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -29,13 +29,13 @@ class DashboardController extends Controller
 
     public function __invoke(Request $request, Company $company)
     {
-        [$view, $period, $from, $to] = self::scope($request);
+        [$view, $period, $from, $to] = Scope::read($request, first: fn () => Trip::where('status', 'done')->min('date'));
         $rows = $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to)) : collect();
         $tolerance = Setting::for($company->id)->fuel_tolerance_pct;
 
         return Inertia::render('hauling/dashboard', [
-            'scope' => self::scopeProp($view, $period, $from, $to),
-            'periods' => self::periods(),
+            'scope' => Scope::prop($view, $period, $from, $to),
+            'periods' => Scope::periods(),
             'kpis' => [
                 'trips' => $rows->sum('trips'), 'tonnes' => round($rows->sum('tonnes')), 'trucks' => $rows->where('trips', '>', 0)->count(),
                 'income' => round($rows->sum('income')), 'profit' => round($rows->sum('profit')), 'lossTrucks' => $rows->where('profit', '<', 0)->count(),
@@ -60,58 +60,6 @@ class DashboardController extends Controller
         ]);
     }
 
-    /** "1–27 Okt 2026", "13 Sep–30 Okt 2026", "20 Des 2026–5 Jan 2027": a month or year written once when shared. */
-    public static function span(Carbon $a, Carbon $b): string
-    {
-        return match (true) {
-            $a->isSameMonth($b) => $a->format('j').'–'.$b->translatedFormat('j M Y'),
-            $a->isSameYear($b) => $a->translatedFormat('j M').'–'.$b->translatedFormat('j M Y'),
-            default => $a->translatedFormat('j M Y').'–'.$b->translatedFormat('j M Y'),
-        };
-    }
-
-    /** Every period of the company for the picker, oldest first, with its state (current = the latest started). */
-    public static function periods(): array
-    {
-        $current = Periods::current()?->id;
-
-        return Period::orderBy('starts_on')->get()->map(fn (Period $p) => [
-            'id' => (string) $p->id, 'name' => $p->name, 'from' => $p->starts_on->toDateString(), 'to' => $p->ends_on->toDateString(),
-            'closed' => (bool) $p->closed_at, 'started' => $p->starts_on->lte(today()), 'current' => $p->id === $current,
-        ])->all();
-    }
-
-    /** What PeriodPicker shows as its value. */
-    public static function scopeProp(string $view, ?Period $period, ?string $from, ?string $to): array
-    {
-        return [
-            'view' => $view, 'period' => $period ? (string) $period->id : null, 'from' => $from, 'to' => $to,
-            'label' => match (true) {
-                ! $from => 'Belum ada data',
-                (bool) $period => "{$period->name} · ".self::span($period->starts_on, $period->ends_on),
-                default => ($view === 'all' ? 'Semua waktu · ' : '').self::span(Carbon::parse($from), Carbon::parse($to)),
-            },
-        ];
-    }
-
-    /** @return array{0: string, 1: ?Period, 2: ?string, 3: ?string} view, the period (period view), from, to */
-    public static function scope(Request $request): array
-    {
-        $date = fn (string $key) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query($key)) ? $request->query($key) : null;
-        $view = in_array($request->query('view'), ['period', 'all', 'range'], true) ? $request->query('view') : 'period';
-        if ($view === 'range' && ($from = $date('from')) && ($to = $date('to'))) {
-            return ['range', null, min($from, $to), max($from, $to)];
-        }
-        if ($view === 'all') {
-            $first = Trip::where('status', 'done')->min('date');
-
-            return ['all', null, $first ? substr((string) $first, 0, 10) : null, today()->toDateString()];
-        }
-        $period = Periods::find($request->query('period')) ?? Periods::current();
-
-        return ['period', $period, $period?->starts_on->toDateString(), $period?->ends_on->toDateString()];
-    }
-
     /**
      * The same totals for what came just before (user, 2026-10-30): the previous period, or an equally long range ending
      * the day before; none for all time. Null when there is nothing before.
@@ -126,12 +74,12 @@ class DashboardController extends Controller
             if (! $before) {
                 return null;
             }
-            [$rows, $label] = [TruckProfit::forPeriod($before), "{$before->name} · ".self::span($before->starts_on, $before->ends_on)];
+            [$rows, $label] = [TruckProfit::forPeriod($before), "{$before->name} · ".Scope::span($before->starts_on, $before->ends_on)];
         } else {
             $length = Carbon::parse($from)->diffInDays(Carbon::parse($to));
             $end = Carbon::parse($from)->subDay();
             $start = $end->copy()->subDays($length);
-            [$rows, $label] = [TruckProfit::forRange($company->id, $start->toDateString(), $end->toDateString()), self::span($start, $end)];
+            [$rows, $label] = [TruckProfit::forRange($company->id, $start->toDateString(), $end->toDateString()), Scope::span($start, $end)];
         }
 
         return ['label' => $label, 'trips' => $rows->sum('trips'), 'tonnes' => round($rows->sum('tonnes')), 'income' => round($rows->sum('income')), 'profit' => round($rows->sum('profit'))];

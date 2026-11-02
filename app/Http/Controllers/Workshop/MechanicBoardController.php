@@ -10,6 +10,7 @@ use App\Models\Workshop\LineMechanic;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Workshop\Commissions;
 use App\Services\Workshop\MechanicStatus;
+use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,13 +31,15 @@ class MechanicBoardController extends Controller
             'inAt' => $wo->in_at->translatedFormat('j M H:i'), 'mechanics' => $wo->mechanics->pluck('id'),
         ];
 
-        $period = $request->has('period') ? Period::find($request->query('period')) : $current;
+        // the standard picker; with nothing picked, the period commissions are being worked out for
+        [$view, $period, $from, $to] = $request->hasAny(['view', 'period'])
+            ? Scope::read($request) : ['period', $current, $current?->starts_on->toDateString(), $current?->ends_on->toDateString()];
         $mechanic = $request->integer('mechanic') ?: null;
         $log = LineMechanic::query()
             ->join('workshop_work_order_lines as l', 'l.id', '=', 'workshop_line_mechanics.line_id')
             ->join('workshop_work_orders as w', 'w.id', '=', 'l.work_order_id')
             ->where('w.company_id', $company->id)->whereNotNull('w.date')
-            ->when($period, fn ($q) => $q->whereBetween('w.date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]))
+            ->when($from, fn ($q) => $q->whereBetween('w.date', [$from, $to]))
             ->when($mechanic, fn ($q) => $q->where('workshop_line_mechanics.contact_id', $mechanic))
             ->select('workshop_line_mechanics.*', 'w.date as wo_date')
             ->with('contact', 'line.item', 'line.mechanics', 'line.workOrder.vehicle');
@@ -59,10 +62,11 @@ class MechanicBoardController extends Controller
                     'fee' => $r->line->amount, 'mine' => $r->line->amount * $r->share * WorkOrder::MECHANIC_SHARE,
                 ]),
             'filters' => [
-                'period' => $request->has('period') ? $request->query('period') : $current?->id, 'mechanic' => $mechanic,
+                'mechanic' => $mechanic,
                 'q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir'),
-            ],
-            'periods' => Period::orderByDesc('starts_on')->get()->map(fn ($p) => ['value' => (string) $p->id, 'label' => $p->name]),
+            ] + $request->only('view', 'period', 'from', 'to'),
+            'scope' => Scope::prop($view, $period, $from, $to),
+            'periods' => Scope::periods(),
             'mechanicShare' => WorkOrder::MECHANIC_SHARE,
         ]);
     }

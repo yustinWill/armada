@@ -105,7 +105,7 @@ class HaulingTruckDetailTest extends TestCase
 
         $claim = FuelClaim::where('truck_id', $this->truck->id)->latest('date')->first();
         $panel = $this->getJson("/HL/klaim-solar/{$claim->id}")->assertOk()->json('tank');
-        $this->assertEqualsWithDelta($claim->liters(), $panel['after'] - $panel['before'], 0.01);
+        $this->assertEqualsWithDelta($net('<=', $claim->date->toDateString()), $panel['level'], 0.01, 'the panel reads the estimate at the end of the claim day');
         $this->assertSame(200.0, (float) $panel['capacity']);
     }
 
@@ -164,6 +164,20 @@ class HaulingTruckDetailTest extends TestCase
         $this->assertSame([['id' => $second->id, 'number' => 'KS-DOBEL']], $twins[$first->id]);
         $this->assertSame($first->number, $twins[$second->id][0]['number']);
         $this->get("/HL/klaim-solar/{$second->id}")->assertInertia(fn (Page $p) => $p->where('claim.twins.0.number', $first->number));
+    }
+
+    /** The lists take the standard picker (user, 2026-11-03): Semua waktu by default, a period, or a date range. */
+    public function test_the_trip_list_follows_the_standard_period_picker(): void
+    {
+        $this->actingAs(User::where('email', 'hauling@armada.test')->first());
+        app()->instance(Company::CURRENT, Company::where('code', Company::HAULING)->first());
+        $count = fn (string $q) => $this->get("/HL/surat-tugas?tab=all&per_page=100{$q}")->assertOk()->viewData('page')['props']['trips']['total'];
+        $current = Periods::current();
+
+        $this->assertSame(Trip::count(), $count(''), 'opens on Semua waktu');
+        $this->assertSame(Trip::whereBetween('date', [$current->starts_on->toDateString(), $current->ends_on->toDateString()])->count(), $count("&period={$current->id}"));
+        $this->assertSame(Trip::whereBetween('date', ['2026-10-01', '2026-10-05'])->count(), $count('&view=range&from=2026-10-05&to=2026-10-01'), 'a range either way round');
+        $this->get('/HL/surat-tugas')->assertInertia(fn (Page $p) => $p->where('scope.view', 'all')->where('scope.label', 'Semua waktu'));
     }
 
     public function test_status_truk_lists_the_whole_fleet_and_opens_on_the_status_asked(): void

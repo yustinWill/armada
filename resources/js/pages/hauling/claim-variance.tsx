@@ -12,7 +12,7 @@ export type Explain = {
   id: number; number: string; status: string; truck: string; driver: string; date: string; variance: number; tolerance: number
   trips: { id: number; number: string; date: string; route: string; km: number; standard: number }[]
   steps: [string, string, string][]
-  tank: { capacity: number | null; before: number; after: number }
+  tank: { capacity: number | null; level: number }
   slip: { id: number; number: string } | null
   timeline: [string, string | null, string | null][]
 }
@@ -84,13 +84,13 @@ export function ClaimExplain({ data: d }: { data: Explain }) {
       <section className="grid gap-2">
         <h3 className="text-sm font-semibold">Estimasi solar di tangki truk</h3>
         <p className="rounded-lg border p-2.5 text-sm">
-          Sebelum isi <b className="tabular-nums">{num(d.tank.before)} L</b>, sesudah <b className={cn('tabular-nums', d.tank.capacity !== null && d.tank.after > d.tank.capacity && 'text-red-600')}>{num(d.tank.after)} L</b>
+          Akhir hari {d.date}: <b className={cn('tabular-nums', d.tank.capacity !== null && d.tank.level > d.tank.capacity && 'text-red-600')}>{num(d.tank.level)} L</b>
           {d.tank.capacity !== null && <> dari kapasitas {num(d.tank.capacity)} L</>}.{' '}
           {d.tank.capacity === null ? <span className="text-muted-foreground">Kapasitas tangki truk belum diisi.</span>
-            : d.tank.after > d.tank.capacity ? <span className="font-medium text-red-600">Melebihi kapasitas {num(d.tank.after - d.tank.capacity)} L: setidaknya sebanyak itu terpakai di atas standar.</span>
+            : d.tank.level > d.tank.capacity ? <span className="font-medium text-red-600">Melebihi kapasitas {num(d.tank.level - d.tank.capacity)} L: setidaknya sebanyak itu terpakai di atas standar.</span>
             : <span className="text-emerald-700 dark:text-emerald-400">Masih muat di tangki: selisih klaim ini bisa jadi isi ulang sisa yang terpakai sebelumnya, bukan boros.</span>}
         </p>
-        <p className="text-xs text-muted-foreground">Estimasi = semua liter yang diklaim truk ini − standar semua ritasenya, sampai klaim ini. Lihat jalannya di halaman truk.</p>
+        <p className="text-xs text-muted-foreground">Estimasi = semua solar yang diisi truk ini (klaim dan Tiba) − standar semua ritasenya, sampai hari itu. Lihat jalannya di halaman truk.</p>
       </section>
       <section className="grid gap-2">
         <h3 className="text-sm font-semibold">Riwayat</h3>
