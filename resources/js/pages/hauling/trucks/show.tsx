@@ -11,6 +11,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { jt, num, pct, rp, today } from '@/lib/format'
@@ -88,6 +89,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
   const can = useCan()
   const [checking, setChecking] = useState(false)
   const [removing, setRemoving] = useState<TankRow | null>(null)
+  const [kind, setKind] = useState<TankRow['kind'] | 'all'>('all')
   const cap = tank.capacity
   // the verdict counts from the latest check in the scope: what came before it was dealt with
   const lastCheck = tank.rows.map(r => r.kind).lastIndexOf('check')
@@ -195,7 +197,13 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
               : <span className="text-emerald-700 dark:text-emerald-400">Tidak pernah melebihi kapasitas {num(cap)} L: pemakaian masih dalam standar.</span>}
             {closing < 0 && <span className="text-muted-foreground"> Di bawah nol: {tank.unclaimed ? `${num(tank.unclaimed)} ritase belum masuk klaim solar, jadi pengisiannya belum tercatat` : 'pemakaian lebih irit dari standar, atau ada pengisian yang belum diklaim'}.</span>}
           </p>
-          <ReportTable<TankRow> rows={tank.rows} search="Cari klaim, ritase, sopir…" cols={[
+          <ReportTable<TankRow> rows={kind === 'all' ? tank.rows : tank.rows.filter(r => r.kind === kind)} search="Cari klaim, ritase, sopir…"
+            tools={<Tabs value={kind} onValueChange={v => setKind(v as typeof kind)}>
+              <TabsList>{([['all', 'Semua'], ['fill', 'Isi'], ['trip', 'Ritase'], ['check', 'Cek tangki']] as const).map(([k, label]) => (
+                <TabsTrigger key={k} value={k}>{label} <span className="text-muted-foreground tabular-nums">{k === 'all' ? tank.rows.length : tank.rows.filter(r => r.kind === k).length}</span></TabsTrigger>
+              ))}</TabsList>
+            </Tabs>}
+            cols={[
             { key: 'date', label: 'Tanggal' },
             { key: 'number', label: 'Kejadian', cell: r => r.kind === 'check'
               ? <div><span className="inline-flex items-center gap-1 font-medium text-violet-700 dark:text-violet-400"><Gauge className="size-3.5" /> Cek tangki</span><div className="text-xs text-muted-foreground">{r.note}</div></div>
