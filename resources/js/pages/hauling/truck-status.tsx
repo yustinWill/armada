@@ -119,37 +119,42 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
   )
 }
 
-/** The Dasbor's card (user, 2026-11-03: only what's needed): the count per status and of the problems, each opening Status Truk on it. */
-export function TruckStatusSummary({ trucks, tolerance, scope, query }: { trucks: TruckRow[]; tolerance: number; scope: string; query: Record<string, unknown> }) {
+/** The Dasbor's "Saat ini" card: the count per status now, each opening Status Truk on it. */
+export function TruckStatusSummary({ trucks, query }: { trucks: TruckRow[]; query: Record<string, unknown> }) {
   const page = (q: Record<string, string> = {}) => route('hauling.trucks.status', { ...query, ...q })
-  const losing = trucks.filter(t => t.profit !== null && t.profit < 0).length
-  const fuel = trucks.filter(t => t.fuelVariance > tolerance).length
   const chips: [string, string, number, string][] = [
     ...Object.entries(STATUS).map(([key, s]): [string, string, number, string] => [key, s.label, trucks.filter(t => t.status === key).length, s.dot]),
     ['idleLong', 'Nganggur ≥3 hari', trucks.filter(t => t.idleLong).length, 'bg-amber-500'],
   ]
-  const problems: [string, number, Record<string, string>][] = [['rugi', losing, { urut: 'laba' }], [`solar di atas toleransi ${pct(tolerance, 0, false)}`, fuel, { urut: 'solar' }]]
-
   return (
     <Card className="gap-3">
       <CardHeader>
         <CardTitle>Truk sekarang</CardTitle>
         <CardAction><Button variant="ghost" size="sm" render={<Link href={page()} />}>Status truk <ArrowRight /></Button></CardAction>
       </CardHeader>
-      <CardContent className="grid gap-3">
-        <div className="flex flex-wrap gap-2">
-          {chips.filter(([key, , n]) => n > 0 || key !== 'idleLong').map(([key, label, n, dot]) => (
-            <Link key={key} href={page({ status: key })} className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors hover:bg-muted">
-              <span className={cn('size-2.5 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
-            </Link>
-          ))}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {losing || fuel ? <>{scope[0].toUpperCase() + scope.slice(1)}:{' '}
-            {problems.filter(([, n]) => n).map(([label, n, q], i) => <span key={label}>{i > 0 && ' · '}<Link href={page(q)} className="font-medium text-red-600 hover:underline">{n} truk {label}</Link></span>)}
-          </> : `${scope[0].toUpperCase() + scope.slice(1)} tidak ada truk rugi atau solar di atas toleransi.`}
-        </p>
+      <CardContent className="flex flex-wrap gap-2">
+        {chips.filter(([key, , n]) => n > 0 || key !== 'idleLong').map(([key, label, n, dot]) => (
+          <Link key={key} href={page({ status: key })} className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors hover:bg-muted">
+            <span className={cn('size-2.5 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
+          </Link>
+        ))}
       </CardContent>
     </Card>
+  )
+}
+
+/** The Dasbor's "Periode" line: trucks that lost money or burned fuel over tolerance in the scope, each count opening Status Truk sorted on it. */
+export function TruckProblems({ trucks, tolerance, query }: { trucks: TruckRow[]; tolerance: number; query: Record<string, unknown> }) {
+  const page = (q: Record<string, string>) => route('hauling.trucks.status', { ...query, ...q })
+  const problems: [string, number, Record<string, string>][] = [
+    ['rugi', trucks.filter(t => t.profit !== null && t.profit < 0).length, { urut: 'laba' }],
+    [`solar di atas toleransi ${pct(tolerance, 0, false)}`, trucks.filter(t => t.fuelVariance > tolerance).length, { urut: 'solar' }],
+  ]
+  const shown = problems.filter(([, n]) => n)
+  return (
+    <p className="text-sm text-muted-foreground">
+      {shown.length ? shown.map(([label, n, q], i) => <span key={label}>{i > 0 && ' · '}<Link href={page(q)} className="font-medium text-red-600 hover:underline">{n} truk {label}</Link></span>)
+        : 'Tidak ada truk rugi atau solar di atas toleransi.'}
+    </p>
   )
 }

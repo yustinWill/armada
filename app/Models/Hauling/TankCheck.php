@@ -23,6 +23,11 @@ class TankCheck extends Model
         return ['date' => Day::class, 'liters' => 'float'];
     }
 
+    public function truck(): BelongsTo
+    {
+        return $this->belongsTo(Truck::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
