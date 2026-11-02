@@ -1,8 +1,8 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
 import { Link, router } from '@inertiajs/react'
 import { ArrowRight, History } from 'lucide-react'
-import type { ReactNode } from 'react'
 import AppLayout from '@/layouts/app-layout'
+import { Section } from '@/components/dash-section'
 import { type TruckRow, TruckProblems, TruckStatusSummary } from './truck-status'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -57,21 +57,6 @@ function Change({ now, before, money }: { now: number; before: number; money?: b
   </span>
 }
 
-/** A labelled part of the Dasbor: "Saat ini" (live, whatever the period) or "Periode" (with its picker). */
-function Section({ title, live, note, action, children }: { title: string; live?: boolean; note?: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="grid gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide uppercase">
-          {live && <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>}
-          {title}{note && <span className="text-xs font-normal tracking-normal text-muted-foreground normal-case">{note}</span>}
-        </h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  )
-}
 
 const ACTIVITY: Record<string, string> = { berangkat: 'text-sky-700 dark:text-sky-400', tiba: 'text-emerald-700 dark:text-emerald-400', batal: 'text-muted-foreground line-through', potong: 'text-red-600', cek: 'text-violet-700 dark:text-violet-400' }
 

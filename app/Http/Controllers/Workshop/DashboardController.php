@@ -10,16 +10,22 @@ use App\Models\Workshop\WorkOrder;
 use App\Models\Workshop\WorkOrderLine;
 use App\Services\Workshop\Commissions;
 use App\Services\Workshop\MechanicStatus;
+use App\Support\Scope;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 /** Bengkel WSTA's Dasbor: what is in the workshop now, each mechanic's status, this period's sales and part margin, receivables, stock to reorder. */
 class DashboardController extends Controller
 {
-    public function __invoke(Company $company)
+    public function __invoke(Request $request, Company $company)
     {
         $open = WorkOrder::open()->with('vehicle', 'mechanics')->orderBy('in_at')->get();
-        $period = Commissions::defaultPeriod($company->id);
-        $done = WorkOrder::done()->when($period, fn ($q) => $q->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]));
+        // the Periode section follows the picker; with nothing picked, the period commissions are being worked out for
+        $default = Commissions::defaultPeriod($company->id);
+        [$view, $period, $from, $to] = $request->hasAny(['view', 'period'])
+            ? Scope::read($request, first: fn () => WorkOrder::done()->min('date'))
+            : ['period', $default, $default?->starts_on->toDateString(), $default?->ends_on->toDateString()];
+        $done = WorkOrder::done()->when($from, fn ($q) => $q->whereBetween('date', [$from, $to]));
         $parts = WorkOrderLine::whereIn('work_order_id', (clone $done)->select('id'))->whereNotNull('unit_cost')->get(['qty', 'amount', 'unit_cost']);
         $known = $parts->where('unit_cost', '>', 0);
         $zero = $parts->where('unit_cost', '<=', 0);
@@ -27,7 +33,8 @@ class DashboardController extends Controller
         $onHand = 'COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.item_id = items.id), 0)';
 
         return Inertia::render('workshop/dashboard', [
-            'period' => $period ? "{$period->name} · {$period->starts_on->translatedFormat('j M')}–{$period->ends_on->translatedFormat('j M Y')}" : null,
+            'scope' => Scope::prop($view, $period, $from, $to),
+            'periods' => Scope::periods(),
             'kpis' => [
                 'open' => $open->count(), 'working' => $open->filter(fn ($wo) => $wo->mechanics->isNotEmpty())->count(),
                 'sales' => (float) (clone $done)->sum('total'), 'orders' => (clone $done)->count(), 'services' => (float) (clone $done)->sum('service_total'),

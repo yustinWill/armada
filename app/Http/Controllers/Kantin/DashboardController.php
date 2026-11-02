@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Kantin;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Item;
+use App\Models\Kantin\DayTotal;
 use App\Models\Kantin\Sale;
 use App\Services\Kantin\Report;
+use App\Support\Scope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -21,13 +23,18 @@ class DashboardController extends Controller
     {
         $last = Report::lastDay($company) ?? now()->toDateString();
         $day = Report::total(Report::days($company, $last, $last));
-        $period = $company->periodOn($last);
-        $days = $period ? Report::days($company, $period->starts_on, $period->ends_on) : collect();
+        // the Periode section follows the picker; with nothing picked, the period of the last sale
+        $default = $company->periodOn($last);
+        [$view, $period, $from, $to] = $request->hasAny(['view', 'period'])
+            ? Scope::read($request, first: fn () => collect([Sale::min('date'), DayTotal::min('date')])->filter()->min())
+            : ['period', $default, $default?->starts_on->toDateString(), $default?->ends_on->toDateString()];
+        $days = $from ? Report::days($company, $from, $to) : collect();
         $owing = Report::owing($company->id)->orderByDesc('credit')->get();
 
         return Inertia::render('kantin/dashboard', [
             'lastDay' => Carbon::parse($last)->translatedFormat('j M'),
-            'period' => $period ? "{$period->name} · {$period->starts_on->translatedFormat('j M')}–{$period->ends_on->translatedFormat('j M Y')}" : null,
+            'scope' => Scope::prop($view, $period, $from, $to),
+            'periods' => Scope::periods(),
             'day' => $day,
             'sum' => Report::total($days),
             'daily' => $days->values()->map(fn ($d) => ['day' => Carbon::parse($d['date'])->format('j/n'), 'amount' => round($d['amount']), 'margin' => round($d['margin'])]),

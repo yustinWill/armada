@@ -10,7 +10,7 @@ class DashboardController extends Controller
     public function __invoke(Company $company)
     {
         if ($company->code === Company::WORKSHOP) {
-            return app(Workshop\DashboardController::class)($company);
+            return app(Workshop\DashboardController::class)(request(), $company);
         }
         if ($company->code === Company::KANTIN) {
             return app(Kantin\DashboardController::class)(request(), $company);
