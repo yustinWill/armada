@@ -37,6 +37,7 @@ class TruckController extends Controller
             'trucks' => TruckStatus::all($rows),
             'tolerance' => (float) Setting::for($company->id)->fuel_tolerance_pct,
             'status' => $request->query('status'),
+            'sortBy' => $request->query('urut'),
         ]);
     }
 
