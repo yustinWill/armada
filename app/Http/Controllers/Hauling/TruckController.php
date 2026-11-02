@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Hauling\Expense;
 use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Setting;
+use App\Models\Hauling\TankCheck;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Period;
@@ -95,6 +96,8 @@ class TruckController extends Controller
                 'capacity' => $truck->tank_liters,
                 'opening' => $before->last()['balance'] ?? 0,
                 'unclaimed' => $from ? Trip::where('truck_id', $truck->id)->where('status', '!=', 'cancelled')->whereNull('fuel_claim_id')->where('date', '<=', $to)->count() : 0,
+                'removed' => TankCheck::onlyTrashed()->with('remover')->where('truck_id', $truck->id)->latest('deleted_at')->get()
+                    ->map(fn (TankCheck $c) => "{$c->date->translatedFormat('j M Y')}: ".number_format($c->liters, 0, ',', '.')." L, dihapus {$c->remover?->name} {$c->deleted_at->translatedFormat('j M Y')}")->values(),
                 'rows' => $tank->slice($before->count())->map(fn ($e) => ['date' => Carbon::parse($e['date'])->translatedFormat('j M')] + $e)->values(),
             ],
             'claims' => $claims->map(fn (FuelClaim $c) => [
@@ -102,6 +105,29 @@ class TruckController extends Controller
                 'standard' => $c->standard_liters, 'variance' => $c->variance(), 'amount' => $c->amount, 'status' => FuelClaim::STATUSES[$c->status],
             ])->values(),
         ]);
+    }
+
+    /** Cek tangki: the litres read in the tank; the estimate continues from it. */
+    public function storeCheck(Request $request, Company $company, Truck $truck)
+    {
+        $data = $request->validate([
+            'date' => ['required', 'date', 'before_or_equal:today'],
+            'liters' => ['required', 'numeric', 'min:0', $truck->tank_liters ? "max:{$truck->tank_liters}" : 'max:2000'],
+            'note' => ['required', 'string', 'max:255'],
+        ], [], ['date' => 'tanggal', 'liters' => 'liter di tangki', 'note' => 'alasan']);
+        TankCheck::create($data + ['company_id' => $company->id, 'truck_id' => $truck->id, 'created_by' => $request->user()->id]);
+
+        return back()->with('success', "Cek tangki {$truck->code} tercatat; estimasi lanjut dari ".number_format($data['liters'], 0, ',', '.').' L.');
+    }
+
+    /** A check recorded by mistake: kept on record with who removed it, no longer in the estimate. */
+    public function destroyCheck(Request $request, Company $company, Truck $truck, TankCheck $check)
+    {
+        abort_unless($check->truck_id === $truck->id, 404);
+        $check->update(['deleted_by' => $request->user()->id]);
+        $check->delete();
+
+        return back()->with('success', 'Cek tangki dihapus.');
     }
 
     /** Per month since the first trip: rit and tonnes (done trips), and workshop cost (WSTA bills and outside workshops); `picked` = a month the scope touches. */

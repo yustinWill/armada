@@ -48,6 +48,7 @@ class Access
         'kantin.kasir.*' => 'kasir',
         'hauling.fuel-claims.approve' => 'approve',
         'hauling.fuel-claims.deduct' => 'approve',
+        'hauling.trucks.tank-checks.*' => 'approve', // before hauling.trucks.*: it changes how every later claim reads
         'hauling.trips.cancel' => 'approve',
         'kantin.sales.destroy' => 'approve',
         'workshop.opnames.store' => 'approve',

@@ -1,12 +1,19 @@
-import { router } from '@inertiajs/react'
+import { router, useForm } from '@inertiajs/react'
+import { Gauge, Loader2, Trash2 } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
+import { Confirm } from '@/components/confirm'
+import { Field } from '@/components/field'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import AppLayout from '@/layouts/app-layout'
-import { jt, num, pct, rp } from '@/lib/format'
+import { useCan } from '@/lib/can'
+import { jt, num, pct, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { type Col, ReportTable } from '../../owner/parts'
 import { Figures } from '../period-tools'
@@ -15,7 +22,7 @@ import { STATUS, type TruckRow } from '../truck-status'
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; status: string; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null }
 type Job = { id: number; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
-type TankRow = { date: string; kind: 'fill' | 'trip'; id: number; number: string; driver: string | null; liters: number; balance: number }
+type TankRow = { date: string; kind: 'fill' | 'trip' | 'check'; id: number; number: string; driver: string | null; liters: number; balance: number; note?: string }
 type Claim = { number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; amount: number; status: string }
 
 type Props = {
@@ -33,7 +40,7 @@ type Props = {
   jobs: Job[]
   outside: { number: string; date: string; note: string | null; amount: number }[]
   claims: Claim[]
-  tank: { capacity: number | null; opening: number; unclaimed: number; rows: TankRow[] }
+  tank: { capacity: number | null; opening: number; unclaimed: number; removed: string[]; rows: TankRow[] }
 }
 
 const money = { tickFormatter: (v: number) => `${num(v / 1e6)} jt`, width: 52 }
@@ -49,10 +56,10 @@ const fuelConfig = { liters: { label: 'Solar diklaim (L)', color: '#f59e0b' }, s
 /** Bars outside the scope picked fade, so an all-time chart still shows where the page's figures sit. */
 const fade = (rows: { picked: boolean }[], fill: string) => rows.map((r, i) => <Cell key={i} fill={fill} fillOpacity={r.picked ? 1 : 0.3} />)
 
-function Chart({ id, title, note, children, className }: { id?: string; title: string; note: string; children: ReactNode; className?: string }) {
+function Chart({ id, title, note, action, children, className }: { id?: string; title: string; note: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <Card id={id} className={cn('scroll-mt-20', className)}>
-      <CardHeader><CardTitle>{title}</CardTitle><CardDescription>{note}</CardDescription></CardHeader>
+      <CardHeader><CardTitle>{title}</CardTitle><CardDescription>{note}</CardDescription>{action && <CardAction>{action}</CardAction>}</CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
   )
@@ -78,8 +85,14 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
   // what the Servis section lists as billed = the bengkel cost inside Laba (an open job is not billed yet)
   const billed = jobs.reduce((n, j) => n + (j.out ? j.total : 0), 0) + outside.reduce((n, o) => n + o.amount, 0)
   const inWorkshop = jobs.filter(j => !j.out).length
+  const can = useCan()
+  const [checking, setChecking] = useState(false)
+  const [removing, setRemoving] = useState<TankRow | null>(null)
   const cap = tank.capacity
-  const peak = tank.rows.reduce((m, r) => Math.max(m, r.balance), tank.opening)
+  // the verdict counts from the latest check in the scope: what came before it was dealt with
+  const lastCheck = tank.rows.map(r => r.kind).lastIndexOf('check')
+  const since = lastCheck < 0 ? null : tank.rows[lastCheck]
+  const peak = tank.rows.slice(Math.max(lastCheck, 0)).reduce((m, r) => Math.max(m, r.balance), since ? since.balance : tank.opening)
   const closing = tank.rows.at(-1)?.balance ?? tank.opening
   const tone = (b: number) => (cap !== null && b > cap ? 'font-medium text-red-600' : b < 0 ? 'text-amber-600' : undefined)
 
@@ -161,7 +174,8 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         </Chart>
       </div>
 
-      <Chart id="solar" title="Estimasi solar di tangki" note={`${scope.label}, diteruskan dari sebelumnya: + liter tiap klaim, − standar rute tiap ritase. Sisa solar terbawa ke pengisian berikutnya, jadi isi ulang tidak terbaca boros.`}>
+      <Chart id="solar" title="Estimasi solar di tangki" note={`${scope.label}, diteruskan dari sebelumnya: + liter tiap klaim, − standar rute tiap ritase. Sisa solar terbawa ke pengisian berikutnya, jadi isi ulang tidak terbaca boros. Cek tangki menyetel estimasi ke isi yang terbaca.`}
+        action={can('approve') && <Button variant="outline" size="sm" onClick={() => setChecking(true)}><Gauge /> Catat cek tangki</Button>}>
         {tank.rows.length ? <>
           <ChartContainer config={tankConfig} className="h-60 w-full">
             <ComposedChart data={[{ date: 'awal', balance: tank.opening }, ...tank.rows]}>
@@ -175,7 +189,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
             </ComposedChart>
           </ChartContainer>
           <p className="pb-3 text-sm">
-            Awal {num(tank.opening)} L · akhir {num(closing)} L · tertinggi <span className={tone(peak)}>{num(peak)} L</span>.{' '}
+            Awal {num(tank.opening)} L · akhir {num(closing)} L · tertinggi{since && ` sejak cek tangki ${since.date}`} <span className={tone(peak)}>{num(peak)} L</span>.{' '}
             {cap === null ? <span className="text-muted-foreground">Isi kapasitas tangki di Master → Truk untuk menandai pemakaian di atas standar.</span>
               : peak > cap ? <span className="font-medium text-red-600">Estimasi pernah {num(peak - cap)} L di atas kapasitas {num(cap)} L: solar terpakai setidaknya sebanyak itu lebih dari standar.</span>
               : <span className="text-emerald-700 dark:text-emerald-400">Tidak pernah melebihi kapasitas {num(cap)} L: pemakaian masih dalam standar.</span>}
@@ -183,11 +197,17 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
           </p>
           <ReportTable<TankRow> rows={tank.rows} search="Cari klaim, ritase, sopir…" cols={[
             { key: 'date', label: 'Tanggal' },
-            { key: 'number', label: 'Kejadian', cell: r => <span className="whitespace-nowrap">{r.kind === 'fill' ? 'Isi' : 'Ritase'} <span className="font-medium">{r.number}</span></span> },
-            { key: 'driver', label: 'Sopir' },
-            { key: 'liters', label: 'Liter', num: true, cell: r => <span className={r.liters > 0 ? 'text-sky-700 dark:text-sky-400' : undefined}>{r.liters > 0 ? '+' : '−'}{num(Math.abs(r.liters))}</span> },
-            { key: 'balance', label: 'Estimasi di tangki', num: true, cell: r => <span className={tone(r.balance)}>{num(r.balance)} L</span> },
+            { key: 'number', label: 'Kejadian', cell: r => r.kind === 'check'
+              ? <div><span className="inline-flex items-center gap-1 font-medium text-violet-700 dark:text-violet-400"><Gauge className="size-3.5" /> Cek tangki</span><div className="text-xs text-muted-foreground">{r.note}</div></div>
+              : <span className="whitespace-nowrap">{r.kind === 'fill' ? 'Isi' : 'Ritase'} <span className="font-medium">{r.number}</span></span> },
+            { key: 'driver', label: 'Sopir / dicatat', cell: r => r.driver ?? '–' },
+            { key: 'liters', label: 'Liter', num: true, cell: r => <span className={cn(r.kind === 'check' ? 'text-violet-700 dark:text-violet-400' : r.liters > 0 && 'text-sky-700 dark:text-sky-400')}>{r.kind === 'check' && 'koreksi '}{r.liters > 0 ? '+' : '−'}{num(Math.abs(r.liters))}</span> },
+            { key: 'balance', label: 'Estimasi di tangki', num: true, cell: r => <span className="inline-flex items-center gap-1">
+              <span className={r.kind === 'check' ? 'font-medium' : tone(r.balance)}>{num(r.balance)} L</span>
+              {r.kind === 'check' && can('approve') && <Button size="icon-sm" variant="ghost" aria-label="Hapus cek tangki" className="text-destructive" onClick={() => setRemoving(r)}><Trash2 /></Button>}
+            </span> },
           ]} />
+          {tank.removed.length > 0 && <p className="pt-2 text-xs text-muted-foreground">Cek tangki yang dihapus: {tank.removed.join(' · ')}.</p>}
         </> : <Empty>Tidak ada pengisian atau ritase di {scope.label.toLowerCase()}.</Empty>}
       </Chart>
 
@@ -264,6 +284,41 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
           { key: 'amount', label: 'Jumlah', num: true, total: true, cell: r => rp(r.amount) },
         ]} />
       )}
+      {checking && <TankCheckForm truck={t} capacity={cap} onClose={() => setChecking(false)} />}
+      <Confirm open={!!removing} title="Hapus cek tangki ini?" destructive confirmLabel="Hapus" onCancel={() => setRemoving(null)}
+        description={`${removing?.date}: ${num(removing?.balance ?? 0)} L (${removing?.note}). Estimasi kembali dihitung tanpa cek ini; catatannya tetap tersimpan dengan nama yang menghapus.`}
+        onConfirm={() => router.delete(route('hauling.trucks.tank-checks.destroy', { truck: t.id, check: removing!.id }), { preserveScroll: true, onSuccess: () => setRemoving(null) })} />
     </AppLayout>
+  )
+}
+
+/** Cek tangki: the litres read in the tank at the end of a day; the estimate continues from it. */
+function TankCheckForm({ truck, capacity, onClose }: { truck: Props['truck']; capacity: number | null; onClose: () => void }) {
+  const form = useForm({ date: today(), liters: '', note: '' })
+  const submit = (e: React.FormEvent) => (e.preventDefault(), form.post(route('hauling.trucks.tank-checks.store', truck.id), { preserveScroll: true, onSuccess: onClose }))
+  return (
+    <Dialog open onOpenChange={o => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Cek tangki {truck.code}</DialogTitle>
+          <DialogDescription>Isi solar yang benar-benar ada di tangki. Estimasi lanjut dari angka ini; riwayat sebelumnya tetap tampil.</DialogDescription>
+        </DialogHeader>
+        <form id="tank-check" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+          <Field label="Tanggal" required error={form.errors.date} hint="Isi di akhir hari itu, setelah ritasenya">
+            <Input type="date" max={today()} value={form.data.date} onChange={e => form.setData('date', e.target.value)} />
+          </Field>
+          <Field label="Liter di tangki" required error={form.errors.liters} hint={capacity ? `Kapasitas ${num(capacity)} L; baru diisi penuh = ${num(capacity)}` : 'Dari dipstik atau meteran'}>
+            <Input type="number" inputMode="decimal" min={0} max={capacity ?? undefined} value={form.data.liters} onChange={e => form.setData('liters', e.target.value)} />
+          </Field>
+          <Field label="Alasan" required error={form.errors.note} className="sm:col-span-2" hint="Mis. dicek dipstik setelah teguran ke sopir; mulai hitung baru">
+            <Input value={form.data.note} onChange={e => form.setData('note', e.target.value)} />
+          </Field>
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Batal</Button>
+          <Button type="submit" form="tank-check" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Simpan</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -3,6 +3,7 @@
 namespace App\Services\Hauling;
 
 use App\Models\Hauling\FuelClaim;
+use App\Models\Hauling\TankCheck;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use Illuminate\Support\Collection;
@@ -16,8 +17,10 @@ use Illuminate\Support\Collection;
 class FuelBalance
 {
     /**
-     * Every fill and trip (not cancelled) up to $to, oldest first; on one day the fills come first (a truck fills, then
-     * drives). Each: date, kind (fill|trip), id, number, driver, liters (+ fill, − trip), balance after it.
+     * Every fill, trip (not cancelled) and tank check up to $to, oldest first; on one day the fills come first (a truck
+     * fills, then drives) and a check last (it reads the tank at the end of the day) and sets the balance to its reading.
+     * Each: date, kind (fill|trip|check), id, number, driver (for a check: who recorded it), liters (+ fill, − trip,
+     * the correction for a check), balance after it; a check also has its note.
      */
     public static function events(Truck $truck, ?string $to = null): Collection
     {
@@ -27,10 +30,18 @@ class FuelBalance
         $trips = $upTo(Trip::withoutGlobalScopes()->with('driver')->where('truck_id', $truck->id)->where('status', '!=', 'cancelled'))->get()
             ->map(fn (Trip $t) => ['date' => $t->date->toDateString(), 'kind' => 'trip', 'id' => $t->id, 'number' => $t->number, 'driver' => $t->driver?->name, 'liters' => -$t->standard_liters]);
 
-        $balance = 0.0;
+        $checks = $upTo(TankCheck::withoutGlobalScopes()->whereNull('deleted_at')->with('creator')->where('truck_id', $truck->id))->get()
+            ->map(fn (TankCheck $c) => ['date' => $c->date->toDateString(), 'kind' => 'check', 'id' => $c->id, 'number' => 'Cek tangki', 'driver' => $c->creator?->name, 'level' => $c->liters, 'note' => $c->note]);
 
-        return $fills->concat($trips)->sortBy(fn ($e) => [$e['date'], $e['kind'] === 'fill' ? 0 : 1, $e['number']])->values()
+        $balance = 0.0;
+        $order = ['fill' => 0, 'trip' => 1, 'check' => 2];
+
+        return $fills->concat($trips)->concat($checks)->sortBy(fn ($e) => [$e['date'], $order[$e['kind']], $e['kind'] === 'check' ? $e['id'] : $e['number']])->values()
             ->map(function ($e) use (&$balance) {
+                if ($e['kind'] === 'check') {
+                    $e['liters'] = round($e['level'] - $balance, 2);
+                    unset($e['level']);
+                }
                 $balance += $e['liters'];
 
                 return $e + ['balance' => round($balance, 2)];

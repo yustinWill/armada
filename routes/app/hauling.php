@@ -71,6 +71,8 @@ Route::controller(MasterController::class)->name('hauling.')->group(function () 
 });
 Route::get('/status-truk', [TruckController::class, 'status'])->name('hauling.trucks.status');
 Route::get('/truk/{truck}', [TruckController::class, 'show'])->name('hauling.trucks.show');
+Route::post('/truk/{truck}/cek-tangki', [TruckController::class, 'storeCheck'])->name('hauling.trucks.tank-checks.store');
+Route::delete('/truk/{truck}/cek-tangki/{check}', [TruckController::class, 'destroyCheck'])->name('hauling.trucks.tank-checks.destroy');
 Route::controller(MasterController::class)->name('hauling.')->group(function () {
     Route::get('/rute', 'routes')->name('routes.index');
     Route::post('/rute', 'saveRoute')->name('routes.store');
