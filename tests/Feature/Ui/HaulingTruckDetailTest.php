@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ui;
 
 use App\Models\Company;
+use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Period;
@@ -83,6 +84,28 @@ class HaulingTruckDetailTest extends TestCase
             }
         }
         $this->assertGreaterThan(0, $checked, 'the sample has billed workshop jobs');
+    }
+
+    /** The tank estimate is every claimed litre minus every trip's standard up to that point, carried into the period; a claim's panel agrees. */
+    public function test_the_tank_estimate_ties_to_the_claims_and_trips(): void
+    {
+        $this->actingAs(User::where('email', 'hauling@armada.test')->first());
+        app()->instance(Company::CURRENT, Company::where('code', Company::HAULING)->first());
+        $current = Periods::current();
+        [$from, $to] = [$current->starts_on->toDateString(), $current->ends_on->toDateString()];
+        $net = fn (string $op, string $date) => FuelClaim::where('truck_id', $this->truck->id)->where('date', $op, $date)->get()->sum(fn ($c) => $c->liters())
+            - Trip::where('truck_id', $this->truck->id)->where('status', '!=', 'cancelled')->where('date', $op, $date)->sum('standard_liters');
+
+        $tank = $this->get("/HL/truk/{$this->truck->id}")->assertOk()->viewData('page')['props']['tank'];
+        $this->assertEqualsWithDelta($net('<', $from), $tank['opening'], 0.01, 'carried in from before the period');
+        $this->assertEqualsWithDelta($net('<=', $to), collect($tank['rows'])->last()['balance'], 0.01, 'at the end of the period');
+        // on one day the fills come before the trips
+        collect($tank['rows'])->groupBy('date')->each(fn ($day) => $this->assertSame($day->sortBy(fn ($r) => $r['kind'] === 'fill' ? 0 : 1)->pluck('number')->all(), $day->pluck('number')->all()));
+
+        $claim = FuelClaim::where('truck_id', $this->truck->id)->latest('date')->first();
+        $panel = $this->getJson("/HL/klaim-solar/{$claim->id}")->assertOk()->json('tank');
+        $this->assertEqualsWithDelta($claim->liters(), $panel['after'] - $panel['before'], 0.01);
+        $this->assertSame(200.0, (float) $panel['capacity']);
     }
 
     public function test_status_truk_lists_the_whole_fleet_and_opens_on_the_status_asked(): void

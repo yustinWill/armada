@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\User;
+use App\Services\Hauling\FuelBalance;
 use App\Services\Numbers;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
@@ -138,6 +139,7 @@ class FuelClaim extends Model
                     : ['Kelebihan', 'di bawah batas toleransi', 'Rp 0'],
                 ['Nilai klaim', "{$n($this->port_liters)} L × Rp {$n($this->port_price)} + {$n($this->wsta_liters)} L × Rp {$n($this->wsta_price)}", 'Rp '.$n($this->amount)],
             ])),
+            'tank' => $this->tank(),
             'timeline' => array_values(array_filter([
                 ['Klaim dicatat', $this->created_at?->translatedFormat('j M Y H:i'), $this->creator?->name],
                 $this->status === 'approved' ? ['Disetujui tanpa potongan', $this->decided_at?->translatedFormat('j M Y H:i'), $this->decider?->name] : null,
@@ -146,6 +148,14 @@ class FuelClaim extends Model
                 $this->status === 'pending' ? ['Menunggu keputusan', null, null] : null,
             ])),
         ];
+    }
+
+    /** The truck's estimated fuel in the tank just before and after this fill (App\Services\Hauling\FuelBalance). */
+    private function tank(): array
+    {
+        $after = FuelBalance::events($this->truck, $this->date->toDateString())->first(fn ($e) => $e['kind'] === 'fill' && $e['id'] === $this->id)['balance'] ?? 0;
+
+        return ['capacity' => $this->truck->tank_liters, 'before' => round($after - $this->liters(), 2), 'after' => $after];
     }
 
     public function creator(): BelongsTo
