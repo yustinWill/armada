@@ -5,6 +5,7 @@ namespace App\Services\Workshop;
 use App\Models\Contact;
 use App\Models\Workshop\LineMechanic;
 use App\Models\Workshop\WorkOrder;
+use App\Support\BusinessTime;
 
 /**
  * What each mechanic is doing now, for the Bengkel Dasbor (like Hauling's TruckStatus): working on an unfinished work
@@ -32,7 +33,7 @@ class MechanicStatus
                 return null; // left the workshop
             }
             $wo = $jobs->first();
-            $idle = isset($last[$m->id]) ? (int) today()->diffInDays($last[$m->id], true) : null;
+            $idle = isset($last[$m->id]) ? (int) BusinessTime::today()->diffInDays($last[$m->id], true) : null;
             $with = $wo?->mechanics->reject(fn ($x) => $x->is($m))->pluck('name');
 
             return [
@@ -42,7 +43,7 @@ class MechanicStatus
                     ? "{$wo->number} · {$wo->vehicle->code}".($wo->complaint ? " · {$wo->complaint}" : '').($with->isNotEmpty() ? ' · bersama '.$with->implode(', ') : '')
                         .($jobs->count() > 1 ? ' · +'.($jobs->count() - 1).' kendaraan lain' : '')
                     : ($idle === null ? 'Belum ada pekerjaan selesai' : ($idle === 0 ? 'Pekerjaan terakhir selesai hari ini' : "Pekerjaan terakhir {$idle} hari lalu")),
-                'since' => $wo?->in_at->translatedFormat('j M H:i'), 'workOrderId' => $wo?->id,
+                'since' => BusinessTime::iso($wo?->in_at), 'workOrderId' => $wo?->id,
                 'idleLong' => ! $wo && $idle !== null && $idle >= self::IDLE_DAYS,
                 'jobs' => $period[$m->id]['service_lines'] ?? 0, 'occupancy' => $period[$m->id]['occupancy'] ?? 0, 'share' => $period[$m->id]['share'] ?? 0,
             ];

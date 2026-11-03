@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import AppLayout from '@/layouts/app-layout'
-import { num, rp } from '@/lib/format'
+import { num, rp, stamp } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
 import { type MechanicRow, MechanicStatusBoard } from './mechanic-status'
 import { PickMany } from './pick-many'
@@ -71,7 +71,7 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
       </>}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Mekanik kerja" value={`${stats.mechanics - stats.idle.length} / ${stats.mechanics}`} note={stats.idle.length ? `Siap: ${stats.idle.join(', ')}` : 'Semua sedang bekerja'} />
-        <Stat label="Kendaraan menunggu" value={num(waiting.length)} note={waiting.length ? `Paling lama sejak ${waiting[0].inAt}` : 'Tidak ada antrean'} />
+        <Stat label="Kendaraan menunggu" value={num(waiting.length)} note={waiting.length ? `Paling lama sejak ${stamp(waiting[0].inAt, { year: false })}` : 'Tidak ada antrean'} />
         <Stat label="Di bengkel" value={num(stats.open)} note="work order belum keluar" />
         <Stat label="Okupansi rata-rata" value={pct(stats.occupancy)} note={stats.period} />
       </div>
@@ -84,7 +84,7 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
               <div key={w.id} className="flex items-start justify-between gap-2 rounded-lg border p-3">
                 <Link href={show(w.id)} className="min-w-0">
                   <div className="font-semibold">{w.vehicle} <span className="font-normal text-muted-foreground">· {w.complaint ?? '–'}</span></div>
-                  <div className="text-xs text-muted-foreground">{w.number} · masuk {w.inAt}</div>
+                  <div className="text-xs text-muted-foreground">{w.number} · masuk {stamp(w.inAt, { year: false })}</div>
                 </Link>
                 {can('entry') && <Button size="sm" variant="outline" onClick={() => setAssigning(w.id)}>Tugaskan</Button>}
               </div>

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Company;
 use App\Services\ItemImport;
+use App\Support\BusinessTime;
 use App\Support\Spreadsheet;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -28,8 +29,8 @@ class GoLiveImportItems extends Command
         if (! $company) {
             return $this->fail('Pilih --company=WS atau --company=KT.');
         }
-        $date = $this->option('date') ?? today()->toDateString();
-        if (! strtotime($date) || $date > today()->toDateString()) {
+        $date = $this->option('date') ?? BusinessTime::today()->toDateString();
+        if (! strtotime($date) || $date > BusinessTime::today()->toDateString()) {
             return $this->fail("Tanggal hitung {$date} tidak valid atau di masa depan.");
         }
         $file = (string) $this->argument('file');

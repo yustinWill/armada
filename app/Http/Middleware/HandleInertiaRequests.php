@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Company;
 use App\Models\User;
 use App\Support\Access;
+use App\Support\BusinessTime;
 use App\Support\Navigation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -46,6 +47,9 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => ['user' => $user?->only('id', 'name', 'email', 'is_owner')],
+            // when this page's data was read, for "Data diambil …" under a Dasbor (user, 2026-11-03)
+            'fetchedAt' => BusinessTime::iso(now()),
+            'businessZone' => now(BusinessTime::zone())->format('T'), // e.g. WITA: the zone business days are counted in
             'companies' => $user ? $user->accessibleCompanies()->map->only('code', 'name', 'short')->values() : [],
             'company' => $company?->only('code', 'name', 'short'),
             'role' => $user && $company ? Access::ROLES[Access::role($user, $company) ?? 'admin'] : ($user?->is_owner ? 'Pemilik' : ($user?->is_accountant ? 'Akuntan' : null)),

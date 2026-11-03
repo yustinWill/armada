@@ -8,6 +8,7 @@ use App\Models\Contact;
 use App\Models\Deduction;
 use App\Services\Stock;
 use App\Services\WorkshopBilling;
+use App\Support\BusinessTime;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -35,7 +36,7 @@ class WorkOrder extends Model
 
     protected static function booted(): void
     {
-        static::saving(fn (WorkOrder $wo) => $wo->date = $wo->out_at?->toDateString());
+        static::saving(fn (WorkOrder $wo) => $wo->date = BusinessTime::date($wo->out_at)); // the day it went out, in WITA
     }
 
     protected function casts(): array

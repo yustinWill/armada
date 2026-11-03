@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Workshop\WorkOrder;
+use App\Support\BusinessTime;
 use Illuminate\Support\Collection;
 
 /**
@@ -35,11 +36,11 @@ class TruckStatus
         return $trucks->map(function (Truck $t) use ($open, $last, $workshop, $period) {
             $trip = $open[$t->id] ?? null;
             $job = $workshop[$t->code] ?? null;
-            $idle = isset($last[$t->id]) ? (int) today()->diffInDays($last[$t->id], true) : null;
+            $idle = isset($last[$t->id]) ? (int) BusinessTime::today()->diffInDays($last[$t->id], true) : null;
             [$status, $detail, $since] = match (true) {
                 ! $t->active => ['inactive', 'Tidak dipakai', null],
                 (bool) $trip => ['trip', "{$trip->number} · {$trip->route->origin->name} → {$trip->route->destination->name} · {$trip->driver->name}", $trip->date->translatedFormat('j M')],
-                (bool) $job => ['workshop', "{$job->number}".($job->complaint ? " · {$job->complaint}" : ''), $job->in_at->translatedFormat('j M H:i')],
+                (bool) $job => ['workshop', "{$job->number}".($job->complaint ? " · {$job->complaint}" : ''), BusinessTime::iso($job->in_at)],
                 default => ['idle', $idle === null ? 'Belum pernah jalan' : ($idle === 0 ? 'Jalan terakhir hari ini' : "Jalan terakhir {$idle} hari lalu"), null],
             };
             $p = $period[$t->id] ?? null;

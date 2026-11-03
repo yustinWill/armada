@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Hauling\Settlement;
 use App\Models\Period;
 use App\Services\Hauling\TruckProfit;
+use App\Support\BusinessTime;
 use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class SettlementController extends Controller
                 ->through(fn (Settlement $s) => [
                     'id' => $s->id, 'number' => $s->number, 'period' => $s->period->name, 'partner' => $s->partner->name,
                     'trucks' => collect($s->lines)->pluck('truck')->implode(', '), 'profit' => $s->profit, 'carried' => $s->carried_loss,
-                    'dp' => $s->dp, 'deductions' => $s->deductions, 'net' => $s->net, 'paid' => $s->paid_at?->translatedFormat('j M Y'),
+                    'dp' => $s->dp, 'deductions' => $s->deductions, 'net' => $s->net, 'paid' => BusinessTime::day($s->paid_at),
                 ]),
             'filters' => $request->only('q', 'sort', 'dir', 'view', 'period'),
             'periods' => $this->periodOptions(),
@@ -49,7 +50,7 @@ class SettlementController extends Controller
         return Inertia::render('hauling/settlements/show', ['settlement' => [
             'id' => $settlement->id, 'number' => $settlement->number, 'partner' => $settlement->partner->label, 'period' => $settlement->period->name,
             'profit' => $settlement->profit, 'carried' => $settlement->carried_loss, 'dp' => $settlement->dp, 'deductions' => $settlement->deductions,
-            'net' => $settlement->net, 'paid' => $settlement->paid_at?->translatedFormat('j M Y'), 'lines' => $settlement->lines,
+            'net' => $settlement->net, 'paid' => BusinessTime::day($settlement->paid_at), 'lines' => $settlement->lines,
         ]]);
     }
 

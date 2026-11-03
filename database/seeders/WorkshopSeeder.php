@@ -10,6 +10,7 @@ use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Numbers;
 use App\Services\Workshop\Commissions;
+use App\Support\BusinessTime;
 use Illuminate\Database\Seeder;
 
 /**
@@ -57,7 +58,7 @@ class WorkshopSeeder extends Seeder
             $wo = WorkOrder::create([
                 'company_id' => $ws->id, 'number' => $invoice, 'vehicle_id' => $v->id, 'contact_id' => $v->type === 'internal' ? null : $v->contact_id,
                 'driver_id' => $contacts[$drivers[$v->code] ?? ''] ?? null,
-                'in_at' => $lines->min('inDate').' 08:00', 'out_at' => $lines->max('outDate').' 16:00',
+                'in_at' => BusinessTime::at($lines->min('inDate').' 08:00'), 'out_at' => BusinessTime::at($lines->max('outDate').' 16:00'),
                 'payment' => $v->type === 'internal' ? 'credit' : $pay[$lines->first()['pay']], // hauling trucks bill Hauling
             ]);
             $wo->mechanics()->attach($lines->flatMap($mechanics)->unique()->values());

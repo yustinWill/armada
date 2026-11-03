@@ -5,8 +5,9 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Section } from '@/components/dash-section'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
+import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
-import { jt, num, rp } from '@/lib/format'
+import { jt, num, rp, stamp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { WAITING } from './work-orders/index'
 import type { MechanicRow } from './mechanic-status'
@@ -77,7 +78,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCos
                     <TableRow key={w.id}>
                       <TableCell className="pl-6 font-semibold"><Link href={route('workshop.work-orders.show', w.id)} className="hover:underline">{w.vehicle}</Link></TableCell>
                       <TableCell className="max-w-64 truncate">{w.complaint ?? '–'}</TableCell>
-                      <TableCell>{w.inAt}</TableCell>
+                      <TableCell>{stamp(w.inAt, { year: false })}</TableCell>
                       <TableCell className="pr-6">{w.mechanics.length ? w.mechanics.join(', ') : <span className={WAITING}>Menunggu</span>}</TableCell>
                     </TableRow>
                   ))}
@@ -121,6 +122,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCos
           <Stat label="Terjual dengan HPP Rp 0" value={`${num(k.zeroLines)} baris`} note={`${rp(k.zeroSales)} penjualan tanpa harga beli`} tone={k.zeroLines ? 'warn' : undefined} />
         </div>
       </Section>
+      <FetchedAt />
     </AppLayout>
   )
 }

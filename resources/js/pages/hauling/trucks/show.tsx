@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
-import { jt, num, pct, rp, today } from '@/lib/format'
+import { jt, num, pct, rp, stamp, today, when } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { type Col, ReportTable } from '../../owner/parts'
 import { Figures } from '../period-tools'
@@ -149,7 +149,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-sm', s.tile)}>
           <span className="inline-flex items-center gap-2 font-medium"><span className={cn('size-2 rounded-full', s.dot)} /> {s.label}</span>
           <span>{status.detail}</span>
-          {status.since && <span className="text-muted-foreground">sejak {status.since}</span>}
+          {status.since && <span className="text-muted-foreground">sejak {when(status.since, { year: false })}</span>}
           {!t.active && <Badge variant="secondary">Nonaktif</Badge>}
         </div>
       )}
@@ -335,7 +335,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
           <Card key={j.id} size="sm">
             <CardHeader>
               <CardTitle className="flex flex-wrap items-center gap-2">{j.number} {!j.out && <Badge variant="outline" className="border-orange-300 text-orange-700 dark:text-orange-300">masih di bengkel</Badge>}</CardTitle>
-              <CardDescription>Masuk {j.in}{j.out ? ` · selesai ${j.out}` : ''}{j.mechanics && ` · ${j.mechanics}`}{j.complaint && <span className="block text-foreground">{j.complaint}</span>}</CardDescription>
+              <CardDescription>Masuk {stamp(j.in)}{j.out ? ` · selesai ${j.out}` : ''}{j.mechanics && ` · ${j.mechanics}`}{j.complaint && <span className="block text-foreground">{j.complaint}</span>}</CardDescription>
             </CardHeader>
             <CardContent className="text-sm">
               <ul className="divide-y">

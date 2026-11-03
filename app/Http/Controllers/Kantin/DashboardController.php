@@ -8,6 +8,7 @@ use App\Models\Item;
 use App\Models\Kantin\DayTotal;
 use App\Models\Kantin\Sale;
 use App\Services\Kantin\Report;
+use App\Support\BusinessTime;
 use App\Support\Scope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -21,7 +22,7 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request, Company $company)
     {
-        $last = Report::lastDay($company) ?? now()->toDateString();
+        $last = Report::lastDay($company) ?? BusinessTime::today()->toDateString();
         $day = Report::total(Report::days($company, $last, $last));
         // the Periode section follows the picker; with nothing picked, the period of the last sale
         $default = $company->periodOn($last);
@@ -57,13 +58,14 @@ class DashboardController extends Controller
         $time = fn (string $key, string $default) => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) $request->query($key)) ? $request->query($key) : $default;
         $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('tanggal')) ? $request->query('tanggal') : $last;
         [$from, $to] = [$time('dari', '00:00'), $time('sampai', '23:59')];
-        $sales = Sale::with('contact', 'lines.item', 'deduction')->where('date', $date)
-            ->whereTime('created_at', '>=', "{$from}:00")->whereTime('created_at', '<=', "{$to}:59")
-            ->orderBy('created_at')->orderBy('number')->get();
+        // the notes of that sales date rung between the hours, read on the viewer's wall clock (instants are UTC)
+        $zone = BusinessTime::clientZone();
+        $sales = Sale::with('contact', 'lines.item', 'deduction')->where('date', $date)->orderBy('created_at')->orderBy('number')->get()
+            ->filter(fn (Sale $s) => ($t = $s->created_at->copy()->setTimezone($zone)->format('H:i')) >= $from && $t <= $to)->values();
 
         return [
             'date' => $date, 'from' => $from, 'to' => $to,
-            'rows' => $sales->map(fn (Sale $s) => SaleController::row($s) + ['time' => $s->created_at->format('H:i')]),
+            'rows' => $sales->map(fn (Sale $s) => SaleController::row($s) + ['at' => BusinessTime::iso($s->created_at)]),
             'byPayment' => collect(Sale::PAYMENTS)->map(fn ($label, $key) => ['label' => $label, 'count' => $sales->where('payment', $key)->count(), 'amount' => (float) $sales->where('payment', $key)->sum('total')]),
         ];
     }

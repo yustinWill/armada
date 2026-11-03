@@ -10,6 +10,7 @@ use App\Models\Workshop\LineMechanic;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Workshop\Commissions;
 use App\Services\Workshop\MechanicStatus;
+use App\Support\BusinessTime;
 use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class MechanicBoardController extends Controller
         $occupancy = $current ? Commissions::forPeriod($current)->pluck('occupancy', 'id') : collect();
         $job = fn (WorkOrder $wo) => [
             'id' => $wo->id, 'number' => $wo->number, 'vehicle' => $wo->vehicle->code, 'complaint' => $wo->complaint,
-            'inAt' => $wo->in_at->translatedFormat('j M H:i'), 'mechanics' => $wo->mechanics->pluck('id'),
+            'inAt' => BusinessTime::iso($wo->in_at), 'mechanics' => $wo->mechanics->pluck('id'),
         ];
 
         // the standard picker; with nothing picked, the period commissions are being worked out for

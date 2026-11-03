@@ -16,6 +16,7 @@ use App\Models\Workshop\Opname;
 use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Stock;
+use App\Support\BusinessTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
@@ -161,7 +162,7 @@ class WorkshopPagesTest extends TestCase
 
         $this->get('/WS')->assertInertia(fn (Page $p) => $p->component('workshop/dashboard')
             ->where('mechanics.0', fn ($m) => $m['name'] === 'Agus' && $m['status'] === 'working' && ! $m['idleLong']
-                && $m['detail'] === "{$open->number} · KT 1 AB · Kopling slip" && $m['since'] === $open->in_at->translatedFormat('j M H:i'))
+                && $m['detail'] === "{$open->number} · KT 1 AB · Kopling slip" && $m['since'] === BusinessTime::iso($open->in_at))
             ->where('mechanics.1', fn ($m) => $m['name'] === 'Budi' && $m['status'] === 'idle' && $m['idleLong']
                 && $m['detail'] === 'Pekerjaan terakhir 5 hari lalu' && $m['jobs'] === 1));
     }

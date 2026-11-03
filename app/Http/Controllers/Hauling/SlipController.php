@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Hauling\Slip;
 use App\Models\Hauling\Trip;
 use App\Models\Period;
+use App\Support\BusinessTime;
 use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class SlipController extends Controller
                 ->through(fn (Slip $s) => [
                     'id' => $s->id, 'number' => $s->number, 'period' => $s->period->name, 'driver' => $s->driver->label,
                     'trips' => $s->trip_count, 'wages' => $s->wages, 'advances' => $s->advances, 'deductions' => $s->deductions,
-                    'net' => $s->net, 'paid' => $s->paid_at?->translatedFormat('j M Y'),
+                    'net' => $s->net, 'paid' => BusinessTime::day($s->paid_at),
                 ]),
             'totals' => $totals,
             'filters' => $request->only('q', 'sort', 'dir') + ['period' => (string) $periodId],
@@ -53,7 +54,7 @@ class SlipController extends Controller
         return Inertia::render('hauling/slips/show', ['slip' => [
             'id' => $slip->id, 'number' => $slip->number, 'driver' => $slip->driver->label, 'period' => $slip->period->name,
             'wages' => $slip->wages, 'advances' => $slip->advances, 'deductions' => $slip->deductions, 'net' => $slip->net,
-            'paid' => $slip->paid_at?->translatedFormat('j M Y'),
+            'paid' => BusinessTime::day($slip->paid_at),
             'trips' => $slip->trips->sortBy('date')->values()->map(fn ($t) => [
                 'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M'), 'truck' => $t->truck->code,
                 'route' => $t->route->code, 'wage' => $t->wage, 'advance' => $t->advance,

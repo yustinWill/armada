@@ -9,8 +9,8 @@ use App\Models\Hauling\InvoicePayment;
 use App\Models\Hauling\Settlement;
 use App\Models\Hauling\Slip;
 use App\Models\Period;
+use App\Support\BusinessTime;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Carbon;
 
 /** Runs last, so September's slips and settlements include the workshop's bills, every company's potong and (all ticked) the kantin kredit. */
 class HaulingCloseSeeder extends Seeder
@@ -21,9 +21,9 @@ class HaulingCloseSeeder extends Seeder
         $sep = Period::where('company_id', Company::where('code', Company::HAULING)->value('id'))->where('code', '2026-09-P2')->firstOrFail();
         $everyone = Contact::pluck('id')->all(); // as the sheet did: every driver's and partner's kantin debt is deducted
         Slip::generate($sep, $everyone);
-        Slip::where('period_id', $sep->id)->update(['paid_at' => '2026-10-01 10:00:00']);
+        Slip::where('period_id', $sep->id)->update(['paid_at' => BusinessTime::at('2026-10-01 10:00')]);
         Settlement::generate($sep, $everyone);
-        Settlement::where('period_id', $sep->id)->where('net', '>', 0)->update(['paid_at' => '2026-10-02 10:00:00']);
+        Settlement::where('period_id', $sep->id)->where('net', '>', 0)->update(['paid_at' => BusinessTime::at('2026-10-02 10:00')]);
         Invoice::generate($sep);
 
         $payments = [
@@ -39,6 +39,6 @@ class HaulingCloseSeeder extends Seeder
                 ]);
             }
         }
-        $sep->update(['closed_at' => Carbon::parse('2026-10-02 10:00:00')]);
+        $sep->update(['closed_at' => BusinessTime::at('2026-10-02 10:00')]);
     }
 }

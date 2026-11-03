@@ -8,6 +8,7 @@ use App\Models\Hauling\Truck;
 use App\Models\User;
 use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
+use App\Support\BusinessTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Page;
@@ -34,14 +35,14 @@ class HaulingTruckStatusTest extends TestCase
         $ws = Company::create(['code' => 'WS', 'name' => 'Bengkel', 'short' => 'Bengkel']);
         $vehicle = Vehicle::create(['company_id' => $ws->id, 'code' => 'T2', 'type' => 'internal']);
         WorkOrder::withoutGlobalScopes()->create(['company_id' => $ws->id, 'number' => 'WO-1', 'vehicle_id' => $vehicle->id,
-            'in_at' => '2026-10-19 14:00', 'complaint' => 'Rem blong']);
+            'in_at' => BusinessTime::at('2026-10-19 14:00'), 'complaint' => 'Rem blong']);
         $user = User::create(['name' => 'Kepala', 'email' => 'h@test', 'password' => 'x']);
         $user->companies()->attach($this->hl, ['role' => 'kepala']);
 
         $this->actingAs($user)->get('/HL')->assertInertia(fn (Page $p) => $p->component('hauling/dashboard')->where('tolerance', 0.1)
             ->where('trucks', fn ($trucks) => collect($trucks)->map(fn ($t) => [$t['code'], $t['status'], $t['detail'], $t['since'], $t['idleLong']])->all() === [
                 ['T1', 'trip', "{$open->number} · Pit → Port · Sopir", '20 Okt', false],
-                ['T2', 'workshop', 'WO-1 · Rem blong', '19 Okt 14:00', false],
+                ['T2', 'workshop', 'WO-1 · Rem blong', '2026-10-19T06:00:00Z', false], // an instant: the browser shows it in the viewer's zone
                 ['T3', 'idle', 'Jalan terakhir 5 hari lalu', null, true],
                 ['T4', 'inactive', 'Tidak dipakai', null, false],
                 ['T5', 'idle', 'Belum pernah jalan', null, false],

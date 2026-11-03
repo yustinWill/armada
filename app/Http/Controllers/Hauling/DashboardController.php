@@ -12,6 +12,7 @@ use App\Models\Period;
 use App\Services\Hauling\Activity;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
+use App\Support\BusinessTime;
 use App\Support\Scope;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -59,10 +60,10 @@ class DashboardController extends Controller
         $open = Trip::where('status', 'open')->orderBy('created_at')->get(['created_at']);
         $pending = FuelClaim::where('status', 'pending')->get();
         $unpaid = Invoice::withSum('payments', 'amount')->get()->map(fn (Invoice $i) => ['i' => $i, 'left' => max(0, $i->amount - $i->payments_sum_amount)])->where('left', '>', 0);
-        $overdue = $unpaid->filter(fn ($u) => $u['i']->due_on->isPast());
+        $overdue = $unpaid->filter(fn ($u) => $u['i']->due_on->lte(BusinessTime::today()));
 
         return [
-            'openTrips' => $open->count(), 'openOldest' => $open->first()?->created_at->diffForHumans(),
+            'openTrips' => $open->count(), 'openOldest' => BusinessTime::iso($open->first()?->created_at),
             'openLate' => $open->filter(fn ($t) => $t->created_at->lt(now()->subDay()))->count(),
             'pendingClaims' => $pending->count(), 'pendingAmount' => round($pending->sum('amount')),
             'pendingOver' => $pending->filter(fn (FuelClaim $c) => $c->isOver($tolerance))->count(), 'pendingOldest' => $pending->min('date')?->translatedFormat('j M'),

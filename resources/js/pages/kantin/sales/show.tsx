@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
-import { num, rp } from '@/lib/format'
+import { num, rp, stamp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { statusClass, VoidDialog, type SaleRow } from '../parts'
 import { useCan } from '@/lib/can'
@@ -20,7 +20,7 @@ export default function Sale({ sale: s }: Props) {
     ['Tanggal', s.dateLabel],
     ['Pembeli', s.buyer ?? 'Umum'],
     ['Pembayaran', <span className={statusClass(s.payment)}>{s.status}</span>],
-    ['Dicatat', s.createdAt],
+    ['Dicatat', stamp(s.createdAt)],
     ['Total', <b className="text-lg">{rp(s.total)}</b>],
     ['HPP', rp(s.hpp)],
     ['Laba kotor', <span className={cn(s.margin < 0 && 'text-destructive')}>{rp(s.margin)}</span>],

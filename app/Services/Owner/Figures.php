@@ -14,6 +14,7 @@ use App\Services\Hauling\TruckProfit;
 use App\Services\Kantin\Report;
 use App\Services\Payroll;
 use App\Services\Workshop\Commissions;
+use App\Support\BusinessTime;
 use Illuminate\Support\Collection;
 
 /**
@@ -43,7 +44,7 @@ class Figures
     /** Period codes that have started (any company), newest first, as select options. */
     public function periods(): Collection
     {
-        return Period::withoutGlobalScopes()->where('starts_on', '<=', today()->toDateString())->orderByDesc('starts_on')->get()
+        return Period::withoutGlobalScopes()->where('starts_on', '<=', BusinessTime::today()->toDateString())->orderByDesc('starts_on')->get()
             ->unique('code')->map(fn (Period $p) => ['value' => $p->code, 'label' => self::label($p)])->values();
     }
 
@@ -60,7 +61,7 @@ class Figures
         return [
             'choices' => $periods->map(fn (Period $p) => [
                 'id' => $p->code, 'name' => $p->name, 'from' => $p->starts_on->toDateString(), 'to' => $p->ends_on->toDateString(),
-                'closed' => (bool) $p->closed_at, 'started' => $p->starts_on->lte(today()), 'current' => $p->code === $newest,
+                'closed' => (bool) $p->closed_at, 'started' => $p->starts_on->lte(BusinessTime::today()), 'current' => $p->code === $newest,
             ])->all(),
             'scope' => ['view' => 'period', 'period' => $code, 'from' => $chosen?->starts_on->toDateString(), 'to' => $chosen?->ends_on->toDateString(),
                 'label' => $chosen ? self::label($chosen) : 'Belum ada periode'],
@@ -99,7 +100,7 @@ class Figures
     public function truckLifetime(): Collection
     {
         $periods = Period::withoutGlobalScopes()->where('company_id', $this->companies[Company::HAULING]->id)
-            ->where('starts_on', '<=', today()->toDateString())->orderBy('starts_on')->get();
+            ->where('starts_on', '<=', BusinessTime::today()->toDateString())->orderBy('starts_on')->get();
         $byPeriod = $periods->mapWithKeys(fn (Period $p) => [$p->code => TruckProfit::forPeriod($p)]);
 
         return $byPeriod->flatMap(fn ($rows) => $rows->keys())->unique()->map(function ($id) use ($byPeriod) {
@@ -126,7 +127,7 @@ class Figures
         return WorkOrder::withoutGlobalScopes()->where('company_id', $this->companies[Company::WORKSHOP]->id)->whereNull('out_at')
             ->with(['vehicle' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('in_at')->get()
             ->filter(fn (WorkOrder $wo) => $wo->vehicle?->type === 'internal')
-            ->mapWithKeys(fn (WorkOrder $wo) => [$wo->vehicle->code => ['number' => $wo->number, 'since' => $wo->in_at->translatedFormat('j M'), 'total' => (float) $wo->total]])->all();
+            ->mapWithKeys(fn (WorkOrder $wo) => [$wo->vehicle->code => ['number' => $wo->number, 'since' => BusinessTime::day($wo->in_at, 'j M'), 'total' => (float) $wo->total]])->all();
     }
 
     /** Bengkel WSTA in its period of this code: finished work orders, part HPP, commission, what went to hauling. */
@@ -178,7 +179,7 @@ class Figures
     {
         $row = fn (string $company, string $contact, string $doc, $date, $due, float $amount, float $paid, bool $ic = false, ?string $note = null) => [
             'company' => $company, 'contact' => $contact, 'doc' => $doc, 'date' => $date->toDateString(), 'due' => $due->toDateString(),
-            'amount' => $amount, 'paid' => $paid, 'open' => round($amount - $paid, 2), 'late' => $late = (int) $due->diffInDays(today(), false),
+            'amount' => $amount, 'paid' => $paid, 'open' => round($amount - $paid, 2), 'late' => $late = (int) $due->diffInDays(BusinessTime::today(), false),
             'age' => match (true) {
                 $late <= 0 => 'current', $late <= 30 => 'd30', $late <= 60 => 'd60', $late <= 90 => 'd90', default => 'older'
             },

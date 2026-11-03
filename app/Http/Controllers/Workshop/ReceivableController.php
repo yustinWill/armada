@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Deduction;
 use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
+use App\Support\BusinessTime;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -34,7 +35,7 @@ class ReceivableController extends Controller
             $aging[$key]['total'] += $amount;
         };
         foreach (WorkOrder::unpaid()->get() as $wo) {
-            $add($wo->contact_id ?? 0, $wo->bill_to, self::bucket((int) $wo->due_on->diffInDays(today(), false)), $wo->total - $wo->paid);
+            $add($wo->contact_id ?? 0, $wo->bill_to, self::bucket((int) $wo->due_on->diffInDays(BusinessTime::today(), false)), $wo->total - $wo->paid);
         }
         foreach (Deduction::open()->with('contact')->get() as $d) {
             $add($d->contact_id, $d->contact->label, 'potong', $d->amount);
@@ -44,9 +45,11 @@ class ReceivableController extends Controller
             ->when($q !== '', fn ($w) => $w->where(fn ($w) => $w->where('number', 'like', "%{$q}%")
                 ->orWhereHas('vehicle', fn ($v) => $v->where('code', 'like', "%{$q}%"))->orWhereHas('contact', fn ($c) => $c->where('name', 'like', "%{$q}%"))))
             ->get()
-            ->filter(fn (WorkOrder $wo) => match ($tab) { 'open' => $wo->total > $wo->paid, 'paid' => $wo->total <= $wo->paid, default => true })
+            ->filter(fn (WorkOrder $wo) => match ($tab) {
+                'open' => $wo->total > $wo->paid, 'paid' => $wo->total <= $wo->paid, default => true
+            })
             ->map(function (WorkOrder $wo) {
-                $late = (int) $wo->due_on->diffInDays(today(), false);
+                $late = (int) $wo->due_on->diffInDays(BusinessTime::today(), false);
 
                 return [
                     'id' => $wo->id, 'number' => $wo->number, 'contactKey' => $wo->contact_id ?? 0, 'billTo' => $wo->bill_to, 'vehicle' => $wo->vehicle->code,

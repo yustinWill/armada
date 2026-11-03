@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Kantin\Debts;
 use App\Services\Owner\Figures;
 use App\Services\Stock;
+use App\Support\BusinessTime;
 use Database\Seeders\BaseSeeder;
 use Database\Seeders\KantinSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -149,13 +150,13 @@ class KantinTest extends TestCase
         $buyer = Contact::where('code', 'D-03')->first();
         $this->asKantin();
         foreach (['07:30' => 'cash', '10:00' => 'credit', '15:45' => 'cash'] as $at => $payment) {
-            Carbon::setTestNow("2026-10-05 {$at}");
+            Carbon::setTestNow(BusinessTime::at("2026-10-05 {$at}")); // rung at that WITA time; the viewer (no tz cookie) is on WITA
             $this->post('/KT/kasir', ['date' => '2026-10-05', 'contact_id' => $buyer->id, 'payment' => $payment, 'lines' => [['item_id' => $tea->id, 'qty' => 1]]]);
         }
 
         $this->get('/KT?tanggal=2026-10-05&dari=07:00&sampai=12:00')->assertInertia(fn (Page $page) => $page->component('kantin/dashboard')
             ->where('shift.from', '07:00')->where('shift.to', '12:00')
-            ->has('shift.rows', 2)->where('shift.rows.0.time', '07:30')->where('shift.rows.1.payment', 'credit')
+            ->has('shift.rows', 2)->where('shift.rows.0.at', BusinessTime::iso(BusinessTime::at('2026-10-05 07:30')))->where('shift.rows.1.payment', 'credit')
             ->where('shift.byPayment.cash', ['label' => 'Tunai', 'count' => 1, 'amount' => 1000])
             ->where('shift.byPayment.credit.count', 1));
         $this->get('/KT?tanggal=2026-10-05&dari=jam7')->assertInertia(fn (Page $page) => $page->where('shift.from', '00:00')->has('shift.rows', 3));

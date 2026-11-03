@@ -29,7 +29,7 @@ class Scope
         if ($view === 'all') {
             $start = $first ? $first() : null;
 
-            return ['all', null, $start ? substr((string) $start, 0, 10) : null, today()->toDateString()];
+            return ['all', null, $start ? substr((string) $start, 0, 10) : null, BusinessTime::today()->toDateString()];
         }
         $period = Periods::find($request->query('period')) ?? Periods::current();
 
@@ -63,7 +63,7 @@ class Scope
 
         return Period::orderBy('starts_on')->get()->map(fn (Period $p) => [
             'id' => (string) $p->id, 'name' => $p->name, 'from' => $p->starts_on->toDateString(), 'to' => $p->ends_on->toDateString(),
-            'closed' => (bool) $p->closed_at, 'started' => $p->starts_on->lte(today()), 'current' => $p->id === $current,
+            'closed' => (bool) $p->closed_at, 'started' => $p->starts_on->lte(BusinessTime::today()), 'current' => $p->id === $current,
         ])->all();
     }
 

@@ -9,6 +9,7 @@ use App\Models\Deduction;
 use App\Models\User;
 use App\Services\Hauling\FuelBalance;
 use App\Services\Numbers;
+use App\Support\BusinessTime;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
@@ -150,10 +151,10 @@ class FuelClaim extends Model
             'tank' => $this->tank(),
             'slip' => $settledSlip?->only('id', 'number'),
             'timeline' => array_values(array_filter([
-                ['Klaim dicatat', $this->created_at?->translatedFormat('j M Y H:i'), $this->creator?->name],
-                $this->status === 'approved' ? ['Disetujui tanpa potongan', $this->decided_at?->translatedFormat('j M Y H:i'), $this->decider?->name] : null,
-                $this->status === 'deducted' ? ['Kelebihan dipotong (Rp '.$n($this->deduction?->amount ?? 0).')', $this->decided_at?->translatedFormat('j M Y H:i'), $this->decider?->name] : null,
-                $settledSlip ? ["Dipotong di slip {$settledSlip->number}", $this->deduction->settled_at?->translatedFormat('j M Y'), null] : null,
+                ['Klaim dicatat', BusinessTime::iso($this->created_at), $this->creator?->name],
+                $this->status === 'approved' ? ['Disetujui tanpa potongan', BusinessTime::iso($this->decided_at), $this->decider?->name] : null,
+                $this->status === 'deducted' ? ['Kelebihan dipotong (Rp '.$n($this->deduction?->amount ?? 0).')', BusinessTime::iso($this->decided_at), $this->decider?->name] : null,
+                $settledSlip ? ["Dipotong di slip {$settledSlip->number}", BusinessTime::day($this->deduction->settled_at), null] : null,
                 $this->status === 'pending' ? ['Menunggu keputusan', null, null] : null,
             ])),
         ];

@@ -8,8 +8,9 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Section } from '@/components/dash-section'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
+import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
-import { jt, num, rp } from '@/lib/format'
+import { clock, jt, num, rp, zoneName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { type Overpriced, PriceNotice, statusClass, type Payment, type SaleRow, useItemsHref } from './parts'
 import { useCan } from '@/lib/can'
@@ -25,7 +26,7 @@ type Props = {
   owing: { people: number; credit: number; top: { id: number; label: string; credit: number }[] }
   lowStock: { id: number; label: string; onHand: number }[]
   overpriced: Overpriced[]
-  shift: { date: string; from: string; to: string; rows: (SaleRow & { time: string })[]; byPayment: Record<Payment, { label: string; count: number; amount: number }> }
+  shift: { date: string; from: string; to: string; rows: (SaleRow & { at: string })[]; byPayment: Record<Payment, { label: string; count: number; amount: number }> }
 }
 
 /** The notes rung on one day between two clock times (a cashier's shift), totalled per payment for the hand-over. */
@@ -45,6 +46,7 @@ function Shift({ shift: s }: { shift: Props['shift'] }) {
           <Input type="time" aria-label="Dari jam" value={s.from} onChange={e => e.target.value && reload({ dari: e.target.value })} className="w-28" />
           <span className="text-muted-foreground">–</span>
           <Input type="time" aria-label="Sampai jam" value={s.to} onChange={e => e.target.value && reload({ sampai: e.target.value })} className="w-28" />
+          <span className="text-xs text-muted-foreground">{zoneName()}</span>
           {(s.from !== '00:00' || s.to !== '23:59') && <Button variant="ghost" size="sm" onClick={() => reload({ dari: '00:00', sampai: '23:59' })}>Sehari penuh</Button>}
           <div className="ml-auto flex flex-wrap items-center gap-2 text-sm">
             {(Object.keys(s.byPayment) as Payment[]).map(p => (
@@ -56,14 +58,14 @@ function Shift({ shift: s }: { shift: Props['shift'] }) {
       </CardHeader>
       <Table>
         <TableHeader className="bg-muted/50"><TableRow>
-          <TableHead className="pl-6">Jam</TableHead><TableHead>Nota</TableHead><TableHead>Pembeli</TableHead><TableHead>Barang</TableHead>
+          <TableHead className="pl-6">Jam ({zoneName()})</TableHead><TableHead>Nota</TableHead><TableHead>Pembeli</TableHead><TableHead>Barang</TableHead>
           <TableHead>Pembayaran</TableHead><TableHead className="pr-6 text-right">Total</TableHead>
         </TableRow></TableHeader>
         <TableBody>
           {s.rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">Tidak ada nota di jam ini.</TableCell></TableRow>}
           {s.rows.map(r => (
             <TableRow key={r.id}>
-              <TableCell className="pl-6 tabular-nums">{r.time}</TableCell>
+              <TableCell className="pl-6 tabular-nums">{clock(r.at)}</TableCell>
               <TableCell><Link href={route('kantin.sales.show', r.id)} className="font-mono text-xs hover:underline">{r.number}</Link></TableCell>
               <TableCell>{r.buyer ?? 'Umum'}</TableCell>
               <TableCell className="max-w-80 truncate text-muted-foreground" title={r.items}>{r.items}</TableCell>
@@ -179,6 +181,7 @@ export default function Dashboard({ lastDay, scope, periods, day, sum, daily, ow
       <Section title="Transaksi per giliran" note="Tanggal dan jam dipilih sendiri di bawah.">
         <Shift shift={shift} />
       </Section>
+      <FetchedAt />
     </AppLayout>
   )
 }

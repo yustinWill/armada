@@ -10,6 +10,7 @@ use App\Services\Hauling\Productivity;
 use App\Services\Kantin\Report;
 use App\Services\Owner\Figures;
 use App\Services\Workshop\Commissions;
+use App\Support\BusinessTime;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -158,7 +159,7 @@ class OwnerController extends Controller implements HasMiddleware
 
     public function receivables(Request $request)
     {
-        return $this->render('receivables', $request, ['rows' => $this->figures->receivables(), 'ages' => Figures::AGES, 'today' => today()->toDateString()]);
+        return $this->render('receivables', $request, ['rows' => $this->figures->receivables(), 'ages' => Figures::AGES, 'today' => BusinessTime::today()->toDateString()]);
     }
 
     public function deductions(Request $request)

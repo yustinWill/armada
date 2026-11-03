@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
-import { num, rp } from '@/lib/format'
+import { num, rp, stamp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
 import { useCan } from '@/lib/can'
@@ -39,7 +39,7 @@ export default function WorkOrders({ workOrders, counts, filters, payments }: Pr
 
   const columns: Column<WorkOrder>[] = [
     { key: 'number', label: 'No.', sortable: true, render: w => <Link href={route('workshop.work-orders.show', w.id)} className="font-mono text-xs text-primary hover:underline">{w.number}</Link> },
-    { key: 'in_at', label: 'Masuk', sortable: true, render: w => w.inAt },
+    { key: 'in_at', label: 'Masuk', sortable: true, render: w => stamp(w.inAt, { year: false }) },
     { key: 'date', label: 'Keluar', sortable: true, render: w => w.out ?? <span className={WAITING}>Di bengkel</span> },
     {
       key: 'vehicle', label: 'Kendaraan',

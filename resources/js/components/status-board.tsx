@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { when } from '@/lib/format'
 
 export type StatusStyle = { label: string; dot: string; tile: string; icon: LucideIcon }
 
@@ -77,7 +78,7 @@ export function StatusBoard({ title, description, statuses, tiles, idleLabel }: 
               </div>
               <div className="min-h-8 text-xs">
                 <div className="line-clamp-2">{t.detail}</div>
-                {t.since && <div className="text-muted-foreground">sejak {t.since}</div>}
+                {t.since && <div className="text-muted-foreground">sejak {when(t.since, { year: false })}</div>}
                 {t.idleLong && <div className="mt-0.5 flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400"><AlertTriangle className="size-3.5" /> nganggur</div>}
               </div>
               {t.footer && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-current/10 pt-2 text-xs text-muted-foreground">{t.footer}</div>}

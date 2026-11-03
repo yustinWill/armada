@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Item;
 use App\Models\Workshop\Opname;
 use App\Services\Numbers;
+use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -41,7 +42,7 @@ class OpnameController extends Controller
     public function store(Request $request, Company $company)
     {
         $data = $request->validate([
-            'date' => ['required', 'date', 'before_or_equal:today'],
+            'date' => ['required', 'date', 'before_or_equal:'.BusinessTime::today()->toDateString()],
             'counted_by' => ['nullable', 'string', 'max:255'],
             'counts' => ['array'],
             'counts.*.item_id' => ['required', Rule::exists('items', 'id')->where('company_id', $company->id)->where(fn ($q) => $q->where('kind', '!=', 'service'))],
