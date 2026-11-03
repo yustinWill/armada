@@ -44,6 +44,18 @@ class Productivity
             ]])->sortByDesc('trips');
     }
 
+    /** Per truck, its routes in the period (rit, ton, pendapatan, upah): Lark's "Report Houling" pivot, opened under each truck in Laba per Truk. */
+    public static function routesByTruck(Period $period): Collection
+    {
+        $rows = self::trips($period)->groupBy('truck_id', 'route_id')
+            ->selectRaw('truck_id, route_id, COUNT(*) trips, SUM(billed_kg) kg, SUM(income) income, SUM(wage) wages')->get();
+        $routes = Route::with('origin', 'destination')->whereIn('id', $rows->pluck('route_id')->unique())->get()->keyBy('id');
+
+        return $rows->groupBy('truck_id')->map(fn ($list) => $list->map(fn ($r) => [
+            'route' => $routes[$r->route_id]->label, 'trips' => (int) $r->trips, 'tonnes' => $r->kg / 1000, 'income' => (float) $r->income, 'wages' => (float) $r->wages,
+        ])->sortByDesc('income')->values());
+    }
+
     private static function row($r, $fuel): array
     {
         $liters = (float) ($fuel->liters ?? 0);

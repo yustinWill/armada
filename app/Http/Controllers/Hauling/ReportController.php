@@ -62,7 +62,9 @@ class ReportController extends Controller
     private function rows(string $report, Period $period): Collection
     {
         return match ($report) {
-            'laba-truk' => TruckProfit::forPeriod($period)->map(fn ($r) => $r + ['owner' => $r['own'] ? 'Milik sendiri' : 'Mitra · '.$r['partner']]),
+            'laba-truk' => (fn ($routes) => TruckProfit::forPeriod($period)->map(fn ($r) => $r + [
+                'owner' => $r['own'] ? 'Milik sendiri' : 'Mitra · '.$r['partner'], 'routes' => $routes[$r['truck_id']] ?? [],
+            ]))(Productivity::routesByTruck($period)),
             'sopir' => Productivity::byDriver($period),
             'rute' => Productivity::byRoute($period),
         };
