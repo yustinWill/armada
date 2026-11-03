@@ -15,11 +15,13 @@ return new class extends Migration
     {
         Schema::create('import_refs', function (Blueprint $t) {
             $t->id();
-            $t->string('source');      // lark
-            $t->string('base');        // the Lark base token (one base = one half-month period)
-            $t->string('table');       // the Lark table, e.g. "Perhitungan Houling (Harian)"
-            $t->string('record_id');   // the Lark record id
-            $t->morphs('model');       // the armada row it became
+            $t->string('source', 20);      // lark
+            $t->string('base', 64);        // the Lark base token (one base = one half-month period)
+            $t->string('table', 64);       // the Lark table, e.g. "Perhitungan Houling (Harian)"
+            $t->string('record_id', 64);   // the Lark record id
+            $t->string('model_type', 64);  // the armada row it became; key columns are short, MySQL caps a unique key at 3072 bytes
+            $t->unsignedBigInteger('model_id');
+            $t->index(['model_type', 'model_id']);
             $t->timestamp('created_at')->nullable();
             $t->unique(['source', 'base', 'table', 'record_id', 'model_type']);
         });
