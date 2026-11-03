@@ -72,6 +72,22 @@ class LarkImport
         $say = function (string $where, string $level, string $message) use ($base, &$problems) {
             $problems[] = [$base, $where, $level, $message];
         };
+
+        // One truck, one code: Lark's trip picker and Master Mobil can spell it differently ("HRN 12" / "HRN12"), so codes
+        // are matched without spaces or case, and spelled as armada already has it, else as the trips do.
+        $norm = fn ($code) => mb_strtoupper(preg_replace('/\s+/', '', (string) $code));
+        $have = Truck::pluck('code')->keyBy($norm);
+        $canon = collect($d['trips'])->pluck('truck')->concat(collect($d['trucks'] ?? [])->pluck('code'))->filter()
+            ->groupBy($norm)->map(fn ($spellings, $key) => $have[$key] ?? $spellings->countBy()->sortDesc()->keys()->first());
+        $spell = fn ($code) => $code === null ? null : ($canon[$norm($code)] ?? $code);
+        foreach ($d['trucks'] ?? [] as $t) {
+            if ($t['code'] !== $spell($t['code'])) {
+                $say("truk {$t['code']}", 'cek', "Master Mobil menulis \"{$t['code']}\", ritase \"{$spell($t['code'])}\": dianggap satu truk.");
+            }
+        }
+        $d['trucks'] = array_map(fn ($t) => ['code' => $spell($t['code'])] + $t, $d['trucks'] ?? []);
+        $d['trips'] = array_map(fn ($t) => ['truck' => $spell($t['truck'])] + $t, $d['trips']);
+        $d['wages'] = array_map(fn ($w) => ['truck' => $spell($w['truck'])] + $w, $d['wages']);
         $pits = collect($d['pits'] ?? [])->keyBy('code');
         $ports = collect($d['ports'] ?? [])->keyBy('code');
         $liters = collect($d['liters'] ?? [])->pluck('liters', 'route');

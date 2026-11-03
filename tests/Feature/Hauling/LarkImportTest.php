@@ -9,6 +9,7 @@ use App\Models\Hauling\Route;
 use App\Models\Hauling\Slip;
 use App\Models\Hauling\TankCheck;
 use App\Models\Hauling\Trip;
+use App\Models\Hauling\Truck;
 use App\Models\ImportRef;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,7 +32,7 @@ class LarkImportTest extends TestCase
         file_put_contents($this->file, json_encode($this->base()));
     }
 
-    /** Lark's typed-in values only; the trips carry the cases the real base has: a DO on two trips, a 1.921 kg typo, a trip with no fuel row. */
+    /** Lark's typed-in values only, with the cases the real bases have: a DO on two trips, a 1.921 kg typo, a trip with no fuel row, Master Mobil spelling a truck differently from its trips. */
     private function base(): array
     {
         $trip = fn ($id, $do, $date, $truck, $kg) => ['id' => $id, 'do' => $do, 'skb' => $do, 'date' => $date, 'route' => 'RTS-A', 'truck' => $truck, 'driver' => 'D-ARN', 'kg' => $kg, 'rate' => 1820];
@@ -41,7 +42,7 @@ class LarkImportTest extends TestCase
             'pits' => [['id' => 'p1', 'code' => 'TB-A', 'name' => 'Tambang A']], 'ports' => [['id' => 'l1', 'code' => 'PB-PLB', 'name' => 'Pelabuhan']],
             'routes' => [['id' => 'r1', 'code' => 'RTS-A', 'pit' => 'TB-A', 'port' => 'PB-PLB', 'km' => 59]],
             'liters' => [['id' => 'v1', 'route' => 'RTS-A', 'liters' => 57]],
-            'trucks' => [['id' => 'm1', 'code' => 'AL 11', 'owner' => 'TUNAS ABADI'], ['id' => 'm2', 'code' => 'BR 02', 'owner' => 'TUNAS ABADI']],
+            'trucks' => [['id' => 'm1', 'code' => 'AL 11', 'owner' => 'TUNAS ABADI'], ['id' => 'm2', 'code' => 'BR02', 'owner' => 'TUNAS ABADI']],
             'drivers' => [['id' => 'd1', 'code' => 'D-ARN', 'name' => 'ARIN', 'phone' => null]],
             'wages' => [['id' => 'w1', 'route' => 'RTS-A', 'truck' => 'AL 11', 'amount' => 200000], ['id' => 'w2', 'route' => 'RTS-A', 'truck' => 'BR 02', 'amount' => 200000]],
             'prices' => [['id' => 'h1', 'place' => 'PELABUHAN', 'price' => 25525], ['id' => 'h2', 'place' => 'WSTA', 'price' => 30000]],
@@ -64,7 +65,7 @@ class LarkImportTest extends TestCase
     public function test_a_dry_run_lists_lark_entry_errors_and_writes_nothing(): void
     {
         $this->import()->expectsOutputToContain('NO DO dipakai 2 ritase')->expectsOutputToContain('Tonase hanya 1921 kg')
-            ->expectsOutputToContain('Ritase tanpa baris Solar')->expectsOutputToContain('Uji coba saja')->assertSuccessful();
+            ->expectsOutputToContain('Ritase tanpa baris Solar')->expectsOutputToContain('Master Mobil menulis "BR02", ritase "BR 02"')->expectsOutputToContain('Uji coba saja')->assertSuccessful();
         $this->assertSame(0, Trip::withoutGlobalScopes()->count());
     }
 
@@ -84,6 +85,8 @@ class LarkImportTest extends TestCase
         $claims = FuelClaim::withoutGlobalScopes()->orderBy('date')->get();
         $this->assertSame([[57.0, 0.0, 'approved'], [0.0, 40.0, 'approved']], $claims->map(fn ($c) => [$c->port_liters, $c->wsta_liters, $c->status])->all());
         $this->assertEqualsWithDelta(57 * 25525, $claims[0]->amount, 0.01);
+
+        $this->assertSame(['BR 02'], Truck::withoutGlobalScopes()->where('code', 'like', 'BR%')->pluck('code')->all(), 'one truck, spelled as the trips spell it');
 
         // every truck starts the estimate from 0 L on go-live day
         $this->assertSame(4, TankCheck::withoutGlobalScopes()->whereDate('date', '2026-10-01')->where('liters', 0)->count()); // T1, T2, AL 11, BR 02
