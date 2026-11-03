@@ -83,7 +83,7 @@ const KindBadge = ({ kind }: { kind: string }) => {
  */
 function ActivityFeed({ items }: { items: Activity[] }) {
   const [only, setOnly] = useState<string | null>(null)
-  const shown = items.filter(a => !only || a.kind === only).slice(0, 12)
+  const shown = items.filter(a => !only || a.kind === only).slice(0, 10)
   const days = shown.reduce<[string, Activity[]][]>((g, a) => (g.at(-1)?.[0] === a.day ? g.at(-1)![1].push(a) : g.push([a.day, [a]]), g), [])
   return (
     <Card className="gap-0 pb-0">
@@ -133,13 +133,16 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
   return (
     <AppLayout title="Dasbor">
       <Section title="Saat ini" live note="Tidak tergantung periode.">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Surat tugas berjalan" value={num(k.openTrips)} note="menunggu tiba" tone={k.openTrips ? 'warn' : undefined} href={route('hauling.trips.index', { tab: 'open' })} />
-          <Stat label="Klaim solar menunggu" value={num(k.pendingClaims)} note="belum disetujui / dipotong" tone={k.pendingClaims ? 'warn' : undefined} href={route('hauling.fuel-claims.index', { tab: 'pending' })} />
-          <Stat label="Piutang pelanggan" value={jt(k.receivable)} note="tagihan belum lunas" href={route('hauling.invoices.index', { status: 'open' })} />
-          <TruckStatusSummary trucks={trucks} query={inPeriod} />
+        {/* the counts stacked beside the feed: together about as tall as it, so nothing is left blank */}
+        <div className="grid items-start gap-5 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            <Stat label="Surat tugas berjalan" value={num(k.openTrips)} note="menunggu tiba" tone={k.openTrips ? 'warn' : undefined} href={route('hauling.trips.index', { tab: 'open' })} />
+            <Stat label="Klaim solar menunggu" value={num(k.pendingClaims)} note="belum disetujui / dipotong" tone={k.pendingClaims ? 'warn' : undefined} href={route('hauling.fuel-claims.index', { tab: 'pending' })} />
+            <Stat label="Piutang pelanggan" value={jt(k.receivable)} note="tagihan belum lunas" href={route('hauling.invoices.index', { status: 'open' })} />
+            <TruckStatusSummary trucks={trucks} query={inPeriod} />
+          </div>
+          <div className="lg:col-span-3"><ActivityFeed items={activity} /></div>
         </div>
-        <ActivityFeed items={activity} />
       </Section>
 
       <Section title="Periode" action={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
