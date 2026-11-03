@@ -85,7 +85,7 @@ const KindBadge = ({ kind }: { kind: string }) => {
  * and the ⓘ by the title explains the colours.
  */
 function ActivityFeed({ items, rows = 6 }: { items: Activity[]; rows?: number }) {
-  const cols = 'flex flex-wrap items-start gap-x-3 gap-y-0.5 px-3 sm:grid sm:grid-cols-[5.5rem_7.5rem_minmax(0,1fr)_7rem]'
+  const cols = 'flex flex-wrap items-start gap-x-3 gap-y-0.5 px-3 sm:grid sm:grid-cols-[7rem_7.5rem_minmax(0,1fr)]'
   return (
     <Card size="sm" className="h-full gap-2">
       <CardHeader>
@@ -99,19 +99,21 @@ function ActivityFeed({ items, rows = 6 }: { items: Activity[]; rows?: number })
         </CardTitle>
       </CardHeader>
       <CardContent className="px-0">
-        <div className={cn(cols, 'hidden border-b pb-1 text-xs font-medium text-muted-foreground sm:grid')}><span>Waktu</span><span>Jenis</span><span>Dokumen dan keterangan</span><span>Dicatat oleh</span></div>
+        <div className={cn(cols, 'hidden border-b pb-1 text-xs font-medium text-muted-foreground sm:grid')}><span>Waktu · oleh</span><span>Jenis</span><span>Dokumen dan keterangan</span></div>
         {items.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Belum ada aktivitas.</p>}
         <ul className="divide-y">
           {items.slice(0, rows).map((a, i) => (
             <li key={i}>
               <Link href={a.href} className={cn(cols, 'py-1.5 text-sm hover:bg-muted/50')} title={`${a.doc} · ${a.detail}`}>
-                <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums" title={a.ago}>{a.when}</span>
+                <span className="text-xs text-muted-foreground" title={a.ago}>
+                  <span className="block whitespace-nowrap tabular-nums">{a.when}</span>
+                  <span className="block truncate">{a.who ?? 'tidak tercatat'}</span>
+                </span>
                 <span><KindBadge kind={a.kind} /></span>
                 <span className="order-last min-w-0 basis-full sm:order-none sm:basis-auto">
                   <b className={cn('block font-medium', a.kind === 'batal' && 'line-through')}>{a.doc}</b>
                   <span className="block text-xs text-muted-foreground">{a.detail}</span>
                 </span>
-                <span className="ml-auto truncate text-xs text-muted-foreground sm:ml-0">{a.who ?? 'tidak tercatat'}</span>
               </Link>
             </li>
           ))}
