@@ -127,15 +127,15 @@ export function TruckStatusSummary({ trucks, query }: { trucks: TruckRow[]; quer
     ['idleLong', 'Nganggur ≥3 hari', trucks.filter(t => t.idleLong).length, 'bg-amber-500'],
   ]
   return (
-    <Card className="gap-3">
+    <Card size="sm" className="h-full gap-2">
       <CardHeader>
-        <CardTitle>Truk sekarang</CardTitle>
-        <CardAction><Button variant="ghost" size="sm" render={<Link href={page()} />}>Status truk <ArrowRight /></Button></CardAction>
+        <CardDescription className="text-xs font-medium tracking-wide uppercase">Truk sekarang</CardDescription>
+        <CardAction><Link href={page()} className="text-xs text-muted-foreground hover:text-foreground">Status truk <ArrowRight className="inline size-3" /></Link></CardAction>
       </CardHeader>
-      <CardContent className="flex flex-wrap gap-2">
+      <CardContent className="flex flex-wrap gap-1.5">
         {chips.filter(([key, , n]) => n > 0 || key !== 'idleLong').map(([key, label, n, dot]) => (
-          <Link key={key} href={page({ status: key })} className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors hover:bg-muted">
-            <span className={cn('size-2.5 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
+          <Link key={key} href={page({ status: key })} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition-colors hover:bg-muted">
+            <span className={cn('size-2 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
           </Link>
         ))}
       </CardContent>

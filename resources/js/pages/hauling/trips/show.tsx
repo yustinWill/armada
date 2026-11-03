@@ -85,7 +85,7 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
       ]} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle>Berangkat</CardTitle><CardDescription>Admin pit · {who(t.departed)}</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Berangkat</CardTitle><CardDescription>Dicatat di pit · {who(t.departed)}</CardDescription></CardHeader>
           <CardContent className="grid gap-4">
             <Rows rows={[['Netto tambang', kg(t.pitKg)], ['Uang jalan', rp(t.advance)]]} />
             <Files files={t.departed.files} onRemove={remove} />
@@ -94,7 +94,7 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
         <Card>
           <CardHeader>
             <CardTitle>Tiba</CardTitle>
-            <CardDescription>{t.arrived ? `Admin pelabuhan · ${who(t.arrived)}` : 'Belum tiba: admin pelabuhan mencatat netto tujuan dan solar.'}</CardDescription>
+            <CardDescription>{t.arrived ? `Dicatat di pelabuhan · ${who(t.arrived)}` : 'Belum tiba: admin pelabuhan mencatat netto tujuan dan solar.'}</CardDescription>
             {t.correctable && can('approve') && <CardAction><Button variant="ghost" size="sm" onClick={() => setArriving(true)}><Pencil /> Koreksi</Button></CardAction>}
           </CardHeader>
           <CardContent className="grid gap-4">
