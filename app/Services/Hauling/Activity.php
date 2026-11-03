@@ -27,21 +27,26 @@ class Activity
         $trip = fn (Trip $t) => route('hauling.trips.show', ['trip' => $t->id]);
         $claim = fn (FuelClaim $c) => route('hauling.fuel-claims.show', ['claim' => $c->id]);
         $t = fn ($v) => number_format($v / 1000, 1, ',', '.');
+        $l = fn ($v) => number_format($v, 0, ',', '.').' L';
+        $route = fn (Trip $r) => "{$r->route->origin->name} → {$r->route->destination->name}";
 
         return collect()
-            ->concat(Trip::with('truck', 'driver', 'departer')->latest('created_at')->limit($n)->get()
-                ->map(fn (Trip $r) => $item('berangkat', $r->created_at, $r->number, "{$r->truck->code} · {$r->driver->name}", $r->departer?->name, $trip($r))))
+            // each detail names what its numbers are, so a row reads on its own
+            ->concat(Trip::with('truck', 'driver', 'departer', 'route.origin', 'route.destination')->latest('created_at')->limit($n)->get()
+                ->map(fn (Trip $r) => $item('berangkat', $r->created_at, $r->number, "Truk {$r->truck->code} · sopir {$r->driver->name} · {$route($r)}", $r->departer?->name, $trip($r))))
             ->concat(Trip::with('truck', 'arriver')->whereNotNull('arrived_at')->latest('arrived_at')->limit($n)->get()
-                ->map(fn (Trip $r) => $item('tiba', $r->arrived_at, $r->number, "{$r->truck->code} · {$t($r->destination_kg)} t".($r->port_liters ? ' · solar '.number_format($r->port_liters, 0, ',', '.').' L' : ''), $r->arriver?->name, $trip($r))))
-            ->concat(Trip::with('truck')->where('status', 'cancelled')->latest('updated_at')->limit($n)->get()
-                ->map(fn (Trip $r) => $item('batal', $r->updated_at, $r->number, $r->truck->code, null, $trip($r))))
+                ->map(fn (Trip $r) => $item('tiba', $r->arrived_at, $r->number, "Truk {$r->truck->code} · netto tujuan {$t($r->destination_kg)} t"
+                    .($r->shrinkPct() !== null ? ' · susut '.number_format($r->shrinkPct() * 100, 1, ',', '.').'%' : '').($r->port_liters ? " · solar pelabuhan {$l($r->port_liters)}" : ''), $r->arriver?->name, $trip($r))))
+            ->concat(Trip::with('truck', 'driver')->where('status', 'cancelled')->latest('updated_at')->limit($n)->get()
+                ->map(fn (Trip $r) => $item('batal', $r->updated_at, $r->number, "Truk {$r->truck->code} · sopir {$r->driver->name} · uang jalan dikembalikan", null, $trip($r))))
             ->concat(FuelClaim::with('truck', 'creator')->latest('created_at')->limit($n)->get()
-                ->map(fn (FuelClaim $c) => $item('klaim', $c->created_at, $c->number, "{$c->truck->code} · ".number_format($c->liters(), 0, ',', '.').' L · '.sprintf('%+.0f%%', $c->variance() * 100).' dari standar', $c->creator?->name, $claim($c))))
-            ->concat(FuelClaim::with('truck', 'decider')->whereNotNull('decided_at')->latest('decided_at')->limit($n)->get()
-                ->map(fn (FuelClaim $c) => $item($c->status === 'deducted' ? 'potong' : 'setuju', $c->decided_at,
-                    $c->number, $c->truck->code, $c->decider?->name, $claim($c))))
+                ->map(fn (FuelClaim $c) => $item('klaim', $c->created_at, $c->number, "Truk {$c->truck->code} · diklaim {$l($c->liters())}, standar {$l($c->standard_liters)} (".sprintf('%+.0f%%', $c->variance() * 100).')', $c->creator?->name, $claim($c))))
+            ->concat(FuelClaim::with('truck', 'decider', 'deduction')->whereNotNull('decided_at')->latest('decided_at')->limit($n)->get()
+                ->map(fn (FuelClaim $c) => $item($c->status === 'deducted' ? 'potong' : 'setuju', $c->decided_at, $c->number, "Truk {$c->truck->code} · "
+                    .($c->status === 'deducted' ? 'kelebihan Rp '.number_format($c->deduction?->amount ?? 0, 0, ',', '.').' dipotong dari slip sopir' : 'disetujui seluruhnya, '.sprintf('%+.0f%%', $c->variance() * 100).' dari standar'),
+                    $c->decider?->name, $claim($c))))
             ->concat(TankCheck::with('truck', 'creator')->latest('created_at')->limit($n)->get()
-                ->map(fn (TankCheck $c) => $item('cek', $c->created_at, "Truk {$c->truck->code}", 'di tangki '.number_format($c->liters, 0, ',', '.').' L · '.$c->note, $c->creator?->name,
+                ->map(fn (TankCheck $c) => $item('cek', $c->created_at, "Truk {$c->truck->code}", "isi tangki terbaca {$l($c->liters)} · {$c->note}", $c->creator?->name,
                     route('hauling.trucks.show', ['truck' => $c->truck_id]).'#solar')))
             ->filter(fn ($e) => $e['at'])->sortByDesc('at')->take($n)->values()
             ->map(fn ($e) => collect($e)->except('at')->all());

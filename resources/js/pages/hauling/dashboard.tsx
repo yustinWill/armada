@@ -1,8 +1,8 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
 import { Link, router } from '@inertiajs/react'
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 import { ArrowRight, Ban, Check, Fuel, Gauge, History, type LucideIcon, MapPinCheck, Scissors, Truck } from 'lucide-react'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { InfoTip } from '@/components/info-tip'
 import AppLayout from '@/layouts/app-layout'
 import { Section } from '@/components/dash-section'
 import { type TruckRow, TruckProblems, TruckStatusSummary } from './truck-status'
@@ -17,7 +17,9 @@ type Point = { label: string; t: number; trips: number; income: number }
 type Props = {
   scope: ScopeValue
   periods: PeriodChoice[]
-  kpis: { trips: number; tonnes: number; trucks: number; income: number; profit: number; lossTrucks: number; fuelVariance: number; fuelLiters: number; openTrips: number; pendingClaims: number; receivable: number }
+  kpis: { trips: number; tonnes: number; trucks: number; income: number; profit: number; lossTrucks: number; fuelVariance: number; fuelLiters: number
+    openTrips: number; openOldest: string | null; openLate: number; pendingClaims: number; pendingAmount: number; pendingOver: number; pendingOldest: string | null
+    receivable: number; receivableCustomers: number; overdue: number; overdueInvoices: number }
   chart: { by: 'day' | 'month'; points: Point[] }
   activity: Activity[]
   /** the same totals just before (previous period or an equally long range); null for all time or nothing before */
@@ -26,7 +28,7 @@ type Props = {
   tolerance: number
 }
 
-function Stat({ label, value, note, tone, href, change }: { label: string; value: string; note?: string; tone?: 'good' | 'bad' | 'warn'; href: string; change?: ReactNode }) {
+function Stat({ label, value, note, tone, href, change, sub }: { label: string; value: string; note?: string; tone?: 'good' | 'bad' | 'warn'; href: string; change?: ReactNode; sub?: ReactNode }) {
   return (
     <Link href={href} className="group">
       <Card size="sm" className="h-full transition-colors group-hover:bg-muted/50">
@@ -36,6 +38,7 @@ function Stat({ label, value, note, tone, href, change }: { label: string; value
           </CardDescription>
           <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-2xl font-semibold tracking-tight tabular-nums">{value}</span>{change}</div>
           {note && <p className={cn('text-xs', { good: 'text-emerald-600', bad: 'text-red-600', warn: 'text-amber-600' }[tone ?? 'good'] ?? '', !tone && 'text-muted-foreground')}>{note}</p>}
+          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
         </CardHeader>
       </Card>
     </Link>
@@ -62,53 +65,53 @@ function Change({ now, before, money }: { now: number; before: number; money?: b
 
 
 /** Each kind of event: its label, icon and colour (the legend says which is which). */
-const KIND: Record<string, [string, LucideIcon, string]> = {
-  berangkat: ['Berangkat', Truck, 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300'],
-  tiba: ['Tiba', MapPinCheck, 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'],
-  batal: ['Batal', Ban, 'bg-zinc-200 text-zinc-700 dark:bg-zinc-500/20 dark:text-zinc-300'],
-  klaim: ['Klaim solar', Fuel, 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
-  setuju: ['Disetujui', Check, 'bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'],
-  potong: ['Dipotong', Scissors, 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'],
-  cek: ['Cek tangki', Gauge, 'bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300'],
+const KIND: Record<string, [string, LucideIcon, string, string]> = {
+  berangkat: ['Berangkat', Truck, 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300', 'admin pit menerbitkan surat tugas'],
+  tiba: ['Tiba', MapPinCheck, 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300', 'admin pelabuhan mencatat netto tujuan dan solar'],
+  batal: ['Batal', Ban, 'bg-zinc-200 text-zinc-700 dark:bg-zinc-500/20 dark:text-zinc-300', 'surat tugas dibatalkan kepala'],
+  klaim: ['Klaim solar', Fuel, 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', 'klaim solar sopir dicatat, menunggu keputusan'],
+  setuju: ['Disetujui', Check, 'bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300', 'kepala menyetujui klaim tanpa potongan'],
+  potong: ['Dipotong', Scissors, 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300', 'kelebihan klaim dipotong dari slip sopir'],
+  cek: ['Cek tangki', Gauge, 'bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300', 'isi tangki dibaca, estimasi solar mulai dari sini'],
 }
 
 const KindBadge = ({ kind }: { kind: string }) => {
-  const [label, Icon, tone] = KIND[kind] ?? [kind, History, 'bg-muted text-muted-foreground']
+  const [label, Icon, tone] = KIND[kind] ?? [kind, History, 'bg-muted text-muted-foreground', '']
   return <span className={cn('inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', tone)}><Icon className="size-3.5" /> {label}</span>
 }
 
 /**
- * Aktivitas terbaru (user, 2026-11-03): one line per event (time, colour-coded kind, document, truck/driver, who); the
- * legend in the title bar explains the colours and filters on click.
+ * Aktivitas terbaru (user, 2026-11-03): one line per event under a slim column header; each detail names its numbers,
+ * and the ⓘ by the title explains the colours.
  */
 function ActivityFeed({ items, rows = 6 }: { items: Activity[]; rows?: number }) {
-  const [only, setOnly] = useState<string | null>(null)
-  const shown = items.filter(a => !only || a.kind === only).slice(0, rows)
+  const cols = 'flex flex-wrap items-start gap-x-3 gap-y-0.5 px-3 sm:grid sm:grid-cols-[5.5rem_7.5rem_minmax(0,1fr)_7rem]'
   return (
     <Card size="sm" className="h-full gap-2">
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="inline-flex items-center gap-2"><History className="size-4" /> Aktivitas terbaru</span>
-          <span className="flex flex-wrap gap-1">
-            {Object.keys(KIND).map(k => (
-              <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(only === k ? null : k)} title="Saring"
-                className={cn('rounded-md ring-offset-1 transition', only === k ? 'ring-2 ring-foreground' : only && 'opacity-40 hover:opacity-100')}>
-                <KindBadge kind={k} />
-              </button>
-            ))}
-          </span>
+        <CardTitle className="flex items-center gap-2">
+          <History className="size-4" /> Aktivitas terbaru
+          <InfoTip label="Arti warna">
+            <span className="grid gap-1.5 py-1">
+              {Object.entries(KIND).map(([k, [, , , what]]) => <span key={k} className="flex items-center gap-2"><KindBadge kind={k} /> {what}</span>)}
+            </span>
+          </InfoTip>
         </CardTitle>
       </CardHeader>
       <CardContent className="px-0">
-        {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">{items.length ? 'Tidak ada aktivitas jenis ini.' : 'Belum ada aktivitas.'}</p>}
+        <div className={cn(cols, 'hidden border-b pb-1 text-xs font-medium text-muted-foreground sm:grid')}><span>Waktu</span><span>Jenis</span><span>Dokumen dan keterangan</span><span>Dicatat oleh</span></div>
+        {items.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Belum ada aktivitas.</p>}
         <ul className="divide-y">
-          {shown.map((a, i) => (
+          {items.slice(0, rows).map((a, i) => (
             <li key={i}>
-              <Link href={a.href} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-1.5 text-sm hover:bg-muted/50 sm:grid sm:grid-cols-[5.5rem_7.5rem_minmax(0,1fr)_auto]">
+              <Link href={a.href} className={cn(cols, 'py-1.5 text-sm hover:bg-muted/50')} title={`${a.doc} · ${a.detail}`}>
                 <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums" title={a.ago}>{a.when}</span>
                 <span><KindBadge kind={a.kind} /></span>
-                <span className="order-last basis-full truncate sm:order-none sm:basis-auto"><b className={cn('font-medium', a.kind === 'batal' && 'line-through')}>{a.doc}</b> <span className="text-muted-foreground">· {a.detail}</span></span>
-                <span className="ml-auto text-xs whitespace-nowrap text-muted-foreground sm:ml-0">{a.who ?? '–'}</span>
+                <span className="order-last min-w-0 basis-full sm:order-none sm:basis-auto">
+                  <b className={cn('block font-medium', a.kind === 'batal' && 'line-through')}>{a.doc}</b>
+                  <span className="block text-xs text-muted-foreground">{a.detail}</span>
+                </span>
+                <span className="ml-auto truncate text-xs text-muted-foreground sm:ml-0">{a.who ?? 'tidak tercatat'}</span>
               </Link>
             </li>
           ))}
@@ -130,9 +133,15 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
         {/* the four counts 2×2, stretched to the feed's height: no blank on either side (user, 2026-11-03) */}
         <div className="grid gap-5 lg:grid-cols-5">
           <div className="grid grid-cols-2 gap-3 lg:col-span-2 lg:grid-rows-2">
-            <Stat label="Surat tugas berjalan" value={num(k.openTrips)} note="menunggu tiba" tone={k.openTrips ? 'warn' : undefined} href={route('hauling.trips.index', { tab: 'open' })} />
-            <Stat label="Klaim solar menunggu" value={num(k.pendingClaims)} note="belum disetujui / dipotong" tone={k.pendingClaims ? 'warn' : undefined} href={route('hauling.fuel-claims.index', { tab: 'pending' })} />
-            <Stat label="Piutang pelanggan" value={jt(k.receivable)} note="tagihan belum lunas" href={route('hauling.invoices.index', { status: 'open' })} />
+            <Stat label="Surat tugas berjalan" value={num(k.openTrips)} href={route('hauling.trips.index', { tab: 'open' })}
+              note={k.openLate ? `${k.openLate} lewat 24 jam belum tiba` : 'menunggu tiba'} tone={k.openLate ? 'bad' : k.openTrips ? 'warn' : undefined}
+              sub={k.openOldest && `terlama berangkat ${k.openOldest}`} />
+            <Stat label="Klaim solar menunggu" value={num(k.pendingClaims)} href={route('hauling.fuel-claims.index', { tab: 'pending' })}
+              note={k.pendingOver ? `${k.pendingOver} di atas toleransi` : 'belum disetujui / dipotong'} tone={k.pendingOver ? 'bad' : k.pendingClaims ? 'warn' : undefined}
+              sub={k.pendingClaims > 0 && `nilai ${jt(k.pendingAmount)} · terlama ${k.pendingOldest}`} />
+            <Stat label="Piutang pelanggan" value={jt(k.receivable)} href={route('hauling.invoices.index', { status: 'open' })}
+              note={k.overdue ? `${jt(k.overdue)} lewat jatuh tempo (${k.overdueInvoices} tagihan)` : 'belum ada yang lewat jatuh tempo'} tone={k.overdue ? 'bad' : 'good'}
+              sub={`${k.receivableCustomers} pelanggan belum lunas`} />
             <TruckStatusSummary trucks={trucks} query={inPeriod} />
           </div>
           <div className="lg:col-span-3"><ActivityFeed items={activity} /></div>
