@@ -1,6 +1,6 @@
 import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
-import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, ChevronRight, Download, Search } from 'lucide-react'
+import { Fragment, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -16,7 +16,8 @@ type Type = 'text' | 'num' | 'num1' | 'num2' | 'pct' | 'money' | 'profit' | 'var
 type Props = {
   report: string; title: string; description: string; period: string; scope: ScopeValue; choices: PeriodChoice[]
   columns: { key: string; label: string; type: Type }[]
-  rows: Record<string, string | number | boolean | null>[]
+  // Laba per Truk: each truck's routes (Lark's "Report Houling"), opened under its row
+  rows: (Record<string, string | number | boolean | null> & { routes?: Record<string, string | number>[] })[]
   totals: [string, number, Type, 'good' | 'bad' | null][]
 }
 
@@ -24,6 +25,10 @@ type Props = {
 export default function Report({ report, title, description, period, scope, choices, columns, rows, totals }: Props) {
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
+  const [open, setOpen] = useState<Set<unknown>>(new Set())
+  const nested = rows.some(r => r.routes?.length)
+  const allOpen = nested && rows.every(r => !r.routes?.length || open.has(r[columns[0].key]))
+  const toggle = (k: unknown) => setOpen(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
   const shown = useMemo(() => {
     const list = rows.filter(r => !q || columns.some(c => c.type === 'text' && String(r[c.key] ?? '').toLowerCase().includes(q.toLowerCase())))
     return sort ? [...list].sort((a, b) => ((a[sort.key] ?? 0) > (b[sort.key] ?? 0) ? 1 : -1) * sort.dir) : list
@@ -52,7 +57,10 @@ export default function Report({ report, title, description, period, scope, choi
       </>}>
       <Figures items={totals.map(([label, value, type, tone]) => ({ label, value: type === 'variance' ? pct(value) : cell(type, value) as string, tone: tone ?? (type === 'variance' && value > 0.1 ? 'bad' : undefined) }))} />
       <Card className="gap-0 overflow-hidden py-0">
-        <div className="flex justify-end border-b p-3">
+        <div className="flex items-center justify-end gap-2 border-b p-3">
+          {nested && <Button variant="ghost" size="sm" onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map(r => r[columns[0].key])))}>
+            <ChevronRight className={cn('transition-transform', allOpen && 'rotate-90')} /> {allOpen ? 'Tutup semua rute' : 'Buka semua rute'}
+          </Button>}
           <div className="relative">
             <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
             <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Cari…" className="w-64 pl-8" />
@@ -71,11 +79,30 @@ export default function Report({ report, title, description, period, scope, choi
           </TableRow></TableHeader>
           <TableBody>
             {shown.length === 0 && <TableRow><TableCell colSpan={columns.length} className="py-10 text-center text-muted-foreground">Tidak ada data untuk periode ini.</TableCell></TableRow>}
-            {shown.map((r, i) => (
-              <TableRow key={i}>
-                {columns.map(c => <TableCell key={c.key} className={cn('first:pl-4 first:font-semibold', c.type !== 'text' && 'text-right tabular-nums')}>{cell(c.type, r[c.key])}</TableCell>)}
-              </TableRow>
-            ))}
+            {shown.map((r, i) => {
+              const k = r[columns[0].key]
+              const routes = r.routes ?? []
+              return (
+                <Fragment key={i}>
+                  <TableRow>
+                    {columns.map((c, j) => <TableCell key={c.key} className={cn('first:pl-4 first:font-semibold', c.type !== 'text' && 'text-right tabular-nums')}>
+                      {j === 0 && routes.length > 0
+                        ? <button type="button" onClick={() => toggle(k)} className="-ml-1 inline-flex items-center gap-1 hover:text-primary" aria-expanded={open.has(k)}>
+                            <ChevronRight className={cn('size-4 text-muted-foreground transition-transform', open.has(k) && 'rotate-90')} />{cell(c.type, r[c.key])}
+                          </button>
+                        : cell(c.type, r[c.key])}
+                    </TableCell>)}
+                  </TableRow>
+                  {open.has(k) && routes.map(rt => (
+                    <TableRow key={String(rt.route)} className="bg-muted/30 text-muted-foreground hover:bg-muted/40">
+                      {columns.map((c, j) => <TableCell key={c.key} className={cn('first:pl-10', c.type !== 'text' && 'text-right tabular-nums')}>
+                        {j === 0 ? rt.route : c.key in rt ? cell(c.type, rt[c.key]) : ''}
+                      </TableCell>)}
+                    </TableRow>
+                  ))}
+                </Fragment>
+              )
+            })}
           </TableBody>
         </Table>
       </Card>
