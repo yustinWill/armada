@@ -46,6 +46,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => ['user' => $user?->only('id', 'name', 'email', 'is_owner')],
+            // when this page's data was read, for "Data diambil …" under a Dasbor (user, 2026-11-03)
+            'fetchedAt' => now()->translatedFormat('j M Y H:i').' '.now()->format('T'),
             'companies' => $user ? $user->accessibleCompanies()->map->only('code', 'name', 'short')->values() : [],
             'company' => $company?->only('code', 'name', 'short'),
             'role' => $user && $company ? Access::ROLES[Access::role($user, $company) ?? 'admin'] : ($user?->is_owner ? 'Pemilik' : ($user?->is_accountant ? 'Akuntan' : null)),

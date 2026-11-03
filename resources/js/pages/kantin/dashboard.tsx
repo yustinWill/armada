@@ -8,6 +8,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Section } from '@/components/dash-section'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
+import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
 import { jt, num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -179,6 +180,7 @@ export default function Dashboard({ lastDay, scope, periods, day, sum, daily, ow
       <Section title="Transaksi per giliran" note="Tanggal dan jam dipilih sendiri di bawah.">
         <Shift shift={shift} />
       </Section>
+      <FetchedAt />
     </AppLayout>
   )
 }

@@ -3,6 +3,7 @@ import { Link, router } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { ArrowRight, Ban, Check, Fuel, Gauge, History, type LucideIcon, MapPinCheck, Scissors, Truck } from 'lucide-react'
 import { InfoTip } from '@/components/info-tip'
+import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
 import { Section } from '@/components/dash-section'
 import { type TruckRow, TruckProblems, TruckStatusSummary } from './truck-status'
@@ -190,6 +191,7 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
         </CardContent>
       </Card>
       </Section>
+      <FetchedAt />
     </AppLayout>
   )
 }

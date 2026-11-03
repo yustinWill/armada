@@ -5,6 +5,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Section } from '@/components/dash-section'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
+import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
 import { jt, num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -121,6 +122,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCos
           <Stat label="Terjual dengan HPP Rp 0" value={`${num(k.zeroLines)} baris`} note={`${rp(k.zeroSales)} penjualan tanpa harga beli`} tone={k.zeroLines ? 'warn' : undefined} />
         </div>
       </Section>
+      <FetchedAt />
     </AppLayout>
   )
 }
