@@ -49,7 +49,7 @@ class DashboardController extends Controller
             ],
             'chart' => $from ? $this->chart($from, $to) : ['by' => 'day', 'points' => []],
             'compare' => $from ? $this->compare($company, $view, $period, $from, $to) : null,
-            'activity' => Activity::latest(),
+            'activity' => Activity::latest(40), // the table shows 12; the rest lets its kind filter still find some
             'trucks' => TruckStatus::all($rows),
             'tolerance' => $tolerance,
         ]);

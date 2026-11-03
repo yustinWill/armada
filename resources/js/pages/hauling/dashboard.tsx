@@ -1,6 +1,8 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
 import { Link, router } from '@inertiajs/react'
+import { useState } from 'react'
 import { ArrowRight, Ban, Check, Fuel, Gauge, History, type LucideIcon, MapPinCheck, Scissors, Truck } from 'lucide-react'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
 import { Section } from '@/components/dash-section'
 import { type TruckRow, TruckProblems, TruckStatusSummary } from './truck-status'
@@ -10,7 +12,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-type Activity = { kind: string; title: string; detail: string; who: string | null; href: string; day: string; time: string; ago: string }
+type Activity = { kind: string; doc: string; detail: string; who: string | null; href: string; day: string; time: string; ago: string }
 type Point = { label: string; t: number; trips: number; income: number }
 type Props = {
   scope: ScopeValue
@@ -59,54 +61,65 @@ function Change({ now, before, money }: { now: number; before: number; money?: b
 }
 
 
-/** Each kind of event: its icon and colour in the timeline. */
-const KIND: Record<string, [LucideIcon, string]> = {
-  berangkat: [Truck, 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'],
-  tiba: [MapPinCheck, 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'],
-  batal: [Ban, 'bg-muted text-muted-foreground'],
-  klaim: [Fuel, 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'],
-  setuju: [Check, 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'],
-  potong: [Scissors, 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'],
-  cek: [Gauge, 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'],
+/** Each kind of event: its label, icon and colour (the legend says which is which). */
+const KIND: Record<string, [string, LucideIcon, string]> = {
+  berangkat: ['Berangkat', Truck, 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300'],
+  tiba: ['Tiba', MapPinCheck, 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'],
+  batal: ['Batal', Ban, 'bg-zinc-200 text-zinc-700 dark:bg-zinc-500/20 dark:text-zinc-300'],
+  klaim: ['Klaim solar', Fuel, 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
+  setuju: ['Disetujui', Check, 'bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'],
+  potong: ['Dipotong', Scissors, 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'],
+  cek: ['Cek tangki', Gauge, 'bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300'],
 }
 
-/** Aktivitas terbaru as a timeline: grouped by day, an icon per kind, the document first, who and when on the right. */
+const KindBadge = ({ kind }: { kind: string }) => {
+  const [label, Icon, tone] = KIND[kind] ?? [kind, History, 'bg-muted text-muted-foreground']
+  return <span className={cn('inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', tone)}><Icon className="size-3.5" /> {label}</span>
+}
+
+/**
+ * Aktivitas terbaru (user, 2026-11-03): a table by day with the kind (colour-coded, the legend above explains it and
+ * filters on click), the document, what it was and who did it.
+ */
 function ActivityFeed({ items }: { items: Activity[] }) {
-  const days = items.reduce<[string, Activity[]][]>((g, a) => (g.at(-1)?.[0] === a.day ? g.at(-1)![1].push(a) : g.push([a.day, [a]]), g), [])
+  const [only, setOnly] = useState<string | null>(null)
+  const shown = items.filter(a => !only || a.kind === only).slice(0, 12)
+  const days = shown.reduce<[string, Activity[]][]>((g, a) => (g.at(-1)?.[0] === a.day ? g.at(-1)![1].push(a) : g.push([a.day, [a]]), g), [])
   return (
-    <Card className="gap-3">
-      <CardHeader>
+    <Card className="gap-0 pb-0">
+      <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2"><History className="size-4" /> Aktivitas terbaru</CardTitle>
-        <CardDescription>Yang terakhir dicatat admin dan kepala: berangkat, tiba, klaim solar, cek tangki.</CardDescription>
+        <CardDescription>Yang terakhir dicatat admin dan kepala. Klik jenis untuk menyaring.</CardDescription>
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {Object.keys(KIND).map(k => (
+            <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(only === k ? null : k)}
+              className={cn('rounded-md ring-offset-2 transition', only === k ? 'ring-2 ring-foreground' : only && 'opacity-40 hover:opacity-100')}>
+              <KindBadge kind={k} />
+            </button>
+          ))}
+        </div>
       </CardHeader>
-      <CardContent className="grid gap-4">
-        {items.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Belum ada aktivitas.</p>}
-        {days.map(([day, list]) => (
-          <div key={day} className="grid gap-1">
-            <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{day}</div>
-            <ol className="grid gap-x-8 lg:grid-cols-2">
-              {list.map((a, i) => {
-                const [Icon, tone] = KIND[a.kind] ?? [History, 'bg-muted text-muted-foreground']
-                return (
-                  <li key={i}>
-                    <Link href={a.href} className="-mx-2 grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 rounded-lg px-2 py-1.5 hover:bg-muted/60">
-                      <span className={cn('flex size-8 items-center justify-center rounded-full', tone)}><Icon className="size-4" /></span>
-                      <span className="min-w-0">
-                        <span className={cn('block truncate font-medium', a.kind === 'batal' && 'text-muted-foreground line-through')}>{a.title}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{a.detail}</span>
-                      </span>
-                      <span className="text-right text-xs text-muted-foreground" title={a.ago}>
-                        <span className="block tabular-nums">{a.time}</span>
-                        {a.who && <span className="block">{a.who}</span>}
-                      </span>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ol>
-          </div>
-        ))}
-      </CardContent>
+      <Table>
+        <TableHeader className="bg-muted/50"><TableRow>
+          <TableHead className="w-20 pl-6">Waktu</TableHead><TableHead className="w-36">Jenis</TableHead><TableHead>Dokumen</TableHead>
+          <TableHead>Keterangan</TableHead><TableHead className="pr-6">Oleh</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>
+          {shown.length === 0 && <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">{items.length ? 'Tidak ada aktivitas jenis ini.' : 'Belum ada aktivitas.'}</TableCell></TableRow>}
+          {days.map(([day, list]) => [
+            <TableRow key={day} className="hover:bg-transparent"><TableCell colSpan={5} className="bg-muted/30 pl-6 text-xs font-medium tracking-wide text-muted-foreground uppercase">{day}</TableCell></TableRow>,
+            ...list.map((a, i) => (
+              <TableRow key={`${day}-${i}`} className="cursor-pointer" onClick={() => router.visit(a.href)}>
+                <TableCell className="pl-6 text-muted-foreground tabular-nums" title={a.ago}>{a.time}</TableCell>
+                <TableCell><KindBadge kind={a.kind} /></TableCell>
+                <TableCell><Link href={a.href} className={cn('font-medium text-primary hover:underline', a.kind === 'batal' && 'line-through')} onClick={e => e.stopPropagation()}>{a.doc}</Link></TableCell>
+                <TableCell className="text-muted-foreground">{a.detail}</TableCell>
+                <TableCell className="pr-6">{a.who ?? <span className="text-muted-foreground">tidak tercatat</span>}</TableCell>
+              </TableRow>
+            )),
+          ])}
+        </TableBody>
+      </Table>
     </Card>
   )
 }
