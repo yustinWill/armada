@@ -24,7 +24,12 @@ export default function FuelClaimShow({ claim: c }: { claim: Claim }) {
 
   return (
     <AppLayout title={`Klaim solar ${c.number}`} active="Harian"
-      description={<>{c.date} · truk <Link href={route('hauling.trucks.show', c.truckId)} className="text-primary hover:underline">{c.truck}</Link> · {c.driver}</>}
+      facts={[
+        ['Tanggal', c.date],
+        ['Truk', <Link href={route('hauling.trucks.show', c.truckId)} className="text-primary hover:underline">{c.truck}</Link>],
+        ['Sopir', c.driver],
+        ['Ritase', `${c.trips.length} ritase`],
+      ]}
       actions={<>
         <StatusPill style={CLAIM_STATUS[c.status]} />
         {can('approve') && c.status === 'pending' && <>

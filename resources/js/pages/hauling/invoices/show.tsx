@@ -25,7 +25,7 @@ export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: 
   const can = useCan()
   const [paying, setPaying] = useState(false)
   return (
-    <AppLayout title={`Tagihan ${i.customer}`} active="Periode" description={`${i.number} · ${i.date} · jatuh tempo ${i.due}`}
+    <AppLayout title={`Tagihan ${i.customer}`} active="Periode" facts={[['No.', i.number], ['Pelanggan', i.customer], ['Tanggal', i.date], ['Jatuh tempo', <span className={i.overdue ? 'text-red-600' : undefined}>{i.due}</span>], ['Periode', i.period]]}
       actions={<>
         <Button variant="outline" onClick={() => print()}><Printer /> Cetak</Button>
         {can('payments') && i.balance > 0 && <Button onClick={() => setPaying(true)}><Plus /> Catat pembayaran</Button>}

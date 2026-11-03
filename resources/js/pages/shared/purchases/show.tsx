@@ -18,7 +18,7 @@ type Purchase = {
 export default function ShowPurchase({ purchase: p }: { purchase: Purchase }) {
   const can = useCan()
   return (
-    <AppLayout title={p.number} active="Persediaan" description={`${p.date} · ${p.supplier}`}
+    <AppLayout title={p.number} active="Persediaan" facts={[['Tanggal', p.date], ['Supplier', p.supplier], ['Nota supplier', p.supplierInvoice ?? '–'], ['Pembayaran', p.credit ? <>kredit{p.dueOn && <span className={p.overdue ? 'text-red-600' : 'text-muted-foreground'}> · jatuh tempo {p.dueOn}</span>}</> : p.payment]]}
       actions={<>
         <Button variant="ghost" render={<Link href={route('shared.purchases.index')} />}><ArrowLeft /> Pembelian</Button>
         {can('entry') && <Button variant="outline" render={<Link href={route('shared.purchases.edit', p.id)} />}><Pencil /> Ubah</Button>}

@@ -13,7 +13,7 @@ type Opname = {
 
 export default function ShowOpname({ opname: o }: { opname: Opname }) {
   return (
-    <AppLayout title={o.number} active="Persediaan" description={`Dihitung ${o.date}${o.countedBy ? ` oleh ${o.countedBy}` : ''}`}
+    <AppLayout title={o.number} active="Persediaan" facts={[['Tanggal hitung', o.date], ['Dihitung oleh', o.countedBy ?? '–']]}
       actions={<Button variant="ghost" render={<Link href={route('workshop.opnames.index')} />}><ArrowLeft /> Stok opname</Button>}>
       <Card className="gap-0 overflow-hidden py-0">
         <CardContent className="px-0">
