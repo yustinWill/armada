@@ -10,16 +10,16 @@ import { type TruckRow, TruckProblems, TruckStatusSummary } from './truck-status
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
-import { jt, num, pct, rp } from '@/lib/format'
+import { ago, clock, dayLabel, jt, num, pct, rp, stamp, zoneName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-type Activity = { kind: string; doc: string; detail: string; who: string | null; href: string; day: string; time: string; when: string; ago: string }
+type Activity = { kind: string; doc: string; detail: string; who: string | null; href: string; at: string }
 type Point = { label: string; t: number; trips: number; income: number }
 type Props = {
   scope: ScopeValue
   periods: PeriodChoice[]
   kpis: { trips: number; tonnes: number; trucks: number; income: number; profit: number; lossTrucks: number; fuelVariance: number; fuelLiters: number
-    openTrips: number; openOldest: string | null; openLate: number; pendingClaims: number; pendingAmount: number; pendingOver: number; pendingOldest: string | null
+    openTrips: number; openOldest: string | null; /* ISO */ openLate: number; pendingClaims: number; pendingAmount: number; pendingOver: number; pendingOldest: string | null
     receivable: number; receivableCustomers: number; overdue: number; overdueInvoices: number }
   chart: { by: 'day' | 'month'; points: Point[] }
   activity: Activity[]
@@ -100,14 +100,14 @@ function ActivityFeed({ items, rows = 6 }: { items: Activity[]; rows?: number })
         </CardTitle>
       </CardHeader>
       <CardContent className="px-0">
-        <div className={cn(cols, 'hidden border-b pb-1 text-xs font-medium text-muted-foreground sm:grid')}><span>Waktu · oleh</span><span>Jenis</span><span>Dokumen dan keterangan</span></div>
+        <div className={cn(cols, 'hidden border-b pb-1 text-xs font-medium text-muted-foreground sm:grid')}><span>Waktu ({zoneName()}) · oleh</span><span>Jenis</span><span>Dokumen dan keterangan</span></div>
         {items.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Belum ada aktivitas.</p>}
         <ul className="divide-y">
           {items.slice(0, rows).map((a, i) => (
             <li key={i}>
               <Link href={a.href} className={cn(cols, 'py-1.5 text-sm hover:bg-muted/50')} title={`${a.doc} · ${a.detail}`}>
-                <span className="text-xs text-muted-foreground" title={a.ago}>
-                  <span className="block whitespace-nowrap tabular-nums">{a.when}</span>
+                <span className="text-xs text-muted-foreground" title={`${stamp(a.at)} · ${ago(a.at)}`}>
+                  <span className="block whitespace-nowrap tabular-nums">{dayLabel(a.at) === 'Hari ini' ? clock(a.at) : stamp(a.at, { year: false, zone: false })}</span>
                   <span className="block truncate">{a.who ?? 'tidak tercatat'}</span>
                 </span>
                 <span><KindBadge kind={a.kind} /></span>
@@ -138,7 +138,7 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
           <div className="grid grid-cols-2 gap-3 lg:col-span-2 lg:grid-rows-2">
             <Stat label="Surat tugas berjalan" value={num(k.openTrips)} href={route('hauling.trips.index', { tab: 'open' })}
               note={k.openLate ? `${k.openLate} lewat 24 jam belum tiba` : 'menunggu tiba'} tone={k.openLate ? 'bad' : k.openTrips ? 'warn' : undefined}
-              sub={k.openOldest && `terlama berangkat ${k.openOldest}`} />
+              sub={k.openOldest && `terlama berangkat ${ago(k.openOldest)}`} />
             <Stat label="Klaim solar menunggu" value={num(k.pendingClaims)} href={route('hauling.fuel-claims.index', { tab: 'pending' })}
               note={k.pendingOver ? `${k.pendingOver} di atas toleransi` : 'belum disetujui / dipotong'} tone={k.pendingOver ? 'bad' : k.pendingClaims ? 'warn' : undefined}
               sub={k.pendingClaims > 0 && `nilai ${jt(k.pendingAmount)} · terlama ${k.pendingOldest}`} />

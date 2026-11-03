@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Hauling\Expense;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
+use App\Support\BusinessTime;
 use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class ExpenseController extends Controller
             'periods' => Scope::periods(),
             'kinds' => collect(Expense::KINDS)->map(fn ($label, $value) => compact('value', 'label'))->values(),
             'trucks' => fn () => Truck::with('partner')->where('active', true)->orderBy('code')->get()->map(fn ($t) => ['value' => $t->id, 'label' => $t->label]),
-            'trips' => fn () => Trip::where('date', '>=', now()->subDays(45)->toDateString())->orderByDesc('date')->get(['id', 'number', 'date', 'truck_id'])
+            'trips' => fn () => Trip::where('date', '>=', BusinessTime::today()->subDays(45)->toDateString())->orderByDesc('date')->get(['id', 'number', 'date', 'truck_id'])
                 ->map(fn ($t) => ['value' => $t->id, 'label' => "{$t->number} · {$t->date->translatedFormat('j M')}", 'truckId' => $t->truck_id]),
         ]);
     }

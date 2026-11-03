@@ -39,7 +39,7 @@ class HaulingTripsTest extends TestCase
         $this->get('/')->assertRedirect('/HL');
         $this->get('/HL')->assertOk()->assertInertia(fn (Page $page) => $page->component('hauling/dashboard')
             ->where('company.code', 'HL')->has('nav', 5)->where('kpis.openTrips', 0)
-            ->where('fetchedAt', fn ($at) => str_ends_with($at, 'WIB')));
+            ->where('fetchedAt', fn ($at) => str_ends_with($at, 'Z'))->where('businessZone', 'WITA'));
         $this->get('/KT')->assertNotFound();
     }
 

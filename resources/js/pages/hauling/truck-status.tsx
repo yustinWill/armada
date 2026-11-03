@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { jt, num, pct, rp } from '@/lib/format'
+import { jt, num, pct, rp, when } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export type TruckRow = {
@@ -64,7 +64,7 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
     </span>
   }
   const profit = (t: TruckRow) => (t.profit === null ? '–' : <span className="inline-flex items-center gap-1">{t.profit < 0 && <TrendingDown className="size-3.5" />}{rp(t.profit)}</span>)
-  const detail = (t: TruckRow) => <>{t.detail}{t.since && <span className="text-muted-foreground"> · sejak {t.since}</span>}</>
+  const detail = (t: TruckRow) => <>{t.detail}{t.since && <span className="text-muted-foreground"> · sejak {when(t.since, { year: false })}</span>}</>
 
   return (
     <Card className="gap-0 pb-0">

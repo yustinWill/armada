@@ -69,7 +69,11 @@ return [
     |
     */
 
-    'timezone' => 'Asia/Jakarta',
+    // instants are kept in UTC; each viewer sees them in their own zone (user, 2026-11-03)
+    'timezone' => 'UTC',
+
+    // the zone that turns an instant into a business date (App\Support\BusinessTime)
+    'business_timezone' => env('BUSINESS_TIMEZONE', 'Asia/Makassar'),
 
     /*
     |--------------------------------------------------------------------------

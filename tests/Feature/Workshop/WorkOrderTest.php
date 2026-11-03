@@ -14,6 +14,7 @@ use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Stock;
 use App\Services\Workshop\Commissions;
+use App\Support\BusinessTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,7 +48,7 @@ class WorkOrderTest extends TestCase
 
         return WorkOrder::create($attrs + [
             'company_id' => $this->ws->id, 'number' => 'WO-1', 'vehicle_id' => $vehicle->id, 'contact_id' => $vehicle->contact_id,
-            'in_at' => '2026-09-06 08:00', 'out_at' => '2026-09-06 16:00', 'payment' => 'credit',
+            'in_at' => BusinessTime::at('2026-09-06 08:00'), 'out_at' => BusinessTime::at('2026-09-06 16:00'), 'payment' => 'credit',
         ]);
     }
 
@@ -63,7 +64,7 @@ class WorkOrderTest extends TestCase
         $wo->post();
         $this->assertSame(20.0, $this->part->onHand(), 'nothing leaves while the vehicle is in the workshop');
 
-        $wo->update(['out_at' => '2026-09-06 16:00']);
+        $wo->update(['out_at' => BusinessTime::at('2026-09-06 16:00')]); // WITA wall clock
         $wo->post();
         $wo->post(); // re-posting replaces, never doubles
 
@@ -129,7 +130,7 @@ class WorkOrderTest extends TestCase
         $wo->post();
         $this->assertSame(0, Expense::count(), 'nothing is billed while the truck is in the workshop');
 
-        $wo->update(['out_at' => '2026-09-06 16:00']);
+        $wo->update(['out_at' => BusinessTime::at('2026-09-06 16:00')]); // WITA wall clock
         $wo->post();
         $expense = Expense::sole();
         $this->assertSame(['workshop', 5000.0, '2026-09-06'], [$expense->kind, $expense->amount, $expense->date->toDateString()]);
@@ -163,5 +164,20 @@ class WorkOrderTest extends TestCase
         $this->assertSame(1500.0, $line->unit_cost);
         $this->assertSame(18.0, $this->part->onHand());
         $this->assertSame(-3000.0, $opname->fresh()->value);
+    }
+
+    /**
+     * Instants are UTC, business days are WITA (user, 2026-11-03): a job out at 06:00 WITA is 22:00 UTC the day before,
+     * yet it belongs to its WITA day; a time typed in a form is the viewer's wall clock (the tz cookie).
+     */
+    public function test_a_job_out_early_morning_keeps_its_wita_day_and_form_times_follow_the_viewer(): void
+    {
+        $wo = $this->order(['in_at' => BusinessTime::at('2026-09-07 05:00'), 'out_at' => BusinessTime::at('2026-09-07 06:00')]);
+        $this->assertSame('2026-09-06 22:00', $wo->out_at->format('Y-m-d H:i'), 'kept as UTC');
+        $this->assertSame('2026-09-07', $wo->date->toDateString(), 'its day is the WITA day');
+
+        $this->app['request']->cookies->set('tz', 'Asia/Jakarta');
+        $this->assertSame('2026-09-07 01:00', BusinessTime::fromClient('2026-09-07T08:00')->format('Y-m-d H:i'), '08:00 WIB is 01:00 UTC');
+        $this->assertSame('2026-09-07T05:00', BusinessTime::toClient($wo->out_at), 'shown back to a WIB viewer as 05:00');
     }
 }

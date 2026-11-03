@@ -15,6 +15,7 @@ use App\Models\Workshop\WorkOrder;
 use App\Services\Hauling\FuelBalance;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
+use App\Support\BusinessTime;
 use App\Support\Scope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -62,7 +63,7 @@ class TruckController extends Controller
         $outside = $in(Expense::where('truck_id', $truck->id)->where('kind', 'workshop')->whereNull('work_order_id'))->orderByDesc('date')->get();
         $claims = $in(FuelClaim::where('truck_id', $truck->id))->with('driver')->orderBy('date')->get();
 
-        $periods = Period::where('starts_on', '<=', today())->orderBy('starts_on')->get();
+        $periods = Period::where('starts_on', '<=', BusinessTime::today())->orderBy('starts_on')->get();
         $twins = FuelClaim::sameDay($claims);
         $tank = $from ? FuelBalance::events($truck, $to) : collect();
         $before = $tank->where('date', '<', $from);
@@ -89,7 +90,7 @@ class TruckController extends Controller
             'drivers' => $done->groupBy('driver_id')->map(fn ($rows) => ['name' => $rows->first()->driver->name] + $sum($rows))->sortByDesc('trips')->values(),
             'routes' => $done->groupBy('route_id')->map(fn ($rows) => ['name' => $routeName($rows->first())] + $sum($rows))->sortByDesc('trips')->values(),
             'jobs' => $jobs->map(fn (WorkOrder $wo) => [
-                'id' => $wo->id, 'number' => $wo->number, 'in' => $wo->in_at->translatedFormat('j M Y H:i'), 'out' => $wo->out_at?->translatedFormat('j M Y'),
+                'id' => $wo->id, 'number' => $wo->number, 'in' => BusinessTime::iso($wo->in_at), 'out' => $wo->date?->translatedFormat('j M Y'),
                 'complaint' => $wo->complaint, 'mechanics' => $wo->mechanics->pluck('name')->join(', '), 'total' => $wo->total,
                 'lines' => $wo->lines->map(fn ($l) => ['item' => $l->item->label, 'qty' => $l->qty, 'amount' => $l->amount])->values(),
             ])->values(),
@@ -100,7 +101,7 @@ class TruckController extends Controller
                 'opening' => $before->last()['balance'] ?? 0,
                 'unclaimed' => $from ? Trip::where('truck_id', $truck->id)->where('status', '!=', 'cancelled')->whereNull('fuel_claim_id')->where('date', '<=', $to)->count() : 0,
                 'removed' => TankCheck::onlyTrashed()->with('remover')->where('truck_id', $truck->id)->latest('deleted_at')->get()
-                    ->map(fn (TankCheck $c) => "{$c->date->translatedFormat('j M Y')}: ".number_format($c->liters, 0, ',', '.')." L, dihapus {$c->remover?->name} {$c->deleted_at->translatedFormat('j M Y')}")->values(),
+                    ->map(fn (TankCheck $c) => "{$c->date->translatedFormat('j M Y')}: ".number_format($c->liters, 0, ',', '.')." L, dihapus {$c->remover?->name} ".BusinessTime::day($c->deleted_at).'')->values(),
                 'rows' => $tank->slice($before->count())->map(fn ($e) => ['date' => Carbon::parse($e['date'])->translatedFormat('j M')] + $e)->values(),
             ],
             'claims' => $claims->map(fn (FuelClaim $c) => ['twins' => $twins[$c->id] ?? []] + [
@@ -114,7 +115,7 @@ class TruckController extends Controller
     public function storeCheck(Request $request, Company $company, Truck $truck)
     {
         $data = $request->validate([
-            'date' => ['required', 'date', 'before_or_equal:today'],
+            'date' => ['required', 'date', 'before_or_equal:'.BusinessTime::today()->toDateString()],
             'liters' => ['required', 'numeric', 'min:0', $truck->tank_liters ? "max:{$truck->tank_liters}" : 'max:2000'],
             'note' => ['required', 'string', 'max:255'],
         ], [], ['date' => 'tanggal', 'liters' => 'liter di tangki', 'note' => 'alasan']);

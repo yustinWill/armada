@@ -5,6 +5,7 @@ namespace App\Services\Hauling;
 use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\TankCheck;
 use App\Models\Hauling\Trip;
+use App\Support\BusinessTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -17,13 +18,8 @@ class Activity
     public static function latest(int $n = 10): Collection
     {
         // doc = the document's number (or truck), detail = the truck, driver, numbers
-        $item = fn (string $kind, ?Carbon $at, string $doc, string $detail, ?string $who, string $href) => compact('kind', 'doc', 'detail', 'who', 'href') + [
-            'at' => $at, 'time' => $at?->format('H:i'), 'ago' => $at?->diffForHumans(),
-            'when' => $at?->isToday() ? $at->format('H:i') : $at?->translatedFormat('j M H:i'), // the slim feed's one time column
-            'day' => match (true) {
-                ! $at => '', $at->isToday() => 'Hari ini', $at->isYesterday() => 'Kemarin', default => $at->translatedFormat('l, j M')
-            },
-        ];
+        // `at` is UTC ISO: the browser shows the time and day in the viewer's zone
+        $item = fn (string $kind, ?Carbon $at, string $doc, string $detail, ?string $who, string $href) => compact('kind', 'doc', 'detail', 'who', 'href', 'at');
         $trip = fn (Trip $t) => route('hauling.trips.show', ['trip' => $t->id]);
         $claim = fn (FuelClaim $c) => route('hauling.fuel-claims.show', ['claim' => $c->id]);
         $t = fn ($v) => number_format($v / 1000, 1, ',', '.');
@@ -49,6 +45,6 @@ class Activity
                 ->map(fn (TankCheck $c) => $item('cek', $c->created_at, "Truk {$c->truck->code}", "isi tangki terbaca {$l($c->liters)} · {$c->note}", $c->creator?->name,
                     route('hauling.trucks.show', ['truck' => $c->truck_id]).'#solar')))
             ->filter(fn ($e) => $e['at'])->sortByDesc('at')->take($n)->values()
-            ->map(fn ($e) => collect($e)->except('at')->all());
+            ->map(fn ($e) => ['at' => BusinessTime::iso($e['at'])] + $e);
     }
 }

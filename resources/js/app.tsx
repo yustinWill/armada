@@ -7,6 +7,10 @@ import { initTheme } from '@/lib/theme'
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx')
 
+// the viewer's time zone, for the server to read times typed in a form (work order in/out, the kasir's shift hours);
+// everything shown is formatted in the browser already (user, 2026-11-03)
+document.cookie = `tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}; path=/; max-age=31536000; SameSite=Lax`
+
 /**
  * route('x') fills {company} from Ziggy's defaults, which the server writes once, on the first full page load.
  * After signing in, or switching company, Inertia changes pages without reloading, so set the default from each

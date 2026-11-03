@@ -10,6 +10,7 @@ use App\Models\Workshop\LineMechanic;
 use App\Models\Workshop\MechanicRecap;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Kantin\Debts;
+use App\Support\BusinessTime;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -23,7 +24,7 @@ class Commissions
     /** The latest started period of $companyId that has finished work orders, else the latest started one: the default for period filters. */
     public static function defaultPeriod(int $companyId): ?Period
     {
-        $started = Period::withoutGlobalScopes()->where('company_id', $companyId)->where('starts_on', '<=', today()->toDateString())->orderByDesc('starts_on')->get();
+        $started = Period::withoutGlobalScopes()->where('company_id', $companyId)->where('starts_on', '<=', BusinessTime::today()->toDateString())->orderByDesc('starts_on')->get();
 
         return $started->first(fn (Period $p) => WorkOrder::withoutGlobalScopes()->where('company_id', $companyId)
             ->whereBetween('date', [$p->starts_on->toDateString(), $p->ends_on->toDateString()])->exists()) ?? $started->first();

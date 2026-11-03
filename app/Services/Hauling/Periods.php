@@ -4,6 +4,7 @@ namespace App\Services\Hauling;
 
 use App\Models\Company;
 use App\Models\Period;
+use App\Support\BusinessTime;
 
 /** The current company's periods for pickers; "current" = the latest one that has started. */
 class Periods
@@ -16,7 +17,7 @@ class Periods
 
     public static function current(): ?Period
     {
-        return Period::where('company_id', self::companyId())->where('starts_on', '<=', today()->toDateString())
+        return Period::where('company_id', self::companyId())->where('starts_on', '<=', BusinessTime::today()->toDateString())
             ->orderByDesc('starts_on')->first();
     }
 

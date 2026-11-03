@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Support\BusinessTime;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -41,7 +42,7 @@ class Attachment extends Model
     {
         return [
             'id' => $this->id, 'name' => $this->name, 'image' => str_starts_with($this->mime, 'image/'), 'size' => $this->size,
-            'url' => route('shared.attachments.show', ['attachment' => $this->id]), 'by' => $this->uploader?->name, 'at' => $this->created_at->translatedFormat('j M Y H:i'),
+            'url' => route('shared.attachments.show', ['attachment' => $this->id]), 'by' => $this->uploader?->name, 'at' => BusinessTime::iso($this->created_at),
         ];
     }
 

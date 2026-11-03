@@ -13,6 +13,7 @@ use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Hauling\Wage;
 use App\Support\Access;
+use App\Support\BusinessTime;
 use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -155,9 +156,9 @@ class TripController extends Controller
             'shrink' => $trip->shrinkPct(), 'shrinkTolerance' => $trip->shrink_tolerance_pct, 'shrinkOver' => $trip->isShrinkOver(),
             'rate' => $trip->rate_ton_km, 'income' => $trip->income, 'wage' => $trip->wage, 'advance' => $trip->advance,
             'portLiters' => $trip->port_liters, 'portFuelAmount' => $trip->port_fuel_amount,
-            'departed' => ['by' => $trip->departer?->name, 'at' => $trip->created_at->translatedFormat('j M Y H:i'), 'files' => $files('berangkat')],
+            'departed' => ['by' => $trip->departer?->name, 'at' => BusinessTime::iso($trip->created_at), 'files' => $files('berangkat')],
             'arrived' => $trip->arrived_at || $trip->status === 'done'
-                ? ['by' => $trip->arriver?->name, 'at' => $trip->arrived_at?->translatedFormat('j M Y H:i'), 'files' => $files('tiba')] : null,
+                ? ['by' => $trip->arriver?->name, 'at' => BusinessTime::iso($trip->arrived_at), 'files' => $files('tiba')] : null,
             'correctable' => $trip->status === 'done' && ! $trip->fuel_claim_id && ! $trip->slip_id && ! $trip->invoice_id,
             'claim' => $link($trip->fuelClaim, 'hauling.fuel-claims.show', 'claim'), 'slip' => $link($trip->slip, 'hauling.slips.show', 'slip'), 'invoice' => $link($trip->invoice, 'hauling.invoices.show', 'invoice'),
         ]]);

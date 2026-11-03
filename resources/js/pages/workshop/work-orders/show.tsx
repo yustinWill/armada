@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
-import { num, rp } from '@/lib/format'
+import { num, rp, stamp } from '@/lib/format'
 import { FinishDialog, WAITING } from './index'
 import { useCan } from '@/lib/can'
 
@@ -35,7 +35,7 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
       facts={[
         ['Kendaraan', w.vehicle],
         ['Status', w.done ? <Badge variant="secondary">Selesai</Badge> : <span className={WAITING}>Di bengkel</span>],
-        ['Masuk', w.inAt], ['Keluar', w.outAt ?? '–'],
+        ['Masuk', stamp(w.inAt)], ['Keluar', w.outAt ? stamp(w.outAt) : '–'],
         ['Sopir', w.driver ?? '–'], ['Ditagih ke', w.billTo],
       ]}
       actions={<>
@@ -46,8 +46,8 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
     >
       <Card>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Item label="Masuk">{w.inAt}</Item>
-          <Item label="Keluar">{w.outAt ?? 'Masih di bengkel'}</Item>
+          <Item label="Masuk">{stamp(w.inAt)}</Item>
+          <Item label="Keluar">{w.outAt ? stamp(w.outAt) : 'Masih di bengkel'}</Item>
           <Item label="Sopir">{w.driver ?? '–'}</Item>
           <Item label="Mekanik">{w.mechanics.length ? w.mechanics.join(', ') : 'Belum ditugaskan'}</Item>
           <Item label="Ditagih ke" wide>{w.billTo}</Item>

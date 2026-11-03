@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
-import { num, pct, rp } from '@/lib/format'
+import { num, pct, rp, stamp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Figures } from '../period-tools'
 import { TRIP_STATUS, WeighForm } from './index'
@@ -32,7 +32,7 @@ function Files({ files, onRemove }: { files: File[]; onRemove?: (f: File) => voi
     <div className="flex flex-wrap gap-2">
       {files.map(f => (
         <div key={f.id} className="group relative">
-          <a href={f.url} target="_blank" rel="noreferrer" title={`${f.name} · ${f.by ?? ''} ${f.at}`}
+          <a href={f.url} target="_blank" rel="noreferrer" title={`${f.name} · ${f.by ?? ''} ${stamp(f.at)}`}
             className="flex size-24 items-center justify-center overflow-hidden rounded-lg border bg-muted/40 hover:ring-2 hover:ring-ring/50">
             {f.image ? <img src={f.url} alt={f.name} className="size-full object-cover" loading="lazy" />
               : <span className="grid justify-items-center gap-1 px-1 text-center text-xs"><FileText className="size-6 text-muted-foreground" /><span className="line-clamp-2">{f.name}</span></span>}
@@ -59,7 +59,7 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
   const [arriving, setArriving] = useState(false)
   const [removing, setRemoving] = useState<File | null>(null)
   const kg = (v: number | null) => (v === null ? '–' : `${num(v)} kg`)
-  const who = (s: Side) => [s.by, s.at].filter(Boolean).join(' · ') || '–'
+  const who = (s: Side) => [s.by, s.at && stamp(s.at)].filter(Boolean).join(' · ') || '–'
   const remove = can('approve') ? setRemoving : undefined
 
   return (

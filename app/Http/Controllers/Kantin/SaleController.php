@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kantin;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Kantin\Sale;
+use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -52,7 +53,7 @@ class SaleController extends Controller
 
         return Inertia::render('kantin/sales/show', ['sale' => self::row($sale) + [
             'margin' => $sale->total - $sale->hpp,
-            'createdAt' => $sale->created_at->translatedFormat('j M Y H:i'),
+            'createdAt' => BusinessTime::iso($sale->created_at),
             'settled' => (bool) $sale->deduction?->settled_at,
             'lines' => $sale->lines->map(fn ($l) => [
                 'id' => $l->id, 'item' => $l->item->label, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount, 'cost' => $l->cost, 'hpp' => $l->hpp,

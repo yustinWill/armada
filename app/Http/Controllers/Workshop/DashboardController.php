@@ -10,6 +10,7 @@ use App\Models\Workshop\WorkOrder;
 use App\Models\Workshop\WorkOrderLine;
 use App\Services\Workshop\Commissions;
 use App\Services\Workshop\MechanicStatus;
+use App\Support\BusinessTime;
 use App\Support\Scope;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -44,7 +45,7 @@ class DashboardController extends Controller
                 'zeroLines' => $zero->count(), 'zeroSales' => $zero->sum('amount'),
             ],
             'inWorkshop' => $open->map(fn (WorkOrder $wo) => [
-                'id' => $wo->id, 'vehicle' => $wo->vehicle->code, 'complaint' => $wo->complaint, 'inAt' => $wo->in_at->translatedFormat('j M H:i'),
+                'id' => $wo->id, 'vehicle' => $wo->vehicle->code, 'complaint' => $wo->complaint, 'inAt' => BusinessTime::iso($wo->in_at),
                 'mechanics' => $wo->mechanics->pluck('name'),
             ]),
             'zeroCost' => Item::where('kind', '!=', 'service')->whereRaw('COALESCE((SELECT SUM(value) FROM stock_movements m WHERE m.item_id = items.id), 0) = 0')

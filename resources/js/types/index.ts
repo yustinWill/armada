@@ -20,6 +20,8 @@ export type SharedProps = {
   auth: { user: { id: number; name: string; email: string; is_owner: boolean } | null }
   /** when the page's data was read on the server, e.g. "3 Nov 2026 10:25 WIB" */
   fetchedAt: string
+  /** the zone business days (a document's day, the current period) are counted in, e.g. "WITA" */
+  businessZone: string
   companies: { code: string; name: string; short: string }[]
   company: { code: string; name: string; short: string } | null
   /** the user's role in this company: Pemilik, Akuntan, Kepala, Admin or Kasir */

@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { num, pct } from '@/lib/format'
+import { num, pct, when as fmtWhen } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export type Explain = {
@@ -101,7 +101,7 @@ export function ClaimExplain({ data: d }: { data: Explain }) {
                 {when ? (i === d.timeline.length - 1 ? <CircleCheck className="size-4 text-emerald-600" /> : <CircleDot className="size-4 text-muted-foreground" />) : <Clock className="size-4 text-amber-600" />}
               </span>
               <div className="text-sm font-medium">{what}</div>
-              <div className="text-xs text-muted-foreground">{[when, who].filter(Boolean).join(' · ') || 'belum'}</div>
+              <div className="text-xs text-muted-foreground">{[when && fmtWhen(when), who].filter(Boolean).join(' · ') || 'belum'}</div>
             </li>
           ))}
         </ol>

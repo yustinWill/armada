@@ -7,6 +7,7 @@ use App\Models\Period;
 use App\Models\Shared\Employee;
 use App\Models\Shared\PaySlip;
 use App\Services\Kantin\Debts;
+use App\Support\BusinessTime;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +21,7 @@ class Payroll
     /** The latest period that has started: the default for the page. */
     public static function defaultPeriod(): ?Period
     {
-        return Period::where('starts_on', '<=', today()->toDateString())->orderByDesc('starts_on')->first();
+        return Period::where('starts_on', '<=', BusinessTime::today()->toDateString())->orderByDesc('starts_on')->first();
     }
 
     /** One row per staff member (on the roster with an active contact, or already posted): figures, posted or to post. */

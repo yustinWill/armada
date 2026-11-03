@@ -11,6 +11,7 @@ use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
 use App\Models\Workshop\WorkOrderLine;
 use App\Services\Numbers;
+use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -36,7 +37,7 @@ class WorkOrderController extends Controller
         return Inertia::render('workshop/work-orders/index', [
             'workOrders' => TableQuery::paginate($query, $request, ['number', 'complaint', 'vehicle.code', 'contact.name'], ['number', 'in_at', 'date', 'total'], 'in_at')
                 ->through(fn (WorkOrder $wo) => [
-                    'id' => $wo->id, 'number' => $wo->number, 'inAt' => $wo->in_at->translatedFormat('j M H:i'), 'out' => $wo->date?->translatedFormat('j M Y'),
+                    'id' => $wo->id, 'number' => $wo->number, 'inAt' => BusinessTime::iso($wo->in_at), 'out' => $wo->date?->translatedFormat('j M Y'),
                     'vehicle' => $wo->vehicle->code, 'complaint' => $wo->complaint, 'billTo' => $wo->bill_to,
                     'billing' => $wo->billing === 'customer' ? null : WorkOrder::BILLINGS[$wo->billing],
                     'mechanics' => $wo->mechanics->pluck('name'), 'payment' => $wo->payment, 'total' => $wo->total,
@@ -61,7 +62,7 @@ class WorkOrderController extends Controller
         return Inertia::render('workshop/work-orders/form', [
             'workOrder' => [
                 'id' => $workOrder->id, 'number' => $workOrder->number, 'vehicle_id' => $workOrder->vehicle_id, 'driver_id' => $workOrder->driver_id,
-                'in_at' => $workOrder->in_at->format('Y-m-d\TH:i'), 'out_at' => $workOrder->out_at?->format('Y-m-d\TH:i') ?? '',
+                'in_at' => BusinessTime::toClient($workOrder->in_at), 'out_at' => BusinessTime::toClient($workOrder->out_at),
                 'payment' => $workOrder->payment, 'due_on' => $workOrder->due_on?->toDateString() ?? '', 'contact_id' => $workOrder->contact_id,
                 'complaint' => $workOrder->complaint ?? '', 'mechanics' => $workOrder->mechanics->pluck('id'),
                 'parts' => $parts->map($line)->values(), 'services' => $services->map($line)->values(),
@@ -131,7 +132,8 @@ class WorkOrderController extends Controller
             throw ValidationException::withMessages(['out_at' => 'Tambahkan barang atau jasa sebelum kendaraan keluar.']);
         }
 
-        return $data;
+        // the form's times are the viewer's wall clock; kept as UTC instants
+        return ['in_at' => BusinessTime::fromClient($data['in_at']), 'out_at' => BusinessTime::fromClient($data['out_at'] ?? null)] + $data;
     }
 
     /** Header, mechanics and lines (replaced as a whole), then post; WorkshopBilling's refusal rolls it all back. */
@@ -176,7 +178,7 @@ class WorkOrderController extends Controller
 
         return Inertia::render('workshop/work-orders/show', ['workOrder' => [
             'id' => $wo->id, 'number' => $wo->number, 'vehicle' => $wo->vehicle->label, 'vehicleCode' => $wo->vehicle->code, 'done' => (bool) $wo->out_at,
-            'inAt' => $wo->in_at->translatedFormat('j M Y H:i'), 'outAt' => $wo->out_at?->translatedFormat('j M Y H:i'),
+            'inAt' => BusinessTime::iso($wo->in_at), 'outAt' => BusinessTime::iso($wo->out_at),
             'driver' => $wo->driver?->label, 'mechanics' => $wo->mechanics->pluck('label'), 'billTo' => $wo->bill_to,
             'billing' => $wo->billing, 'billingLabel' => WorkOrder::BILLINGS[$wo->billing], 'partner' => $wo->vehicle->owner?->name,
             'payment' => WorkOrder::PAYMENTS[$wo->payment], 'credit' => $wo->payment === 'credit', 'dueOn' => $wo->due_on?->translatedFormat('j M Y'),

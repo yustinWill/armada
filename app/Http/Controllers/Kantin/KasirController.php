@@ -8,6 +8,7 @@ use App\Models\Contact;
 use App\Models\Item;
 use App\Models\Kantin\Sale;
 use App\Services\Kantin\Report;
+use App\Support\BusinessTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -22,7 +23,7 @@ class KasirController extends Controller
 {
     public function index(Request $request, Company $company)
     {
-        $date = $request->date('date')?->min(now())->toDateString() ?? now()->toDateString();
+        $date = $request->date('date')?->min(BusinessTime::today())->toDateString() ?? BusinessTime::today()->toDateString();
         $owing = Report::owing($company->id)->get()->keyBy('id');
 
         return Inertia::render('kantin/kasir', [
@@ -51,7 +52,7 @@ class KasirController extends Controller
     public function store(Request $request, Company $company)
     {
         $data = $request->validate([
-            'date' => ['required', 'date', 'before_or_equal:today'],
+            'date' => ['required', 'date', 'before_or_equal:'.BusinessTime::today()->toDateString()],
             'contact_id' => ['nullable', 'required_unless:payment,cash', Rule::in(self::buyers()->pluck('id'))],
             'payment' => ['required', Rule::in(array_keys(Sale::PAYMENTS))],
             'lines' => ['required', 'array', 'min:1'],

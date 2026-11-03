@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Models\Contact;
 use App\Models\Period;
 use App\Services\Numbers;
+use App\Support\BusinessTime;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
@@ -59,7 +60,7 @@ class Invoice extends Model
 
     public function status(): string
     {
-        return $this->balance() <= 0 ? 'Lunas' : ($this->paid() > 0 ? 'Sebagian' : ($this->due_on->isPast() ? 'Lewat jatuh tempo' : 'Belum dibayar'));
+        return $this->balance() <= 0 ? 'Lunas' : ($this->paid() > 0 ? 'Sebagian' : ($this->due_on->lte(BusinessTime::today()) ? 'Lewat jatuh tempo' : 'Belum dibayar'));
     }
 
     public function customer(): BelongsTo

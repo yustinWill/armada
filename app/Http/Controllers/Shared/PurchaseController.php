@@ -8,6 +8,7 @@ use App\Models\Contact;
 use App\Models\Item;
 use App\Models\Purchase;
 use App\Services\Numbers;
+use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -32,7 +33,7 @@ class PurchaseController extends Controller
                 ->through(fn (Purchase $p) => [
                     'id' => $p->id, 'number' => $p->number, 'date' => $p->date->translatedFormat('j M Y'), 'supplier' => $p->contact->label,
                     'supplierInvoice' => $p->supplier_invoice, 'payment' => $p->payment, 'dueOn' => $p->due_on?->translatedFormat('j M Y'),
-                    'overdue' => (bool) $p->due_on?->isPast(), 'total' => $p->total,
+                    'overdue' => (bool) $p->due_on?->lte(BusinessTime::today()), 'total' => $p->total,
                 ]),
             'total' => (float) (clone $query)->sum('total'),
             'filters' => ['payment' => $payment, 'q' => $q, 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
@@ -131,7 +132,7 @@ class PurchaseController extends Controller
             'id' => $purchase->id, 'number' => $purchase->number, 'date' => $purchase->date->translatedFormat('j M Y'),
             'supplier' => $purchase->contact->label, 'supplierInvoice' => $purchase->supplier_invoice,
             'payment' => Purchase::PAYMENTS[$purchase->payment] ?? $purchase->payment, 'credit' => $purchase->payment === 'credit',
-            'dueOn' => $purchase->due_on?->translatedFormat('j M Y'), 'overdue' => (bool) $purchase->due_on?->isPast(),
+            'dueOn' => $purchase->due_on?->translatedFormat('j M Y'), 'overdue' => (bool) $purchase->due_on?->lte(BusinessTime::today()),
             'note' => $purchase->note, 'total' => $purchase->total,
             'lines' => $purchase->lines->map(fn ($l) => [
                 'id' => $l->id, 'itemId' => $l->item_id, 'item' => $l->item->label, 'unit' => $l->item->unit, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount,
