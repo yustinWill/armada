@@ -17,7 +17,7 @@ type Props = { slip: {
 export default function SlipShow({ slip: s }: Props) {
   const can = useCan()
   return (
-    <AppLayout title={`Slip ${s.driver}`} active="Periode" description={`${s.number} · ${s.period}${s.paid ? ` · dibayar ${s.paid}` : ''}`}
+    <AppLayout title={`Slip ${s.driver}`} active="Periode" facts={[['No.', s.number], ['Sopir', s.driver], ['Periode', s.period], ['Dibayar', s.paid ?? <span className="text-amber-600">belum</span>]]}
       actions={<>
         <Button variant="outline" onClick={() => print()}><Printer /> Cetak</Button>
         {can('period') && !s.paid && s.net > 0 && <Button onClick={() => router.post(route('hauling.slips.pay', s.id))}><Check /> Tandai dibayar</Button>}

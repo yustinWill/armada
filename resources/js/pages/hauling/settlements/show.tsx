@@ -18,7 +18,7 @@ export default function SettlementShow({ settlement: s }: Props) {
   const can = useCan()
   const sum = (k: keyof Line) => s.lines.reduce((t, l) => t + (l[k] as number), 0)
   return (
-    <AppLayout title={`Settlement ${s.partner}`} active="Periode" description={`${s.number} · ${s.period}${s.paid ? ` · dibayar ${s.paid}` : ''}`}
+    <AppLayout title={`Settlement ${s.partner}`} active="Periode" facts={[['No.', s.number], ['Mitra', s.partner], ['Periode', s.period], ['Dibayar', s.paid ?? <span className="text-amber-600">belum</span>]]}
       actions={<>
         <Button variant="outline" onClick={() => print()}><Printer /> Cetak</Button>
         {can('period') && !s.paid && s.net > 0 && <Button onClick={() => router.post(route('hauling.settlements.pay', s.id))}><Check /> Tandai dibayar</Button>}

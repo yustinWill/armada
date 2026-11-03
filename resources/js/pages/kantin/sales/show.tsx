@@ -31,18 +31,9 @@ export default function Sale({ sale: s }: Props) {
       title={`Penjualan ${s.number}`}
       active="Harian"
       description={<Link href={route('kantin.sales.index')} className="inline-flex items-center gap-1 hover:text-foreground"><ArrowLeft className="size-3.5" /> Penjualan</Link>}
+      facts={facts}
       actions={can('approve') && !s.settled && <Button variant="outline" className="text-destructive" onClick={() => setVoiding(true)}><Ban /> Batalkan</Button>}
     >
-      <Card size="sm">
-        <CardContent className="grid gap-4 sm:grid-cols-4 lg:grid-cols-7">
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <div className="text-xs text-muted-foreground">{label}</div>
-              <div className="text-sm tabular-nums">{value}</div>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
 
       <Card className="gap-0 py-0">
         <CardHeader className="border-b py-4"><CardTitle>Barang</CardTitle></CardHeader>

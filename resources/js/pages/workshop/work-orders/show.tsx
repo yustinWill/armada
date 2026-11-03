@@ -32,7 +32,12 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
     <AppLayout
       title={w.number}
       active="Harian"
-      description={<>{w.vehicle} · {w.done ? <Badge variant="secondary">Selesai</Badge> : <span className={WAITING}>Di bengkel</span>}</>}
+      facts={[
+        ['Kendaraan', w.vehicle],
+        ['Status', w.done ? <Badge variant="secondary">Selesai</Badge> : <span className={WAITING}>Di bengkel</span>],
+        ['Masuk', w.inAt], ['Keluar', w.outAt ?? '–'],
+        ['Sopir', w.driver ?? '–'], ['Ditagih ke', w.billTo],
+      ]}
       actions={<>
         <Button variant="ghost" render={<Link href={route('workshop.work-orders.index')} />}><ArrowLeft /> Work order</Button>
         {can('entry') && <Button variant="outline" render={<Link href={route('workshop.work-orders.edit', w.id)} />}><Pencil /> Ubah</Button>}

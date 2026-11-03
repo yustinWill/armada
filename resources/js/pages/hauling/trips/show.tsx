@@ -64,7 +64,14 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
 
   return (
     <AppLayout title={`Surat tugas ${t.number}`} active="Harian"
-      description={<>{t.date} · truk <Link href={route('hauling.trucks.show', t.truck.id)} className="text-primary hover:underline">{t.truck.code}</Link> · {t.driver}</>}
+      facts={[
+        ['Tanggal', t.date],
+        ['Truk', <><Link href={route('hauling.trucks.show', t.truck.id)} className="text-primary hover:underline">{t.truck.code}</Link> <span className="text-sm font-normal text-muted-foreground">{t.truck.plate ?? ''} · {t.truck.owner}</span></>],
+        ['Sopir', t.driver],
+        ['Rute', <>{t.route.split(' · ').pop()} <span className="text-sm font-normal text-muted-foreground">{num(t.km)} km</span></>],
+        ['Pelanggan', t.customer],
+        ['No. DO', t.doNumber ?? '–'],
+      ]}
       actions={<>
         <StatusPill style={TRIP_STATUS[t.status]} />
         {t.status === 'open' && can('entry') && <Button onClick={() => setArriving(true)}><Scale /> Catat tiba</Button>}
@@ -78,16 +85,16 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
       ]} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle>Berangkat</CardTitle><CardDescription>Admin pit · {who(t.departed)}</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Berangkat</CardTitle><CardDescription>Dicatat di pit · {who(t.departed)}</CardDescription></CardHeader>
           <CardContent className="grid gap-4">
-            <Rows rows={[['Netto tambang', kg(t.pitKg)], ['Uang jalan', rp(t.advance)], ['No. DO', t.doNumber ?? '–']]} />
+            <Rows rows={[['Netto tambang', kg(t.pitKg)], ['Uang jalan', rp(t.advance)]]} />
             <Files files={t.departed.files} onRemove={remove} />
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle>Tiba</CardTitle>
-            <CardDescription>{t.arrived ? `Admin pelabuhan · ${who(t.arrived)}` : 'Belum tiba: admin pelabuhan mencatat netto tujuan dan solar.'}</CardDescription>
+            <CardDescription>{t.arrived ? `Dicatat di pelabuhan · ${who(t.arrived)}` : 'Belum tiba: admin pelabuhan mencatat netto tujuan dan solar.'}</CardDescription>
             {t.correctable && can('approve') && <CardAction><Button variant="ghost" size="sm" onClick={() => setArriving(true)}><Pencil /> Koreksi</Button></CardAction>}
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -99,13 +106,6 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
             ]} />
             {t.arrived && <Files files={t.arrived.files} onRemove={remove} />}
           </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>Perjalanan</CardTitle></CardHeader>
-          <CardContent><Rows rows={[
-            ['Rute', t.route], ['Jarak', `${num(t.km)} km`], ['Pelanggan', t.customer],
-            ['Truk', <>{t.truck.code} <span className="text-muted-foreground">· {t.truck.plate ?? '–'} · {t.truck.owner}</span></>], ['Sopir', t.driver],
-          ]} /></CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle>Dokumen terkait</CardTitle></CardHeader>

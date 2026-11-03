@@ -14,9 +14,11 @@ import { setTheme } from '@/lib/theme'
 import type { SharedProps } from '@/types'
 
 /** The page frame: one slim top bar (company, menus, user) above full-width content. */
-export default function AppLayout({ title, description, actions, active, children }: {
+export default function AppLayout({ title, description, facts, actions, active, children }: {
   title: string
   description?: ReactNode
+  /** a document's key facts (date, truck, driver, …) as [label, value]: shown big under the title, not as a grey line (user, 2026-11-03) */
+  facts?: [string, ReactNode][]
   actions?: ReactNode
   /** the menu group to highlight, e.g. "Harian" */
   active?: string
@@ -137,6 +139,16 @@ export default function AppLayout({ title, description, actions, active, childre
           </div>
           {actions && <div className={cn('flex flex-wrap items-center gap-2')}>{actions}</div>}
         </div>
+        {facts && (
+          <dl className="-mt-1 flex flex-wrap gap-x-10 gap-y-3 rounded-xl border bg-card px-5 py-3.5">
+            {facts.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</dt>
+                <dd className="text-base font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {children}
       </main>
       <Toaster richColors position="top-right" />
