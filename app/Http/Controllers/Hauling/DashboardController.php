@@ -43,16 +43,32 @@ class DashboardController extends Controller
                 'fuelVariance' => $rows->sum('standard_liters') ? ($rows->sum('fuel_liters') - $rows->sum('standard_liters')) / $rows->sum('standard_liters') : 0,
                 'fuelLiters' => round($rows->sum('fuel_liters')),
                 // right now, whatever the scope
-                'openTrips' => Trip::where('status', 'open')->count(),
-                'pendingClaims' => FuelClaim::where('status', 'pending')->count(),
-                'receivable' => round(Invoice::withSum('payments', 'amount')->get()->sum(fn (Invoice $i) => max(0, $i->amount - $i->payments_sum_amount))),
+                ...$this->now($tolerance),
             ],
             'chart' => $from ? $this->chart($from, $to) : ['by' => 'day', 'points' => []],
             'compare' => $from ? $this->compare($company, $view, $period, $from, $to) : null,
-            'activity' => Activity::latest(40), // the table shows 10; the rest lets its kind filter still find some
+            'activity' => Activity::latest(6),
             'trucks' => TruckStatus::all($rows),
             'tolerance' => $tolerance,
         ]);
+    }
+
+    /** The "Saat ini" counts with what makes them actionable: how long the oldest waits, what is over, what is overdue. */
+    private function now(float $tolerance): array
+    {
+        $open = Trip::where('status', 'open')->orderBy('created_at')->get(['created_at']);
+        $pending = FuelClaim::where('status', 'pending')->get();
+        $unpaid = Invoice::withSum('payments', 'amount')->get()->map(fn (Invoice $i) => ['i' => $i, 'left' => max(0, $i->amount - $i->payments_sum_amount)])->where('left', '>', 0);
+        $overdue = $unpaid->filter(fn ($u) => $u['i']->due_on->isPast());
+
+        return [
+            'openTrips' => $open->count(), 'openOldest' => $open->first()?->created_at->diffForHumans(),
+            'openLate' => $open->filter(fn ($t) => $t->created_at->lt(now()->subDay()))->count(),
+            'pendingClaims' => $pending->count(), 'pendingAmount' => round($pending->sum('amount')),
+            'pendingOver' => $pending->filter(fn (FuelClaim $c) => $c->isOver($tolerance))->count(), 'pendingOldest' => $pending->min('date')?->translatedFormat('j M'),
+            'receivable' => round($unpaid->sum('left')), 'receivableCustomers' => $unpaid->pluck('i.customer_id')->unique()->count(),
+            'overdue' => round($overdue->sum('left')), 'overdueInvoices' => $overdue->count(),
+        ];
     }
 
     /**
