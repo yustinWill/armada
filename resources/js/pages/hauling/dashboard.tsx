@@ -93,8 +93,8 @@ function ActivityFeed({ items, rows = 6 }: { items: Activity[]; rows?: number })
         <CardTitle className="flex items-center gap-2">
           <History className="size-4" /> Aktivitas terbaru
           <InfoTip label="Arti warna">
-            <span className="grid gap-1.5 py-1">
-              {Object.entries(KIND).map(([k, [, , , what]]) => <span key={k} className="flex items-center gap-2"><KindBadge kind={k} /> {what}</span>)}
+            <span className="grid grid-cols-[auto_1fr] items-center justify-items-start gap-x-3 gap-y-2 py-1">
+              {Object.entries(KIND).map(([k, [, , , what]]) => <span key={k} className="contents"><KindBadge kind={k} /><span>{what}</span></span>)}
             </span>
           </InfoTip>
         </CardTitle>
