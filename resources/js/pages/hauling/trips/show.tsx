@@ -21,7 +21,7 @@ type Trip = {
   route: string; km: number; standard: number
   pitKg: number | null; destinationKg: number | null; billedKg: number | null; basis: string; shrink: number | null; shrinkTolerance: number; shrinkOver: boolean
   rate: number; income: number; wage: number; advance: number
-  portLiters: number | null; portFuelAmount: number | null; departed: Side; arrived: Side | null; correctable: boolean
+  portLiters: number | null; portFuelAmount: number | null; departed: Side; arrived: Side | null; correctable: boolean; lark: boolean
   claim: Doc; slip: Doc; invoice: Doc
 }
 
@@ -51,6 +51,7 @@ const Rows = ({ rows }: { rows: [string, ReactNode][] }) => (
     {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="text-right tabular-nums sm:text-left">{v}</dd></div>)}
   </dl>
 )
+const LARK = 'Riwayat dari Lark, diimpor saat go-live; satu timbangan untuk tambang dan tujuan.'
 const doc = (d: Doc, none: string) => (d ? <Link href={d.href} className="font-medium text-primary hover:underline">{d.number}</Link> : <span className="text-muted-foreground">{none}</span>)
 
 /** One surat tugas (user, 2026-11-03): the trip, its weights and money, and the documents it ended up on. */
@@ -80,12 +81,12 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
       <Figures items={[
         { label: 'Ton ditagih', value: t.billedKg === null ? '–' : num(t.billedKg / 1000, 2), note: t.basis },
         { label: 'Pendapatan', value: rp(t.income), note: t.billedKg === null ? 'belum ditimbang' : `${num(t.billedKg / 1000, 2)} ton × ${num(t.km)} km × ${rp(t.rate)}/ton-km` },
-        { label: 'Upah sopir', value: rp(t.wage), note: `uang jalan ${rp(t.advance)}, sisa ${rp(t.wage - t.advance)} di slip` },
+        { label: 'Upah sopir', value: rp(t.wage), note: t.lark ? 'dibayar di Lark' : `uang jalan ${rp(t.advance)}, sisa ${rp(t.wage - t.advance)} di slip` },
         { label: 'Solar', value: t.portLiters === null ? '–' : `${num(t.portLiters)} L`, note: `standar rute ${num(t.standard)} L${t.portLiters !== null ? ` · nota ${rp(t.portFuelAmount)}` : ''}` },
       ]} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle>Berangkat</CardTitle><CardDescription>Dicatat di pit · {who(t.departed)}</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Berangkat</CardTitle><CardDescription>{t.lark ? LARK : <>Dicatat di pit · {who(t.departed)}</>}</CardDescription></CardHeader>
           <CardContent className="grid gap-4">
             <Rows rows={[['Netto tambang', kg(t.pitKg)], ['Uang jalan', rp(t.advance)]]} />
             <Files files={t.departed.files} onRemove={remove} />
@@ -94,7 +95,7 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
         <Card>
           <CardHeader>
             <CardTitle>Tiba</CardTitle>
-            <CardDescription>{t.arrived ? `Dicatat di pelabuhan · ${who(t.arrived)}` : 'Belum tiba: admin pelabuhan mencatat netto tujuan dan solar.'}</CardDescription>
+            <CardDescription>{t.lark ? LARK : t.arrived ? `Dicatat di pelabuhan · ${who(t.arrived)}` : 'Belum tiba: admin pelabuhan mencatat netto tujuan dan solar.'}</CardDescription>
             {t.correctable && can('approve') && <CardAction><Button variant="ghost" size="sm" onClick={() => setArriving(true)}><Pencil /> Koreksi</Button></CardAction>}
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -110,7 +111,7 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
         <Card>
           <CardHeader><CardTitle>Dokumen terkait</CardTitle></CardHeader>
           <CardContent><Rows rows={[
-            ['Klaim solar', doc(t.claim, 'belum diklaim')], ['Slip sopir', doc(t.slip, 'belum masuk slip')], ['Tagihan', doc(t.invoice, 'belum ditagih')],
+            ['Klaim solar', doc(t.claim, 'belum diklaim')], ['Slip sopir', doc(t.slip, t.lark ? 'dibayar di Lark' : 'belum masuk slip')], ['Tagihan', doc(t.invoice, t.lark ? 'tidak ditagih lewat armada' : 'belum ditagih')],
           ]} /></CardContent>
         </Card>
       </div>

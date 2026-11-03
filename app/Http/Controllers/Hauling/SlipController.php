@@ -36,7 +36,7 @@ class SlipController extends Controller
             'filters' => $request->only('q', 'sort', 'dir') + ['period' => (string) $periodId],
             'periods' => $this->periodOptions(),
             'scope' => Scope::prop('period', $period, $from, $to), 'choices' => Scope::periods(),
-            'kantin' => $this->kantinPeople($request, fn (Period $p) => Trip::where('status', 'done')->whereNull('slip_id')
+            'kantin' => $this->kantinPeople($request, fn (Period $p) => Trip::where('status', 'done')->whereNull('slip_id')->whereNull('source')
                 ->whereBetween('date', [$p->starts_on->toDateString(), $p->ends_on->toDateString()])
                 ->whereNotIn('driver_id', Slip::where('period_id', $p->id)->select('driver_id'))->distinct()->pluck('driver_id')),
         ]);

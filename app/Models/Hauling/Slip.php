@@ -37,7 +37,7 @@ class Slip extends Model
     {
         return DB::transaction(function () use ($period, $kantin) {
             $trips = Trip::withoutGlobalScopes()->where('company_id', $period->company_id)->where('status', 'done')
-                ->whereNull('slip_id')->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get()->groupBy('driver_id');
+                ->whereNull('slip_id')->whereNull('source')->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get()->groupBy('driver_id');
             $made = 0;
             foreach ($trips as $driverId => $list) {
                 if (static::where('period_id', $period->id)->where('driver_id', $driverId)->exists()) {

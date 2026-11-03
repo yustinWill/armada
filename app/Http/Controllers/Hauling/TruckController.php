@@ -99,7 +99,7 @@ class TruckController extends Controller
             'tank' => [
                 'capacity' => $truck->tank_liters,
                 'opening' => $before->last()['balance'] ?? 0,
-                'unclaimed' => $from ? Trip::where('truck_id', $truck->id)->where('status', '!=', 'cancelled')->whereNull('fuel_claim_id')->where('date', '<=', $to)->count() : 0,
+                'unclaimed' => $from ? Trip::where('truck_id', $truck->id)->where('status', '!=', 'cancelled')->whereNull('fuel_claim_id')->whereNull('source')->where('date', '<=', $to)->count() : 0,
                 'removed' => TankCheck::onlyTrashed()->with('remover')->where('truck_id', $truck->id)->latest('deleted_at')->get()
                     ->map(fn (TankCheck $c) => "{$c->date->translatedFormat('j M Y')}: ".number_format($c->liters, 0, ',', '.')." L, dihapus {$c->remover?->name} ".BusinessTime::day($c->deleted_at).'')->values(),
                 'rows' => $tank->slice($before->count())->map(fn ($e) => ['date' => Carbon::parse($e['date'])->translatedFormat('j M')] + $e)->values(),
