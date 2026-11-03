@@ -19,6 +19,7 @@ class Activity
         // doc = the document's number (or truck), detail = the truck, driver, numbers
         $item = fn (string $kind, ?Carbon $at, string $doc, string $detail, ?string $who, string $href) => compact('kind', 'doc', 'detail', 'who', 'href') + [
             'at' => $at, 'time' => $at?->format('H:i'), 'ago' => $at?->diffForHumans(),
+            'when' => $at?->isToday() ? $at->format('H:i') : $at?->translatedFormat('j M H:i'), // the slim feed's one time column
             'day' => match (true) {
                 ! $at => '', $at->isToday() => 'Hari ini', $at->isYesterday() => 'Kemarin', default => $at->translatedFormat('l, j M')
             },
