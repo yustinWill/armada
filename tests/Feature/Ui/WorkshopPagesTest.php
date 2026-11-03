@@ -18,6 +18,7 @@ use App\Models\Workshop\WorkOrder;
 use App\Services\Stock;
 use App\Support\BusinessTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
 
@@ -47,6 +48,7 @@ class WorkshopPagesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Carbon::setTestNow('2026-10-20 10:00'); // 18:00 WITA: the same date in UTC and in WITA, whatever the time the suite runs
         $this->ws = Company::create(['code' => 'WS', 'name' => 'Bengkel WSTA', 'short' => 'Bengkel']);
         $hl = Company::create(['code' => 'HL', 'name' => 'Armada Hauling', 'short' => 'Hauling']);
         Truck::create(['company_id' => $hl->id, 'code' => 'AL 01']);

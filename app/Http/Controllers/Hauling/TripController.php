@@ -159,7 +159,8 @@ class TripController extends Controller
             'departed' => ['by' => $trip->departer?->name, 'at' => BusinessTime::iso($trip->created_at), 'files' => $files('berangkat')],
             'arrived' => $trip->arrived_at || $trip->status === 'done'
                 ? ['by' => $trip->arriver?->name, 'at' => BusinessTime::iso($trip->arrived_at), 'files' => $files('tiba')] : null,
-            'correctable' => $trip->status === 'done' && ! $trip->fuel_claim_id && ! $trip->slip_id && ! $trip->invoice_id,
+            'lark' => $trip->source === 'lark', // history settled in Lark: paid there, never slipped or billed here
+            'correctable' => $trip->status === 'done' && ! $trip->source && ! $trip->fuel_claim_id && ! $trip->slip_id && ! $trip->invoice_id,
             'claim' => $link($trip->fuelClaim, 'hauling.fuel-claims.show', 'claim'), 'slip' => $link($trip->slip, 'hauling.slips.show', 'slip'), 'invoice' => $link($trip->invoice, 'hauling.invoices.show', 'invoice'),
         ]]);
     }

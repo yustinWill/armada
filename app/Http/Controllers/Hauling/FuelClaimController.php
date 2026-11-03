@@ -77,7 +77,7 @@ class FuelClaimController extends Controller
     /** The truck's finished trips a claim may cover: unclaimed, or already on this claim. JSON for the form. */
     public function trips(Request $request, Company $company)
     {
-        return Trip::with('route')->where('truck_id', $request->integer('truck_id'))->where('status', 'done')
+        return Trip::with('route')->where('truck_id', $request->integer('truck_id'))->where('status', 'done')->whereNull('source')
             ->where(fn ($q) => $q->whereNull('fuel_claim_id')->when($request->integer('claim_id'), fn ($q2, $id) => $q2->orWhere('fuel_claim_id', $id)))
             ->orderByDesc('date')->limit(40)->get()
             ->map(fn (Trip $t) => [
@@ -94,7 +94,7 @@ class FuelClaimController extends Controller
             'truck_id' => ['required', Rule::exists('trucks', 'id')->where('company_id', $company->id)],
             'driver_id' => ['required', Rule::exists('contacts', 'id')->where('is_driver', true)],
             'trip_ids' => ['required', 'array', 'min:1'],
-            'trip_ids.*' => [Rule::exists('hauling_trips', 'id')->where('company_id', $company->id)->where('truck_id', $request->integer('truck_id'))->where('status', 'done')
+            'trip_ids.*' => [Rule::exists('hauling_trips', 'id')->where('company_id', $company->id)->where('truck_id', $request->integer('truck_id'))->where('status', 'done')->whereNull('source')
                 ->where(fn ($q) => $q->whereNull('fuel_claim_id')->when($claim, fn ($q2) => $q2->orWhere('fuel_claim_id', $claim->id)))],
             'port_liters' => ['required', 'numeric', 'min:0'],
             'wsta_liters' => ['required', 'numeric', 'min:0'],

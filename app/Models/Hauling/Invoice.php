@@ -33,7 +33,7 @@ class Invoice extends Model
     {
         return DB::transaction(function () use ($period) {
             $trips = Trip::withoutGlobalScopes()->where('company_id', $period->company_id)->where('status', 'done')
-                ->whereNull('invoice_id')->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get()->groupBy('customer_id');
+                ->whereNull('invoice_id')->whereNull('source')->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get()->groupBy('customer_id');
             foreach ($trips as $customerId => $list) {
                 $invoice = static::create([
                     'company_id' => $period->company_id, 'period_id' => $period->id, 'customer_id' => $customerId,
