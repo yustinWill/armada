@@ -72,5 +72,9 @@ Every active truck gets a Cek tangki of 0 L on `--start`. The running estimate c
   - DO 71 and DO 48 are each used by two trips. Their fuel isn't placed.
   - The trips with DO 1921 and DO 1890 weigh 1.921 kg and 1.890 kg, the DO number typed as the tonnage.
   - The trips with DO 575 and DO 2113 have no Solar row.
+- **Okt P1 (311 trips, Rp 890.555.405,00, matched to its Report Houling):**
+  - The "Oktober Periode 1" base holds the whole of October, 1–31.
+  - Its Master Mobil writes "HRN12" while its trips and Master Upah write "HRN 12". Codes are matched without spaces or case and keep armada's or the trips' spelling.
+  - Its WSTA fills (67 rows, 3.660 L) come in as WSTA litres.
 - **Period edges differ.** Lark labels periode 2 as "15–31", but armada counts it as 16–end. Trips are placed by their date, so the 19 trips dated 15 Sep fall in armada's periode 1. The totals per base still match Lark.
 - **Not imported yet:** truck owners' outstanding balances (Sisa Potongan houling: leasing, DP, spare parts, loans) and the driver pay history (Rincian Pendapatan Driver).
