@@ -170,7 +170,7 @@ class WorkOrderController extends Controller
     public function store(Request $request, Company $company)
     {
         $data = $this->validated($request, $company);
-        $wo = $this->save(new WorkOrder(['number' => Numbers::next(WorkOrder::class, $company->id, 'WO', $data['in_at'])]), $data);
+        $wo = DB::transaction(fn () => $this->save(new WorkOrder(['number' => Numbers::next(WorkOrder::class, $company->id, 'WO', $data['in_at'])]), $data));
 
         return redirect()->route('workshop.work-orders.show', ['company' => $company->code, 'workOrder' => $wo])->with('success', "Work order {$wo->number} dibuat.");
     }

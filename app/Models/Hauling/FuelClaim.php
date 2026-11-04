@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A driver's fuel reimbursement for one or more trips, checked against the routes' standard liters.
@@ -79,10 +80,10 @@ class FuelClaim extends Model
         if ($claim) {
             $claim->update($data);
         } else {
-            $claim = static::create($data + [
+            $claim = DB::transaction(fn () => static::create($data + [
                 'company_id' => $companyId, 'created_by' => auth()->id(),
                 'number' => Numbers::next(self::class, $companyId, 'KS', $data['date']),
-            ]);
+            ]));
         }
         $claim->syncTrips($tripIds);
 

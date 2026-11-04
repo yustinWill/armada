@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -65,9 +66,9 @@ class Trip extends Model
     {
         $snapshot = static::snapshot($data);
 
-        return static::create($data + $snapshot + [
+        return DB::transaction(fn () => static::create($data + $snapshot + [
             'number' => $data['number'] ?? Numbers::next(self::class, $snapshot['company_id'], 'ST', $data['date']),
-        ]);
+        ]));
     }
 
     /**
