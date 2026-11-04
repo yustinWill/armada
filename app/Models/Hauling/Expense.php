@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 /** A cost charged to a truck: road costs on a trip, or a Bengkel WSTA bill (kind workshop). */
 #[Unguarded]
@@ -30,7 +31,7 @@ class Expense extends Model
     /** A new expense numbered BL- on its date. */
     public static function record(array $data, int $companyId): self
     {
-        return static::create($data + ['company_id' => $companyId, 'number' => Numbers::next(self::class, $companyId, 'BL', $data['date'])]);
+        return DB::transaction(fn () => static::create($data + ['company_id' => $companyId, 'number' => Numbers::next(self::class, $companyId, 'BL', $data['date'])]));
     }
 
     public function truck(): BelongsTo

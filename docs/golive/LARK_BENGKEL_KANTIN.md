@@ -102,6 +102,25 @@ Lark's raw October lines went through armada's real saves in date order on a scr
 - **Zero cost:** about Rp 146 M of October parts sold at HPP 0, because the items have no purchase price in either system. Both margins are overstated by the cost of those parts. `bengkel-tanpa-harga-beli.csv` lists the 121 items by sales.
 - **Mechanics** are taken from the people Lark's jobs name, plus code prefixes MK, KM, HM and EL.
 
+## MySQL 8.0 and parallel saves (2026-11-05)
+
+Staging runs MySQL 8.0.46, and the rehearsal and replay above ran on 9.7, so everything was repeated on a scratch 8.0.46.
+
+- **Load:** every step of Go-live order, from empty, gave the same figures; a second run added nothing.
+- **October replay:** every figure in the table above came out the same, and no save failed.
+- **Pages:** 58 of 58 with the Lark data loaded.
+- **Parallel saves:** 8 sessions fired kantin sales, purchases, work orders (fleet and outside), trips, expenses and fuel claims at the same moment, through the real routes on 8 PHP workers.
+
+| | Saves | Failed |
+|---|---|---|
+| Before the lock, one type at a time | 144 | 111 (duplicate number, HTTP 500) |
+| After, one type at a time | 144 | 0 |
+| After, all types mixed, plus fuel claims | 224 | 0 |
+
+After the runs every number series had no gap and no repeat, InnoDB logged no deadlock, the longest row-lock wait was 127 ms, and each stock-out on the two items under test matched a serial recalculation of the average cost.
+
+`Numbers::next` must run inside the transaction that saves the document: it holds `number_lock` until commit, so new documents queue across all companies. sqlite ignores locks, so the test suite can't show this; repeat the burst on MySQL after changing a save that draws a number. Not burst-tested: slips, invoices, settlements and pay runs, which draw inside their own transaction and are run by one person per period.
+
 ## What the Okt P1 bases gave (2026-11-04)
 
 | | Items | To count | Minus | No Stock row | Opening ≠ close | Not in Master Barang | Code twice |

@@ -117,7 +117,7 @@ class PurchaseController extends Controller
     public function store(Request $request, Company $company)
     {
         $data = $this->validated($request, $company);
-        $purchase = $this->save(new Purchase(['number' => Numbers::next(Purchase::class, $company->id, 'PB', $data['date'])]), $data);
+        $purchase = DB::transaction(fn () => $this->save(new Purchase(['number' => Numbers::next(Purchase::class, $company->id, 'PB', $data['date'])]), $data));
 
         return redirect()->route('shared.purchases.show', ['company' => $company->code, 'purchase' => $purchase])
             ->with('success', "Pembelian {$purchase->number} disimpan; stok masuk ".count($data['lines']).' barang.');
