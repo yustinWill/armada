@@ -9,6 +9,7 @@ use App\Models\Hauling\Expense;
 use App\Models\Hauling\Truck;
 use App\Models\Item;
 use App\Models\Period;
+use App\Models\User;
 use App\Models\Workshop\Opname;
 use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
@@ -150,6 +151,22 @@ class WorkOrderTest extends TestCase
         $wo = $this->order();
         $this->assertSame('hauling', $wo->billing);
         $this->assertSame(Vehicle::HAULING, $wo->bill_to);
+    }
+
+    public function test_an_outside_vehicle_bills_its_owner_and_never_reads_as_hauling(): void
+    {
+        $owner = User::create(['name' => 'Owner', 'email' => 'o@test', 'password' => 'x', 'is_owner' => true]);
+        $customer = Contact::create(['code' => 'CS-1', 'name' => 'Budi', 'is_customer' => true]);
+        $save = fn (?int $contact) => $this->actingAs($owner)->post('/WS/work-order', [
+            'vehicle_id' => Vehicle::firstOrCreate(['company_id' => $this->ws->id, 'code' => 'RTA '.($contact ?? 0)], ['type' => 'external', 'contact_id' => $contact])->id,
+            'in_at' => '2026-09-06T08:00', 'payment' => 'credit',
+        ]);
+
+        $save($customer->id)->assertRedirect();
+        $this->assertSame($customer->id, WorkOrder::sole()->contact_id);
+
+        $save(null)->assertSessionHasErrors('contact_id');
+        $this->assertSame(1, WorkOrder::count());
     }
 
     public function test_opname_posts_the_difference_at_the_average_cost(): void

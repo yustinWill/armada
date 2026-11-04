@@ -134,6 +134,15 @@ class WorkOrderController extends Controller
             throw ValidationException::withMessages(['out_at' => 'Tambahkan barang atau jasa sebelum kendaraan keluar.']);
         }
 
+        // an outside vehicle bills its owner; a blank here must not read as Armada Hauling (WorkOrder::getBillToAttribute)
+        $vehicle = Vehicle::find($data['vehicle_id']);
+        if ($vehicle->type !== 'internal') {
+            $data['contact_id'] ??= $vehicle->contact_id;
+            if ($data['payment'] === 'credit' && ! $data['contact_id']) {
+                throw ValidationException::withMessages(['contact_id' => 'Isi siapa yang ditagih untuk kendaraan luar.']);
+            }
+        }
+
         // the form's times are the viewer's wall clock; kept as UTC instants
         return ['in_at' => BusinessTime::fromClient($data['in_at']), 'out_at' => BusinessTime::fromClient($data['out_at'] ?? null)] + $data;
     }

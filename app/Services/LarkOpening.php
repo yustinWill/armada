@@ -229,18 +229,23 @@ class LarkOpening
     {
         $rows = fn (string $table, string $code) => collect($tables[$table]['rows'])->filter(fn ($r) => filled($r[$code]));
         $made = $rows('Master Supplier', 'Kode Supplier')->map(fn ($r) => self::contact($r['Kode Supplier'], $r['Nama Supplier'], $r['No HP'], 'supplier'));
-        foreach ($rows('Master Karyawan', 'Kode Karyawan') as $r) {
+        $people = $rows('Master Karyawan', 'Kode Karyawan');
+        foreach ($people as $r) {
             $prefix = strtok($r['Kode Karyawan'], '-');
             $made[] = $person = self::contact($r['Kode Karyawan'], $r['Nama Karyawan'], $r['No HP'], $prefix === 'D' ? 'driver' : 'staff');
             in_array($prefix, self::MECHANICS) && $person->update(['is_mechanic' => true]);
         }
         if ($company->code === Company::WORKSHOP) {
+            $codes = $people->pluck('Kode Karyawan', 'Nama Karyawan');
+            foreach (collect($tables['Perhitungan Sales']['rows'])->flatMap(fn ($r) => (array) ($r['Kode Mekanik'] ?? []))->unique() as $m) { // whoever Lark's jobs name, whatever the code says: WR-RDH did the most in October
+                $made[] = self::contact($codes[$m] ?? $m, $m, null, 'mechanic');
+            }
             foreach ($rows('Master Costumer', 'Kode Costumer')->reject(fn ($r) => self::key($r['Nama Costumer']) === self::OWN) as $r) {
                 $made[] = self::contact($r['Kode Costumer'], $r['Nama Costumer'], $r['No HP'], 'customer');
             }
             $trucks = self::trucks();
-            $codes = $rows('Master Mobil', 'Kode Mobil')->pluck('Kode Mobil')->concat($trucks->values())->map(fn ($c) => ['vehicle' => $c, 'record' => $c, 'left' => 0]);
-            foreach (self::billing($codes->all(), $tables, $trucks)[0] as $r) {
+            $plates = $rows('Master Mobil', 'Kode Mobil')->pluck('Kode Mobil')->concat($trucks->values())->map(fn ($c) => ['vehicle' => $c, 'record' => $c, 'left' => 0]);
+            foreach (self::billing($plates->all(), $tables, $trucks)[0] as $r) {
                 $made[] = self::vehicle($company, $r, self::owner($r));
             }
         }
