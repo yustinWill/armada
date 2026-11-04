@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /** Purchases of parts (workshop) or goods (kantin). Every save replaces the lines and re-posts the stock-in (Purchase::post). */
@@ -23,7 +24,7 @@ class PurchaseController extends Controller
     {
         $payment = array_key_exists((string) $request->query('payment'), Purchase::PAYMENTS) ? $request->query('payment') : null;
         $q = trim((string) $request->query('q'));
-        $query = Purchase::with('contact')->when($payment, fn ($w) => $w->where('payment', $payment))
+        $query = Purchase::with('contact')->withSum('payments as paid', 'amount')->when($payment, fn ($w) => $w->where('payment', $payment))
             // searched here, not by TableQuery: its relation search ('contact.name') passes a Stringable to whereHas
             ->when($q !== '', fn ($w) => $w->where(fn ($w) => $w->where('number', 'like', "%{$q}%")->orWhere('supplier_invoice', 'like', "%{$q}%")
                 ->orWhereHas('contact', fn ($c) => $c->where('name', 'like', "%{$q}%")->orWhere('code', 'like', "%{$q}%"))));
@@ -33,7 +34,7 @@ class PurchaseController extends Controller
                 ->through(fn (Purchase $p) => [
                     'id' => $p->id, 'number' => $p->number, 'date' => $p->date->translatedFormat('j M Y'), 'supplier' => $p->contact->label,
                     'supplierInvoice' => $p->supplier_invoice, 'payment' => $p->payment, 'dueOn' => $p->due_on?->translatedFormat('j M Y'),
-                    'overdue' => (bool) $p->due_on?->lte(BusinessTime::today()), 'total' => $p->total,
+                    'overdue' => $p->total > (float) $p->paid && $p->due_on?->lte(BusinessTime::today()), 'total' => $p->total,
                 ]),
             'total' => (float) (clone $query)->sum('total'),
             'filters' => ['payment' => $payment, 'q' => $q, 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
@@ -48,6 +49,8 @@ class PurchaseController extends Controller
 
     public function edit(Company $company, Purchase $purchase)
     {
+        abort_if((bool) $purchase->source, 409, 'Saldo awal dari Lark tidak bisa diubah.');
+
         return Inertia::render('shared/purchases/form', [
             'purchase' => [
                 'id' => $purchase->id, 'number' => $purchase->number, 'date' => $purchase->date->toDateString(), 'contact_id' => $purchase->contact_id,
@@ -102,6 +105,10 @@ class PurchaseController extends Controller
                 $purchase->lines()->create(Arr::only($l, ['item_id', 'qty', 'price']) + ['pack_size' => $l['pack_size'] ?? 1]);
             }
             $purchase->refresh()->post();
+            $paid = (float) $purchase->payments()->sum('amount');
+            if ($paid > 0 && ($purchase->payment !== 'credit' || $paid > $purchase->total)) {
+                throw ValidationException::withMessages(['payment' => 'Pembelian ini sudah dibayar sebagian ke pemasok: harus tetap kredit dengan total minimal sebesar yang sudah dibayar.']);
+            }
 
             return $purchase;
         });
@@ -118,6 +125,7 @@ class PurchaseController extends Controller
 
     public function update(Request $request, Company $company, Purchase $purchase)
     {
+        abort_if((bool) $purchase->source, 409, 'Saldo awal dari Lark tidak bisa diubah.');
         $this->save($purchase, $this->validated($request, $company));
 
         return redirect()->route('shared.purchases.show', ['company' => $company->code, 'purchase' => $purchase])
@@ -126,14 +134,14 @@ class PurchaseController extends Controller
 
     public function show(Company $company, Purchase $purchase)
     {
-        $purchase->load('contact', 'lines.item');
+        $purchase->load('contact', 'lines.item')->loadSum('payments as paid', 'amount');
 
         return Inertia::render('shared/purchases/show', ['purchase' => [
             'id' => $purchase->id, 'number' => $purchase->number, 'date' => $purchase->date->translatedFormat('j M Y'),
             'supplier' => $purchase->contact->label, 'supplierInvoice' => $purchase->supplier_invoice,
             'payment' => Purchase::PAYMENTS[$purchase->payment] ?? $purchase->payment, 'credit' => $purchase->payment === 'credit',
-            'dueOn' => $purchase->due_on?->translatedFormat('j M Y'), 'overdue' => (bool) $purchase->due_on?->lte(BusinessTime::today()),
-            'note' => $purchase->note, 'total' => $purchase->total,
+            'dueOn' => $purchase->due_on?->translatedFormat('j M Y'), 'overdue' => $purchase->total > (float) $purchase->paid && $purchase->due_on?->lte(BusinessTime::today()),
+            'note' => $purchase->note, 'total' => $purchase->total, 'paid' => (float) $purchase->paid, 'lark' => (bool) $purchase->source,
             'lines' => $purchase->lines->map(fn ($l) => [
                 'id' => $l->id, 'itemId' => $l->item_id, 'item' => $l->item->label, 'unit' => $l->item->unit, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount,
                 'packSize' => $l->pack_size, 'packUnit' => $l->pack_size != 1 ? ($l->item->pack_unit ?? 'pak') : null,

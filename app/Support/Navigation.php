@@ -22,14 +22,14 @@ class Navigation
         Company::WORKSHOP => [
             'Harian' => [['Work Order', 'workshop.work-orders.index'], ['Papan Mekanik', 'workshop.board.index']],
             'Persediaan' => [['Barang & Stok', 'shared.items.index'], ['Pembelian', 'shared.purchases.index'], ['Stok Opname', 'workshop.opnames.index']],
-            'Periode' => [['Komisi Mekanik', 'workshop.commissions.index'], ['Gaji Karyawan', 'shared.payroll.index'], ['Piutang', 'workshop.receivables.index']],
+            'Periode' => [['Komisi Mekanik', 'workshop.commissions.index'], ['Gaji Karyawan', 'shared.payroll.index'], ['Piutang', 'workshop.receivables.index'], ['Hutang', 'shared.payables.index']],
             'Master' => [['Kendaraan', 'workshop.vehicles.index'], ['Mekanik', 'workshop.mechanics.index'], ['Kontak', 'shared.contacts.index']],
             'Pengaturan' => [['Periode', 'shared.periods.index']],
         ],
         Company::KANTIN => [
             'Harian' => [['Kasir', 'kantin.kasir.index'], ['Penjualan', 'kantin.sales.index']],
             'Persediaan' => [['Barang & Stok', 'shared.items.index'], ['Pembelian', 'shared.purchases.index']],
-            'Periode' => [['Gaji Karyawan', 'shared.payroll.index']],
+            'Periode' => [['Gaji Karyawan', 'shared.payroll.index'], ['Hutang', 'shared.payables.index']],
             'Laporan' => [['Siapa Berutang', 'kantin.debts.index'], ['Laba Rugi', 'kantin.profit.index']],
             'Master' => [['Kontak', 'shared.contacts.index']],
             'Pengaturan' => [['Periode', 'shared.periods.index']],

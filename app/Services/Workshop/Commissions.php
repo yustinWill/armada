@@ -26,7 +26,7 @@ class Commissions
     {
         $started = Period::withoutGlobalScopes()->where('company_id', $companyId)->where('starts_on', '<=', BusinessTime::today()->toDateString())->orderByDesc('starts_on')->get();
 
-        return $started->first(fn (Period $p) => WorkOrder::withoutGlobalScopes()->where('company_id', $companyId)
+        return $started->first(fn (Period $p) => WorkOrder::withoutGlobalScopes()->where('company_id', $companyId)->whereNull('source')
             ->whereBetween('date', [$p->starts_on->toDateString(), $p->ends_on->toDateString()])->exists()) ?? $started->first();
     }
 

@@ -27,7 +27,7 @@ class DashboardController extends Controller
         // the Periode section follows the picker; with nothing picked, the period of the last sale
         $default = $company->periodOn($last);
         [$view, $period, $from, $to] = $request->hasAny(['view', 'period'])
-            ? Scope::read($request, first: fn () => collect([Sale::min('date'), DayTotal::min('date')])->filter()->min())
+            ? Scope::read($request, first: fn () => collect([Sale::whereNull('source')->min('date'), DayTotal::min('date')])->filter()->min())
             : ['period', $default, $default?->starts_on->toDateString(), $default?->ends_on->toDateString()];
         $days = $from ? Report::days($company, $from, $to) : collect();
         $owing = Report::owing($company->id)->orderByDesc('credit')->get();

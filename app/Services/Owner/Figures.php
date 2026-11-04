@@ -138,7 +138,7 @@ class Figures
             return null;
         }
         $range = [$period->starts_on->toDateString(), $period->ends_on->toDateString()];
-        $done = WorkOrder::withoutGlobalScopes()->where('company_id', $period->company_id)->whereNotNull('out_at')->whereBetween('date', $range);
+        $done = WorkOrder::withoutGlobalScopes()->where('company_id', $period->company_id)->whereNotNull('out_at')->whereNull('source')->whereBetween('date', $range);
         $zero = WorkOrderLine::whereIn('work_order_id', (clone $done)->select('id'))->whereNotNull('unit_cost')->where('unit_cost', '<=', 0);
         $sales = (float) (clone $done)->sum('total');
         $cost = (float) (clone $done)->sum('cost');

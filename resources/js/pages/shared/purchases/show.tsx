@@ -11,7 +11,7 @@ import { useCan } from '@/lib/can'
 
 type Purchase = {
   id: number; number: string; date: string; supplier: string; supplierInvoice: string | null; payment: string; credit: boolean
-  dueOn: string | null; overdue: boolean; note: string | null; total: number
+  dueOn: string | null; overdue: boolean; note: string | null; total: number; paid: number; lark: boolean
   lines: { id: number; itemId: number; item: string; unit: string; qty: number; price: number; amount: number; packSize: number; packUnit: string | null }[]
 }
 
@@ -21,7 +21,7 @@ export default function ShowPurchase({ purchase: p }: { purchase: Purchase }) {
     <AppLayout title={p.number} active="Persediaan" facts={[['Tanggal', p.date], ['Supplier', p.supplier], ['Nota supplier', p.supplierInvoice ?? '–'], ['Pembayaran', p.credit ? <>kredit{p.dueOn && <span className={p.overdue ? 'text-red-600' : 'text-muted-foreground'}> · jatuh tempo {p.dueOn}</span>}</> : p.payment]]}
       actions={<>
         <Button variant="ghost" render={<Link href={route('shared.purchases.index')} />}><ArrowLeft /> Pembelian</Button>
-        {can('entry') && <Button variant="outline" render={<Link href={route('shared.purchases.edit', p.id)} />}><Pencil /> Ubah</Button>}
+        {can('entry') && !p.lark && <Button variant="outline" render={<Link href={route('shared.purchases.edit', p.id)} />}><Pencil /> Ubah</Button>}
       </>}>
       <Card size="sm" className="mb-5">
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -33,6 +33,7 @@ export default function ShowPurchase({ purchase: p }: { purchase: Purchase }) {
             <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE[p.credit ? 'credit' : 'cash'])}>{p.payment}</span>
           </div>
           <div><div className="text-xs text-muted-foreground">Jatuh tempo</div><div className={cn(p.overdue && 'font-medium text-destructive')}>{p.dueOn ?? '–'}</div></div>
+          {p.credit && <div><div className="text-xs text-muted-foreground">Sudah dibayar</div><div className="tabular-nums">{rp(p.paid)}</div></div>}
           {p.note && <div className="sm:col-span-3 lg:col-span-6"><div className="text-xs text-muted-foreground">Catatan</div><div>{p.note}</div></div>}
         </CardContent>
       </Card>

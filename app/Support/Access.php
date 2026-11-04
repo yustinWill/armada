@@ -39,6 +39,7 @@ class Access
         'kantin.profit.*' => 'reports',
         'kantin.kasir.*' => 'kasir',
         'shared.payroll.*' => 'period', // salaries: Kepala, Akuntan, Pemilik
+        'shared.payables.*' => 'payments',
         'workshop.work-orders.create' => 'entry',
         'workshop.work-orders.edit' => 'entry',
         'workshop.opnames.create' => 'approve',
@@ -60,6 +61,7 @@ class Access
         'hauling.invoices.pay' => 'payments',
         'hauling.invoices.payments.*' => 'payments',
         'workshop.receivables.*' => 'payments',
+        'shared.payables.*' => 'payments',
         'kantin.debts.*' => 'payments',
         'hauling.trucks.*' => 'masters',
         'hauling.routes.*' => 'masters',
@@ -77,6 +79,7 @@ class Access
         'kantin.' => [Company::KANTIN],
         'shared.items.' => [Company::WORKSHOP, Company::KANTIN],
         'shared.purchases.' => [Company::WORKSHOP, Company::KANTIN],
+        'shared.payables.' => [Company::WORKSHOP, Company::KANTIN],
     ];
 
     public static function inArea(Company $company, string $routeName): bool
