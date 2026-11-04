@@ -85,7 +85,7 @@ class LarkOpeningTest extends TestCase
     private function october(): array
     {
         return $this->base('Workshop Oktober', [
-            $this->sale('a', 'TA-1', 'SEM-169', 'BR-OLI', 2), $this->sale('b', 'TA-1', 'SEM-169', 'SV-LAS', 1, 800),
+            $this->sale('a', 'TA-1', 'SEM-169', 'BR-OLI', 2), ['Kode Mekanik' => ['BUDI', 'PERDY']] + $this->sale('b', 'TA-1', 'SEM-169', 'SV-LAS', 1, 800),
             $this->sale('c', 'TA-2', 'SEM-169', 'BR-OLI', 1), $this->sale('d', 'TA-2', 'HRN 12', 'BR-OLI', 3),
             $this->sale('e', 'TA-3', 'RTA 15', 'BR-OLI', 1), $this->sale('f', 'TA-9', null, 'BR-OLI', 0, null, null),
         ], [
@@ -200,6 +200,9 @@ class LarkOpeningTest extends TestCase
         $this->assertTrue(Contact::where('code', 'MK-PLS')->first()->is_staff);
         $this->assertFalse(Contact::where('code', 'A-NSA')->first()->is_mechanic);
         $this->assertTrue(Contact::where('code', 'D-BDI')->first()->is_driver);
+        $this->assertTrue(Contact::where('code', 'A-NSA')->first()->is_staff);
+        $this->assertTrue(Contact::where('code', 'D-BDI')->first()->is_mechanic); // named by a job, by code
+        $this->assertTrue(Contact::where('code', 'PERDY')->first()->is_mechanic); // named by a job, in no master
         $this->assertSame('internal', Vehicle::withoutGlobalScopes()->where('code', 'SEM 169')->value('type'));
         $this->assertSame('external', Vehicle::withoutGlobalScopes()->where('code', 'RTA 15')->value('type'));
 

@@ -56,7 +56,7 @@ User decisions, 2026-11-04: load what Lark says is still open; work on the Hauli
 4. Set each base's **Total Penjualan** and **Total Pembelian** beside Lark's Total Perhitungan, read the customers and suppliers, fix every error in Lark, extract again, then add `--apply`. A second run skips what is loaded, because its payments are armada's from then on.
 
 How it reads Lark:
-- **People** come from Master Karyawan. Code prefix `D` is a driver, anyone else is staff, and `MK`, `KM`, `HM` and `EL` can also be picked as mechanics. Fix a wrong one on the contact page.
+- **People** come from Master Karyawan. Code prefix `D` is a driver and anyone else is staff. Whoever a job names in Kode Mekanik, and codes starting `MK`, `KM`, `HM` or `EL`, can be picked as mechanics. Fix a wrong one on the contact page.
 - **Open** means listed in the newest base's Piutang costumer or Hutang Supplier, minus the payment tables. Lark carries unpaid invoices forward without their lines, so those come from the base before.
 - **Billed** is the price typed on the line, else Master Harga Barang. Lark's Total Penjualan uses only the master, so it leaves out typed service prices (Okt: Rp 359.915.000 against Rp 374.003.000 billed). The Total Tagihan stored on Piutang costumer agrees with the typed price.
 - **Who owes** comes from Master Mobil: owner WSTA, or a Hauling truck not listed there, owes as Armada Hauling; anyone else owes under their Master Costumer code.
@@ -81,6 +81,26 @@ To check:
 - **Six Hutang invoices have no Tanggal Pembelian** (Rp 14.515.456): they load dated on the last purchase day, so only their age is approximate.
 - **HRN 12:** Hauling has it as an own truck, while Master Mobil bills UTUT (Rp 34.490.000 open in UTUT's name).
 - **No customer payment** is recorded in Lark for Sep or Oct. Confirm with the accountant before go-live.
+
+## October replay (2026-11-04)
+
+Lark's raw October lines went through armada's real saves in date order on a scratch MySQL: 44 Bengkel and 11 Kantin purchases, 123 work orders, 860 Kantin sales, 311 trips, 208 fuel claims, then slips, invoices, commission and the pay run. No save failed. Lark's figures are its own Total Perhitungan and Report Houling.
+
+| | Lark | armada | Difference |
+|---|---|---|---|
+| Bengkel sales | Rp 359.915.000 | Rp 374.003.000 | Rp 14.088.000: Lark's total leaves out typed service prices |
+| Bengkel purchases | Rp 320.646.374 | same | 0 |
+| Bengkel HPP | Rp 129.083.730 | Rp 150.754.183 | Rp 21.670.453, below |
+| Jasa and commission 60% | Rp 20.890.000, Rp 12.534.000 | same | 0 (Lark's side is worked out from its lines) |
+| Kantin sales, purchases | Rp 8.358.100, Rp 3.296.216 | same | 0 |
+| Kantin HPP | Rp 6.131.436 | Rp 6.147.436 | Rp 16.000: moving average |
+| Hauling income, wages, litres, solar | Rp 890.555.405, Rp 57.146.000, 16.585 L, Rp 427.457.725 | same | 0 |
+| Closing stock per item | Stock Barang Awal + in − out | same on all 711 items | 0 |
+
+- **Bengkel HPP:** Rp 18.186.705 is 12 items with no Harga Beli in Master Harga Barang, which Lark costs at 0 and armada at what was paid. Rp 3.483.749 is moving average against the master price.
+- **Not tied:** truck profit. Lark's October Potongan Houling and Perhitungan Biaya Spare Part are still empty, so it has no figure to compare. Armada shows Rp 42.358.680, with Bengkel at selling price.
+- **Zero cost:** about Rp 146 M of October parts sold at HPP 0, because the items have no purchase price in either system. Both margins are overstated by the cost of those parts. `bengkel-tanpa-harga-beli.csv` lists the 121 items by sales.
+- **Mechanics** are taken from the people Lark's jobs name, plus code prefixes MK, KM, HM and EL.
 
 ## What the Okt P1 bases gave (2026-11-04)
 
