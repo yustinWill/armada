@@ -34,6 +34,7 @@ The import takes only typed-in values. Lark computes PENDAPATAN, JARAK and Upah 
 | Master Upah · Kode Ritase × Kode Mobil · Upah | `hauling_wages` (route × truck). `default_wage` is the route's most common Upah | |
 | Master Mobil · Kode Mobil, Nama Costumer | `trucks` code. "TUNAS ABADI" = the group's own truck; any other name must exist as a Mitra truk | Existing trucks are kept as they are |
 | Master Driver · Kode, Nama, No HP | `contacts` with `is_driver` | Matched by code. An existing contact keeps its armada name, and a different Lark name is listed as `cek` |
+| Perhitungan Houling · Upah Angkut | `hauling_rates` of `--customer`, from the first day of each rate; Tolerance and basis stay at their defaults | A new surat tugas needs a Tarif |
 | Master Harga Liter · Pemilik Solar, Harga Jual | The fuel claim's `port_price` / `wsta_price` | Company settings are not changed |
 
 ### Trips: Perhitungan Houling (Harian) → `hauling_trips`

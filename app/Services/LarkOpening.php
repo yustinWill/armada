@@ -32,6 +32,8 @@ class LarkOpening
 
     public const CREDIT_DAYS = 30;
 
+    private const MECHANICS = ['MK', 'KM', 'HM', 'EL']; // Master Karyawan's code prefixes: mekanik, kepala mekanik, helper, elektrik
+
     private const SOURCE = 'lark';
 
     /** Spaces and dashes never tell two codes apart: "SEM-169" = "SEM 169". */
@@ -212,12 +214,46 @@ class LarkOpening
         return $row['due'] ?? Carbon::parse($row['date'])->addDays(self::CREDIT_DAYS)->toDateString();
     }
 
+    private static function owner(array $r): ?Contact
+    {
+        return $r['owner'] ? self::contact($r['owner_code'], $r['owner'], $r['owner_phone'], 'customer') : null;
+    }
+
+    private static function vehicle(Company $company, array $r, ?Contact $owner): Vehicle
+    {
+        return Vehicle::firstOrCreate(['company_id' => $company->id, 'code' => $r['code']], ['type' => $r['internal'] ? 'internal' : 'external', 'contact_id' => $r['internal'] ? null : $owner?->id]);
+    }
+
+    /** Every supplier, person, customer and vehicle of a base, open balance or not: day-one work picks from these. Returns how many are new. */
+    private static function masters(Company $company, array $tables): int
+    {
+        $rows = fn (string $table, string $code) => collect($tables[$table]['rows'])->filter(fn ($r) => filled($r[$code]));
+        $made = $rows('Master Supplier', 'Kode Supplier')->map(fn ($r) => self::contact($r['Kode Supplier'], $r['Nama Supplier'], $r['No HP'], 'supplier'));
+        foreach ($rows('Master Karyawan', 'Kode Karyawan') as $r) {
+            $prefix = strtok($r['Kode Karyawan'], '-');
+            $made[] = $person = self::contact($r['Kode Karyawan'], $r['Nama Karyawan'], $r['No HP'], $prefix === 'D' ? 'driver' : 'staff');
+            in_array($prefix, self::MECHANICS) && $person->update(['is_mechanic' => true]);
+        }
+        if ($company->code === Company::WORKSHOP) {
+            foreach ($rows('Master Costumer', 'Kode Costumer')->reject(fn ($r) => self::key($r['Nama Costumer']) === self::OWN) as $r) {
+                $made[] = self::contact($r['Kode Costumer'], $r['Nama Costumer'], $r['No HP'], 'customer');
+            }
+            $trucks = self::trucks();
+            $codes = $rows('Master Mobil', 'Kode Mobil')->pluck('Kode Mobil')->concat($trucks->values())->map(fn ($c) => ['vehicle' => $c, 'record' => $c, 'left' => 0]);
+            foreach (self::billing($codes->all(), $tables, $trucks)[0] as $r) {
+                $made[] = self::vehicle($company, $r, self::owner($r));
+            }
+        }
+
+        return collect($made)->where('wasRecentlyCreated', true)->count();
+    }
+
     /** Save a company's rows; a row already loaded is left alone, since its payments are armada's from then on. */
     public static function apply(Company $company, array $receivables, array $payables, array $tables): array
     {
         return DB::transaction(function () use ($company, $receivables, $payables, $tables) {
             $base = "opening-{$company->code}";
-            $n = ['receivables' => 0, 'payables' => 0];
+            $n = ['masters' => self::masters($company, $tables), 'receivables' => 0, 'payables' => 0];
             $suppliers = collect($tables['Master Supplier']['rows'])->keyBy('Kode Supplier');
             $people = collect($tables['Master Costumer']['rows'])->keyBy('Kode Costumer');
 
@@ -226,8 +262,8 @@ class LarkOpening
                     continue;
                 }
                 if ($company->code === Company::WORKSHOP) {
-                    $owner = $r['owner'] ? self::contact($r['owner_code'], $r['owner'], $r['owner_phone'], 'customer') : null;
-                    $vehicle = Vehicle::firstOrCreate(['company_id' => $company->id, 'code' => $r['code']], ['type' => $r['internal'] ? 'internal' : 'external', 'contact_id' => $r['internal'] ? null : $owner?->id]);
+                    $owner = self::owner($r);
+                    $vehicle = self::vehicle($company, $r, $owner);
                     $at = BusinessTime::at("{$r['date']} 12:00");
                     $doc = WorkOrder::create([
                         'company_id' => $company->id, 'number' => $r['record'], 'vehicle_id' => $vehicle->id, 'contact_id' => $owner?->id, 'in_at' => $at, 'out_at' => $at,

@@ -51,7 +51,7 @@ class DashboardController extends Controller
             'zeroCost' => Item::where('kind', '!=', 'service')->whereRaw('COALESCE((SELECT SUM(value) FROM stock_movements m WHERE m.item_id = items.id), 0) = 0')
                 ->withSum('movements as on_hand', 'qty')->withSum(['movements as sold' => fn ($q) => $q->where('source', 'work_order')], 'qty')
                 ->orderBy('sold')->limit(8)->get()
-                ->map(fn (Item $i) => ['id' => $i->id, 'label' => $i->label, 'onHand' => (float) $i->on_hand, 'sold' => -(float) $i->sold, 'price' => $i->sell_price]),
+                ->map(fn (Item $i) => ['id' => $i->id, 'label' => $i->label, 'onHand' => (float) $i->on_hand, 'sold' => 0 - (float) $i->sold, 'price' => $i->sell_price]),
             'itemsUrl' => route('shared.items.index'),
             'mechanics' => MechanicStatus::all($company->id),
         ]);

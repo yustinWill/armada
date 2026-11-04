@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Company;
+use App\Models\Contact;
 use App\Models\Hauling\Expense;
 use App\Models\Hauling\Truck;
 use App\Models\Kantin\Sale;
@@ -10,6 +11,7 @@ use App\Models\Purchase;
 use App\Models\Shared\Employee;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
 use App\Services\LarkOpening;
 use App\Services\Owner\Figures;
@@ -69,7 +71,8 @@ class LarkOpeningTest extends TestCase
             'Master Harga Barang' => ['rows' => [['Kode Barang' => 'BR-OLI', 'Harga Jual' => 1000], ['Kode Barang' => 'SV-LAS', 'Harga Jual' => null]]],
             'Master Mobil' => ['rows' => [['Kode Mobil' => 'SEM-169', 'Nama Costumer' => 'WSTA', 'No HP' => null], ['Kode Mobil' => 'HRN 12', 'Nama Costumer' => 'UTUT', 'No HP' => null], ['Kode Mobil' => 'RTA 15', 'Nama Costumer' => 'HEPPY', 'No HP' => '0812']]],
             'Master Costumer' => ['rows' => [['Kode Costumer' => 'CS-UTT', 'Nama Costumer' => 'UTUT', 'No HP' => null], ['Kode Costumer' => 'CS-HPY', 'Nama Costumer' => 'HEPPY', 'No HP' => null]]],
-            'Master Supplier' => ['rows' => [['Kode Supplier' => 'S-WSB', 'Nama Supplier' => 'WSB', 'No HP' => null]]],
+            'Master Supplier' => ['rows' => [['Kode Supplier' => 'S-WSB', 'Nama Supplier' => 'WSB', 'No HP' => null], ['Kode Supplier' => 'S-NEW', 'Nama Supplier' => 'BARU', 'No HP' => null]]],
+            'Master Karyawan' => ['rows' => [['Kode Karyawan' => 'MK-PLS', 'Nama Karyawan' => 'PAULUS', 'No HP' => null], ['Kode Karyawan' => 'A-NSA', 'Nama Karyawan' => 'NESSA', 'No HP' => null], ['Kode Karyawan' => 'D-BDI', 'Nama Karyawan' => 'BUDI', 'No HP' => null]]],
         ]];
     }
 
@@ -184,6 +187,24 @@ class LarkOpeningTest extends TestCase
 
         $this->assertNotContains('TA-9', array_column($receivables, 'invoice'));
         $this->assertContains('TA-9', array_column($problems, 1));
+    }
+
+    public function test_every_master_row_loads_even_without_an_open_balance(): void
+    {
+        $this->import($this->files, $this->staff)->assertSuccessful();
+        $count = Contact::count() + Vehicle::withoutGlobalScopes()->count();
+
+        $this->assertTrue(Contact::where('code', 'S-NEW')->value('is_supplier'));
+        $this->assertTrue(Contact::where('code', 'CS-HPY')->value('is_customer'));
+        $this->assertTrue(Contact::where('code', 'MK-PLS')->first()->is_mechanic);
+        $this->assertTrue(Contact::where('code', 'MK-PLS')->first()->is_staff);
+        $this->assertFalse(Contact::where('code', 'A-NSA')->first()->is_mechanic);
+        $this->assertTrue(Contact::where('code', 'D-BDI')->first()->is_driver);
+        $this->assertSame('internal', Vehicle::withoutGlobalScopes()->where('code', 'SEM 169')->value('type'));
+        $this->assertSame('external', Vehicle::withoutGlobalScopes()->where('code', 'RTA 15')->value('type'));
+
+        $this->import($this->files, $this->staff)->assertSuccessful();
+        $this->assertSame($count, Contact::count() + Vehicle::withoutGlobalScopes()->count());
     }
 
     public function test_totals_are_lark_formula_beside_the_billed_ones(): void

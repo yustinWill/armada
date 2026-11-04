@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Place;
+use App\Models\Hauling\Rate;
 use App\Models\Hauling\Route;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\TankCheck;
@@ -224,6 +225,7 @@ class LarkImport
             $n = ['trips' => 0, 'claims' => 0, 'checks' => 0];
             foreach ($checked['bases'] as $b) {
                 $this->masters($b);
+                $this->rates($b);
             }
             $setting = Setting::for($this->company->id);
             foreach ($checked['bases'] as $b) {
@@ -244,6 +246,18 @@ class LarkImport
 
             return $n;
         });
+    }
+
+    /** Lark's Upah Angkut as the customer's contract from the day it took effect: a new surat tugas needs one. */
+    private function rates(array $b): void
+    {
+        $last = null;
+        foreach (collect($b['trips'])->sortBy('date') as $t) {
+            if ($t['rate'] !== $last) {
+                Rate::firstOrCreate(['customer_id' => $this->customer->id, 'valid_from' => $t['date']], ['company_id' => $this->company->id, 'rate_ton_km' => $t['rate']]);
+                $last = $t['rate'];
+            }
+        }
     }
 
     private function masters(array $b): void
