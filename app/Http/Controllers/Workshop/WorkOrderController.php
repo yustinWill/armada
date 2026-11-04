@@ -55,6 +55,8 @@ class WorkOrderController extends Controller
 
     public function edit(Company $company, WorkOrder $workOrder)
     {
+        abort_if((bool) $workOrder->source, 409, 'Saldo awal dari Lark tidak bisa diubah.');
+
         $workOrder->load('mechanics', 'lines.item', 'lines.mechanics');
         [$services, $parts] = $workOrder->lines->partition(fn ($l) => $l->item->kind === 'service');
         $line = fn (WorkOrderLine $l) => ['item_id' => $l->item_id, 'qty' => $l->qty, 'price' => $l->price, 'mechanics' => $l->mechanics->pluck('id')];
@@ -166,6 +168,7 @@ class WorkOrderController extends Controller
 
     public function update(Request $request, Company $company, WorkOrder $workOrder)
     {
+        abort_if((bool) $workOrder->source, 409, 'Saldo awal dari Lark tidak bisa diubah.');
         $this->save($workOrder, $this->validated($request, $company));
 
         return redirect()->route('workshop.work-orders.show', ['company' => $company->code, 'workOrder' => $workOrder])->with('success', "Work order {$workOrder->number} disimpan.");
@@ -177,7 +180,7 @@ class WorkOrderController extends Controller
         [$services, $parts] = $wo->lines->partition(fn ($l) => $l->item->kind === 'service');
 
         return Inertia::render('workshop/work-orders/show', ['workOrder' => [
-            'id' => $wo->id, 'number' => $wo->number, 'vehicle' => $wo->vehicle->label, 'vehicleCode' => $wo->vehicle->code, 'done' => (bool) $wo->out_at,
+            'id' => $wo->id, 'number' => $wo->number, 'vehicle' => $wo->vehicle->label, 'vehicleCode' => $wo->vehicle->code, 'done' => (bool) $wo->out_at, 'lark' => (bool) $wo->source,
             'inAt' => BusinessTime::iso($wo->in_at), 'outAt' => BusinessTime::iso($wo->out_at),
             'driver' => $wo->driver?->label, 'mechanics' => $wo->mechanics->pluck('label'), 'billTo' => $wo->bill_to,
             'billing' => $wo->billing, 'billingLabel' => WorkOrder::BILLINGS[$wo->billing], 'partner' => $wo->vehicle->owner?->name,

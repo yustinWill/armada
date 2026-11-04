@@ -6,6 +6,7 @@
 use App\Http\Controllers\Shared\AttachmentController;
 use App\Http\Controllers\Shared\ContactController;
 use App\Http\Controllers\Shared\ItemController;
+use App\Http\Controllers\Shared\PayableController;
 use App\Http\Controllers\Shared\PayrollController;
 use App\Http\Controllers\Shared\PeriodController;
 use App\Http\Controllers\Shared\PurchaseController;
@@ -53,6 +54,11 @@ Route::name('shared.')->group(function () {
             Route::get('/{purchase}', 'show')->name('show');
             Route::get('/{purchase}/ubah', 'edit')->name('edit');
             Route::put('/{purchase}', 'update')->name('update');
+        });
+
+        Route::prefix('hutang')->name('payables.')->controller(PayableController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/{purchase}/bayar', 'pay')->name('pay');
         });
     });
 });

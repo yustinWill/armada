@@ -11,7 +11,7 @@ import { FinishDialog, WAITING } from './index'
 import { useCan } from '@/lib/can'
 
 type WorkOrder = {
-  id: number; number: string; vehicle: string; vehicleCode: string; done: boolean; inAt: string; outAt: string | null
+  id: number; number: string; vehicle: string; vehicleCode: string; done: boolean; lark: boolean; inAt: string; outAt: string | null
   driver: string | null; mechanics: string[]; billTo: string; billing: 'hauling' | 'partner' | 'customer'; billingLabel: string; partner: string | null
   payment: string; credit: boolean; dueOn: string | null; complaint: string | null
   partsTotal: number; serviceTotal: number; total: number; cost: number; paid: number
@@ -40,7 +40,7 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
       ]}
       actions={<>
         <Button variant="ghost" render={<Link href={route('workshop.work-orders.index')} />}><ArrowLeft /> Work order</Button>
-        {can('entry') && <Button variant="outline" render={<Link href={route('workshop.work-orders.edit', w.id)} />}><Pencil /> Ubah</Button>}
+        {can('entry') && !w.lark && <Button variant="outline" render={<Link href={route('workshop.work-orders.edit', w.id)} />}><Pencil /> Ubah</Button>}
         {can('entry') && !w.done && <Button onClick={() => setFinishing(true)}><CheckCircle2 /> Selesai</Button>}
       </>}
     >
@@ -54,7 +54,7 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
           <Item label="Pembayaran">{w.payment}</Item>
           <Item label="Jatuh tempo">{w.dueOn ?? '–'}</Item>
           <Item label="Keluhan" wide>{w.complaint ?? '–'}</Item>
-          {w.billing !== 'customer' && (
+          {w.billing !== 'customer' && !w.lark && (
             <div className="flex gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 sm:col-span-2 lg:col-span-4 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
               <Info className="mt-0.5 size-4 shrink-0" />
               <span><b>{w.billingLabel}.</b> {w.billing === 'hauling'

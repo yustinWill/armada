@@ -25,7 +25,7 @@ class Report
     public static function days(Company $company, $from, $to): Collection
     {
         $range = [substr((string) $from, 0, 10), substr((string) $to, 0, 10)];
-        $sales = Sale::withoutGlobalScopes()->where('company_id', $company->id)->whereBetween('date', $range)
+        $sales = Sale::withoutGlobalScopes()->where('company_id', $company->id)->whereNull('source')->whereBetween('date', $range)
             ->groupBy('date')->selectRaw('date, COUNT(*) n, SUM(total) amount, SUM(hpp) hpp')->toBase()->get();
         $sheet = DayTotal::withoutGlobalScopes()->where('company_id', $company->id)->whereBetween('date', $range)->toBase()->get();
 
@@ -58,7 +58,7 @@ class Report
     public static function lastDay(Company $company): ?string
     {
         return collect([
-            Sale::withoutGlobalScopes()->where('company_id', $company->id)->max('date'),
+            Sale::withoutGlobalScopes()->where('company_id', $company->id)->whereNull('source')->max('date'),
             DayTotal::withoutGlobalScopes()->where('company_id', $company->id)->max('date'),
         ])->filter()->max();
     }

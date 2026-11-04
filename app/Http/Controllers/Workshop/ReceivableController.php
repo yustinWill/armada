@@ -16,7 +16,7 @@ class ReceivableController extends Controller
 {
     public const BUCKETS = ['current' => 'Belum jatuh tempo', 'd30' => '1–30 hari', 'd60' => '31–60 hari', 'd90' => '61–90 hari', 'older' => '> 90 hari'];
 
-    private static function bucket(int $overdue): string
+    public static function bucket(int $overdue): string
     {
         return match (true) {
             $overdue <= 0 => 'current', $overdue <= 30 => 'd30', $overdue <= 60 => 'd60', $overdue <= 90 => 'd90', default => 'older',

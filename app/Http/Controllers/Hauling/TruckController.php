@@ -58,7 +58,7 @@ class TruckController extends Controller
         $jobs = WorkOrder::withoutGlobalScopes()->with(['lines.item' => $vehicles, 'mechanics' => $vehicles])
             ->whereHas('company', fn ($q) => $q->where('code', Company::WORKSHOP))
             ->whereHas('vehicle', fn ($q) => $vehicles($q)->where('type', 'internal')->where('code', $truck->code))
-            ->where(fn ($q) => $q->whereNull('out_at')->orWhere(fn ($q) => $in($q)))
+            ->whereNull('source')->where(fn ($q) => $q->whereNull('out_at')->orWhere(fn ($q) => $in($q)))
             ->orderByDesc('in_at')->get();
         $outside = $in(Expense::where('truck_id', $truck->id)->where('kind', 'workshop')->whereNull('work_order_id'))->orderByDesc('date')->get();
         $claims = $in(FuelClaim::where('truck_id', $truck->id))->with('driver')->orderBy('date')->get();
