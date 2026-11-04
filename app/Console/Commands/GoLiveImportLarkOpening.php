@@ -75,6 +75,7 @@ class GoLiveImportLarkOpening extends Command
         $b = LarkOpening::apply($kt, $ktAr, $ktAp, $kantin['tables']);
         app()->forgetInstance(Company::CURRENT);
         $n = LarkOpening::applyStaff($staff);
+        $this->info('Data master baru: '.($a['masters'] + $b['masters']).' pemasok, pelanggan, kendaraan dan orang.');
         $this->info("Tersimpan: Bengkel {$a['receivables']} piutang, {$a['payables']} hutang; Kantin {$b['receivables']} piutang, {$b['payables']} hutang; {$n} karyawan.");
 
         return self::SUCCESS;

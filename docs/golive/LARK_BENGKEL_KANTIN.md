@@ -2,6 +2,20 @@
 
 User decision, 2026-11-04: opening stock is Lark's own roll-forward. Every item whose Lark figure can't be trusted is marked, to be counted on go-live day. Lark gets re-reviewed once armada's functions have passed.
 
+## Go-live order
+
+Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this order; every step but the first is a dry run until `--apply`, and re-running adds nothing.
+
+1. `php artisan migrate --force`, then `golive:start`. It makes the three companies, the owner's login (it asks for the password) and the periods. Never run `db:seed` on this database: that brings sample data and logins whose password is "password".
+   ```bash
+   php artisan golive:start --owner=<email> --period="2026-09-P2|Sep periode 2|2026-09-13|2026-09-30" --period="2026-10-P1|Okt periode 1|2026-10-01|2026-10-31" --period="2026-11-P1|Nov periode 1|2026-11-01|2026-11-15" --period="2026-11-P2|Nov periode 2|2026-11-16|2026-11-30"
+   ```
+2. Add the billed customer on the Kontak page: `--customer` needs one, and Lark has none.
+3. `golive:import-lark-hauling` ([LARK_HAULING.md](LARK_HAULING.md)). It also writes Lark's Upah Angkut as that customer's Tarif, from the day each rate started.
+4. `golive:import-items`, once for Bengkel and once for Kantin (Runbook below).
+5. `golive:import-lark-opening` (Open balances below). It needs the fleet from step 3. It also loads every row of Master Supplier, Master Costumer, Master Mobil and Master Karyawan, open balance or not.
+6. Add the other logins at `/pengguna`, and turn `DEV_LOGIN` off first if this is a shared server.
+
 ## Runbook
 
 1. Extract the newest base and the one before it. Paste [`lark_base_extract.js`](lark_base_extract.js) into the Lark console of each base; it takes every table, with its record ids.
@@ -42,6 +56,7 @@ User decisions, 2026-11-04: load what Lark says is still open; work on the Hauli
 4. Set each base's **Total Penjualan** and **Total Pembelian** beside Lark's Total Perhitungan, read the customers and suppliers, fix every error in Lark, extract again, then add `--apply`. A second run skips what is loaded, because its payments are armada's from then on.
 
 How it reads Lark:
+- **People** come from Master Karyawan. Code prefix `D` is a driver, anyone else is staff, and `MK`, `KM`, `HM` and `EL` can also be picked as mechanics. Fix a wrong one on the contact page.
 - **Open** means listed in the newest base's Piutang costumer or Hutang Supplier, minus the payment tables. Lark carries unpaid invoices forward without their lines, so those come from the base before.
 - **Billed** is the price typed on the line, else Master Harga Barang. Lark's Total Penjualan uses only the master, so it leaves out typed service prices (Okt: Rp 359.915.000 against Rp 374.003.000 billed). The Total Tagihan stored on Piutang costumer agrees with the typed price.
 - **Who owes** comes from Master Mobil: owner WSTA, or a Hauling truck not listed there, owes as Armada Hauling; anyone else owes under their Master Costumer code.
@@ -60,6 +75,7 @@ To fix in Lark before `--apply`:
 - **No vehicle** on TA-26176, TA-26177, TA-26197, TA-26256 (Rp 41.730.000), and RHM 09 on TA-26255 (Rp 5.400.000) is in neither Master Mobil nor Hauling.
 
 To check:
+- **AL 02, AL 04, AL 05:** Master Mobil lists them under WSTA, but Hauling has no such truck, so a new work order for them is refused until the truck exists.
 - **Invoices worth Rp 0:** 10 rows have services or parts but no price, and TA-26285 has a price but no qty, so nothing loads for them. If they were really billed, enter the price in Lark and extract again.
 - **Credit purchases missing from Hutang Supplier:** 7 October invoices, Rp 20.842.038. They are not loaded; Lark also drops paid invoices from that table, so find out whether they were paid.
 - **Six Hutang invoices have no Tanggal Pembelian** (Rp 14.515.456): they load dated on the last purchase day, so only their age is approximate.

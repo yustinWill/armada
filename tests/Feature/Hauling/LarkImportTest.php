@@ -5,6 +5,7 @@ namespace Tests\Feature\Hauling;
 use App\Models\Company;
 use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Invoice;
+use App\Models\Hauling\Rate;
 use App\Models\Hauling\Route;
 use App\Models\Hauling\Slip;
 use App\Models\Hauling\TankCheck;
@@ -100,6 +101,7 @@ class LarkImportTest extends TestCase
         // traceable and re-runnable
         $this->assertSame('t1', ImportRef::where('model_type', (new Trip)->getMorphClass())->where('model_id', $trips->firstWhere('do_number', '37')->id)->value('record_id'));
         $this->import(true)->expectsOutputToContain('sudah diimpor sebelumnya')->assertSuccessful();
+        $this->assertSame(1, Rate::withoutGlobalScopes()->where('rate_ton_km', 1820)->count()); // Lark's Upah Angkut, the contract a new surat tugas needs
         $this->assertSame(5, Trip::withoutGlobalScopes()->count());
         $this->assertSame(2, FuelClaim::withoutGlobalScopes()->count());
     }
