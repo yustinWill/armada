@@ -45,6 +45,8 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
     return () => clearTimeout(t)
   }, [q])
 
+  const cell = (row: T, c: Column<T>) => c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? '–')
+
   const sort = (key: string) =>
     reload({ sort: key, dir: filters.sort === key && filters.dir === 'asc' ? 'desc' : 'asc' })
 
@@ -52,12 +54,29 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
     <Card className="gap-0 overflow-hidden py-0">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
         <div className="flex flex-wrap items-center gap-2">{toolbar}</div>
-        <div className="relative">
+        <div className="relative w-full sm:w-auto">
           <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
-          <Input value={q} onChange={e => setQ(e.target.value)} placeholder={searchPlaceholder ?? 'Cari…'} className="w-64 pl-8" />
+          <Input value={q} onChange={e => setQ(e.target.value)} placeholder={searchPlaceholder ?? 'Cari…'} className="w-full pl-8 sm:w-64" />
         </div>
       </div>
-      <Table>
+      {/* phone: each row is a card, so a row's actions are never off-screen */}
+      <div className="divide-y md:hidden">
+        {rows.data.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">{empty ?? 'Tidak ada data.'}</p>}
+        {rows.data.map(row => (
+          <div key={row.id} className="grid gap-2 p-3">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+              {columns.map(c => (
+                <div key={c.key} className="min-w-0 tabular-nums">
+                  <dt className="text-xs text-muted-foreground">{c.label}</dt>
+                  <dd className="text-sm break-words">{cell(row, c)}</dd>
+                </div>
+              ))}
+            </dl>
+            {actions && <div className="flex flex-wrap items-center justify-end gap-1">{actions(row)}</div>}
+          </div>
+        ))}
+      </div>
+      <div className="hidden md:block"><Table>
         <TableHeader className="bg-muted/50">
           <TableRow>
             {columns.map(c => (
@@ -81,14 +100,14 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
             <TableRow key={row.id}>
               {columns.map(c => (
                 <TableCell key={c.key} className={cn('first:pl-4', c.align === 'right' && 'text-right tabular-nums', c.className)}>
-                  {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? '–')}
+                  {cell(row, c)}
                 </TableCell>
               ))}
               {actions && <TableCell className="pr-4 text-right whitespace-nowrap">{actions(row)}</TableCell>}
             </TableRow>
           ))}
         </TableBody>
-      </Table>
+      </Table></div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t p-3 text-sm text-muted-foreground">
         <span>{rows.total ? `Menampilkan ${num(rows.from)}–${num(rows.to)} dari ${num(rows.total)}` : 'Tidak ada data'}</span>
         <div className="flex items-center gap-2">

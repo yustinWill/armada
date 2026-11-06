@@ -37,6 +37,9 @@ const now = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).
 const amount = (l: Line) => Number(l.qty) * Number(l.price)
 const sum = (lines: Line[]) => lines.reduce((s, l) => s + amount(l), 0)
 
+/** phone: a line stacks into labelled fields (each cell's data-label); the header row is hidden there */
+const PHONE_ROW = 'align-top max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:p-3 max-md:[&>td]:p-0 max-md:[&>td]:text-left max-md:[&>td]:whitespace-normal max-md:[&>td]:before:block max-md:[&>td]:before:text-xs max-md:[&>td]:before:text-muted-foreground max-md:[&>td]:before:content-[attr(data-label)]'
+
 export default function WorkOrderForm({ workOrder, options: o }: Props) {
   const form = useForm<Data>(workOrder ?? {
     vehicle_id: null, driver_id: null, in_at: now(), out_at: '', payment: 'credit', due_on: '',
@@ -142,33 +145,33 @@ export default function WorkOrderForm({ workOrder, options: o }: Props) {
 
         <Card className="gap-0 pb-0">
           <CardHeader className="pb-4"><CardTitle>Barang</CardTitle></CardHeader>
-          <Table>
-            <TableHeader className="bg-muted/50"><TableRow>
+          <Table className="max-md:block">
+            <TableHeader className="bg-muted/50 max-md:hidden"><TableRow>
               <TableHead className="w-[38%] pl-6">Barang</TableHead><TableHead className="text-right">Stok</TableHead><TableHead className="w-28">Qty</TableHead>
               <TableHead className="w-40">Harga jual</TableHead><TableHead className="text-right">Jumlah</TableHead><TableHead className="text-right">HPP rata²</TableHead><TableHead className="pr-6" />
             </TableRow></TableHeader>
-            <TableBody>
+            <TableBody className="max-md:block">
               {d.parts.map((l, i) => {
                 const item = o.parts.find(p => String(p.value) === String(l.item_id))
                 const e = (f: string) => errors[`parts.${i}.${f}`]
                 return (
-                  <TableRow key={i} className="align-top">
-                    <TableCell className="pl-6">
+                  <TableRow key={i} className={PHONE_ROW}>
+                    <TableCell data-label="Barang" className="pl-6 max-md:col-span-2">
                       <Pick options={o.parts} value={l.item_id} invalid={!!e('item_id')} placeholder="Cari barang…"
                         onChange={v => pickPart(i, v)} />
                       {e('item_id') && <p className="mt-1 text-xs text-destructive">{e('item_id')}</p>}
                     </TableCell>
-                    <TableCell className={cn('pt-4 text-right tabular-nums', item && item.onHand < Number(l.qty) && 'font-semibold text-destructive')}>{item ? num(item.onHand, 2) : '–'}</TableCell>
-                    <TableCell><Input type="number" step="any" min={0} value={l.qty} aria-invalid={!!e('qty') || undefined} onChange={x => setLine('parts', i, { qty: x.target.value })} /></TableCell>
-                    <TableCell><Input type="number" step="any" min={0} value={l.price} aria-invalid={!!e('price') || undefined} onChange={x => setLine('parts', i, { price: x.target.value })} /></TableCell>
-                    <TableCell className="pt-4 text-right tabular-nums">{rp(amount(l))}</TableCell>
-                    <TableCell className="pt-4 text-right tabular-nums">{!item ? '–' : item.avgCost > 0 ? rp(item.avgCost) : (
+                    <TableCell data-label="Stok" className={cn('pt-4 text-right tabular-nums', item && item.onHand < Number(l.qty) && 'font-semibold text-destructive')}>{item ? num(item.onHand, 2) : '–'}</TableCell>
+                    <TableCell data-label="Qty"><Input type="number" step="any" min={0} value={l.qty} aria-invalid={!!e('qty') || undefined} onChange={x => setLine('parts', i, { qty: x.target.value })} /></TableCell>
+                    <TableCell data-label="Harga jual"><Input type="number" step="any" min={0} value={l.price} aria-invalid={!!e('price') || undefined} onChange={x => setLine('parts', i, { price: x.target.value })} /></TableCell>
+                    <TableCell data-label="Jumlah" className="pt-4 text-right tabular-nums">{rp(amount(l))}</TableCell>
+                    <TableCell data-label="HPP rata²" className="pt-4 text-right tabular-nums">{!item ? '–' : item.avgCost > 0 ? rp(item.avgCost) : (
                       <Tooltip>
                         <TooltipTrigger render={<span className="inline-flex items-center gap-1 font-medium text-amber-600" />}><AlertTriangle className="size-3.5" /> HPP Rp 0</TooltipTrigger>
                         <TooltipContent>Harga beli belum ada: margin barang ini belum bisa dihitung.</TooltipContent>
                       </Tooltip>
                     )}</TableCell>
-                    <TableCell className="pr-6 text-right"><Button type="button" size="icon-sm" variant="ghost" aria-label="Hapus baris" onClick={() => removeLine('parts', i)}><Trash2 /></Button></TableCell>
+                    <TableCell className="pr-6 text-right max-md:col-span-2 max-md:text-right!"><Button type="button" size="icon-sm" variant="ghost" aria-label="Hapus baris" onClick={() => removeLine('parts', i)}><Trash2 /></Button></TableCell>
                   </TableRow>
                 )
               })}
@@ -182,30 +185,30 @@ export default function WorkOrderForm({ workOrder, options: o }: Props) {
             <CardTitle>Jasa</CardTitle>
             <CardDescription>Bagian mekanik {num(o.mechanicShare * 100)}% dari fee, dibagi rata bila dikerjakan bersama.</CardDescription>
           </CardHeader>
-          <Table>
-            <TableHeader className="bg-muted/50"><TableRow>
+          <Table className="max-md:block">
+            <TableHeader className="bg-muted/50 max-md:hidden"><TableRow>
               <TableHead className="w-[28%] pl-6">Jasa</TableHead><TableHead className="w-[26%]">Mekanik</TableHead><TableHead className="w-24">Qty</TableHead>
               <TableHead className="w-40">Fee</TableHead><TableHead className="text-right">Jumlah</TableHead><TableHead className="text-right">Bagian per mekanik</TableHead><TableHead className="pr-6" />
             </TableRow></TableHeader>
-            <TableBody>
+            <TableBody className="max-md:block">
               {d.services.map((l, i) => {
                 const e = (f: string) => errors[`services.${i}.${f}`]
                 return (
-                  <TableRow key={i} className="align-top">
-                    <TableCell className="pl-6">
+                  <TableRow key={i} className={PHONE_ROW}>
+                    <TableCell data-label="Jasa" className="pl-6 max-md:col-span-2">
                       <Pick options={o.services} value={l.item_id} invalid={!!e('item_id')} placeholder="Cari jasa…"
                         onChange={v => setLine('services', i, { item_id: v, price: o.services.find(s => s.value === v)?.price ?? l.price })} />
                       {e('item_id') && <p className="mt-1 text-xs text-destructive">{e('item_id')}</p>}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Mekanik" className="max-md:col-span-2">
                       <PickMany options={o.mechanics} value={l.mechanics} invalid={!!e('mechanics')} onChange={v => setLine('services', i, { mechanics: v })} placeholder="Pilih mekanik…" />
                       {e('mechanics') && <p className="mt-1 text-xs text-destructive">{e('mechanics')}</p>}
                     </TableCell>
-                    <TableCell><Input type="number" step="any" min={0} value={l.qty} aria-invalid={!!e('qty') || undefined} onChange={x => setLine('services', i, { qty: x.target.value })} /></TableCell>
-                    <TableCell><Input type="number" step="any" min={0} value={l.price} aria-invalid={!!e('price') || undefined} onChange={x => setLine('services', i, { price: x.target.value })} /></TableCell>
-                    <TableCell className="pt-4 text-right tabular-nums">{rp(amount(l))}</TableCell>
-                    <TableCell className="pt-4 text-right tabular-nums">{l.mechanics.length ? rp(amount(l) * o.mechanicShare / l.mechanics.length) : '–'}</TableCell>
-                    <TableCell className="pr-6 text-right"><Button type="button" size="icon-sm" variant="ghost" aria-label="Hapus baris" onClick={() => removeLine('services', i)}><Trash2 /></Button></TableCell>
+                    <TableCell data-label="Qty"><Input type="number" step="any" min={0} value={l.qty} aria-invalid={!!e('qty') || undefined} onChange={x => setLine('services', i, { qty: x.target.value })} /></TableCell>
+                    <TableCell data-label="Fee"><Input type="number" step="any" min={0} value={l.price} aria-invalid={!!e('price') || undefined} onChange={x => setLine('services', i, { price: x.target.value })} /></TableCell>
+                    <TableCell data-label="Jumlah" className="pt-4 text-right tabular-nums">{rp(amount(l))}</TableCell>
+                    <TableCell data-label="Bagian per mekanik" className="pt-4 text-right tabular-nums">{l.mechanics.length ? rp(amount(l) * o.mechanicShare / l.mechanics.length) : '–'}</TableCell>
+                    <TableCell className="pr-6 text-right max-md:col-span-2 max-md:text-right!"><Button type="button" size="icon-sm" variant="ghost" aria-label="Hapus baris" onClick={() => removeLine('services', i)}><Trash2 /></Button></TableCell>
                   </TableRow>
                 )
               })}

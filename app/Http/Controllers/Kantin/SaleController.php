@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kantin;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Kantin\Sale;
+use App\Support\Access;
 use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -43,21 +44,21 @@ class SaleController extends Controller
         return [
             'id' => $s->id, 'number' => $s->number, 'date' => $s->date->toDateString(), 'dateLabel' => $s->date->translatedFormat('j M Y'),
             'buyer' => $s->contact?->label, 'items' => $s->lines->map(fn ($l) => $l->item->name.' ×'.(float) $l->qty)->join(', '),
-            'payment' => $s->payment, 'status' => $s->statusLabel(), 'total' => $s->total, 'hpp' => $s->hpp,
+            'payment' => $s->payment, 'status' => $s->statusLabel(), 'total' => $s->total,
         ];
     }
 
-    public function show(Company $company, Sale $sale)
+    public function show(Request $request, Company $company, Sale $sale)
     {
         $sale->load('contact', 'lines.item', 'deduction');
+        $costs = Access::allows($request->user(), $company, 'reports'); // Kasir: the sale, not what it cost
 
-        return Inertia::render('kantin/sales/show', ['sale' => self::row($sale) + [
-            'margin' => $sale->total - $sale->hpp,
+        return Inertia::render('kantin/sales/show', ['sale' => self::row($sale) + ($costs ? ['hpp' => $sale->hpp, 'margin' => $sale->total - $sale->hpp] : []) + [
             'createdAt' => BusinessTime::iso($sale->created_at),
             'settled' => (bool) $sale->deduction?->settled_at,
             'lines' => $sale->lines->map(fn ($l) => [
-                'id' => $l->id, 'item' => $l->item->label, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount, 'cost' => $l->cost, 'hpp' => $l->hpp,
-            ]),
+                'id' => $l->id, 'item' => $l->item->label, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount,
+            ] + ($costs ? ['cost' => $l->cost, 'hpp' => $l->hpp] : [])),
         ]]);
     }
 
