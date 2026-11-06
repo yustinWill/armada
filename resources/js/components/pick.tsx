@@ -17,13 +17,14 @@ export function Pick({ id, options, value, onChange, placeholder, invalid }: {
   return (
     <Combobox
       items={shown}
-      autoHighlight // the first match is highlighted, so Enter picks it instead of submitting the form
+      autoHighlight // the first match is highlighted, so Enter picks it
       value={selected}
       onValueChange={(o: Option | null) => onChange(o?.value ?? null)}
       itemToStringLabel={(o: Option) => o.label}
       isItemEqualToValue={(a: Option, b: Option) => a.value === b.value}
     >
-      <ComboboxInput id={id} placeholder={placeholder ?? 'Cari…'} aria-invalid={invalid || undefined} className="w-full" />
+      <ComboboxInput id={id} placeholder={placeholder ?? 'Cari…'} aria-invalid={invalid || undefined} className="w-full"
+        onKeyDown={e => e.key === 'Enter' && e.preventDefault() /* Enter only picks; it never submits the form around it */} />
       <ComboboxContent>
         <ComboboxEmpty>Tidak ditemukan.</ComboboxEmpty>
         <ComboboxList>

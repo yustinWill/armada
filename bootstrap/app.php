@@ -9,6 +9,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -38,6 +39,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 ? Inertia\Inertia::render('error', ['status' => $e->getStatusCode(), 'message' => $message])->toResponse($request)->setStatusCode($e->getStatusCode())
                 : back()->with('error', $message);
         });
+        // session token refused (expired, or another app on this host replaced its cookie): back to the form, what was typed stays
+        $exceptions->respond(fn (Response $response) => $response->getStatusCode() === 419
+            ? back()->with('error', 'Sesi Anda sudah diperbarui. Periksa isian, lalu tekan simpan sekali lagi.')
+            : $response);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

@@ -14,7 +14,7 @@ Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this or
 3. `golive:import-lark-hauling` ([LARK_HAULING.md](LARK_HAULING.md)). It also writes Lark's Upah Angkut as that customer's Tarif, from the day each rate started.
 4. `golive:import-items`, once for Bengkel and once for Kantin (Runbook below).
 5. `golive:import-lark-opening` (Open balances below). It needs the fleet from step 3. It also loads every row of Master Supplier, Master Costumer, Master Mobil and Master Karyawan, open balance or not.
-6. Add the other logins at `/pengguna`, and turn `DEV_LOGIN` off first if this is a shared server.
+6. Add the other logins at `/pengguna`, and turn `DEV_LOGIN` off first if this is a shared server. Set `SESSION_LIFETIME=720` in the server's `.env`, so a Kasir page open through a shift doesn't sign out.
 7. Set up backups ([BACKUP.md](../BACKUP.md)) before the first real entry.
 
 ## Runbook
