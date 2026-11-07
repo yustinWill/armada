@@ -47,6 +47,25 @@ class HaulingDailyTest extends TestCase
             'trip_ids' => [$a->id], 'port_liters' => 50, 'wsta_liters' => 0])->assertStatus(409);
     }
 
+    public function test_setujui_semua_approves_only_pending_claims_within_tolerance_and_not_doubled(): void
+    {
+        $claim = fn (string $date, float $liters, $truck = null) => FuelClaim::record(['date' => $date, 'truck_id' => ($truck ?? $this->own)->id,
+            'driver_id' => $this->driver->id, 'trip_ids' => [$this->trip($truck ?? $this->own, $date)->id], 'port_liters' => $liters, 'wsta_liters' => 0], $this->hl->id);
+        $ok = $claim('2026-09-10', 50);
+        $over = $claim('2026-09-11', 80);
+        $twinA = $claim('2026-09-12', 50);
+        $twinB = $claim('2026-09-12', 50);
+        $other = $claim('2026-09-13', 50, $this->partnerTruck);
+
+        $this->get('/HL/klaim-solar')->assertInertia(fn (Page $p) => $p->where('bulk.ids', [$ok->id, $other->id])->where('bulk.twins', 2));
+        $this->get('/HL/klaim-solar?tab=approved')->assertInertia(fn (Page $p) => $p->where('bulk', null));
+
+        // the page's list is re-checked: an over-tolerance or twin id slipped into the post stays pending
+        $this->post('/HL/klaim-solar/setujui', ['ids' => [$ok->id, $over->id, $twinA->id]])->assertSessionHas('success', '1 klaim disetujui.');
+        $this->assertSame(['approved', 'pending', 'pending', 'pending', 'pending'],
+            [$ok->fresh()->status, $over->fresh()->status, $twinA->fresh()->status, $twinB->fresh()->status, $other->fresh()->status]);
+    }
+
     public function test_a_trip_of_another_truck_or_already_claimed_is_refused(): void
     {
         $other = $this->trip($this->partnerTruck, '2026-09-10');

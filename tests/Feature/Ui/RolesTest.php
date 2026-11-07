@@ -46,6 +46,7 @@ class RolesTest extends TestCase
         $claim = FuelClaim::create(['company_id' => $this->hl->id, 'number' => 'KS-1', 'date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id, 'port_liters' => 10]);
 
         $this->post("/HL/klaim-solar/{$claim->id}/setujui")->assertForbidden();
+        $this->post('/HL/klaim-solar/setujui', ['ids' => [$claim->id]])->assertForbidden();
         $this->post("/HL/klaim-solar/{$claim->id}/setujui", [], ['X-Inertia' => 'true'])->assertRedirect()->assertSessionHas('error'); // a toast on the page
         $this->get('/HL/truk')->assertOk()->assertInertia(fn (Page $p) => $p->where('role', 'Admin')->where('can', ['view', 'entry', 'kasir', 'reports']));
         $this->post('/HL/truk', ['code' => 'X'])->assertForbidden();

@@ -1,6 +1,6 @@
 import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
 import { Link, router, useForm } from '@inertiajs/react'
-import { Check, Loader2, Pencil, Plus, Scissors } from 'lucide-react'
+import { Check, CheckCheck, Loader2, Pencil, Plus, Scissors } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Confirm } from '@/components/confirm'
 import { DataTable, type Column } from '@/components/data-table'
@@ -31,6 +31,7 @@ type TripOption = Option & { standard: number; driverId: number; onClaim: boolea
 type Props = {
   claims: Paginated<Claim>
   counts: { pending: number; approved: number; deducted: number }
+  bulk: { ids: number[]; amount: number; twins: number } | null
   filters: Record<string, string | undefined>
   periods: PeriodChoice[]
   scope: ScopeValue
@@ -53,9 +54,10 @@ export function Twins({ twins }: { twins: Twin[] }) {
     className="ml-1.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">dobel?</span>
 }
 
-export default function FuelClaims({ claims, counts, filters, periods, scope, settings, options }: Props) {
+export default function FuelClaims({ claims, counts, bulk, filters, periods, scope, settings, options }: Props) {
   const [editing, setEditing] = useState<Claim | 'new' | null>(null)
   const [deciding, setDeciding] = useState<{ claim: Claim; action: 'approve' | 'deduct' } | null>(null)
+  const [bulkOpen, setBulkOpen] = useState(false)
   const can = useCan()
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
@@ -76,7 +78,10 @@ export default function FuelClaims({ claims, counts, filters, periods, scope, se
   return (
     <AppLayout title="Klaim Solar" active="Harian"
       description={`Klaim dibanding standar liter rute; batas toleransi ${num(settings.tolerance * 100)}%.`}
-      actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Klaim baru</Button>}>
+      actions={<>
+        {can('approve') && !!bulk?.ids.length && <Button variant="outline" onClick={() => setBulkOpen(true)}><CheckCheck /> Setujui {num(bulk.ids.length)} dalam toleransi</Button>}
+        {can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Klaim baru</Button>}
+      </>}>
       <DataTable rows={claims} columns={columns} filters={filters} searchPlaceholder="Cari no., truk, sopir…"
         toolbar={<>
           <Tabs value={filters.tab} onValueChange={v => reload({ tab: String(v) })}>
@@ -111,6 +116,16 @@ export default function FuelClaims({ claims, counts, filters, periods, scope, se
         onCancel={() => setDeciding(null)}
         onConfirm={() => router.post(route(`hauling.fuel-claims.${deciding!.action}`, deciding!.claim.id), {}, { onSuccess: () => setDeciding(null) })}
       />
+      {bulk && <Confirm
+        open={bulkOpen}
+        title={`Setujui ${num(bulk.ids.length)} klaim sekaligus?`}
+        description={`Semua klaim menunggu${scope.view === 'all' ? '' : ` di ${scope.label}`} yang tidak melewati batas toleransi, total ${rp(bulk.amount)}.`
+          + ' Klaim yang melewati batas tetap diputuskan satu per satu'
+          + (bulk.twins ? `, begitu juga ${num(bulk.twins)} klaim yang mungkin dobel (ada klaim lain untuk truk itu di tanggal yang sama).` : '.')}
+        confirmLabel="Setujui semua"
+        onCancel={() => setBulkOpen(false)}
+        onConfirm={() => router.post(route('hauling.fuel-claims.approve-many'), { ids: bulk.ids }, { preserveScroll: true, onSuccess: () => setBulkOpen(false) })}
+      />}
     </AppLayout>
   )
 }
