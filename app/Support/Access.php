@@ -42,7 +42,7 @@ class Access
         'shared.payables.*' => 'payments',
         'workshop.work-orders.create' => 'entry',
         'workshop.work-orders.edit' => 'entry',
-        'workshop.opnames.create' => 'approve',
+        'shared.opnames.create' => 'approve',
         // what goods cost: Kasir sees stock and selling prices only (user, 2026-11-05)
         'shared.items.show' => 'reports',
         'shared.purchases.create' => 'entry',
@@ -57,7 +57,7 @@ class Access
         'hauling.trucks.tank-checks.*' => 'approve', // before hauling.trucks.*: it changes how every later claim reads
         'hauling.trips.cancel' => 'approve',
         'kantin.sales.destroy' => 'approve',
-        'workshop.opnames.store' => 'approve',
+        'shared.opnames.store' => 'approve',
         '*.generate' => 'period',
         'hauling.slips.pay' => 'period',
         'hauling.settlements.pay' => 'period',
@@ -84,6 +84,7 @@ class Access
         'kantin.' => [Company::KANTIN],
         'shared.items.' => [Company::WORKSHOP, Company::KANTIN],
         'shared.purchases.' => [Company::WORKSHOP, Company::KANTIN],
+        'shared.opnames.' => [Company::WORKSHOP, Company::KANTIN],
         'shared.payables.' => [Company::WORKSHOP, Company::KANTIN],
     ];
 

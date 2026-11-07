@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
-/** Stock opname: count the parts, post the differences as adjustments at the average HPP of the count date (Opname::post). */
+/** Stock opname of the workshop or the kantin: count the goods, post the differences as adjustments at the average HPP of the count date (Opname::post). */
 class OpnameController extends Controller
 {
     public function index(Request $request)
@@ -63,7 +63,7 @@ class OpnameController extends Controller
             return $opname;
         });
 
-        return redirect()->route('workshop.opnames.show', ['company' => $company->code, 'opname' => $opname])->with('success', "Stok opname {$opname->number} diposting.");
+        return redirect()->route('shared.opnames.show', ['company' => $company->code, 'opname' => $opname])->with('success', "Stok opname {$opname->number} diposting.");
     }
 
     public function show(Company $company, Opname $opname)

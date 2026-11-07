@@ -5,7 +5,6 @@
 use App\Http\Controllers\Workshop\CommissionController;
 use App\Http\Controllers\Workshop\MechanicBoardController;
 use App\Http\Controllers\Workshop\MechanicController;
-use App\Http\Controllers\Workshop\OpnameController;
 use App\Http\Controllers\Workshop\ReceivableController;
 use App\Http\Controllers\Workshop\VehicleController;
 use App\Http\Controllers\Workshop\WorkOrderController;
@@ -37,13 +36,6 @@ Route::where(['company' => Company::WORKSHOP])->name('workshop.')->group(functio
     Route::prefix('piutang')->name('receivables.')->controller(ReceivableController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/{workOrder}/bayar', 'receive')->name('receive');
-    });
-
-    Route::prefix('stok-opname')->name('opnames.')->controller(OpnameController::class)->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::get('/baru', 'create')->name('create');
-        Route::post('/', 'store')->name('store');
-        Route::get('/{opname}', 'show')->name('show');
     });
 
     Route::prefix('kendaraan')->name('vehicles.')->controller(VehicleController::class)->group(function () {

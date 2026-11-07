@@ -12,7 +12,7 @@ type Opname = { id: number; number: string; date: string; countedBy: string | nu
 export default function Opnames({ opnames, filters }: { opnames: Paginated<Opname>; filters: { q: string; sort: string | null; dir: string | null } }) {
   const can = useCan()
   const columns: Column<Opname>[] = [
-    { key: 'number', label: 'No.', sortable: true, render: o => <Link href={route('workshop.opnames.show', o.id)} className="font-mono text-xs text-primary hover:underline">{o.number}</Link> },
+    { key: 'number', label: 'No.', sortable: true, render: o => <Link href={route('shared.opnames.show', o.id)} className="font-mono text-xs text-primary hover:underline">{o.number}</Link> },
     { key: 'date', label: 'Tanggal', sortable: true, render: o => o.date },
     { key: 'countedBy', label: 'Dihitung oleh', render: o => o.countedBy ?? '–' },
     { key: 'lines', label: 'Barang dihitung', align: 'right', render: o => num(o.lines) },
@@ -20,8 +20,8 @@ export default function Opnames({ opnames, filters }: { opnames: Paginated<Opnam
   ]
 
   return (
-    <AppLayout title="Stok Opname" active="Persediaan" description="Hitung fisik suku cadang; selisihnya diposting sebagai penyesuaian stok dengan HPP rata-rata tanggal hitung."
-      actions={can('approve') && <Button render={<Link href={route('workshop.opnames.create')} />}><Plus /> Opname baru</Button>}>
+    <AppLayout title="Stok Opname" active="Persediaan" description="Hitung fisik barang; selisihnya diposting sebagai penyesuaian stok dengan HPP rata-rata tanggal hitung."
+      actions={can('approve') && <Button render={<Link href={route('shared.opnames.create')} />}><Plus /> Opname baru</Button>}>
       <DataTable rows={opnames} columns={columns} filters={filters} searchPlaceholder="Cari no., penghitung…" empty="Belum ada stok opname." />
     </AppLayout>
   )
