@@ -18,7 +18,7 @@ export function MarkPaid({ paid, pay, unpay, what, net, size = 'sm' }: {
       ? <Button size={size} variant="ghost" className="text-muted-foreground" onClick={() => setOpen(true)}><Undo2 /> Batal dibayar</Button>
       : <Button size={size} variant={size === 'sm' ? 'outline' : 'default'} onClick={() => setOpen(true)}><Check /> Tandai dibayar</Button>}
     <Confirm open={open} destructive={paid}
-      title={paid ? `Batalkan tanda dibayar ${what}?` : `${what} sudah dibayar?`}
+      title={paid ? `Batalkan tanda dibayar ${what}?` : `${what[0].toUpperCase()}${what.slice(1)} sudah dibayar?`}
       description={paid
         ? 'Kembali ke belum dibayar. Hanya tandanya yang dibatalkan; uang yang sudah diberikan tidak tercatat di tempat lain.'
         : `Bersih ${rp(net)} ditandai dibayar hari ini. Bila salah tekan, bisa dibatalkan dengan "Batal dibayar".`}
