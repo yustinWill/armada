@@ -13,6 +13,7 @@ class ExpiredSessionTest extends TestCase
 
         $this->from('/masuk')->post('/_expired', [], ['X-Inertia' => 'true'])
             ->assertRedirect('/masuk')
-            ->assertSessionHas('error');
+            ->assertSessionHas('error')
+            ->assertSessionHasErrors('session'); // without an error the form takes it for a success and resets
     }
 }

@@ -39,10 +39,13 @@ return Application::configure(basePath: dirname(__DIR__))
                 ? Inertia\Inertia::render('error', ['status' => $e->getStatusCode(), 'message' => $message])->toResponse($request)->setStatusCode($e->getStatusCode())
                 : back()->with('error', $message);
         });
-        // session token refused (expired, or another app on this host replaced its cookie): back to the form, what was typed stays
-        $exceptions->respond(fn (Response $response) => $response->getStatusCode() === 419
-            ? back()->with('error', 'Sesi Anda sudah diperbarui. Periksa isian, lalu tekan simpan sekali lagi.')
-            : $response);
+        // session token refused (expired, or another app on this host replaced its cookie): back to the form as a failed save.
+        // It must carry an error: a plain redirect counts as success, so the form would reset and what was typed would go.
+        $exceptions->respond(function (Response $response) {
+            $message = 'Sesi Anda sudah diperbarui, jadi ini belum tersimpan. Periksa isian, lalu tekan simpan sekali lagi.';
+
+            return $response->getStatusCode() === 419 ? back()->withErrors(['session' => $message])->with('error', $message) : $response;
+        });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

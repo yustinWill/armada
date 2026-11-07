@@ -128,3 +128,6 @@
     @apply font-sans;
     }
 }
+@utility no-scrollbar {
+  scrollbar-width: none;
+}

@@ -43,6 +43,11 @@ class Access
         'workshop.work-orders.create' => 'entry',
         'workshop.work-orders.edit' => 'entry',
         'workshop.opnames.create' => 'approve',
+        // what goods cost: Kasir sees stock and selling prices only (user, 2026-11-05)
+        'shared.items.show' => 'reports',
+        'shared.purchases.create' => 'entry',
+        'shared.purchases.edit' => 'entry',
+        'shared.purchases.*' => 'reports',
     ];
 
     private const WRITES = [

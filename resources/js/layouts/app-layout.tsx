@@ -24,7 +24,8 @@ export default function AppLayout({ title, description, facts, actions, active, 
   active?: string
   children: ReactNode
 }) {
-  const { auth, companies, company, role, groupUrl, canManageUsers, devUsers, nav, flash } = usePage<SharedProps>().props
+  const { auth, companies, company, role, groupUrl, canManageUsers, devUsers, nav, flash, can } = usePage<SharedProps>().props
+  const sees = can.includes('reports') // no Dasbor for Kasir: it's sales and margin
 
   useEffect(() => {
     flash.success && toast.success(flash.success)
@@ -44,7 +45,7 @@ export default function AppLayout({ title, description, facts, actions, active, 
             <SheetContent side="left" className="w-72 overflow-y-auto">
               <SheetHeader><SheetTitle>{company?.name}</SheetTitle></SheetHeader>
               <nav className="grid gap-4 px-4 pb-6">
-                {company && <Link href={route('dashboard')} className="text-sm font-medium">Dasbor</Link>}
+                {company && sees && <Link href={route('dashboard')} className="text-sm font-medium">Dasbor</Link>}
                 {nav.map(g => (
                   <div key={g.group} className="grid gap-1">
                     <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{g.group}</div>
@@ -55,23 +56,23 @@ export default function AppLayout({ title, description, facts, actions, active, 
             </SheetContent>
           </Sheet>
 
-          <Link href={route('home')} className="mr-1 flex items-center gap-2 font-extrabold tracking-tight">
+          <Link href={route('home')} className="mr-1 flex shrink-0 items-center gap-2 font-extrabold tracking-tight">
             <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground"><BrandMark className="size-5" /></span>
             <span className="hidden sm:inline">armada</span>
           </Link>
 
           {/* company switch: one click between the user's companies; a single-company user just sees its name */}
           {(company || groupUrl) && (companies.length > 1 || groupUrl ? (
-            <div role="tablist" aria-label="Perusahaan" className="flex items-center rounded-lg bg-muted p-0.5">
+            <div role="tablist" aria-label="Perusahaan" className="no-scrollbar flex min-w-0 items-center overflow-x-auto rounded-lg bg-muted p-0.5">
               {groupUrl && (
                 <Link href={groupUrl} role="tab" aria-selected={!company} title="Semua perusahaan"
-                  className={cn('rounded-md px-2.5 py-1 text-sm font-medium transition-colors', !company ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                  className={cn('shrink-0 rounded-md px-2.5 py-1 text-sm font-medium transition-colors', !company ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
                   Semua
                 </Link>
               )}
               {companies.map(c => (
                 <Link key={c.code} href={route('dashboard', { company: c.code })} role="tab" aria-selected={c.code === company?.code} title={c.name}
-                  className={cn('rounded-md px-2.5 py-1 text-sm font-medium transition-colors',
+                  className={cn('shrink-0 rounded-md px-2.5 py-1 text-sm font-medium transition-colors',
                     c.code === company?.code ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
                   {c.short}
                 </Link>
@@ -80,7 +81,7 @@ export default function AppLayout({ title, description, facts, actions, active, 
           ) : <span className="px-2 text-sm font-semibold">{company?.name}</span>)}
 
           <nav className="ml-2 hidden items-center gap-0.5 lg:flex">
-            {company && (
+            {company && sees && (
               <Button variant={!active ? 'secondary' : 'ghost'} size="sm" render={<Link href={route('dashboard')} />}>Dasbor</Button>
             )}
             {nav.map(g => (
@@ -95,7 +96,7 @@ export default function AppLayout({ title, description, facts, actions, active, 
             ))}
           </nav>
 
-          <div className="ml-auto">
+          <div className="ml-auto shrink-0">
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="rounded-full" aria-label="Akun" />}>
                 <span className="grid size-8 place-items-center rounded-full bg-muted text-xs font-semibold">{initials}</span>
@@ -131,7 +132,7 @@ export default function AppLayout({ title, description, facts, actions, active, 
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-[1600px] gap-5 p-4 md:p-6">
+      <main className="mx-auto grid max-w-[1600px] grid-cols-[minmax(0,1fr)] gap-5 p-4 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>

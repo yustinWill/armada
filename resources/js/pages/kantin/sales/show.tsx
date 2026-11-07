@@ -10,11 +10,12 @@ import { cn } from '@/lib/utils'
 import { statusClass, VoidDialog, type SaleRow } from '../parts'
 import { useCan } from '@/lib/can'
 
-type Line = { id: number; item: string; qty: number; price: number; amount: number; cost: number; hpp: number }
-type Props = { sale: SaleRow & { margin: number; createdAt: string; settled: boolean; lines: Line[] } }
+type Line = { id: number; item: string; qty: number; price: number; amount: number; cost?: number; hpp?: number }
+type Props = { sale: SaleRow & { margin?: number; createdAt: string; settled: boolean; lines: Line[] } }
 
 export default function Sale({ sale: s }: Props) {
   const can = useCan()
+  const costs = s.hpp !== undefined
   const [voiding, setVoiding] = useState(false)
   const facts: [string, React.ReactNode][] = [
     ['Tanggal', s.dateLabel],
@@ -22,8 +23,10 @@ export default function Sale({ sale: s }: Props) {
     ['Pembayaran', <span className={statusClass(s.payment)}>{s.status}</span>],
     ['Dicatat', stamp(s.createdAt)],
     ['Total', <b className="text-lg">{rp(s.total)}</b>],
-    ['HPP', rp(s.hpp)],
-    ['Laba kotor', <span className={cn(s.margin < 0 && 'text-destructive')}>{rp(s.margin)}</span>],
+    ...(costs ? [
+      ['HPP', rp(s.hpp ?? 0)],
+      ['Laba kotor', <span className={cn((s.margin ?? 0) < 0 && 'text-destructive')}>{rp(s.margin ?? 0)}</span>],
+    ] as [string, React.ReactNode][] : []),
   ]
 
   return (
@@ -40,7 +43,7 @@ export default function Sale({ sale: s }: Props) {
         <Table>
           <TableHeader className="bg-muted/50"><TableRow>
             <TableHead className="pl-4">Barang</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Harga</TableHead>
-            <TableHead className="text-right">Jumlah</TableHead><TableHead className="text-right">HPP / unit</TableHead><TableHead className="pr-4 text-right">HPP</TableHead>
+            <TableHead className={cn('text-right', !costs && 'pr-4')}>Jumlah</TableHead>{costs && <><TableHead className="text-right">HPP / unit</TableHead><TableHead className="pr-4 text-right">HPP</TableHead></>}
           </TableRow></TableHeader>
           <TableBody>
             {s.lines.map(l => (
@@ -48,16 +51,18 @@ export default function Sale({ sale: s }: Props) {
                 <TableCell className="pl-4">{l.item}</TableCell>
                 <TableCell className="text-right tabular-nums">{num(l.qty, 2)}</TableCell>
                 <TableCell className="text-right tabular-nums">{rp(l.price)}</TableCell>
-                <TableCell className="text-right tabular-nums">{rp(l.amount)}</TableCell>
-                <TableCell className={cn('text-right tabular-nums', l.cost > l.price && 'font-semibold text-destructive')}>{rp(l.cost)}</TableCell>
-                <TableCell className="pr-4 text-right tabular-nums">{rp(l.hpp)}</TableCell>
+                <TableCell className={cn('text-right tabular-nums', !costs && 'pr-4')}>{rp(l.amount)}</TableCell>
+                {costs && <>
+                  <TableCell className={cn('text-right tabular-nums', (l.cost ?? 0) > l.price && 'font-semibold text-destructive')}>{rp(l.cost ?? 0)}</TableCell>
+                  <TableCell className="pr-4 text-right tabular-nums">{rp(l.hpp ?? 0)}</TableCell>
+                </>}
               </TableRow>
             ))}
           </TableBody>
           <TableFooter><TableRow>
             <TableCell colSpan={3} className="pl-4">Total</TableCell>
-            <TableCell className="text-right tabular-nums">{rp(s.total)}</TableCell><TableCell />
-            <TableCell className="pr-4 text-right tabular-nums">{rp(s.hpp)}</TableCell>
+            <TableCell className={cn('text-right tabular-nums', !costs && 'pr-4')}>{rp(s.total)}</TableCell>
+            {costs && <><TableCell /><TableCell className="pr-4 text-right tabular-nums">{rp(s.hpp ?? 0)}</TableCell></>}
           </TableRow></TableFooter>
         </Table>
       </Card>

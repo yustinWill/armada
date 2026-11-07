@@ -76,7 +76,7 @@ export default function OwnerProfit({ columns, perCompany, intercompany }: Props
     <OwnerLayout title="Laba Rugi" active="Ikhtisar" withPeriod={false}
       description="Per periode. Hauling dari laba per truk (truk mitra: labanya keluar sebagai bagian mitra). Bengkel dan kantin: penjualan − HPP rata-rata bergerak. Gabungan menghapus tagihan bengkel ke hauling dari pendapatan dan biaya; labanya tidak berubah.">
       <Tabs value={tab} onValueChange={v => setTab(String(v))}>
-        <TabsList>
+        <TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="ALL">Gabungan</TabsTrigger>
           {perCompany.map(c => <TabsTrigger key={c.code} value={c.code}>{c.name}</TabsTrigger>)}
         </TabsList>

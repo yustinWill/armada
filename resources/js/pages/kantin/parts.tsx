@@ -13,7 +13,7 @@ import type { SharedProps } from '@/types'
 /** A sale as SaleController::row sends it. */
 export type SaleRow = {
   id: number; number: string; date: string; dateLabel: string; buyer: string | null; items: string
-  payment: Payment; status: string; total: number; hpp: number
+  payment: Payment; status: string; total: number; hpp?: number
 }
 
 /** The kantin records only these; a pay run decides whether kredit is deducted from pay. */

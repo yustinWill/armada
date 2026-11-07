@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Item;
 use App\Models\StockMovement;
+use App\Support\Access;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -24,7 +26,8 @@ class ItemController extends Controller
     public function index(Request $request, Company $company)
     {
         $kind = array_key_exists((string) $request->query('kind'), Item::KINDS) ? $request->query('kind') : null;
-        $flag = in_array($request->query('flag'), ['low', 'no_cost'], true) ? $request->query('flag') : null;
+        $costs = Access::allows($request->user(), $company, 'reports'); // Kasir: stock and selling prices only
+        $flag = in_array($request->query('flag'), $costs ? ['low', 'no_cost'] : ['low'], true) ? $request->query('flag') : null;
         $query = Item::query()->withSum('movements as on_hand', 'qty')->withSum('movements as stock_value', 'value')
             ->when($kind, fn ($q) => $q->where('kind', $kind))
             ->when($flag, fn ($q) => $q->where('kind', '!=', 'service'))
@@ -32,9 +35,9 @@ class ItemController extends Controller
             ->when($flag === 'no_cost', fn ($q) => $q->where('buy_price', 0));
 
         return Inertia::render('shared/items/index', [
-            'items' => TableQuery::paginate($query, $request, ['code', 'name'], ['code', 'name', 'on_hand', 'stock_value', 'sell_price'], 'name', 'asc')
-                ->through(fn (Item $i) => self::row($i) + ['avg' => $i->on_hand > 0 ? round($i->stock_value / $i->on_hand, 2) : $i->buy_price]), // Stock::average for the page at once
-            'stockValue' => (float) StockMovement::sum('value'),
+            'items' => TableQuery::paginate($query, $request, ['code', 'name'], ['code', 'name', 'on_hand', 'sell_price', ...($costs ? ['stock_value'] : [])], 'name', 'asc')
+                ->through(fn (Item $i) => ! $costs ? Arr::except(self::row($i), ['buyPrice', 'stockValue']) : self::row($i) + ['avg' => $i->on_hand > 0 ? round($i->stock_value / $i->on_hand, 2) : $i->buy_price]), // Stock::average for the page at once
+            'stockValue' => $costs ? (float) StockMovement::sum('value') : null,
             'filters' => ['kind' => $kind, 'flag' => $flag, 'q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
             'options' => self::options($company),
         ]);
