@@ -53,6 +53,7 @@ class Access
     private const WRITES = [
         'kantin.kasir.*' => 'kasir',
         'hauling.fuel-claims.approve' => 'approve',
+        'hauling.fuel-claims.approve-many' => 'approve',
         'hauling.fuel-claims.deduct' => 'approve',
         'hauling.trucks.tank-checks.*' => 'approve', // before hauling.trucks.*: it changes how every later claim reads
         'hauling.trips.cancel' => 'approve',

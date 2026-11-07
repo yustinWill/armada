@@ -12,6 +12,7 @@ use App\Models\Hauling\Truck;
 use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -43,6 +44,7 @@ class FuelClaimController extends Controller
                 'amount' => $c->amount, 'excess' => $c->excessAmount($s->fuel_tolerance_pct), 'status' => $c->status, 'note' => $c->note,
                 'twins' => $twins[$c->id] ?? [],
             ]),
+            'bulk' => $tab === 'pending' ? $this->bulk($from, $to, $s->fuel_tolerance_pct) : null,
             'counts' => FuelClaim::selectRaw("SUM(status = 'pending') pending, SUM(status = 'approved') approved, SUM(status = 'deducted') deducted")->first(),
             'filters' => $request->only('tab', 'q', 'sort', 'dir', 'over', 'view', 'period', 'from', 'to') + ['tab' => $tab],
             'scope' => Scope::prop($view, $period, $from, $to),
@@ -127,6 +129,32 @@ class FuelClaimController extends Controller
         $claim->approve();
 
         return back()->with('success', "Klaim {$claim->number} disetujui.");
+    }
+
+    /**
+     * The claims "Setujui semua" may approve in one go: pending, within tolerance, in the period shown, and with no other
+     * claim for the truck that day (a possible double entry is left to be looked at one by one).
+     */
+    private function bulk(?string $from, ?string $to, float $tolerance): array
+    {
+        $within = FuelClaim::where('status', 'pending')->when($from, fn ($q) => $q->whereBetween('date', [$from, $to]))
+            ->whereRaw('(port_liters + wsta_liters) <= standard_liters * ?', [1 + $tolerance])->get(['id', 'truck_id', 'date', 'amount']);
+        $twins = FuelClaim::sameDay($within);
+        $ok = $within->reject(fn (FuelClaim $c) => isset($twins[$c->id]));
+
+        return ['ids' => $ok->pluck('id')->values(), 'amount' => $ok->sum('amount'), 'twins' => count($twins)];
+    }
+
+    /** "Setujui semua": approves the ids the page listed, re-checked here, so nothing changed since the page loaded slips in. */
+    public function approveMany(Request $request, Company $company)
+    {
+        $ids = $request->validate(['ids' => ['required', 'array'], 'ids.*' => ['integer']])['ids'];
+        $tolerance = Setting::for($company->id)->fuel_tolerance_pct;
+        $allowed = $this->bulk(null, null, $tolerance)['ids']->intersect($ids);
+        $claims = FuelClaim::whereIn('id', $allowed)->get();
+        DB::transaction(fn () => $claims->each->approve());
+
+        return back()->with('success', "{$claims->count()} klaim disetujui.");
     }
 
     public function deduct(Company $company, FuelClaim $claim)

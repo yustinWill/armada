@@ -28,6 +28,7 @@ Route::prefix('klaim-solar')->name('hauling.fuel-claims.')->controller(FuelClaim
     Route::get('/ritase', 'trips')->name('trips');
     Route::get('/{claim}', 'show')->name('show');
     Route::post('/', 'store')->name('store');
+    Route::post('/setujui', 'approveMany')->name('approve-many');
     Route::put('/{claim}', 'update')->name('update');
     Route::post('/{claim}/setujui', 'approve')->name('approve');
     Route::post('/{claim}/potong', 'deduct')->name('deduct');
