@@ -22,10 +22,10 @@ export default function CreateOpname({ parts }: { parts: Part[] }) {
   return (
     <AppLayout title="Opname baru" active="Persediaan" description="Kosongkan barang yang tidak dihitung. Stok sistem di sini per hari ini; saat posting dihitung per tanggal hitung."
       actions={<>
-        <Button variant="outline" render={<Link href={route('workshop.opnames.index')} />}>Batal</Button>
+        <Button variant="outline" render={<Link href={route('shared.opnames.index')} />}>Batal</Button>
         <Button type="submit" form="opname-form" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Posting {counted ? `(${counted} barang)` : ''}</Button>
       </>}>
-      <form id="opname-form" onSubmit={e => (e.preventDefault(), form.post(route('workshop.opnames.store')))} className="grid gap-5">
+      <form id="opname-form" onSubmit={e => (e.preventDefault(), form.post(route('shared.opnames.store')))} className="grid gap-5">
         <Card>
           <CardContent className="grid gap-4 sm:grid-cols-3">
             <Field label="Tanggal hitung" required error={errors.date}><Input type="date" max={today()} value={form.data.date} onChange={e => form.setData('date', e.target.value)} /></Field>
@@ -36,7 +36,7 @@ export default function CreateOpname({ parts }: { parts: Part[] }) {
         </Card>
         <Card className="gap-0 overflow-hidden py-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
-            <span className={cn('text-sm', errors.counts ? 'text-destructive' : 'text-muted-foreground')}>{errors.counts ?? `${num(parts.length)} suku cadang · ${counted} dihitung`}</span>
+            <span className={cn('text-sm', errors.counts ? 'text-destructive' : 'text-muted-foreground')}>{errors.counts ?? `${num(parts.length)} barang · ${counted} dihitung`}</span>
             <div className="relative">
               <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
               <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Cari barang…" className="w-64 pl-8" />

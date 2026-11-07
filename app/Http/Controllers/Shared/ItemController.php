@@ -20,7 +20,7 @@ class ItemController extends Controller
     /** Where a movement's document opens: [route, parameter]. Each source only occurs in the company that has its page. */
     private const DOCUMENTS = [
         'purchase' => ['shared.purchases.show', 'purchase'], 'work_order' => ['workshop.work-orders.show', 'workOrder'],
-        'sale' => ['kantin.sales.show', 'sale'], 'adjustment' => ['workshop.opnames.show', 'opname'],
+        'sale' => ['kantin.sales.show', 'sale'], 'adjustment' => ['shared.opnames.show', 'opname'],
     ];
 
     public function index(Request $request, Company $company)

@@ -48,15 +48,23 @@ class Slip extends Model
                 }
                 // only potong up to the period's end: a slip made late must not take next period's deductions
                 $open = Deduction::withoutGlobalScopes()->open()->where('contact_id', $driverId)->where('date', '<=', $period->ends_on->toDateString())->get();
+                // deductions beyond the pay carry to the next slip, as a settlement carries its loss (user, 2026-11-07)
+                $carry = max(0, $open->sum('amount') - ($list->sum('wage') - $list->sum('advance')));
                 $slip = static::create([
                     'company_id' => $period->company_id, 'period_id' => $period->id, 'driver_id' => $driverId,
                     'number' => Numbers::next(self::class, $period->company_id, 'SS', $period->ends_on),
                     'trip_count' => $list->count(), 'wages' => $list->sum('wage'), 'advances' => $list->sum('advance'),
-                    'deductions' => $open->sum('amount'),
-                    'net' => $list->sum('wage') - $list->sum('advance') - $open->sum('amount'),
+                    'deductions' => $open->sum('amount') - $carry,
+                    'net' => $list->sum('wage') - $list->sum('advance') - $open->sum('amount') + $carry,
                 ]);
                 Trip::whereIn('id', $list->pluck('id'))->update(['slip_id' => $slip->id]);
                 Deduction::withoutGlobalScopes()->whereIn('id', $open->pluck('id'))->update(['settled_at' => now(), 'settled_by' => "slip:{$slip->id}"]);
+                if ($carry > 0) {
+                    Deduction::create([
+                        'company_id' => $period->company_id, 'contact_id' => $driverId, 'date' => $period->ends_on->toDateString(),
+                        'amount' => $carry, 'source' => 'slip', 'source_id' => $slip->id, 'note' => "Sisa potongan {$slip->number}",
+                    ]);
+                }
                 $made++;
             }
 

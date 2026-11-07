@@ -89,6 +89,28 @@ class PeriodCloseTest extends TestCase
         $this->assertSame(0, Slip::generate($this->sep)); // nothing new
     }
 
+    public function test_deductions_beyond_the_pay_carry_to_the_drivers_next_slip(): void
+    {
+        $this->world();
+        $this->trip($this->own, '2026-09-10'); // wage 150.000
+        Deduction::create(['company_id' => $this->hl->id, 'contact_id' => $this->driver->id, 'date' => '2026-09-12', 'amount' => 400000, 'source' => 'kantin_sale']);
+        Slip::generate($this->sep);
+        $sep = Slip::where('period_id', $this->sep->id)->sole();
+        $pay = $sep->wages - $sep->advances;
+
+        $this->assertSame(0.0, $sep->net, 'a slip never goes below zero');
+        $this->assertEqualsWithDelta($pay, $sep->deductions, 0.001, 'it takes what the pay covers');
+        $carried = Deduction::open()->where('source', 'slip')->sole();
+        $this->assertEqualsWithDelta(400000 - $pay, $carried->amount, 0.001);
+
+        $this->trip($this->own, '2026-10-05');
+        Slip::generate($this->oct);
+        $oct = Slip::where('period_id', $this->oct->id)->sole();
+        $this->assertNotNull($carried->fresh()->settled_at, 'the next slip takes the carried rest');
+        $this->assertEqualsWithDelta($oct->wages - $oct->advances, $oct->deductions, 0.001);
+        $this->assertEqualsWithDelta(400000 - $pay - $oct->deductions, Deduction::open()->where('source', 'slip')->sole()->amount, 0.001, 'and carries on what it cannot cover');
+    }
+
     public function test_a_partner_settlement_carries_last_periods_loss_and_takes_the_dp_instalment(): void
     {
         $this->world();
