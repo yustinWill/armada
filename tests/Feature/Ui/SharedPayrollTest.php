@@ -76,6 +76,8 @@ class SharedPayrollTest extends TestCase
         $this->post('/WS/gaji/posting', ['period' => $this->period->id])->assertSessionHas('success', 'Tidak ada gaji baru untuk diposting.');
         $this->post("/WS/gaji/{$sari->id}/bayar")->assertSessionHas('success');
         $this->post("/WS/gaji/{$sari->id}/bayar")->assertStatus(409);
+        $this->post("/WS/gaji/{$sari->id}/batal-bayar")->assertSessionHas('success');
+        $this->post("/WS/gaji/{$sari->id}/bayar")->assertSessionHas('success');
         $this->get('/WS/gaji')->assertInertia(fn (Page $p) => $p->where('rows.0.paid', true)->where('rows.0.net', 2075000)->where('rows.0.kantin', 0));
     }
 

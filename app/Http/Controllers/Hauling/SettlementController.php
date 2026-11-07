@@ -61,4 +61,13 @@ class SettlementController extends Controller
 
         return back()->with('success', "Settlement {$settlement->number} ditandai dibayar.");
     }
+
+    /** Undo of a mistaken "Tandai dibayar": paid_at is only the record of the payout, nothing else reads it. */
+    public function unpay(Company $company, Settlement $settlement)
+    {
+        abort_unless((bool) $settlement->paid_at, 409, 'Settlement ini belum ditandai dibayar.');
+        $settlement->update(['paid_at' => null]);
+
+        return back()->with('success', "Tanda dibayar settlement {$settlement->number} dibatalkan.");
+    }
 }

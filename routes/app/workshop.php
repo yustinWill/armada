@@ -31,6 +31,7 @@ Route::where(['company' => Company::WORKSHOP])->name('workshop.')->group(functio
         Route::get('/', 'index')->name('index');
         Route::post('/posting', 'post')->name('post');
         Route::post('/{commission}/bayar', 'pay')->name('pay');
+        Route::post('/{commission}/batal-bayar', 'unpay')->name('unpay');
     });
 
     Route::prefix('piutang')->name('receivables.')->controller(ReceivableController::class)->group(function () {

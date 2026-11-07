@@ -32,6 +32,7 @@ Route::name('shared.')->group(function () {
         Route::delete('/karyawan/{employee}', 'destroy')->name('destroy');
         Route::post('/posting', 'post')->name('post');
         Route::post('/{paySlip}/bayar', 'pay')->name('pay');
+        Route::post('/{paySlip}/batal-bayar', 'unpay')->name('unpay');
     });
 
     Route::prefix('periode')->name('periods.')->controller(PeriodController::class)->group(function () {

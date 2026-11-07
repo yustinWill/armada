@@ -60,6 +60,9 @@ class HaulingPeriodTest extends TestCase
             ->has('slip.deductionRows', 1)->where('slip.deductionRows.0.amount', 45000)); // the netted potong is listed
         $this->post("/HL/slip-sopir/{$slip->id}/bayar")->assertSessionHas('success');
         $this->assertNotNull($slip->fresh()->paid_at);
+        $this->post("/HL/slip-sopir/{$slip->id}/batal-bayar")->assertSessionHas('success'); // a mistaken press is taken back
+        $this->assertNull($slip->fresh()->paid_at);
+        $this->post("/HL/slip-sopir/{$slip->id}/batal-bayar")->assertStatus(409);
     }
 
     public function test_settlements_carry_a_loss_and_refuse_to_pay_it(): void

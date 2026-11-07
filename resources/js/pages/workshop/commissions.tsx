@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react'
 import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
-import { Check, CheckCheck } from 'lucide-react'
+import { CheckCheck } from 'lucide-react'
 import { useState } from 'react'
 import { KantinDebts } from '@/components/kantin-debts'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 import { useCan } from '@/lib/can'
+import { MarkPaid } from '@/components/mark-paid'
 
 type Row = {
   id: number; mechanic: string; service_lines: number; days: number; occupancy: number; fees: number; recap: number
@@ -28,17 +29,17 @@ const STATUS = {
 
 export default function Commissions({ period, rows, scope, choices, mechanicShare }: Props) {
   const can = useCan()
-  const [confirm, setConfirm] = useState<'post' | Row | null>(null)
+  const [posting, setPosting] = useState(false)
   const [kantin, setKantin] = useState<number[]>([])
   const unposted = rows.filter(r => !r.posted && r.share > 0).length
   const owing = rows.filter(r => !r.posted && r.share > 0 && r.kantin > 0).map(r => ({ id: r.id, label: r.mechanic, amount: r.kantin }))
   const total = (k: 'service_lines' | 'share' | 'deductions' | 'net') => rows.reduce((s, r) => s + r[k], 0)
-  const done = { preserveScroll: true, onSuccess: () => setConfirm(null) }
+  const done = { preserveScroll: true, onSuccess: () => setPosting(false) }
 
   return (
     <AppLayout title="Komisi Mekanik" active="Periode"
       description={`Komisi = ${num(mechanicShare * 100)}% × fee jasa yang dikerjakan (dibagi rata antar mekanik satu jasa) + rekap sheet sebelum sistem. Bersih = komisi − potongan terbuka − utang kantin yang dicentang saat posting.`}
-      actions={can('period') && <Button disabled={!period || !unposted} onClick={() => (setKantin([]), setConfirm('post'))}><CheckCheck /> Posting komisi periode</Button>}>
+      actions={can('period') && <Button disabled={!period || !unposted} onClick={() => (setKantin([]), setPosting(true))}><CheckCheck /> Posting komisi periode</Button>}>
       <Card className="gap-0 overflow-hidden py-0">
         <div className="flex flex-wrap items-center gap-3 border-b p-3">
           <PeriodFilter scope={scope} periods={choices} filters={{}} modes={['period']} />
@@ -68,7 +69,7 @@ export default function Commissions({ period, rows, scope, choices, mechanicShar
                   <TableCell className="text-right text-muted-foreground tabular-nums" title="Dipotong hanya jika dicentang saat posting">{!r.posted && r.kantin ? rp(r.kantin) : '–'}</TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">{rp(r.net)}</TableCell>
                   <TableCell><span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', tone)}>{label}</span></TableCell>
-                  <TableCell className="pr-4 text-right">{can('period') && r.posted && !r.paid && <Button size="sm" variant="outline" onClick={() => setConfirm(r)}><Check /> Tandai dibayar</Button>}</TableCell>
+                  <TableCell className="pr-4 text-right">{can('period') && r.commission_id && <MarkPaid paid={r.paid} pay={route('workshop.commissions.pay', r.commission_id)} unpay={route('workshop.commissions.unpay', r.commission_id)} what={`komisi ${r.mechanic}`} net={r.net} />}</TableCell>
                 </TableRow>
               )
             })}
@@ -83,20 +84,16 @@ export default function Commissions({ period, rows, scope, choices, mechanicShar
         </Table>
       </Card>
 
-      <Dialog open={!!confirm} onOpenChange={o => !o && setConfirm(null)}>
+      <Dialog open={posting} onOpenChange={setPosting}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{confirm === 'post' ? `Posting komisi ${period?.name}?` : `Komisi ${typeof confirm === 'object' && confirm?.mechanic} sudah dibayar?`}</DialogTitle>
-            <DialogDescription>{confirm === 'post'
-              ? 'Komisi dibekukan sebagai hutang ke mekanik, dan potongan terbuka mereka (bengkel, dll.) ditutup.'
-              : typeof confirm === 'object' && confirm && `Bersih ${rp(confirm.net)} ditandai dibayar.`}</DialogDescription>
+            <DialogTitle>Posting komisi {period?.name}?</DialogTitle>
+            <DialogDescription>Komisi dibekukan sebagai hutang ke mekanik, dan potongan terbuka mereka (bengkel, dll.) ditutup.</DialogDescription>
           </DialogHeader>
-          {confirm === 'post' && <KantinDebts people={owing} value={kantin} onChange={setKantin} />}
+          <KantinDebts people={owing} value={kantin} onChange={setKantin} />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirm(null)}>Tidak</Button>
-            <Button onClick={() => confirm === 'post'
-              ? router.post(route('workshop.commissions.post'), { period: period!.id, kantin }, done)
-              : router.post(route('workshop.commissions.pay', (confirm as Row).commission_id!), {}, done)}>Ya</Button>
+            <Button variant="outline" onClick={() => setPosting(false)}>Tidak</Button>
+            <Button onClick={() => router.post(route('workshop.commissions.post'), { period: period!.id, kantin }, done)}>Ya</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

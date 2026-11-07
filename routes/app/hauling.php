@@ -46,6 +46,7 @@ Route::prefix('slip-sopir')->name('hauling.slips.')->controller(SlipController::
     Route::post('/buat', 'generate')->name('generate');
     Route::get('/{slip}', 'show')->name('show');
     Route::post('/{slip}/bayar', 'pay')->name('pay');
+    Route::post('/{slip}/batal-bayar', 'unpay')->name('unpay');
 });
 
 Route::prefix('settlement-mitra')->name('hauling.settlements.')->controller(SettlementController::class)->group(function () {
@@ -53,6 +54,7 @@ Route::prefix('settlement-mitra')->name('hauling.settlements.')->controller(Sett
     Route::post('/buat', 'generate')->name('generate');
     Route::get('/{settlement}', 'show')->name('show');
     Route::post('/{settlement}/bayar', 'pay')->name('pay');
+    Route::post('/{settlement}/batal-bayar', 'unpay')->name('unpay');
 });
 
 Route::prefix('tagihan')->name('hauling.invoices.')->controller(InvoiceController::class)->group(function () {

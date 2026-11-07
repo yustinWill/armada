@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react'
 import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
-import { Check, CheckCheck, Loader2, Pencil, UserMinus, UserPlus } from 'lucide-react'
+import { CheckCheck, Loader2, Pencil, UserMinus, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Confirm } from '@/components/confirm'
 import { Field } from '@/components/field'
@@ -17,6 +17,7 @@ import { useCan } from '@/lib/can'
 import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
+import { MarkPaid } from '@/components/mark-paid'
 
 type Row = {
   id: number; employee: string; position: string | null; employeeId: number | null
@@ -40,13 +41,12 @@ export default function Payroll({ period, rows, scope, choices, candidates }: Pr
   const [kantin, setKantin] = useState<number[]>([])
   const [editing, setEditing] = useState<Row | 'new' | null>(null)
   const [removing, setRemoving] = useState<Row | null>(null)
-  const [paying, setPaying] = useState<Row | null>(null)
   const open = rows.filter(r => !r.posted)
   const extra = (r: Row, k: 'overtime' | 'bonus') => (r.posted ? r[k] : Number(extras[r.id]?.[k] || 0))
   const net = (r: Row) => r.net ?? r.base + extra(r, 'overtime') + extra(r, 'bonus') - r.deductions
   const total = (f: (r: Row) => number) => rows.reduce((s, r) => s + f(r), 0)
   const setExtra = (id: number, k: 'overtime' | 'bonus', v: string) => setExtras(e => ({ ...e, [id]: { ...(e[id] ?? { overtime: '', bonus: '' }), [k]: v } }))
-  const done = { preserveScroll: true, onSuccess: () => (setPosting(false), setPaying(null), setRemoving(null)) }
+  const done = { preserveScroll: true, onSuccess: () => (setPosting(false), setRemoving(null)) }
   const money = (r: Row, k: 'overtime' | 'bonus') => r.posted || !can('period')
     ? (r[k] ? rp(r[k]) : '–')
     : <Input type="number" min={0} step="any" aria-label={`${k === 'overtime' ? 'Lembur' : 'Bonus'} ${r.employee}`} className="ml-auto h-8 w-28 text-right"
@@ -85,7 +85,7 @@ export default function Payroll({ period, rows, scope, choices, candidates }: Pr
                   <TableCell className={cn('text-right font-semibold tabular-nums', net(r) < 0 && 'text-destructive')}>{rp(net(r))}</TableCell>
                   <TableCell><span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', tone)}>{label}</span></TableCell>
                   <TableCell className="pr-4 text-right whitespace-nowrap">
-                    {can('period') && r.posted && !r.paid && <Button size="sm" variant="outline" onClick={() => setPaying(r)}><Check /> Tandai dibayar</Button>}
+                    {can('period') && r.slipId && <MarkPaid paid={r.paid} pay={route('shared.payroll.pay', r.slipId)} unpay={route('shared.payroll.unpay', r.slipId)} what={`gaji ${r.employee}`} net={r.net ?? 0} />}
                     {can('period') && !r.posted && r.employeeId && <>
                       <Button size="icon-sm" variant="ghost" aria-label="Ubah gaji pokok" onClick={() => setEditing(r)}><Pencil /></Button>
                       <Button size="icon-sm" variant="ghost" aria-label="Keluarkan dari daftar gaji" className="text-destructive" onClick={() => setRemoving(r)}><UserMinus /></Button>
@@ -120,8 +120,6 @@ export default function Payroll({ period, rows, scope, choices, candidates }: Pr
         </DialogContent>
       </Dialog>
 
-      <Confirm open={!!paying} title={`Gaji ${paying?.employee} sudah dibayar?`} description={`Bersih ${rp(paying?.net ?? 0)} ditandai dibayar.`}
-        confirmLabel="Ya, dibayar" onCancel={() => setPaying(null)} onConfirm={() => router.post(route('shared.payroll.pay', paying!.slipId!), {}, done)} />
       <Confirm open={!!removing} destructive title={`Keluarkan ${removing?.employee} dari daftar gaji?`}
         description="Tidak ikut posting gaji berikutnya. Slip yang sudah diposting tetap ada." confirmLabel="Ya, keluarkan"
         onCancel={() => setRemoving(null)} onConfirm={() => router.delete(route('shared.payroll.destroy', removing!.employeeId!), done)} />
