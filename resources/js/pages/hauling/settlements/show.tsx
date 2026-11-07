@@ -1,5 +1,4 @@
-import { router } from '@inertiajs/react'
-import { Check, Printer } from 'lucide-react'
+import { Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -8,6 +7,7 @@ import { useCan } from '@/lib/can'
 import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Figures } from '../period-tools'
+import { MarkPaid } from '@/components/mark-paid'
 
 type Line = { truck: string; trips: number; tonnes: number; income: number; wages: number; fuel: number; workshop: number; other: number; leasing: number; profit: number }
 type Props = { settlement: { id: number; number: string; partner: string; period: string; profit: number; carried: number; dp: number; deductions: number; net: number; paid: string | null; lines: Line[] } }
@@ -21,7 +21,7 @@ export default function SettlementShow({ settlement: s }: Props) {
     <AppLayout title={`Settlement ${s.partner}`} active="Periode" facts={[['No.', s.number], ['Mitra', s.partner], ['Periode', s.period], ['Dibayar', s.paid ?? <span className="text-amber-600">belum</span>]]}
       actions={<>
         <Button variant="outline" onClick={() => print()}><Printer /> Cetak</Button>
-        {can('period') && !s.paid && s.net > 0 && <Button onClick={() => router.post(route('hauling.settlements.pay', s.id))}><Check /> Tandai dibayar</Button>}
+        {can('period') && s.net > 0 && <MarkPaid size="default" paid={!!s.paid} pay={route('hauling.settlements.pay', s.id)} unpay={route('hauling.settlements.unpay', s.id)} what={`settlement ${s.number}`} net={s.net} />}
       </>}>
       <Figures items={[
         { label: 'Laba truk', value: rp(s.profit), tone: s.profit < 0 ? 'bad' : undefined },

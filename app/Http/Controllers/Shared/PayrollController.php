@@ -86,4 +86,13 @@ class PayrollController extends Controller
 
         return back()->with('success', "Slip {$paySlip->number} ditandai dibayar.");
     }
+
+    /** Undo of a mistaken "Tandai dibayar": paid_at is only the record of the payout, nothing else reads it. */
+    public function unpay(Company $company, PaySlip $paySlip)
+    {
+        abort_unless((bool) $paySlip->paid_at, 409, 'Slip gaji ini belum ditandai dibayar.');
+        $paySlip->update(['paid_at' => null]);
+
+        return back()->with('success', "Tanda dibayar slip gaji {$paySlip->number} dibatalkan.");
+    }
 }

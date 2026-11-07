@@ -210,6 +210,8 @@ class WorkshopPagesTest extends TestCase
         $this->assertNotNull($commission->fresh()->paid_at);
         $this->post("/WS/komisi/{$commission->id}/bayar")->assertStatus(409);
         $this->get('/WS/komisi')->assertInertia(fn (Page $p) => $p->where('rows.0.paid', true)->where('rows.1.posted', true));
+        $this->post("/WS/komisi/{$commission->id}/batal-bayar")->assertSessionHas('success');
+        $this->assertNull($commission->fresh()->paid_at);
     }
 
     public function test_receivables_aging_and_instalments(): void

@@ -51,4 +51,13 @@ class CommissionController extends Controller
 
         return back()->with('success', "Komisi {$commission->contact->name} ditandai dibayar.");
     }
+
+    /** Undo of a mistaken "Tandai dibayar": paid_at is only the record of the payout, nothing else reads it. */
+    public function unpay(Company $company, Commission $commission)
+    {
+        abort_unless((bool) $commission->paid_at, 409, 'Komisi ini belum ditandai dibayar.');
+        $commission->load('contact')->update(['paid_at' => null]);
+
+        return back()->with('success', "Tanda dibayar komisi {$commission->contact->name} dibatalkan.");
+    }
 }

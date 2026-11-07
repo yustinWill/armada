@@ -1,14 +1,13 @@
 import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
-import { Link, router } from '@inertiajs/react'
-import { Check } from 'lucide-react'
+import { Link } from '@inertiajs/react'
 import { DataTable, type Column } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { rp } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
 import { GenerateButton } from '../period-tools'
+import { MarkPaid } from '@/components/mark-paid'
 
 type Slip = { id: number; number: string; period: string; driver: string; trips: number; wages: number; advances: number; deductions: number; net: number; paid: string | null }
 type Props = { slips: Paginated<Slip>; totals: { wages: number; advances: number; deductions: number; net: number }; filters: Record<string, string>; periods: Option[]; scope: ScopeValue; choices: PeriodChoice[] }
@@ -31,7 +30,7 @@ export default function Slips({ slips, totals, filters, periods, scope, choices 
       <DataTable rows={slips} columns={columns} filters={filters} searchPlaceholder="Cari sopir…"
         toolbar={<PeriodFilter scope={scope} periods={choices} filters={filters} modes={['period']} />}
         empty="Belum ada slip untuk periode ini. Klik Buat slip periode."
-        actions={s => can('period') && !s.paid && s.net > 0 && <Button size="sm" variant="outline" onClick={() => router.post(route('hauling.slips.pay', s.id))}><Check /> Tandai dibayar</Button>} />
+        actions={s => can('period') && s.net > 0 && <MarkPaid paid={!!s.paid} pay={route('hauling.slips.pay', s.id)} unpay={route('hauling.slips.unpay', s.id)} what={`slip ${s.number}`} net={s.net} />} />
     </AppLayout>
   )
 }

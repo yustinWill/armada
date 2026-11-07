@@ -72,4 +72,13 @@ class SlipController extends Controller
 
         return back()->with('success', "Slip {$slip->number} ditandai dibayar.");
     }
+
+    /** Undo of a mistaken "Tandai dibayar": paid_at is only the record of the payout, nothing else reads it. */
+    public function unpay(Company $company, Slip $slip)
+    {
+        abort_unless((bool) $slip->paid_at, 409, 'Slip ini belum ditandai dibayar.');
+        $slip->update(['paid_at' => null]);
+
+        return back()->with('success', "Tanda dibayar slip {$slip->number} dibatalkan.");
+    }
 }
