@@ -43,8 +43,8 @@ class WorkshopSeeder extends Seeder
         $partners = collect($D['hauling']['trucks'])->mapWithKeys(fn ($t) => [$t[0] => $t[2]]);
         $drivers = collect($D['hauling']['trips'])->reverse()->mapWithKeys(fn ($t) => [$t[1] => $t[2]]); // first trip's driver wins
 
-        $vehicles = collect(BaseSeeder::rows($W['vehicleCols'], $W['vehicles']))->mapWithKeys(fn ($v) => [$v['code'] => Vehicle::create([
-            'company_id' => $ws->id, 'code' => $v['code'], 'type' => array_search($v['type'], Vehicle::TYPES, true),
+        $vehicles = collect(BaseSeeder::rows($W['vehicleCols'], $W['vehicles']))->mapWithKeys(fn ($v) => [$v['code'] => Vehicle::updateOrCreate(['company_id' => $ws->id, 'code' => $v['code']], [ // the fleet's are already made by Truck::booted
+            'type' => array_search($v['type'], Vehicle::TYPES, true),
             'contact_id' => $v['type'] === 'Internal' ? ($byName[$partners[$v['code']] ?? ''] ?? null) : $byName[$v['owner']],
         ])]);
         $items = Item::where('company_id', $ws->id)->pluck('id', 'code');

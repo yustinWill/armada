@@ -3,8 +3,10 @@
 namespace App\Models\Hauling;
 
 use App\Casts\Day;
+use App\Models\Company;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Contact;
+use App\Models\Workshop\Vehicle;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +17,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Truck extends Model
 {
     use BelongsToCompany;
+
+    /** Every truck is also a Bengkel vehicle, so a work order can be opened for it; WorkshopBilling bills the job back by this code. */
+    protected static function booted(): void
+    {
+        static::saved(function (self $truck) {
+            $ws = ($truck->wasRecentlyCreated || $truck->wasChanged(['code', 'partner_id'])) ? Company::where('code', Company::WORKSHOP)->value('id') : null;
+            if (! $ws) {
+                return;
+            }
+            $vehicle = Vehicle::withoutGlobalScopes()->firstOrNew(['company_id' => $ws, 'code' => $truck->code]);
+            if (! $vehicle->exists || $vehicle->type === 'internal') { // an outside vehicle with this plate is left as Bengkel set it
+                $vehicle->fill(['type' => 'internal', 'contact_id' => $truck->partner_id])->save();
+            }
+        });
+    }
 
     protected function casts(): array
     {

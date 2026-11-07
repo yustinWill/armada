@@ -60,7 +60,7 @@ class WorkshopPagesTest extends TestCase
         $this->m1 = Contact::create(['code' => 'M-01', 'name' => 'Agus', 'is_mechanic' => true]);
         $this->m2 = Contact::create(['code' => 'M-02', 'name' => 'Budi', 'is_mechanic' => true]);
         $this->customer = Contact::create(['code' => 'C-01', 'name' => 'PT Luar', 'is_customer' => true]);
-        $this->truck = Vehicle::create(['company_id' => $this->ws->id, 'code' => 'AL 01', 'type' => 'internal']);
+        $this->truck = Vehicle::updateOrCreate(['company_id' => $this->ws->id, 'code' => 'AL 01'], ['type' => 'internal']);
         $this->outside = Vehicle::create(['company_id' => $this->ws->id, 'code' => 'KT 1 AB', 'type' => 'external', 'contact_id' => $this->customer->id]);
         $this->admin = User::create(['name' => 'Admin Bengkel', 'email' => 'ws@test', 'password' => 'secret']);
         $this->admin->companies()->attach($this->ws, ['role' => 'kepala']);
