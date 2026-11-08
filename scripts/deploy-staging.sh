@@ -3,9 +3,11 @@
 # with Node 22+ on PATH: the server's Node 18 can't build, so the front end is built here and copied with the code.
 # Never touches the server's .env, storage or database contents; migrations run forward only.
 set -euo pipefail
-HOST=root@178.128.93.203
-DIR=/var/www/armada_staging
-SSH=(ssh -o IdentitiesOnly=yes -i "$HOME/.ssh/ssh_ucp_adit")
+# deploy-production.sh runs this same script with HOST, DIR, URL and KEY set
+HOST=${HOST:-root@178.128.93.203}
+DIR=${DIR:-/var/www/armada_staging}
+URL=${URL:-http://armada.178.128.93.203.sslip.io:8083}
+SSH=(ssh -o IdentitiesOnly=yes -i "${KEY:-$HOME/.ssh/ssh_ucp_adit}")
 
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Commit or stash your changes first: staging gets the files as they are."; exit 1; }
 npm run build
@@ -18,4 +20,4 @@ rsync -az --delete -e "${SSH[*]}" \
   php artisan migrate --force
   php artisan optimize
   chown -R www-data:www-data storage bootstrap/cache"
-echo "Deployed $(git rev-parse --short HEAD) to http://178.128.93.203:8083"
+echo "Deployed $(git rev-parse --short HEAD) to $URL"
