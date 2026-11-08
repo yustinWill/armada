@@ -27,15 +27,15 @@ type Props = {
 
 function Stat({ label, value, note, tone, href }: { label: string; value: string; note?: string; tone?: 'bad' | 'warn'; href?: string }) {
   const body = (
-    <Card size="sm" className={cn('h-full', href && 'transition-colors hover:bg-muted/50')}>
+    <Card size="sm" className={cn('h-full', href && 'transition-colors group-hover:bg-muted/50')}>
       <CardHeader>
-        <CardDescription className="text-xs font-medium tracking-wide uppercase">{label}</CardDescription>
+        <CardDescription className="flex items-center justify-between text-xs font-medium tracking-wide uppercase">{label} {href && <ArrowRight className="size-3.5 opacity-40 transition-opacity group-hover:opacity-80" />}</CardDescription>
         <div className={cn('text-2xl font-semibold tracking-tight tabular-nums', tone === 'bad' && 'text-red-600', tone === 'warn' && 'text-amber-600')}>{value}</div>
         {note && <p className="text-xs text-muted-foreground">{note}</p>}
       </CardHeader>
     </Card>
   )
-  return href ? <Link href={href}>{body}</Link> : body
+  return href ? <Link href={href} className="group">{body}</Link> : body
 }
 
 export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCost, itemsUrl, mechanics }: Props) {

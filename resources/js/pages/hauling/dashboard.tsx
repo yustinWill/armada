@@ -35,7 +35,7 @@ function Stat({ label, value, note, tone, href, change, sub }: { label: string; 
       <Card size="sm" className="h-full transition-colors group-hover:bg-muted/50">
         <CardHeader>
           <CardDescription className="flex items-center justify-between text-xs font-medium tracking-wide uppercase">
-            {label} <ArrowRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-60" />
+            {label} <ArrowRight className="size-3.5 opacity-40 transition-opacity group-hover:opacity-80" />
           </CardDescription>
           <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-2xl font-semibold tracking-tight tabular-nums">{value}</span>{change}</div>
           {note && <p className={cn('text-xs', { good: 'text-emerald-600', bad: 'text-red-600', warn: 'text-amber-600' }[tone ?? 'good'] ?? '', !tone && 'text-muted-foreground')}>{note}</p>}

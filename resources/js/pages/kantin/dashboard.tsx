@@ -81,10 +81,10 @@ function Shift({ shift: s }: { shift: Props['shift'] }) {
 
 function Stat({ label, value, note, bad, href }: { label: string; value: string; note: string; bad?: boolean; href: string }) {
   return (
-    <Link href={href}>
-      <Card size="sm" className="h-full transition-colors hover:bg-muted/50">
+    <Link href={href} className="group">
+      <Card size="sm" className="h-full transition-colors group-hover:bg-muted/50">
         <CardHeader>
-          <CardDescription className="text-xs font-medium tracking-wide uppercase">{label}</CardDescription>
+          <CardDescription className="flex items-center justify-between text-xs font-medium tracking-wide uppercase">{label} <ArrowRight className="size-3.5 opacity-40 transition-opacity group-hover:opacity-80" /></CardDescription>
           <div className={cn('text-2xl font-semibold tracking-tight tabular-nums', bad && 'text-destructive')}>{value}</div>
           <p className="text-xs text-muted-foreground">{note}</p>
         </CardHeader>

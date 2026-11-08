@@ -33,6 +33,7 @@ class ItemImport
         'stokminimum' => 'min_stock', 'minstock' => 'min_stock', 'minimum' => 'min_stock', 'stokmin' => 'min_stock',
         'satuanbeli' => 'pack_unit', 'packunit' => 'pack_unit',
         'isipersatuanbeli' => 'pack_size', 'isi' => 'pack_size', 'isidus' => 'pack_size', 'isipak' => 'pack_size', 'packsize' => 'pack_size',
+        'perludihitung' => 'to_count', // golive:lark-stock-sheet's mark: such a row must carry its count
         'stokfisik' => 'stock', 'stok' => 'stock', 'stock' => 'stock', 'openingstock' => 'stock', 'stokawal' => 'stock', 'qty' => 'stock', 'jumlah' => 'stock',
     ];
 
@@ -103,6 +104,9 @@ class ItemImport
                 $errors[] = self::COLUMNS[$field].' bukan angka positif: "'.$raw[$field].'".';
                 $v[$field] = null;
             }
+        }
+        if (mb_strtolower(trim((string) ($raw['to_count'] ?? ''))) === 'ya' && $v['stock'] === null) {
+            $errors[] = 'Perlu dihitung, tapi Stok fisik kosong: isi hasil hitung (0 bila habis).';
         }
         $kind = self::kind($raw['kind'] ?? null, $code, $company, $item);
         if ($kind === false) {
