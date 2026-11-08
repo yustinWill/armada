@@ -5,6 +5,7 @@ namespace App\Support;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * The server half of the DataTable component: ?q= searches the given columns (dotted = a relation's column),
@@ -18,7 +19,7 @@ class TableQuery
             $query->where(function (Builder $w) use ($search, $q) {
                 foreach ($search as $column) {
                     str_contains($column, '.')
-                        ? $w->orWhereHas(str($column)->beforeLast('.'), fn (Builder $r) => $r->where(str($column)->afterLast('.'), 'like', "%{$q}%"))
+                        ? $w->orWhereHas(Str::beforeLast($column, '.'), fn (Builder $r) => $r->where(Str::afterLast($column, '.'), 'like', "%{$q}%"))
                         : $w->orWhere($column, 'like', "%{$q}%");
                 }
             });

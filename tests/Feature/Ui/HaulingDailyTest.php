@@ -40,6 +40,8 @@ class HaulingDailyTest extends TestCase
 
         $this->get('/HL/klaim-solar')->assertInertia(fn (Page $p) => $p->component('hauling/fuel-claims/index')
             ->where('claims.data.0.over', true)->where('claims.data.0.excess', 200000)->where('counts.pending', 1));
+        $this->get('/HL/klaim-solar?q='.urlencode($this->driver->name))->assertInertia(fn (Page $p) => $p->has('claims.data', 1)); // a relation's column
+        $this->get('/HL/klaim-solar?q=zzz')->assertInertia(fn (Page $p) => $p->has('claims.data', 0));
 
         $this->post("/HL/klaim-solar/{$claim->id}/potong")->assertSessionHas('success');
         $this->assertSame(['deducted', 200000.0], [$claim->fresh()->status, Deduction::sole()->amount]);
