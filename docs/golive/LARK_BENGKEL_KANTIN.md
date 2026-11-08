@@ -14,8 +14,9 @@ Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this or
 3. `golive:import-lark-hauling` ([LARK_HAULING.md](LARK_HAULING.md)). It also writes Lark's Upah Angkut as that customer's Tarif, from the day each rate started. Every truck it makes is also a Bengkel vehicle (internal, owner = the truck's partner), as is any truck added later; a plate Bengkel already has as an outside vehicle is left alone.
 4. `golive:import-items`, once for Bengkel and once for Kantin (Runbook below).
 5. `golive:import-lark-opening` (Open balances below). It needs the fleet from step 3. It also loads every row of Master Supplier, Master Costumer, Master Mobil and Master Karyawan, open balance or not.
-6. Add the other logins at `/pengguna`, and turn `DEV_LOGIN` off first if this is a shared server. Set `SESSION_LIFETIME=720` in the server's `.env`, so a Kasir page open through a shift doesn't sign out.
-7. Set up backups ([BACKUP.md](../BACKUP.md)) before the first real entry.
+6. Give armada a hostname of its own (its own domain or subdomain, not just a port on a host another Laravel app uses). Every Laravel app writes a cookie named `XSRF-TOKEN`, browsers share cookies across ports, so with riyo open on the same host most saves fail with "Sesi Anda sudah diperbarui…". On staging, use http://armada.178.128.93.203.sslip.io:8083 for the same reason.
+7. Add the other logins at `/pengguna`, and turn `DEV_LOGIN` off first if this is a shared server. Set `SESSION_LIFETIME=720` in the server's `.env`, so a Kasir page open through a shift doesn't sign out.
+8. Set up backups ([BACKUP.md](../BACKUP.md)) before the first real entry.
 
 ## Runbook
 

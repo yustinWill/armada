@@ -1,6 +1,6 @@
 # armada staging
 
-http://178.128.93.203:8083, on the shared riyo/ucp staging droplet (2 GB RAM; see the riyo notes before adding load).
+http://armada.178.128.93.203.sslip.io:8083 (the same server by name; opened by bare IP, riyo's tabs on :8080 replace armada's `XSRF-TOKEN` cookie and saves fail with 419), on the shared riyo/ucp staging droplet (2 GB RAM; see the riyo notes before adding load).
 armada gets its own VPS for production (spec §8).
 
 - **Code:** `/var/www/armada_staging`, copied by `scripts/deploy-staging.sh` (the repo has no remote; the server's Node 18
