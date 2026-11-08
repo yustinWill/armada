@@ -27,6 +27,7 @@ Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this or
    ```
    Marked items come first. Each has **Perlu dihitung = Ya**, a reason, and **Stok fisik** left blank.
 3. Count the marked items, write each count into **Stok fisik**, and give a name or real code to every row marked "kode tak ada di Master Barang".
+   On 2026-11-08 the Okt periode 1 sheets in `storage/app/golive/` got these names prefilled from the code Lark used (28 rows, marked "Nama diisi dari kode Lark"; change any that are wrong). Four rows that were an existing item typed by name were folded into that item and dropped (the item's Alasan says so); KAWAT LAS LB52U 2,6MM's Stok fisik became 59. Both sheets dry-run with 0 errors; the originals are `*.sebelum-nama.csv`.
 4. Load the sheet:
    ```bash
    php artisan golive:import-items bengkel-hitung-stok.csv --company=WS --date=<count date>
