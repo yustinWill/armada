@@ -33,6 +33,7 @@ Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this or
    - The rest get 58% of their Harga jual: the median cost-to-price ratio of the 81 items that have both prices (the middle half runs from 36% to 67%, so one item's estimate can be far off). Mark them "perkiraan" in Alasan.
    - 73 items have no Harga jual either, mostly used or broken parts (BEKAS, RUSAK). They stay at 0.
    - `bengkel-hitung-stok.uji-perkiraan.csv` puts the 58% on every item, for testing the flow only, never for the real load. Its Alasan rows start "UJI:". It dry-runs with 0 errors.
+   **Kantin Harga beli is per piece.** The import values opening stock at Harga beli for each piece, but five Kantin items carry a pack price above their selling price. COCA COLA, FANTA MERAH and SPRITE: Rp 8.000 against Rp 4.300. 76 APEL: Rp 18.000 against Rp 14.000. PINBOLT: Rp 29.000 against Rp 26.500. On count day the Kantin admin writes the real price per piece into the sheet (it is not guessed). A pack bought later is entered on the purchase line with its own "isi", so only the opening needs this. In the flow test (2026-11-08) the till warned "harga beli Rp 8.000 > jual" on every Coca Cola sale.
 4. Load the sheet:
    ```bash
    php artisan golive:import-items bengkel-hitung-stok.csv --company=WS --date=<count date>
