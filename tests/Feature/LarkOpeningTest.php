@@ -169,12 +169,24 @@ class LarkOpeningTest extends TestCase
         $this->assertSame(11800.0, (float) (new Figures)->receivables()->where('company', 'WS')->sum('open'));
     }
 
-    public function test_a_row_without_a_vehicle_or_company_blocks_the_whole_load(): void
+    public function test_an_invoice_without_a_known_vehicle_is_billed_to_hauling_as_tanpa_plat(): void
     {
         $base = $this->october();
-        $base['tables']['Perhitungan Sales']['rows'][] = $this->sale('g', 'TA-3', null, 'BR-OLI', 1);
-        $this->import([$this->file($base), ...array_slice($this->files, 1)], $this->staff)->assertFailed();
-        $this->assertSame(0, WorkOrder::withoutGlobalScopes()->count());
+        $base['tables']['Perhitungan Sales']['rows'][] = $this->sale('g', 'TA-4', null, 'BR-OLI', 1);
+        $base['tables']['Perhitungan Sales']['rows'][] = $this->sale('h', 'TA-5', 'RHM 09', 'BR-OLI', 1);
+        $base['tables']['Piutang costumer']['rows'][] = ['id' => 'r4', 'SALES INVOICE' => 'TA-4', 'Tanggal Sales' => null];
+        $base['tables']['Piutang costumer']['rows'][] = ['id' => 'r5', 'SALES INVOICE' => 'TA-5', 'Tanggal Sales' => null];
+        $this->import([$this->file($base), ...array_slice($this->files, 1)], $this->staff)->assertSuccessful();
+
+        $wo = WorkOrder::withoutGlobalScopes()->with('vehicle')->whereIn('number', ['TA-4', 'TA-5'])->get();
+        $this->assertCount(2, $wo);
+        foreach ($wo as $w) {
+            $this->assertSame([LarkOpening::NO_PLATE, 'internal', null, 'hauling'], [$w->vehicle->code, $w->vehicle->type, $w->contact_id, $w->billing]);
+        }
+    }
+
+    public function test_a_row_without_a_company_blocks_the_whole_load(): void
+    {
 
         $this->import($this->files, $this->sheet("Kode;Nama;Gaji pokok;Perusahaan\nKM-TNG;TONANG;4500000;\n"))->assertFailed();
         $this->import($this->files, $this->sheet("Kode;Nama;Gaji pokok;Perusahaan\nKM-TNG;TONANG;1;WS\nKM-TNG;TONANG;1;KT\n"))->assertFailed();

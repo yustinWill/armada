@@ -28,6 +28,9 @@ use Illuminate\Support\Facades\DB;
  */
 class LarkOpening
 {
+    /** The vehicle of a Bengkel invoice whose plate Lark doesn't know; a new work order for it is refused (no such truck). */
+    public const NO_PLATE = 'TANPA PLAT';
+
     public const OWN = 'WSTA'; // Master Mobil's owner of the Hauling fleet
 
     public const CREDIT_DAYS = 30;
@@ -160,7 +163,10 @@ class LarkOpening
             $owner = $owners[$key]['Nama Costumer'] ?? null;
             $truck = $trucks[$key] ?? null;
             if (! $r['vehicle'] || (! $owner && ! $truck)) {
-                $problems[] = ['Piutang', $r['record'], 'error', ($r['vehicle'] ? "Kendaraan {$r['vehicle']} tidak ada di Master Mobil maupun truk Hauling." : 'Kendaraannya kosong.').' Rp '.number_format($r['left'], 0, ',', '.').'.'];
+                // user, 2026-11-08: billed to Armada Hauling under one placeholder vehicle, not left out
+                $problems[] = ['Piutang', $r['record'], 'cek', ($r['vehicle'] ? "Kendaraan {$r['vehicle']} tidak ada di Master Mobil maupun truk Hauling" : 'Kendaraannya kosong')
+                    .': ditagih ke Armada Hauling atas kendaraan '.self::NO_PLATE.', Rp '.number_format($r['left'], 0, ',', '.').'.'];
+                $rows[] = $r + ['code' => self::NO_PLATE, 'internal' => true, 'owner' => null, 'owner_code' => null, 'owner_phone' => null];
 
                 continue;
             }

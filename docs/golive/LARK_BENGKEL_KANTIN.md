@@ -10,7 +10,7 @@ Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this or
    ```bash
    php artisan golive:start --owner=<email> --period="2026-09-P2|Sep periode 2|2026-09-13|2026-09-30" --period="2026-10-P1|Okt periode 1|2026-10-01|2026-10-31" --period="2026-11-P1|Nov periode 1|2026-11-01|2026-11-15" --period="2026-11-P2|Nov periode 2|2026-11-16|2026-11-30"
    ```
-2. Add the billed customer on the Kontak page: `--customer` needs one, and Lark has none.
+2. Add the billed customer on the Kontak page: `--customer` needs one, and Lark has none. Until it is known: "Pelanggan Hauling", code `CS-HL`.
 3. `golive:import-lark-hauling` ([LARK_HAULING.md](LARK_HAULING.md)). It also writes Lark's Upah Angkut as that customer's Tarif, from the day each rate started. Every truck it makes is also a Bengkel vehicle (internal, owner = the truck's partner), as is any truck added later; a plate Bengkel already has as an outside vehicle is left alone.
 4. `golive:import-items`, once for Bengkel and once for Kantin (Runbook below).
 5. `golive:import-lark-opening` (Open balances below). It needs the fleet from step 3. It also loads every row of Master Supplier, Master Costumer, Master Mobil and Master Karyawan, open balance or not.
@@ -73,8 +73,11 @@ Results on the Okt P1 bases (2026-11-04):
 | Piutang Kantin | 7 | Rp 85.000 |
 | Gaji pokok | 7 people | Rp 13.050.000 per period |
 
-To fix in Lark before `--apply`:
-- **No vehicle** on TA-26176, TA-26177, TA-26197, TA-26256 (Rp 41.730.000), and RHM 09 on TA-26255 (Rp 5.400.000) is in neither Master Mobil nor Hauling.
+Decided (user, 2026-11-08):
+- **No vehicle** on TA-26176, TA-26177, TA-26197, TA-26256 (Rp 41.730.000), and RHM 09 on TA-26255 (Rp 5.400.000), in neither Master Mobil nor Hauling: billed to Armada Hauling on the placeholder vehicle `TANPA PLAT`. Any invoice whose plate Lark doesn't know loads the same way and is listed as "cek".
+- **Staff:** all seven people's pay sits in Bengkel (WS).
+- **Billed customer:** a placeholder, "Pelanggan Hauling" (code `CS-HL`), renamed on the Kontak page once known.
+- **Lark ends at Okt periode 1** (no November base). Data covers 13 Sep to 31 Oct; Sept periode 1 (1–12 Sep) is not loaded. On 8 Nov every Workshop, Kantin and Hauling base matched the extracts value for value.
 
 To check:
 - **AL 02, AL 04, AL 05:** Master Mobil lists them under WSTA, but Hauling has no such truck, so a new work order for them is refused until the truck exists.
