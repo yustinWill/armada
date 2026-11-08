@@ -35,6 +35,7 @@ Staging is the model: [STAGING.md](STAGING.md). Nothing here exists yet; what is
    ```
 6. Scheduler (daily `backup:db` at 01:30 WIB, [BACKUP.md](BACKUP.md)): `crontab -e` for root,
    `* * * * * cd /var/www/armada && php artisan schedule:run >> /dev/null 2>&1`.
+7. Off-server copy: the staging server pulls each night's dump ([BACKUP.md](BACKUP.md), setup step 3).
 
 ## 2. `.env` **(you)** — differs from staging in these
 
