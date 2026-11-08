@@ -9,7 +9,19 @@
    * * * * * cd /var/www/<app> && php artisan schedule:run >> /dev/null 2>&1
    ```
 2. Set `DISCORD_WEBHOOK_URL` in the server's `.env`, then run `php artisan config:cache`. A failed backup posts there and writes to `storage/logs/backup.log`.
-3. Copy the dumps off the server. They sit on the same disk as the database, so a lost server loses both. **Not set up yet: the destination is the user's decision.**
+3. Copy the dumps off the server. They sit on the same disk as the database, so a lost server loses both. **Production's go to the staging server (user, 2026-11-08):** staging pulls them each night over SSH, with a key that can only read the backups folder.
+   - On staging, as root: `ssh-keygen -t ed25519 -N '' -f /root/.ssh/armada_prod_pull` and `mkdir -m 700 /root/armada-prod-backups`.
+   - On production, add that public key to root's `~/.ssh/authorized_keys`, locked to reading the backups folder:
+     ```
+     command="/usr/bin/rrsync -ro /var/www/armada/storage/app/backups",restrict ssh-ed25519 AAAA… armada-prod-pull
+     ```
+   - On staging, `crontab -e` for root. The line pulls at 02:00 WIB (production dumps at 01:30) and keeps 90 days:
+     ```
+     0 19 * * * rsync -a -e "ssh -i /root/.ssh/armada_prod_pull" root@<prod>: /root/armada-prod-backups/ && find /root/armada-prod-backups -name '*.sql.gz' -mtime +90 -delete
+     ```
+   - Check it the next morning: `ls -la /root/armada-prod-backups` on staging shows the night's dump. Then restore one there once, as in Restore below.
+   - A failed pull sends no alert. Look at that folder now and then; add an alert if it is ever found stale.
+   - Both servers sit in one DigitalOcean account, so losing the account loses both. Accepted for now.
 
 The dumps hold staff pay and password hashes: they stay `0600`, in a `0700` folder that the web server doesn't serve.
 
