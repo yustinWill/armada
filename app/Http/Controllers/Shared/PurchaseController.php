@@ -25,7 +25,7 @@ class PurchaseController extends Controller
         $payment = array_key_exists((string) $request->query('payment'), Purchase::PAYMENTS) ? $request->query('payment') : null;
         $q = trim((string) $request->query('q'));
         $query = Purchase::with('contact')->withSum('payments as paid', 'amount')->when($payment, fn ($w) => $w->where('payment', $payment))
-            // searched here, not by TableQuery: its relation search ('contact.name') passes a Stringable to whereHas
+            // searched here, not by TableQuery, so the total below follows the search
             ->when($q !== '', fn ($w) => $w->where(fn ($w) => $w->where('number', 'like', "%{$q}%")->orWhere('supplier_invoice', 'like', "%{$q}%")
                 ->orWhereHas('contact', fn ($c) => $c->where('name', 'like', "%{$q}%")->orWhere('code', 'like', "%{$q}%"))));
 
