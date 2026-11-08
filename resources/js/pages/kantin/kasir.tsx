@@ -1,12 +1,12 @@
 import { Link, router } from '@inertiajs/react'
 import { useForm } from '@/lib/use-form'
-import { AlertTriangle, Ban, Check, Loader2, Minus, Plus, Search, Trash2, UserPlus, X } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Ban, Check, Loader2, Minus, Plus, Search, Trash2, UserPlus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Field } from '@/components/field'
 import { Pick } from '@/components/pick'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -227,6 +227,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
         <CardHeader className="border-b py-4">
           <CardTitle>Penjualan {new Date(date + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</CardTitle>
           <CardDescription>{sales.length} nota · {rp(daySum)}</CardDescription>
+          <CardAction><Button variant="ghost" size="sm" render={<Link href={route('kantin.sales.index', { from: date, until: date })} />}>Penjualan <ArrowRight /></Button></CardAction>
         </CardHeader>
         <Table>
           <TableHeader className="bg-muted/50"><TableRow>
