@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Ui;
 
+use App\Models\Company;
 use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Rate;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Truck;
 use App\Models\User;
+use App\Models\Workshop\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\Feature\Hauling\HaulingFixture;
@@ -24,6 +26,29 @@ class HaulingMastersTest extends TestCase
         $user = User::create(['name' => 'Admin', 'email' => 'h@test', 'password' => 'x']);
         $user->companies()->attach($this->hl, ['role' => 'kepala']);
         $this->actingAs($user);
+    }
+
+    public function test_a_new_truck_is_a_bengkel_vehicle_and_follows_its_partner(): void
+    {
+        $ws = Company::create(['code' => Company::WORKSHOP, 'name' => 'Bengkel', 'short' => 'Bengkel']);
+        Vehicle::create(['company_id' => $ws->id, 'code' => 'T8', 'type' => 'external', 'contact_id' => $this->customer->id]);
+        $truck = fn (string $code, array $more = []) => $this->post('/HL/truk', ['code' => $code, 'leasing_per_period' => 0, 'leasing_left' => 0, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true] + $more)->assertSessionHas('success');
+
+        $truck('T9', ['partner_id' => $this->partner->id]);
+        $truck('T8'); // Bengkel already has T8 as an outside vehicle: left as it is
+        $vehicles = fn () => Vehicle::withoutGlobalScopes()->where('company_id', $ws->id)->orderBy('code')->get(['code', 'type', 'contact_id'])->toArray();
+        $this->assertSame([
+            ['code' => 'T8', 'type' => 'external', 'contact_id' => $this->customer->id],
+            ['code' => 'T9', 'type' => 'internal', 'contact_id' => $this->partner->id],
+        ], $vehicles());
+
+        Truck::where('code', 'T9')->sole()->update(['partner_id' => null]); // bought from the partner
+        $this->assertNull(Vehicle::withoutGlobalScopes()->where('code', 'T9')->sole()->contact_id);
+
+        // trucks from before the hook get theirs from the migration
+        Vehicle::withoutGlobalScopes()->where('code', 'T9')->delete();
+        (require database_path('migrations/2026_11_08_000001_workshop_add_missing_fleet_vehicles.php'))->up();
+        $this->assertSame(['T1', 'T2', 'T8', 'T9'], array_column($vehicles(), 'code'));
     }
 
     public function test_reports_and_their_csv(): void

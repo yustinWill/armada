@@ -11,7 +11,7 @@ Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this or
    php artisan golive:start --owner=<email> --period="2026-09-P2|Sep periode 2|2026-09-13|2026-09-30" --period="2026-10-P1|Okt periode 1|2026-10-01|2026-10-31" --period="2026-11-P1|Nov periode 1|2026-11-01|2026-11-15" --period="2026-11-P2|Nov periode 2|2026-11-16|2026-11-30"
    ```
 2. Add the billed customer on the Kontak page: `--customer` needs one, and Lark has none.
-3. `golive:import-lark-hauling` ([LARK_HAULING.md](LARK_HAULING.md)). It also writes Lark's Upah Angkut as that customer's Tarif, from the day each rate started.
+3. `golive:import-lark-hauling` ([LARK_HAULING.md](LARK_HAULING.md)). It also writes Lark's Upah Angkut as that customer's Tarif, from the day each rate started. Every truck it makes is also a Bengkel vehicle (internal, owner = the truck's partner), as is any truck added later; a plate Bengkel already has as an outside vehicle is left alone.
 4. `golive:import-items`, once for Bengkel and once for Kantin (Runbook below).
 5. `golive:import-lark-opening` (Open balances below). It needs the fleet from step 3. It also loads every row of Master Supplier, Master Costumer, Master Mobil and Master Karyawan, open balance or not.
 6. Add the other logins at `/pengguna`, and turn `DEV_LOGIN` off first if this is a shared server. Set `SESSION_LIFETIME=720` in the server's `.env`, so a Kasir page open through a shift doesn't sign out.

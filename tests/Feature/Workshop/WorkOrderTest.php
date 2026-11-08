@@ -45,7 +45,7 @@ class WorkOrderTest extends TestCase
 
     private function order(array $attrs = [], ?Vehicle $vehicle = null): WorkOrder
     {
-        $vehicle ??= Vehicle::create(['company_id' => $this->ws->id, 'code' => 'AL 01', 'type' => 'internal']);
+        $vehicle ??= Vehicle::updateOrCreate(['company_id' => $this->ws->id, 'code' => 'AL 01'], ['type' => 'internal']);
 
         return WorkOrder::create($attrs + [
             'company_id' => $this->ws->id, 'number' => 'WO-1', 'vehicle_id' => $vehicle->id, 'contact_id' => $vehicle->contact_id,
@@ -100,7 +100,7 @@ class WorkOrderTest extends TestCase
     public function test_a_partner_truck_is_billed_to_hauling_never_potong_and_an_outside_customer_can_pay_potong(): void
     {
         $partner = Contact::create(['code' => 'MTR-A', 'name' => 'Mitra A', 'is_partner' => true]);
-        $truck = Vehicle::create(['company_id' => $this->ws->id, 'code' => 'HRN 12', 'type' => 'internal', 'contact_id' => $partner->id]);
+        $truck = Vehicle::updateOrCreate(['company_id' => $this->ws->id, 'code' => 'HRN 12'], ['type' => 'internal', 'contact_id' => $partner->id]);
         $wo = $this->order(['payment' => 'potong'], $truck); // even if someone picks potong
         $wo->lines()->create(['item_id' => $this->part->id, 'qty' => 2, 'price' => 3000]);
         $wo->post();

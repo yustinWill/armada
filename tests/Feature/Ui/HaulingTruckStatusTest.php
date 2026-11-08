@@ -33,7 +33,7 @@ class HaulingTruckStatusTest extends TestCase
             'route_id' => $this->route->id, 'customer_id' => $this->customer->id]); // …and out again today
         $this->trip($idle, '2026-10-15');                                  // 5 days idle
         $ws = Company::create(['code' => 'WS', 'name' => 'Bengkel', 'short' => 'Bengkel']);
-        $vehicle = Vehicle::create(['company_id' => $ws->id, 'code' => 'T2', 'type' => 'internal']);
+        $vehicle = Vehicle::updateOrCreate(['company_id' => $ws->id, 'code' => 'T2'], ['type' => 'internal']);
         WorkOrder::withoutGlobalScopes()->create(['company_id' => $ws->id, 'number' => 'WO-1', 'vehicle_id' => $vehicle->id,
             'in_at' => BusinessTime::at('2026-10-19 14:00'), 'complaint' => 'Rem blong']);
         $user = User::create(['name' => 'Kepala', 'email' => 'h@test', 'password' => 'x']);
