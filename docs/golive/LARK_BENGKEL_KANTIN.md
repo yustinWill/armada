@@ -28,6 +28,11 @@ Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this or
    Marked items come first. Each has **Perlu dihitung = Ya**, a reason, and **Stok fisik** left blank.
 3. Count the marked items, write each count into **Stok fisik**, and give a name or real code to every row marked "kode tak ada di Master Barang".
    On 2026-11-08 the Okt periode 1 sheets in `storage/app/golive/` got these names prefilled from the code Lark used (28 rows, marked "Nama diisi dari kode Lark"; change any that are wrong). Four rows that were an existing item typed by name were folded into that item and dropped (the item's Alasan says so); KAWAT LAS LB52U 2,6MM's Stok fisik became 59. Both sheets dry-run with 0 errors; the originals are `*.sebelum-nama.csv`.
+   **Harga beli, before the real load (user, 2026-11-08).** 480 Bengkel items hold stock but have no Harga beli in Lark (Rp 772 M at selling price). Loaded as they are, they enter at HPP Rp 0, so every sale of them shows its whole price as profit, and moving average keeps part of that 0 even after the next purchase. For go-live:
+   - On count day the admin writes the real Harga beli, from supplier receipts, for the 131 items in `bengkel-harga-beli-prioritas.csv` (80% of that value, highest first), then copies them into the count sheet.
+   - The rest get 58% of their Harga jual: the median cost-to-price ratio of the 81 items that have both prices (the middle half runs from 36% to 67%, so one item's estimate can be far off). Mark them "perkiraan" in Alasan.
+   - 73 items have no Harga jual either, mostly used or broken parts (BEKAS, RUSAK). They stay at 0.
+   - `bengkel-hitung-stok.uji-perkiraan.csv` puts the 58% on every item, for testing the flow only, never for the real load. Its Alasan rows start "UJI:". It dry-runs with 0 errors.
 4. Load the sheet:
    ```bash
    php artisan golive:import-items bengkel-hitung-stok.csv --company=WS --date=<count date>
