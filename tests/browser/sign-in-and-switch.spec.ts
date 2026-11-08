@@ -18,7 +18,7 @@ test('sign in, then switch between companies and the owner pages', async ({ page
     await page.getByRole('tab', { name: tab }).click()
     await expect(page).toHaveURL(new RegExp(`/${code}$`))
     await expect(page.getByRole('heading', { name: 'Dasbor' })).toBeVisible()
-    const hrefs = await page.locator('main a[href^="http"], header nav a[href^="http"]').evaluateAll(as => as.map(a => a.getAttribute('href')))
+    const hrefs = await page.locator('main a[href^="http"], aside nav a[href^="http"]').evaluateAll(as => as.map(a => a.getAttribute('href')))
     const companyLinks = hrefs.filter(h => /\/(HL|WS|KT)(\/|$|\?)/.test(h ?? ''))
     expect(companyLinks.length).toBeGreaterThan(0)
     expect(companyLinks.filter(h => !h!.includes(`/${code}`))).toEqual([])

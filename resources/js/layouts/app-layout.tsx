@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
-import { Check, ChevronDown, LogOut, Menu, Monitor, Moon, Sun, Users } from 'lucide-react'
-import { type ReactNode, useEffect } from 'react'
+import { Check, LogOut, Menu, Monitor, Moon, PanelLeft, Sun, Users } from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { BrandMark } from '@/components/brand-mark'
 import { Button } from '@/components/ui/button'
@@ -13,19 +13,49 @@ import { cn } from '@/lib/utils'
 import { setTheme } from '@/lib/theme'
 import type { SharedProps } from '@/types'
 
-/** The page frame: one slim top bar (company, menus, user) above full-width content. */
+/** Every page path of the menu, longest first, so the page shown marks its own item (a detail page marks its list). */
+const pathOf = (href: string) => new URL(href, window.location.origin).pathname
+
+/** The menu as a list: in the left sidebar on wide screens, in the slide-out sheet on phones (user, 2026-11-09). */
+function NavList({ nav, dasbor, here }: { nav: SharedProps['nav']; dasbor: string | null; here: string }) {
+  const paths = nav.flatMap(g => g.items.map(i => pathOf(i.href)))
+  const current = here === (dasbor && pathOf(dasbor)) ? null : paths.filter(p => here === p || here.startsWith(p + '/')).sort((a, b) => b.length - a.length)[0]
+  const link = (href: string, label: string, on: boolean) => (
+    <Link key={label} href={href} aria-current={on ? 'page' : undefined}
+      className={cn('block rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted', on ? 'bg-muted font-medium text-foreground' : 'text-foreground/80')}>{label}</Link>
+  )
+  return (
+    <nav className="grid gap-4">
+      {dasbor && link(dasbor, 'Dasbor', here === pathOf(dasbor))}
+      {nav.map(g => (
+        <div key={g.group} className="grid gap-0.5">
+          <div className="px-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{g.group}</div>
+          {g.items.map(i => link(i.href, i.label, pathOf(i.href) === current))}
+        </div>
+      ))}
+    </nav>
+  )
+}
+
+/** The page frame: a slim top bar (company, user) over the menu sidebar and the content. */
 export default function AppLayout({ title, description, facts, actions, active, children }: {
   title: string
   description?: ReactNode
   /** a document's key facts (date, truck, driver, …) as [label, value]: shown big under the title, not as a grey line (user, 2026-11-03) */
   facts?: [string, ReactNode][]
   actions?: ReactNode
-  /** the menu group to highlight, e.g. "Harian" */
+  /** the menu group of the page; the sidebar marks the page itself from the URL */
   active?: string
   children: ReactNode
 }) {
-  const { auth, companies, company, role, groupUrl, canManageUsers, devUsers, nav, flash, can } = usePage<SharedProps>().props
+  const { props: { auth, companies, company, role, groupUrl, canManageUsers, devUsers, nav, flash, can }, url } = usePage<SharedProps>()
   const sees = can.includes('reports') // no Dasbor for Kasir: it's sales and margin
+  const dasbor = company && sees ? route('dashboard') : null
+  const here = url.split('?')[0]
+  const hasMenu = nav.length > 0
+  // hidden or shown per browser, so a wide table can take the whole screen
+  const [side, setSide] = useState(() => { try { return localStorage.getItem('armada.sidebar') !== 'off' } catch { return true } })
+  const toggleSide = () => setSide(v => { try { localStorage.setItem('armada.sidebar', v ? 'off' : 'on') } catch { /* private window */ } return !v })
 
   useEffect(() => {
     flash.success && toast.success(flash.success)
@@ -33,8 +63,6 @@ export default function AppLayout({ title, description, facts, actions, active, 
   }, [flash])
 
   const initials = (auth.user?.name ?? '?').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
-  const item = (i: SharedProps['nav'][number]['items'][number]) => <Link href={i.href}>{i.label}</Link>
-
   return (
     <div className="min-h-svh bg-muted/40">
       <Head title={title} />
@@ -44,17 +72,10 @@ export default function AppLayout({ title, description, facts, actions, active, 
             <SheetTrigger render={<Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menu" />}><Menu /></SheetTrigger>
             <SheetContent side="left" className="w-72 overflow-y-auto">
               <SheetHeader><SheetTitle>{company?.name}</SheetTitle></SheetHeader>
-              <nav className="grid gap-4 px-4 pb-6">
-                {company && sees && <Link href={route('dashboard')} className="text-sm font-medium">Dasbor</Link>}
-                {nav.map(g => (
-                  <div key={g.group} className="grid gap-1">
-                    <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{g.group}</div>
-                    {g.items.map(i => <div key={i.label} className="text-sm [&_a]:flex [&_a]:items-center [&_a]:gap-2 [&_a]:py-1">{item(i)}</div>)}
-                  </div>
-                ))}
-              </nav>
+              <div className="px-2 pb-6"><NavList nav={nav} dasbor={dasbor} here={here} /></div>
             </SheetContent>
           </Sheet>
+          {hasMenu && <Button variant="ghost" size="icon" className="hidden lg:inline-flex" aria-label={side ? 'Sembunyikan menu' : 'Tampilkan menu'} aria-pressed={side} onClick={toggleSide}><PanelLeft /></Button>}
 
           <Link href={route('home')} className="mr-1 flex shrink-0 items-center gap-2 font-extrabold tracking-tight">
             <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground"><BrandMark className="size-5" /></span>
@@ -80,21 +101,6 @@ export default function AppLayout({ title, description, facts, actions, active, 
             </div>
           ) : <span className="px-2 text-sm font-semibold">{company?.name}</span>)}
 
-          <nav className="ml-2 hidden items-center gap-0.5 lg:flex">
-            {company && sees && (
-              <Button variant={!active ? 'secondary' : 'ghost'} size="sm" render={<Link href={route('dashboard')} />}>Dasbor</Button>
-            )}
-            {nav.map(g => (
-              <DropdownMenu key={g.group}>
-                <DropdownMenuTrigger render={<Button variant={active === g.group ? 'secondary' : 'ghost'} size="sm" />}>
-                  {g.group} <ChevronDown className="size-3.5 opacity-60" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="min-w-52">
-                  {g.items.map(i => <DropdownMenuItem key={i.label} render={item(i)} />)}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ))}
-          </nav>
 
           <div className="ml-auto shrink-0">
             <DropdownMenu>
@@ -106,7 +112,7 @@ export default function AppLayout({ title, description, facts, actions, active, 
                   <DropdownMenuLabel>
                     <div className="font-medium text-foreground">{auth.user?.name}</div>
                     <div className="text-xs font-normal">{auth.user?.email}</div>
-                    {role && <div className="mt-1 text-xs font-medium text-foreground">{role}{company ? ` · ${company.name}` : ''}</div>}
+                    {role && role !== auth.user?.name && <div className="mt-1 text-xs font-medium text-foreground">{role}</div>}
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
@@ -132,7 +138,13 @@ export default function AppLayout({ title, description, facts, actions, active, 
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-[1600px] grid-cols-[minmax(0,1fr)] gap-5 p-4 md:p-6">
+      <div className="flex">
+      {hasMenu && side && (
+        <aside className="sticky top-14 hidden h-[calc(100svh-3.5rem)] w-56 shrink-0 overflow-y-auto border-r bg-background px-2 py-4 lg:block print:hidden">
+          <NavList nav={nav} dasbor={dasbor} here={here} />
+        </aside>
+      )}
+      <main className="mx-auto grid min-w-0 max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)] content-start gap-5 p-4 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
@@ -152,6 +164,7 @@ export default function AppLayout({ title, description, facts, actions, active, 
         )}
         {children}
       </main>
+      </div>
       <Toaster richColors position="bottom-right" /* top-right covered the account button */ />
     </div>
   )
