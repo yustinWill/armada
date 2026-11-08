@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\Hauling\Expense;
+use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Invoice;
 use App\Models\Hauling\InvoicePayment;
 use App\Models\Hauling\Settlement;
@@ -54,6 +55,8 @@ class HaulingPeriodTest extends TestCase
         $this->assertSame('slip:'.Slip::sole()->id, Deduction::withoutGlobalScopes()->sole()->settled_by);
         $this->post('/HL/slip-sopir/buat', ['period_id' => $this->sep->id])->assertSessionHas('error'); // nothing new
         $slip = Slip::sole();
+        FuelClaim::create(['company_id' => $this->hl->id, 'number' => 'KS-W', 'date' => '2026-09-20', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id, 'port_liters' => 10]);
+        $this->get('/HL/slip-sopir')->assertInertia(fn (Page $p) => $p->where("waiting.{$this->sep->id}", 1)); // the dialog warns: decided later, cut from the next slip
         $this->get("/HL/slip-sopir?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->component('hauling/slips/index')
             ->has('slips.data', 1)->where('totals.net', 155000));
         $this->get("/HL/slip-sopir/{$slip->id}")->assertInertia(fn (Page $p) => $p->component('hauling/slips/show')->has('slip.trips', 2)

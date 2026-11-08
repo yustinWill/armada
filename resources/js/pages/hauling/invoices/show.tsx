@@ -1,4 +1,5 @@
-import { router, useForm } from '@inertiajs/react'
+import { router } from '@inertiajs/react'
+import { useForm } from '@/lib/use-form'
 import { Loader2, Plus, Printer, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Field } from '@/components/field'

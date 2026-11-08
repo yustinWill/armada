@@ -1,5 +1,6 @@
 import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
-import { Link, router, useForm } from '@inertiajs/react'
+import { Link, router } from '@inertiajs/react'
+import { useForm } from '@/lib/use-form'
 import { Check, CheckCheck, Loader2, Pencil, Plus, Scissors } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Confirm } from '@/components/confirm'

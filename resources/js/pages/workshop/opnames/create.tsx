@@ -1,4 +1,5 @@
-import { Link, useForm } from '@inertiajs/react'
+import { Link } from '@inertiajs/react'
+import { useForm } from '@/lib/use-form'
 import { Loader2, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Field } from '@/components/field'

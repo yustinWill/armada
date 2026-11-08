@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react'
+import { useForm } from '@/lib/use-form'
 import { Loader2 } from 'lucide-react'
 import { Field } from '@/components/field'
 import { Button } from '@/components/ui/button'

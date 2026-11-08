@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Hauling;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Slip;
 use App\Models\Hauling\Trip;
 use App\Models\Period;
@@ -35,11 +36,21 @@ class SlipController extends Controller
             'totals' => $totals,
             'filters' => $request->only('q', 'sort', 'dir') + ['period' => (string) $periodId],
             'periods' => $this->periodOptions(),
+            'waiting' => $this->waitingClaims(),
             'scope' => Scope::prop('period', $period, $from, $to), 'choices' => Scope::periods(),
             'kantin' => $this->kantinPeople($request, fn (Period $p) => Trip::where('status', 'done')->whereNull('slip_id')->whereNull('source')
                 ->whereBetween('date', [$p->starts_on->toDateString(), $p->ends_on->toDateString()])
                 ->whereNotIn('driver_id', Slip::where('period_id', $p->id)->select('driver_id'))->distinct()->pluck('driver_id')),
         ]);
+    }
+
+    /** Fuel claims still undecided, per period id: the slip dialog warns that an excess cut later lands on the next slip. */
+    private function waitingClaims(): array
+    {
+        $dates = FuelClaim::where('status', 'pending')->pluck('date');
+
+        return Period::all()->mapWithKeys(fn (Period $p) => [$p->id => $dates->filter(fn ($d) => $d->between($p->starts_on, $p->ends_on))->count()])
+            ->filter()->all();
     }
 
     public function generate(Request $request, Company $company)

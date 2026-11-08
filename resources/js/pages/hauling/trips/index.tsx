@@ -1,5 +1,6 @@
 import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
-import { Link, router, useForm } from '@inertiajs/react'
+import { Link, router } from '@inertiajs/react'
+import { useForm } from '@/lib/use-form'
 import { AlertTriangle, Ban, Loader2, Pencil, Plus, Printer, Scale } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { DataTable, type Column } from '@/components/data-table'

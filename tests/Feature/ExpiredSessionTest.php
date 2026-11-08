@@ -16,4 +16,9 @@ class ExpiredSessionTest extends TestCase
             ->assertSessionHas('error')
             ->assertSessionHasErrors('session'); // without an error the form takes it for a success and resets
     }
+
+    public function test_an_unknown_address_answers_in_bahasa(): void
+    {
+        $this->get('/tidak-ada-halaman-ini')->assertNotFound()->assertSee('Halaman tidak ditemukan')->assertDontSee('Not Found');
+    }
 }

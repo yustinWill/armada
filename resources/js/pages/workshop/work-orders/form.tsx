@@ -1,4 +1,5 @@
-import { Link, useForm } from '@inertiajs/react'
+import { Link } from '@inertiajs/react'
+import { useForm } from '@/lib/use-form'
 import { AlertTriangle, Info, Loader2, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Field } from '@/components/field'
