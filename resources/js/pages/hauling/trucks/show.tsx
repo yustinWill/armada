@@ -1,4 +1,5 @@
-import { Link, router, useForm } from '@inertiajs/react'
+import { Link, router } from '@inertiajs/react'
+import { useForm } from '@/lib/use-form'
 import { Gauge, Loader2, Trash2 } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { type ReactNode, useState } from 'react'

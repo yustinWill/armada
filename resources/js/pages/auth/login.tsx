@@ -1,4 +1,5 @@
-import { Head, useForm } from '@inertiajs/react'
+import { Head } from '@inertiajs/react'
+import { useForm } from '@/lib/use-form'
 import { Fuel, Loader2, Truck, Utensils, Wrench } from 'lucide-react'
 import { BrandMark } from '@/components/brand-mark'
 import { Field } from '@/components/field'

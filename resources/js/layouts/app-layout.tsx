@@ -152,7 +152,7 @@ export default function AppLayout({ title, description, facts, actions, active, 
         )}
         {children}
       </main>
-      <Toaster richColors position="top-right" />
+      <Toaster richColors position="bottom-right" /* top-right covered the account button */ />
     </div>
   )
 }

@@ -1,4 +1,5 @@
-import { router, useForm, usePage } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
+import { useForm } from '@/lib/use-form'
 import { Loader2, Sparkles } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Field } from '@/components/field'
@@ -20,7 +21,8 @@ export function GenerateButton({ label, noun, routeName, periods, defaultPeriod,
 }) {
   const [open, setOpen] = useState(false)
   const form = useForm<{ period_id: string; kantin: number[] }>({ period_id: defaultPeriod ?? String(periods[0]?.value ?? ''), kantin: [] })
-  const owing = usePage<{ kantin?: { period: string; people: KantinPerson[] } }>().props.kantin
+  const { kantin: owing, waiting } = usePage<{ kantin?: { period: string; people: KantinPerson[] }; waiting?: Record<string, number> }>().props
+  const undecided = waiting?.[form.data.period_id] ?? 0
   const choose = (period: string) => {
     form.setData({ period_id: period, kantin: [] })
     kantin && router.reload({ only: ['kantin'], data: { kantin_period: period } })
@@ -39,6 +41,9 @@ export function GenerateButton({ label, noun, routeName, periods, defaultPeriod,
             <SelectContent>{periods.map(p => <SelectItem key={p.value} value={String(p.value)}>{p.label}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
+        {undecided > 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+          {undecided} klaim solar di periode ini masih menunggu keputusan. Kelebihan yang nanti dipotong masuk {noun} berikutnya, bukan {noun} ini.
+        </p>}
         {kantin && (owing?.period === form.data.period_id
           ? <KantinDebts people={owing.people} value={form.data.kantin} onChange={ids => form.setData('kantin', ids)} />
           : <Loader2 className="mx-auto animate-spin text-muted-foreground" />)}
