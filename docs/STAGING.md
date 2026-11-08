@@ -10,6 +10,7 @@ armada gets its own VPS for production (spec §8).
   rights on that database only. The password is in the server's `.env` only. riyo's DB user can create users but not
   grant, and the MySQL root password is unknown: grants go through Ubuntu's maintenance login,
   `mysql --defaults-file=/etc/mysql/debian.cnf -e "…"` (never open that file).
+- **Scheduler:** a line in www-data's crontab, beside riyo's (`crontab -u www-data -l`), since 2026-11-08: the nightly `backup:db` at 01:30 WIB into `storage/app/backups`. No Discord webhook on staging, so a failed backup only shows in `storage/logs/backup.log`.
 - **nginx:** site `armada-staging` on :8083, `php8.3-fpm.sock`; session cookie `armada_staging_session`.
 - **Logins:** the seeded logins (`owner@`, `akuntan@`, `hauling@`, `bengkel@`, `kantin@`, `admin.hauling@`, `kasir@`,
   all `@armada.test`) share one generated password, kept on the user's Mac in `~/.config/armada/staging-logins`, not here.
@@ -19,5 +20,5 @@ armada gets its own VPS for production (spec §8).
 - **Check every page on MySQL** (read-only): pipe a script like `tests/Feature/Ui/AllPagesTest` into `php artisan tinker`
   that renders each GET page through the HTTP kernel as the owner (112 pages passed on 2026-10-30). In tinker, no line may
   start with `?` or `:` (PsySH reads them as commands).
-- **Remove:** delete the nginx site + its sites-enabled link and reload nginx, `DROP DATABASE armada_staging`,
+- **Remove:** delete armada's line from www-data's crontab, delete the nginx site + its sites-enabled link and reload nginx, `DROP DATABASE armada_staging`,
   `DROP USER 'armada_app'@'127.0.0.1'`, `rm -r /var/www/armada_staging`.
