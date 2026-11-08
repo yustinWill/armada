@@ -93,6 +93,16 @@ class ImportItemsTest extends TestCase
         $this->assertSame(['dus', 24.0, 4000.0], [$cola->pack_unit, $cola->pack_size, $cola->buy_price]);
     }
 
+    public function test_a_row_marked_to_count_needs_its_count(): void
+    {
+        $file = $this->csv("Kode;Nama;Stok fisik;Perlu dihitung\nHRN 12;;;Ya\nBR-BAUT;Baut;;\n");
+        $this->artisan('golive:import-items', ['file' => $file, '--company' => 'WS'])
+            ->expectsOutputToContain('Perlu dihitung, tapi Stok fisik kosong')->assertFailed();
+
+        $file = $this->csv("Kode;Nama;Stok fisik;Perlu dihitung\nHRN 12;;0;Ya\nBR-BAUT;Baut;;\n");
+        $this->artisan('golive:import-items', ['file' => $file, '--company' => 'WS'])->assertSuccessful();
+    }
+
     public function test_it_refuses_a_wrong_company_date_file_or_sheet(): void
     {
         $file = $this->csv("Kode\nBR-1\n");
