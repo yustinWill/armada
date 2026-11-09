@@ -1,6 +1,6 @@
 import { Link, router } from '@inertiajs/react'
 import { useForm } from '@/lib/use-form'
-import { AlertTriangle, ArrowRight, Ban, Check, Loader2, Minus, Plus, Search, Trash2, UserPlus, X } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowRight, Ban, Check, Loader2, Minus, Plus, Search, Trash2, UserPlus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Field } from '@/components/field'
@@ -25,6 +25,8 @@ type Props = { date: string; items: Item[]; buyers: Buyer[]; payments: Record<Pa
 
 const KEYS: Record<Payment, string> = { cash: 'F6', credit: 'F7' }
 const SHOWN = 48
+// a phone or tablet: no keys to hint at, and focusing the search after each tap would pop up the on-screen keyboard
+const KEYBOARD = window.matchMedia('(pointer: fine)').matches
 
 /** "3*teh rio" → qty 3, words ["TEH", "RIO"]. */
 function parse(search: string) {
@@ -58,11 +60,18 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
   const who = buyers.find(b => b.value === buyer)
 
   const focusSearch = () => searchRef.current?.focus()
+  const cartRef = useRef<HTMLDivElement>(null)
+  const [cartSeen, setCartSeen] = useState(false)
+  useEffect(() => {
+    const o = new IntersectionObserver(([e]) => setCartSeen(e.isIntersecting), { threshold: 0.3 })
+    cartRef.current && o.observe(cartRef.current)
+    return () => o.disconnect()
+  }, [])
   const add = (item: Item, qty = 1) => {
     setLines(ls => ls.some(l => l.id === item.id) ? ls.map(l => (l.id === item.id ? { ...l, qty: l.qty + qty } : l)) : [...ls, { id: item.id, qty }])
     setSearch('')
     setActive(0)
-    focusSearch()
+    KEYBOARD && focusSearch()
   }
   const setQty = (id: number, qty: number) => setLines(ls => (qty > 0 ? ls.map(l => (l.id === id ? { ...l, qty } : l)) : ls.filter(l => l.id !== id)))
   const pickBuyer = (id: number | null) => {
@@ -74,7 +83,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
     setLines([])
     pickBuyer(null)
     setSearch('')
-    focusSearch()
+    KEYBOARD && focusSearch()
   }
 
   const save = () => {
@@ -131,7 +140,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
     <AppLayout
       title="Kasir"
       active="Harian"
-      description={<>Ketik kode atau nama lalu <Kbd>Enter</Kbd>. <Kbd>3*</Kbd>teh = 3 sekaligus. <Kbd>F9</Kbd> simpan.</>}
+      description={KEYBOARD ? <>Ketik kode atau nama lalu <Kbd>Enter</Kbd>. <Kbd>3*</Kbd>teh = 3 sekaligus. <Kbd>F9</Kbd> simpan.</> : 'Ketuk barang untuk menambah. 3*teh = 3 sekaligus.'}
       actions={
         <Input type="date" value={date} max={today()} aria-label="Tanggal"
           onChange={e => e.target.value && router.get(location.pathname, { date: e.target.value }, { preserveState: true, preserveScroll: true, replace: true })} className="w-40" />
@@ -142,11 +151,12 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
           <CardContent className="grid gap-3 px-4">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
-              <Input ref={searchRef} autoFocus value={search} onKeyDown={onSearchKey} onChange={e => (setSearch(e.target.value), setActive(0))}
-                placeholder="Cari barang… (F2)" aria-label="Cari barang" autoComplete="off" className="h-12 pl-10 text-lg md:text-lg" />
+              <Input ref={searchRef} autoFocus={KEYBOARD} value={search} onKeyDown={onSearchKey} onChange={e => (setSearch(e.target.value), setActive(0))}
+                placeholder={KEYBOARD ? 'Cari barang… (F2)' : 'Cari barang…'} aria-label="Cari barang" autoComplete="off" className="h-12 pl-10 text-lg md:text-lg" />
               {query.qty !== 1 && <span className="absolute top-1/2 right-3 -translate-y-1/2 rounded bg-primary px-2 py-0.5 text-sm font-semibold text-primary-foreground">× {num(query.qty, 2)}</span>}
             </div>
-            <div className="grid max-h-[62vh] auto-rows-max grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2 overflow-y-auto p-0.5">
+            {/* two across on a phone; its own scroll only beside the cart, a phone scrolls the page */}
+            <div className="grid auto-rows-max grid-cols-2 gap-2 p-0.5 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] lg:max-h-[62vh] lg:overflow-y-auto">
               {matches.slice(0, SHOWN).map((i, n) => (
                 <button key={i.id} type="button" onClick={() => add(i, query.qty)}
                   className={cn('flex min-h-22 flex-col gap-0.5 rounded-lg border bg-background p-2.5 text-left transition hover:border-primary active:scale-[.98]',
@@ -163,9 +173,9 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
           </CardContent>
         </Card>
 
-        <Card className="gap-4 py-4 lg:sticky lg:top-18">
+        <Card ref={cartRef} className="scroll-mt-18 gap-4 py-4 lg:sticky lg:top-18">
           <CardContent className="grid gap-4 px-4">
-            <Field label="Pembeli (F4)" hint={who ? owes(who) : 'Kosongkan untuk umum (tunai).'}>
+            <Field label={KEYBOARD ? 'Pembeli (F4)' : 'Pembeli'} hint={who ? owes(who) : 'Kosongkan untuk umum (tunai).'}>
               <div className="flex gap-2">
                 <div ref={buyerRef} className="min-w-0 flex-1">
                   <Pick options={buyers} value={buyer} onChange={v => pickBuyer(v as number | null)} placeholder="Umum (tunai)" />
@@ -179,12 +189,12 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
                 <button key={p} type="button" role="radio" aria-checked={payment === p} disabled={p !== 'cash' && !buyer} onClick={() => choosePayment(p)}
                   className={cn('rounded-lg border px-2 py-2 text-sm font-medium transition disabled:opacity-40',
                     payment === p ? cn(PAYMENT_TONE[p], 'border-current ring-1 ring-current') : 'hover:bg-muted')}>
-                  {payments[p]} <span className="block text-[10px] font-normal opacity-60">{KEYS[p]}</span>
+                  {payments[p]} {KEYBOARD && <span className="block text-[10px] font-normal opacity-60">{KEYS[p]}</span>}
                 </button>
               ))}
             </div>
 
-            <div className="grid max-h-[40vh] gap-1 overflow-y-auto">
+            <div className="grid gap-1 lg:max-h-[40vh] lg:overflow-y-auto">
               {lines.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Belum ada barang.</p>}
               {lines.map(l => {
                 const i = byId.get(l.id)!
@@ -215,13 +225,24 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
 
             <div className="grid grid-cols-[1fr_auto] gap-2">
               <Button size="lg" className="h-12 text-base" disabled={saving} onClick={save}>
-                {saving ? <Loader2 className="animate-spin" /> : <Check />} Simpan {payments[payment]} <Kbd className="ml-1 border-primary-foreground/40">F9</Kbd>
+                {saving ? <Loader2 className="animate-spin" /> : <Check />} Simpan {payments[payment]} {KEYBOARD && <Kbd className="ml-1 border-primary-foreground/40">F9</Kbd>}
               </Button>
               <Button size="lg" variant="outline" className="h-12" onClick={clear} aria-label="Kosongkan"><X /> Kosongkan</Button>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {/* below the list on a phone, the cart is off screen: its total stays at the bottom and jumps to it */}
+      {lines.length > 0 && !cartSeen && (
+        <div className="sticky bottom-0 z-30 -mx-4 flex items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-6 lg:hidden">
+          <div className="min-w-0">
+            <div className="text-xs text-muted-foreground">{lines.length} barang</div>
+            <div className="text-xl font-bold tabular-nums">{rp(total)}</div>
+          </div>
+          <Button size="lg" onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth' })}>Bayar <ArrowDown /></Button>
+        </div>
+      )}
 
       <Card className="gap-0 py-0">
         <CardHeader className="border-b py-4">
