@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PHONE_ROW, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
 import { num, rp, today } from '@/lib/format'
 import type { Option } from '@/types'
@@ -89,18 +89,18 @@ export default function PurchaseForm({ purchase, options: o }: Props) {
         <Card className="gap-0 pb-0">
           <CardHeader className="pb-4"><CardTitle>Barang</CardTitle></CardHeader>
           {errors.lines && <p className="px-6 pb-3 text-sm text-destructive">{errors.lines}</p>}
-          <Table>
-            <TableHeader className="bg-muted/50"><TableRow>
+          <Table className="max-md:block">
+            <TableHeader className="bg-muted/50 max-md:hidden"><TableRow>
               <TableHead className="w-[45%] pl-6">Barang</TableHead><TableHead className="w-32">Qty</TableHead>
               <TableHead className="w-44">Harga beli</TableHead><TableHead className="text-right">Jumlah</TableHead><TableHead className="pr-6" />
             </TableRow></TableHeader>
-            <TableBody>
+            <TableBody className="max-md:block">
               {d.lines.map((l, i) => {
                 const item = o.items.find(x => String(x.value) === String(l.item_id))
                 const e = (f: string) => errors[`lines.${i}.${f}`]
                 return (
-                  <TableRow key={i} className="align-top">
-                    <TableCell className="pl-6">
+                  <TableRow key={i} className={PHONE_ROW}>
+                    <TableCell data-label="Barang" className="pl-6 max-md:col-span-2">
                       <Pick options={o.items} value={l.item_id} invalid={!!e('item_id')} placeholder="Cari barang…"
                         onChange={v => {
                           const it = o.items.find(x => x.value === v) // bought per its purchase unit by default, priced from the buy price
@@ -109,7 +109,7 @@ export default function PurchaseForm({ purchase, options: o }: Props) {
                         }} />
                       {e('item_id') && <p className="mt-1 text-xs text-destructive">{e('item_id')}</p>}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Qty">
                       <div className="flex items-center gap-2">
                         <Input type="number" step="any" min={0} value={l.qty} aria-invalid={!!e('qty') || undefined} onChange={x => setLine(i, { qty: x.target.value })} />
                         {item?.packUnit && item.packSize ? (
@@ -125,12 +125,12 @@ export default function PurchaseForm({ purchase, options: o }: Props) {
                       )}
                       {e('qty') && <p className="mt-1 text-xs text-destructive">{e('qty')}</p>}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Harga beli">
                       <Input type="number" step="any" min={0} value={l.price} aria-invalid={!!e('price') || undefined} onChange={x => setLine(i, { price: x.target.value })} />
                       {e('price') && <p className="mt-1 text-xs text-destructive">{e('price')}</p>}
                     </TableCell>
-                    <TableCell className="pt-4 text-right tabular-nums">{rp(amount(l))}</TableCell>
-                    <TableCell className="pr-6 text-right">
+                    <TableCell data-label="Jumlah" className="pt-4 text-right tabular-nums">{rp(amount(l))}</TableCell>
+                    <TableCell className="pr-6 text-right max-md:text-right!">
                       <Button type="button" size="icon-sm" variant="ghost" aria-label="Hapus baris" disabled={d.lines.length === 1}
                         onClick={() => form.setData('lines', d.lines.filter((_, j) => j !== i))}><Trash2 /></Button>
                     </TableCell>

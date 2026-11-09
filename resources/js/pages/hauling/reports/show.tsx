@@ -70,7 +70,7 @@ export default function Report({ report, title, description, period, scope, choi
           <TableHeader className="bg-muted/50"><TableRow>
             {columns.map(c => (
               <TableHead key={c.key} className={cn('first:pl-4', c.type !== 'text' && 'text-right')}>
-                <button type="button" className="inline-flex items-center gap-1 hover:text-foreground"
+                <button type="button" className="inline-flex items-center gap-1 hover:text-foreground pointer-coarse:-my-2 pointer-coarse:py-2"
                   onClick={() => setSort(s => ({ key: c.key, dir: s?.key === c.key ? (-s.dir as 1 | -1) : -1 }))}>
                   {c.label}{sort?.key === c.key && (sort.dir === 1 ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
                 </button>

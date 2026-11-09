@@ -111,3 +111,6 @@ export {
   TableCell,
   TableCaption,
 }
+
+/** A line of fields on a phone: the row becomes a 2-column grid, each cell labelled from its `data-label` (the header is hidden). Pair with `max-md:block` on Table and TableBody. */
+export const PHONE_ROW = 'align-top max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:p-3 max-md:[&>td]:p-0 max-md:[&>td]:text-left max-md:[&>td]:whitespace-normal max-md:[&>td]:before:block max-md:[&>td]:before:text-xs max-md:[&>td]:before:text-muted-foreground max-md:[&>td]:before:content-[attr(data-label)]'

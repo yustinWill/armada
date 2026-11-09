@@ -82,7 +82,7 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
             {columns.map(c => (
               <TableHead key={c.key} className={cn('first:pl-4', c.align === 'right' && 'text-right', c.className)}>
                 {c.sortable ? (
-                  <button type="button" onClick={() => sort(c.key)} className="inline-flex items-center gap-1 hover:text-foreground">
+                  <button type="button" onClick={() => sort(c.key)} className="inline-flex items-center gap-1 hover:text-foreground pointer-coarse:-my-2 pointer-coarse:py-2">
                     {c.label}
                     {filters.sort === c.key && (filters.dir === 'asc' ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
                   </button>

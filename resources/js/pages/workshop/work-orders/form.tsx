@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PHONE_ROW, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
@@ -39,7 +39,6 @@ const amount = (l: Line) => Number(l.qty) * Number(l.price)
 const sum = (lines: Line[]) => lines.reduce((s, l) => s + amount(l), 0)
 
 /** phone: a line stacks into labelled fields (each cell's data-label); the header row is hidden there */
-const PHONE_ROW = 'align-top max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:p-3 max-md:[&>td]:p-0 max-md:[&>td]:text-left max-md:[&>td]:whitespace-normal max-md:[&>td]:before:block max-md:[&>td]:before:text-xs max-md:[&>td]:before:text-muted-foreground max-md:[&>td]:before:content-[attr(data-label)]'
 
 export default function WorkOrderForm({ workOrder, options: o }: Props) {
   const form = useForm<Data>(workOrder ?? {
