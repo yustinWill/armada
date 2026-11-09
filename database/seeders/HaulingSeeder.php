@@ -177,7 +177,7 @@ class HaulingSeeder extends Seeder
         foreach (collect($made)->groupBy(fn ($m) => $m['trip']->date->toDateString().'|'.$m['trip']->truck_id.'|'.$m['trip']->driver_id) as $group) {
             $first = $group->first()['trip'];
             $claim = FuelClaim::create([
-                'company_id' => $this->hl->id, 'number' => Numbers::next(FuelClaim::class, $this->hl->id, 'KS', $first->date),
+                'company_id' => $this->hl->id, 'number' => Numbers::next(FuelClaim::class, $this->hl->id, 'KL', $first->date),
                 'date' => $first->date, 'truck_id' => $first->truck_id, 'driver_id' => $first->driver_id,
                 'port_liters' => $group->sum('port'), 'wsta_liters' => $group->sum('wsta'),
                 'port_price' => $setting->fuel_price_port, 'wsta_price' => $setting->fuel_price_wsta,

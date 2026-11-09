@@ -91,4 +91,11 @@ class HaulingMastersTest extends TestCase
         $this->post('/HL/rute/kalibrasi', ['from' => '2026-09-01', 'to' => '2026-09-30'])->assertSessionHas('success');
         $this->assertSame(62.0, $this->route->fresh()->standard_liters);
     }
+
+    public function test_a_fuel_claim_is_numbered_kl_not_the_kantin_sales_ks(): void
+    {
+        $t = $this->trip($this->own, '2026-09-10');
+        $claim = FuelClaim::record(['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id, 'trip_ids' => [$t->id], 'port_liters' => 62, 'wsta_liters' => 0], $this->hl->id);
+        $this->assertStringStartsWith('KL-2609-', $claim->number); // KS- is a kantin sale; both show on a driver's slip
+    }
 }

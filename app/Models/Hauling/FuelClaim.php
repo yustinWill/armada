@@ -82,7 +82,7 @@ class FuelClaim extends Model
         } else {
             $claim = DB::transaction(fn () => static::create($data + [
                 'company_id' => $companyId, 'created_by' => auth()->id(),
-                'number' => Numbers::next(self::class, $companyId, 'KS', $data['date']),
+                'number' => Numbers::next(self::class, $companyId, 'KL', $data['date']),
             ]));
         }
         $claim->syncTrips($tripIds);

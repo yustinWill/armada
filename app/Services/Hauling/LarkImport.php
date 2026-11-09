@@ -327,7 +327,7 @@ class LarkImport
             $part = fn (string $kind) => $fuel->where('kind', $kind);
             $evening = BusinessTime::at("{$first['date']} 18:00");
             $claim = FuelClaim::create([
-                'company_id' => $this->company->id, 'number' => Numbers::next(FuelClaim::class, $this->company->id, 'KS', $first['date']),
+                'company_id' => $this->company->id, 'number' => Numbers::next(FuelClaim::class, $this->company->id, 'KL', $first['date']),
                 'date' => $first['date'], 'truck_id' => $trip->truck_id, 'driver_id' => $trip->driver_id,
                 'port_liters' => $part('port')->sum('liters'), 'wsta_liters' => $part('wsta')->sum('liters'),
                 'port_price' => $part('port')->first()['price'] ?? 0, 'wsta_price' => $part('wsta')->first()['price'] ?? 0,
