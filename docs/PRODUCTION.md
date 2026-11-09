@@ -59,7 +59,7 @@ Write it before the first deploy (the deploy refuses to run without it), as root
 | `APP_ENV` / `APP_DEBUG` | `production` / `false` |
 | `APP_URL` | `https://<subdomain>` |
 | `APP_KEY` | new, generated on the server: `echo base64:$(openssl rand -base64 32)` (artisan isn't there before the first deploy) |
-| `DEV_LOGIN` | `false` (or absent): staging lets anyone in without a password |
+| `DEV_LOGIN` | `false` (or absent): staging lets anyone in without a password. With `APP_ENV=production` the app ignores it anyway (`config/app.php`) |
 | `SESSION_LIFETIME` | `720`, so a Kasir page open through a shift doesn't sign out |
 | `SESSION_SECURE_COOKIE` | `true` (HTTPS only) |
 | `DB_*` | `mysql`, `127.0.0.1`, `armada`, `armada_app`, the generated password |
