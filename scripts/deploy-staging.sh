@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deploy this checkout to armada staging, http://178.128.93.203:8083 (docs/STAGING.md). Run from the repo root on main,
 # with Node 22+ on PATH: the server's Node 18 can't build, so the front end is built here and copied with the code.
-# Never touches the server's .env, storage or database contents; migrations run forward only.
+# Never touches the server's .env, storage or database contents (it only creates storage's folders on a new server, which
+# rsync skips); migrations run forward only.
 set -euo pipefail
 # deploy-production.sh runs this same script with HOST, DIR, URL and KEY set
 HOST=${HOST:-root@178.128.93.203}
@@ -16,6 +17,8 @@ rsync -az --delete -e "${SSH[*]}" \
   --exclude='/database/*.sqlite' --exclude=/design/ --exclude=/mock/ --exclude=/tests/ --exclude=/.claude/ --exclude=/public/hot \
   ./ "$HOST:$DIR/"
 "${SSH[@]}" "$HOST" "set -e; cd $DIR
+  [ -f .env ] || { echo 'No $DIR/.env: write it first (docs/PRODUCTION.md, section 2).'; exit 1; }
+  mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
   composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --quiet
   php artisan migrate --force
   php artisan optimize

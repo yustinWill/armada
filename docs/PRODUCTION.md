@@ -43,17 +43,22 @@ Staging is the model: [STAGING.md](STAGING.md). Nothing here exists yet; what is
    Without the gzip lines a phone on slow 4G took 7.5 s and 1.16 MB for the first Dasbor; with them 3.7 s and 402 KB
    (staging, 2026-11-09). Check: `curl -sI -H 'Accept-Encoding: gzip' https://<subdomain>/build/assets/<app-*.js>`
    shows `Content-Encoding: gzip` and `Cache-Control: public, immutable`.
-6. Scheduler (daily `backup:db` at 01:30 WIB, [BACKUP.md](BACKUP.md)): `crontab -e` for root,
-   `* * * * * cd /var/www/armada && php artisan schedule:run >> /dev/null 2>&1`.
+6. Scheduler (daily `backup:db` at 01:30 WIB, [BACKUP.md](BACKUP.md)) as the web user, `crontab -u www-data -e`:
+   `* * * * * cd /var/www/armada && php artisan schedule:run >> /dev/null 2>&1`. Not root's crontab: run as root it
+   leaves dumps and compiled views in `storage/` that www-data can't replace, and pages fail after the next deploy.
 7. Off-server copy: the staging server pulls each night's dump ([BACKUP.md](BACKUP.md), setup step 3).
 
 ## 2. `.env` **(you)** — differs from staging in these
+
+Write it before the first deploy (the deploy refuses to run without it), as root on the server:
+`mkdir -p /var/www/armada`, then `/var/www/armada/.env` with the keys below, then
+`chown www-data:www-data /var/www/armada/.env && chmod 640 /var/www/armada/.env`.
 
 | Key | Value |
 |---|---|
 | `APP_ENV` / `APP_DEBUG` | `production` / `false` |
 | `APP_URL` | `https://<subdomain>` |
-| `APP_KEY` | new: `php artisan key:generate` on the server |
+| `APP_KEY` | new, generated on the server: `echo base64:$(openssl rand -base64 32)` (artisan isn't there before the first deploy) |
 | `DEV_LOGIN` | `false` (or absent): staging lets anyone in without a password |
 | `SESSION_LIFETIME` | `720`, so a Kasir page open through a shift doesn't sign out |
 | `SESSION_SECURE_COOKIE` | `true` (HTTPS only) |
@@ -65,6 +70,15 @@ After any `.env` change: `php artisan optimize` (config is cached).
 ## 3. First deploy and go-live
 
 1. Set `HOST` and `URL` in `scripts/deploy-production.sh`, then run it from a clean `main` (it builds the front end
-   here, copies the code, runs `composer install`, `migrate --force`, `optimize`).
+   here, copies the code, creates `storage/`'s folders, runs `composer install`, `migrate --force`, `optimize`).
 2. Go-live load: [golive/LARK_BENGKEL_KANTIN.md](golive/LARK_BENGKEL_KANTIN.md), "Go-live order", on this server.
 3. Check: the page check (STAGING.md, "Check every page") against production, then sign in with each role once.
+
+## Dry run (2026-11-09)
+
+Sections 1–3 followed on a clean Ubuntu 24.04 container (MySQL 8.0.46, PHP 8.3.6, nginx 1.24), without certbot.
+It found three gaps, fixed above: no `.env` before the first deploy (migrate fell back to SQLite), `key:generate` before
+artisan exists, and no `storage/` folders (rsync skips them; `optimize` failed). Also step 6, which had the scheduler
+in root's crontab. After the fixes: the deploy refuses without `.env`, runs clean on an empty server, `golive:start`
+makes the owner, 120 of 120 pages pass, gzip and caching headers as in step 5, `backup:db` as www-data writes a `0600`
+dump, and nothing in `storage/` is owned by root.
