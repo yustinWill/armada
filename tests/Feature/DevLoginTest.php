@@ -19,6 +19,23 @@ class DevLoginTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
+    public function test_production_ignores_dev_login_true(): void
+    {
+        $read = function (string $env, string $dev) {
+            $old = [$_SERVER['APP_ENV'] ?? null, $_ENV['APP_ENV'] ?? null];
+            [$_SERVER['APP_ENV'], $_ENV['APP_ENV'], $_SERVER['DEV_LOGIN'], $_ENV['DEV_LOGIN']] = [$env, $env, $dev, $dev];
+            try {
+                return (require config_path('app.php'))['dev_login'];
+            } finally {
+                [$_SERVER['APP_ENV'], $_ENV['APP_ENV']] = $old;
+                unset($_SERVER['DEV_LOGIN'], $_ENV['DEV_LOGIN']);
+            }
+        };
+        $this->assertFalse($read('production', 'true'));
+        $this->assertTrue($read('staging', 'true'));
+        $this->assertFalse($read('staging', 'false'));
+    }
+
     public function test_on_a_visitor_is_the_owner_and_can_switch_user(): void
     {
         config(['app.dev_login' => true]);
