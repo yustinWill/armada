@@ -34,9 +34,9 @@ Periode terakhir di staging berakhir 27 Okt, jadi transaksi hari ini belum masuk
 
 | No | Langkah | Yang harus terlihat | OK | Catatan |
 |---|---|---|---|---|
-| 1 | **Surat Tugas & Ritase** → **Buat surat tugas**: tanggal hari ini, truk, **sopir uji**, rute, pelanggan. Lampirkan satu foto. **Buat**. | Surat tugas baru berstatus jalan, foto bisa dibuka. | ☐ | |
+| 1 | **Surat Tugas & Ritase** → **Buat surat tugas**: tanggal hari ini, truk, **sopir uji**, rute, pelanggan. Lampirkan satu foto. **Buat**. | Surat tugas baru berstatus **Berangkat**, foto bisa dibuka. | ☐ | |
 | 2 | Pada surat tugas itu: **Catat tiba**, isi netto tambang dan netto tujuan. | Status berubah jadi tiba; ritase dan ton terhitung. | ☐ | |
-| 3 | **Klaim Solar** → **Klaim baru** untuk truk yang sama. | Klaim tercatat, menunggu persetujuan. | ☐ | |
+| 3 | **Klaim Solar** → **Klaim baru**: truk yang sama, sopir uji, centang ritasenya, isi **Liter di pelabuhan** dan **Liter dari tangki WSTA**. **Simpan**. | Klaim tercatat, menunggu persetujuan. | ☐ | |
 | 4 | **Biaya Lain** → **Catat biaya** untuk truk itu. | Biaya muncul di daftar. | ☐ | |
 | 5 | **Status Truk**. | Truk dari langkah 1 terlihat dengan status yang benar. | ☐ | |
 
@@ -54,19 +54,19 @@ Periode terakhir di staging berakhir 27 Okt, jadi transaksi hari ini belum masuk
 
 | No | Langkah | Yang harus terlihat | OK | Catatan |
 |---|---|---|---|---|
-| 1 | **Work Order** → **Kendaraan masuk**: pilih satu truk Hauling, tambah satu sparepart dan satu jasa. Simpan. | Work order baru di **Papan Mekanik**. | ☐ | |
+| 1 | **Work Order** → **Kendaraan masuk**: pilih truk Hauling dari bagian 2, **Tambah barang** satu sparepart yang ada stoknya, **Tambah jasa** satu jasa dan pilih mekaniknya. **Simpan**. | Work order baru di **Papan Mekanik**. | ☐ | |
 | 2 | **Papan Mekanik** → **Tugaskan mekanik**. | Mekanik tampil sedang kerja. | ☐ | |
 | 3 | Buka work order itu → **Selesai**. | Stok sparepart di **Barang & Stok** berkurang. | ☐ | |
-| 4 | Pindah ke **Hauling** (tab di atas) → **Biaya Lain**. | Ada "Tagihan bengkel" untuk truk itu, sejumlah work order. | ☐ | |
-| 5 | **Pembelian** → **Catat pembelian** satu sparepart. | Stok bertambah; bila kredit, muncul di **Hutang**. | ☐ | |
+| 4 | Masuk sebagai **Kepala Hauling** (Kepala Bengkel tidak membuka Hauling) → **Biaya Lain**. | Ada "Tagihan bengkel" untuk truk itu, sejumlah work order. | ☐ | |
+| 5 | **Pembelian** → **Catat pembelian** satu sparepart, **Pembayaran** Kredit, isi **Jatuh tempo**. **Simpan**. | Stok bertambah; pembelian muncul di **Hutang**. | ☐ | |
 | 6 | **Stok Opname** → **Opname baru**, ubah satu angka, simpan. | Stok barang itu jadi angka hasil hitung. | ☐ | |
 
 ## 5. Kepala Kantin
 
 | No | Langkah | Yang harus terlihat | OK | Catatan |
 |---|---|---|---|---|
-| 1 | **Pembelian** → **Catat pembelian** satu minuman per dus. | Stok bertambah dalam pcs (1 dus = isinya). | ☐ | |
-| 2 | **Penjualan**: buka satu nota → **Batalkan**. | Nota batal, stok kembali. | ☐ | |
+| 1 | **Barang & Stok** → COCA COLA → **Ubah**: Satuan beli `dus`, Isi per dus `24`. **Simpan**. Lalu **Pembelian** → **Catat pembelian** 1 dus COCA COLA. | Stok COCA COLA bertambah 24 pcs. | ☐ | |
+| 2 | **Penjualan**: buka satu nota tunai → **Batalkan** → **Ya**. | Nota hilang dari daftar (tidak bisa dikembalikan), stok barangnya kembali. | ☐ | |
 | 3 | **Laba Rugi**. | Penjualan dan HPP periode ini tampil. | ☐ | |
 
 ## 6. Akuntan Grup
