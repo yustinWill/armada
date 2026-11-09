@@ -28,11 +28,21 @@ Staging is the model: [STAGING.md](STAGING.md). Nothing here exists yet; what is
        root /var/www/armada/public;
        index index.php;
        client_max_body_size 50M;
+       # Ubuntu's nginx.conf compresses HTML only; build files are renamed every build, so cache them a year
+       gzip on;
+       gzip_vary on;
+       gzip_comp_level 5;
+       gzip_min_length 1024;
+       gzip_types text/css application/javascript application/json image/svg+xml text/plain;
+       location /build/assets/ { expires 1y; add_header Cache-Control "public, immutable"; try_files $uri =404; }
        location / { try_files $uri $uri/ /index.php?$query_string; }
        location ~ \.php$ { include snippets/fastcgi-php.conf; fastcgi_pass unix:/run/php/php8.3-fpm.sock; }
        location ~ /\.(?!well-known) { deny all; }
    }
    ```
+   Without the gzip lines a phone on slow 4G took 7.5 s and 1.16 MB for the first Dasbor; with them 3.7 s and 402 KB
+   (staging, 2026-11-09). Check: `curl -sI -H 'Accept-Encoding: gzip' https://<subdomain>/build/assets/<app-*.js>`
+   shows `Content-Encoding: gzip` and `Cache-Control: public, immutable`.
 6. Scheduler (daily `backup:db` at 01:30 WIB, [BACKUP.md](BACKUP.md)): `crontab -e` for root,
    `* * * * * cd /var/www/armada && php artisan schedule:run >> /dev/null 2>&1`.
 7. Off-server copy: the staging server pulls each night's dump ([BACKUP.md](BACKUP.md), setup step 3).
