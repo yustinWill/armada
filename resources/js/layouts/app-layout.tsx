@@ -1,5 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
-import { Check, LogOut, Menu, Monitor, Moon, PanelLeft, Sun, Users } from 'lucide-react'
+import {
+  Activity, CalendarRange, Car, ChartColumn, Check, CircleMinus, ClipboardCheck, ClipboardList, Contact, FileSpreadsheet, FileText, Fuel,
+  HandCoins, Handshake, HardHat, IdCard, Landmark, LayoutDashboard, LogOut, type LucideIcon, MapPin, Menu, Monitor, Moon, NotebookPen,
+  Package, PanelLeft, Percent, Receipt, ReceiptText, Route, Settings, ShoppingCart, SquareKanban, Store, Sun, Tags, TrendingUp, Truck,
+  Users, UtensilsCrossed, Wallet, Wrench,
+} from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { BrandMark } from '@/components/brand-mark'
@@ -16,16 +21,33 @@ import type { SharedProps } from '@/types'
 /** Every page path of the menu, longest first, so the page shown marks its own item (a detail page marks its list). */
 const pathOf = (href: string) => new URL(href, window.location.origin).pathname
 
+/** Each menu label's icon (Navigation::MENUS, OwnerController::MENU); a label means the same page in every company. */
+const ICONS: Record<string, LucideIcon> = {
+  Dasbor: LayoutDashboard, Ringkasan: LayoutDashboard, 'Laba Rugi': TrendingUp, 'Laba per Truk': ChartColumn, Sopir: IdCard, Rute: Route,
+  Bengkel: Wrench, Kantin: UtensilsCrossed, Piutang: HandCoins, Potongan: CircleMinus, Hutang: Landmark,
+  'Status Truk': Activity, 'Surat Tugas & Ritase': ClipboardList, 'Klaim Solar': Fuel, 'Biaya Lain': Receipt, 'Slip Sopir': FileText,
+  'Settlement Mitra': Handshake, 'Tagihan Pelanggan': FileSpreadsheet, 'Gaji Karyawan': Wallet, Truk: Truck, 'Rute & Upah': Route,
+  'Pit & Pelabuhan': MapPin, 'Tarif Pelanggan': Tags, Kontak: Contact, 'Pengaturan Hauling': Settings, Periode: CalendarRange,
+  'Work Order': Wrench, 'Papan Mekanik': SquareKanban, 'Barang & Stok': Package, Pembelian: ShoppingCart, 'Stok Opname': ClipboardCheck,
+  'Komisi Mekanik': Percent, Kendaraan: Car, Mekanik: HardHat, Kasir: Store, Penjualan: ReceiptText, 'Siapa Berutang': NotebookPen,
+}
+
 /** The menu as a list: in the left sidebar on wide screens, in the slide-out sheet on phones (user, 2026-11-09). */
 function NavList({ nav, dasbor, here }: { nav: SharedProps['nav']; dasbor: string | null; here: string }) {
   const paths = nav.flatMap(g => g.items.map(i => pathOf(i.href)))
   const current = here === (dasbor && pathOf(dasbor)) ? null : paths.filter(p => here === p || here.startsWith(p + '/')).sort((a, b) => b.length - a.length)[0]
-  const link = (href: string, label: string, on: boolean) => (
-    <Link key={label} href={href} aria-current={on ? 'page' : undefined}
-      className={cn('block rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted', on ? 'bg-muted font-medium text-foreground' : 'text-foreground/80')}>{label}</Link>
-  )
+  const link = (href: string, label: string, on: boolean) => {
+    const Icon = ICONS[label]
+    return (
+      <Link key={label} href={href} aria-current={on ? 'page' : undefined}
+        className={cn('flex items-center gap-2.5 rounded-md px-2 py-2 text-sm transition-colors hover:bg-muted lg:py-1.5', on ? 'bg-muted font-medium text-foreground' : 'text-foreground/80')}>
+        {Icon ? <Icon className={cn('size-4 shrink-0', !on && 'text-muted-foreground')} /> : <span className="size-4 shrink-0" />}{label}
+      </Link>
+    )
+  }
   return (
-    <nav className="grid gap-4">
+    // a line between groups (user, 2026-11-09); taller rows below lg, for a thumb
+    <nav className="grid gap-3 [&>*+*]:border-t [&>*+*]:pt-3">
       {dasbor && link(dasbor, 'Dasbor', here === pathOf(dasbor))}
       {nav.map(g => (
         <div key={g.group} className="grid gap-0.5">
@@ -71,13 +93,13 @@ export default function AppLayout({ title, description, facts, actions, active, 
           <Sheet>
             <SheetTrigger render={<Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menu" />}><Menu /></SheetTrigger>
             <SheetContent side="left" className="w-72 overflow-y-auto">
-              <SheetHeader><SheetTitle>{company?.name}</SheetTitle></SheetHeader>
+              <SheetHeader><SheetTitle>{company?.name ?? 'Semua perusahaan'}</SheetTitle></SheetHeader>
               <div className="px-2 pb-6"><NavList nav={nav} dasbor={dasbor} here={here} /></div>
             </SheetContent>
           </Sheet>
           {hasMenu && <Button variant="ghost" size="icon" className="hidden lg:inline-flex" aria-label={side ? 'Sembunyikan menu' : 'Tampilkan menu'} aria-pressed={side} onClick={toggleSide}><PanelLeft /></Button>}
 
-          <Link href={route('home')} className="mr-1 flex shrink-0 items-center gap-2 font-extrabold tracking-tight">
+          <Link href={route('home')} className="mr-1 hidden shrink-0 sm:flex items-center gap-2 font-extrabold tracking-tight">
             <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground"><BrandMark className="size-5" /></span>
             <span className="hidden sm:inline">armada</span>
           </Link>
@@ -87,13 +109,13 @@ export default function AppLayout({ title, description, facts, actions, active, 
             <div role="tablist" aria-label="Perusahaan" className="no-scrollbar flex min-w-0 items-center overflow-x-auto rounded-lg bg-muted p-0.5">
               {groupUrl && (
                 <Link href={groupUrl} role="tab" aria-selected={!company} title="Semua perusahaan"
-                  className={cn('shrink-0 rounded-md px-2.5 py-1 text-sm font-medium transition-colors', !company ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                  className={cn('shrink-0 rounded-md px-2 py-1 text-sm font-medium sm:px-2.5 transition-colors', !company ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
                   Semua
                 </Link>
               )}
               {companies.map(c => (
                 <Link key={c.code} href={route('dashboard', { company: c.code })} role="tab" aria-selected={c.code === company?.code} title={c.name}
-                  className={cn('shrink-0 rounded-md px-2.5 py-1 text-sm font-medium transition-colors',
+                  className={cn('shrink-0 rounded-md px-2 py-1 text-sm font-medium sm:px-2.5 transition-colors',
                     c.code === company?.code ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
                   {c.short}
                 </Link>
