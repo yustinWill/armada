@@ -49,4 +49,18 @@ Run on a scratch MySQL 8.0.46 holding the full Lark load, as a user with rights 
 | Wrong password, or a dump cut short | Command fails, leaves no file, keeps the older dumps |
 | Failure alert | Reached the webhook, through the scheduler |
 
+### Staging's scheduled dump (2026-11-09)
+
+The 01:30 WIB dump the scheduler made on staging (`armada-20261108-183003.sql.gz`, 42 KB), restored into a scratch
+MySQL 8.0.46 (the server's version) and compared with live staging, then deleted.
+
+| Check | Result |
+|---|---|
+| Restore | No errors, under 1 s |
+| Against live staging | 51 tables; row counts equal on all but `sessions` (expired sign-ins cleaned since), `CHECKSUM TABLE` equal on the other 50 |
+| Pages on the restored database | 120 of 120 |
+
+Not covered: creating the database on the server (step 1), because MySQL's root on staging needs its password and
+the app's user may not create databases. Do it on production, where the root password is set up with the server.
+
 Repeat the restore after go-live once real data has grown, and on every new server.
