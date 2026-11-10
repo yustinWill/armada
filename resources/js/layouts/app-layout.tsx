@@ -1,21 +1,25 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
 import {
   Activity, CalendarRange, Car, ChartColumn, Check, CircleMinus, ClipboardCheck, ClipboardList, Contact, FileSpreadsheet, FileText, Fuel,
-  HandCoins, Handshake, HardHat, IdCard, Landmark, LayoutDashboard, LogOut, type LucideIcon, MapPin, Menu, Monitor, Moon, NotebookPen,
+  HandCoins, Handshake, HardHat, IdCard, KeyRound, Landmark, LayoutDashboard, Loader2, LogOut, type LucideIcon, MapPin, Menu, Monitor, Moon, NotebookPen,
   Package, PanelLeft, Percent, Receipt, ReceiptText, Route, Settings, ShoppingCart, SquareKanban, Store, Sun, Tags, TrendingUp, Truck,
   Users, UtensilsCrossed, Wallet, Wrench,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { BrandMark } from '@/components/brand-mark'
+import { Field } from '@/components/field'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Toaster } from '@/components/ui/sonner'
 import { cn } from '@/lib/utils'
 import { setTheme } from '@/lib/theme'
+import { useForm } from '@/lib/use-form'
 import type { SharedProps } from '@/types'
 
 /** Every page path of the menu, longest first, so the page shown marks its own item (a detail page marks its list). */
@@ -30,6 +34,35 @@ const ICONS: Record<string, LucideIcon> = {
   'Pit & Pelabuhan': MapPin, 'Tarif Pelanggan': Tags, Kontak: Contact, 'Pengaturan Hauling': Settings, Periode: CalendarRange,
   'Work Order': Wrench, 'Papan Mekanik': SquareKanban, 'Barang & Stok': Package, Pembelian: ShoppingCart, 'Stok Opname': ClipboardCheck,
   'Komisi Mekanik': Percent, Kendaraan: Car, Mekanik: HardHat, Kasir: Store, Penjualan: ReceiptText, 'Siapa Berutang': NotebookPen,
+}
+
+/** The account menu's Ganti kata sandi; the owner still sets anyone's at Pengguna & peran. */
+function PasswordDialog({ onClose }: { onClose: () => void }) {
+  const form = useForm({ current_password: '', password: '', password_confirmation: '' })
+  const field = (key: keyof typeof form.data, label: string, autoComplete: string) => (
+    <Field label={label} required error={form.errors[key]}>
+      <Input type="password" autoComplete={autoComplete} autoFocus={key === 'current_password'} value={form.data[key]} onChange={e => form.setData(key, e.target.value)} />
+    </Field>
+  )
+  return (
+    <Dialog open onOpenChange={o => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Ganti kata sandi</DialogTitle>
+          <DialogDescription>Minimal 8 karakter. Perangkat lain yang masuk dengan akun ini akan dikeluarkan.</DialogDescription>
+        </DialogHeader>
+        <form id="password-form" className="grid gap-4" onSubmit={e => (e.preventDefault(), form.put(route('password.update'), { preserveScroll: true, onSuccess: onClose }))}>
+          {field('current_password', 'Kata sandi sekarang', 'current-password')}
+          {field('password', 'Kata sandi baru', 'new-password')}
+          {field('password_confirmation', 'Ulangi kata sandi baru', 'new-password')}
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Batal</Button>
+          <Button type="submit" form="password-form" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Simpan</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 /** The menu as a list: in the left sidebar on wide screens, in the slide-out sheet on phones (user, 2026-11-09). */
@@ -77,6 +110,7 @@ export default function AppLayout({ title, description, facts, actions, active, 
   const hasMenu = nav.length > 0
   // hidden or shown per browser, so a wide table can take the whole screen
   const [side, setSide] = useState(() => { try { return localStorage.getItem('armada.sidebar') !== 'off' } catch { return true } })
+  const [changingPassword, setChangingPassword] = useState(false)
   const toggleSide = () => setSide(v => { try { localStorage.setItem('armada.sidebar', v ? 'off' : 'on') } catch { /* private window */ } return !v })
 
   useEffect(() => {
@@ -139,6 +173,8 @@ export default function AppLayout({ title, description, facts, actions, active, 
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 {canManageUsers && <><DropdownMenuItem render={<Link href={route('users.index')} />}><Users /> Pengguna & peran</DropdownMenuItem><DropdownMenuSeparator /></>}
+                <DropdownMenuItem onClick={() => setChangingPassword(true)}><KeyRound /> Ganti kata sandi</DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setTheme('light')}><Sun /> Terang</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTheme('dark')}><Moon /> Gelap</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTheme('system')}><Monitor /> Ikuti sistem</DropdownMenuItem>
@@ -159,6 +195,7 @@ export default function AppLayout({ title, description, facts, actions, active, 
           </div>
         </div>
       </header>
+      {changingPassword && <PasswordDialog onClose={() => setChangingPassword(false)} />}
 
       <div className="flex">
       {hasMenu && side && (

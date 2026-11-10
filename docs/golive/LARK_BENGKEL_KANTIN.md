@@ -15,7 +15,11 @@ Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this or
 4. `golive:import-items`, once for Bengkel and once for Kantin (Runbook below).
 5. `golive:import-lark-opening` (Open balances below). It needs the fleet from step 3. It also loads every row of Master Supplier, Master Costumer, Master Mobil and Master Karyawan, open balance or not.
 6. Give armada a hostname of its own (its own domain or subdomain, not just a port on a host another Laravel app uses). Every Laravel app writes a cookie named `XSRF-TOKEN`, browsers share cookies across ports, so with riyo open on the same host most saves fail with "Sesi Anda sudah diperbarui…". On staging, use http://armada.178.128.93.203.sslip.io:8083 for the same reason.
-7. Add the other logins at `/pengguna`, and turn `DEV_LOGIN` off first if this is a shared server. Set `SESSION_LIFETIME=720` in the server's `.env`, so a Kasir page open through a shift doesn't sign out.
+7. Add the other logins at `/pengguna` from `storage/app/golive/akun-production.csv` (one row per person: name, email, and a group role or a role per company), and turn `DEV_LOGIN` off first if this is a shared server. Set `SESSION_LIFETIME=720` in the server's `.env`, so a Kasir page open through a shift doesn't sign out.
+   - Passwords never go in the sheet. The owner types a temporary one per person and tells them in person; each changes it at the account menu → **Ganti kata sandi** on first sign-in.
+   - Forgotten password: there is no email reset. The owner sets a new one at `/pengguna`.
+   - Someone leaves: the owner sets them a new password at `/pengguna`. That signs them out on every device at once, "remember me" included. There is no deactivate yet.
+   - Five wrong passwords for one email from one address lock that sign-in for a minute.
 8. Set up backups ([BACKUP.md](../BACKUP.md)) before the first real entry.
 
 ## Runbook
