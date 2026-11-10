@@ -3,6 +3,7 @@ import '../css/app.css'
 import { createInertiaApp } from '@inertiajs/react'
 import type { ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
+import { setBusinessTz } from '@/lib/format'
 import { initTheme } from '@/lib/theme'
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx')
@@ -15,12 +16,13 @@ document.cookie = `tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions
  * route('x') fills {company} from Ziggy's defaults, which the server writes once, on the first full page load.
  * After signing in, or switching company, Inertia changes pages without reloading, so set the default from each
  * page's company right before the page renders (it builds its links while rendering); otherwise links break
- * (no company) or point at the previous company.
+ * (no company) or point at the previous company. The page's business zone goes to lib/format's today() the same way.
  */
 declare const Ziggy: { defaults: Record<string, unknown> } | undefined // a top-level const from @routes, not a window property
 
-const syncCompany = (props: { company?: { code: string } | null }) => {
+const syncCompany = (props: { company?: { code: string } | null; businessTz?: string }) => {
   if (typeof Ziggy !== 'undefined') Ziggy.defaults = { ...Ziggy.defaults, company: props.company?.code }
+  setBusinessTz(props.businessTz)
 }
 
 createInertiaApp({

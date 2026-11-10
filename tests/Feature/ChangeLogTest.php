@@ -45,6 +45,19 @@ class ChangeLogTest extends TestCase
         $this->assertSame(0, ChangeLog::where('subject_type', 'like', '%SaleLine')->count(), 'lines follow their sale');
     }
 
+    public function test_a_kantin_cash_payment_logs_each_sale_it_settles(): void
+    {
+        $contactId = Sale::openCredit()->value('contact_id');
+        $open = Sale::openCredit()->where('contact_id', $contactId)->pluck('number')->sort()->values()->all();
+        $kepala = $this->user('kantin@armada.test');
+        $this->actingAs($kepala)->post("/KT/siapa-berutang/{$contactId}/lunas")->assertSessionHas('success');
+
+        $logs = ChangeLog::where('subject_type', Sale::class)->where('action', 'updated')->get();
+        $this->assertSame($open, $logs->pluck('label')->sort()->values()->all());
+        $this->assertSame([$kepala->id], $logs->pluck('user_id')->unique()->values()->all());
+        $this->assertNull($logs->first()->changes['paid_at'][0]);
+    }
+
     public function test_a_change_keeps_before_and_after_and_never_a_password(): void
     {
         $expense = Expense::latest('id')->first();
