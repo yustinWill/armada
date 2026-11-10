@@ -10,6 +10,7 @@ use App\Models\Kantin\SaleLine;
 use App\Models\User;
 use App\Models\Workshop\Receipt;
 use App\Models\Workshop\WorkOrder;
+use App\Models\Workshop\WorkOrderLine;
 use App\Services\Kantin\Report;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -106,12 +107,17 @@ final class Feed
         $in = WorkOrder::withoutGlobalScopes()->where('company_id', $company->id)->whereNull('source')->where('in_at', '>=', $from)->where('in_at', '<', $to)->count();
         $paid = (float) Receipt::whereHas('workOrder', fn ($q) => $q->withoutGlobalScopes()->where('company_id', $company->id))->where('date', $day)->sum('amount');
         $open = WorkOrder::withoutGlobalScopes()->where('company_id', $company->id)->unpaid()->get()->sum(fn ($wo) => $wo->total - $wo->paid);
+        // parts out at HPP Rp 0 (no buy price yet) count as pure margin: the same check as the owner pages (Owner\Figures)
+        $zero = WorkOrderLine::whereIn('work_order_id', $done->pluck('id'))->whereNotNull('unit_cost')->where('unit_cost', '<=', 0)
+            ->with('item')->get()->pluck('item.name')->unique()->values();
 
-        self::post('workshop', implode("\n", [
+        self::post('workshop', implode("\n", array_filter([
             "📊 **{$company->short}, ".BusinessTime::day(Carbon::parse($day)).'**',
             "{$in} masuk · {$done->count()} selesai · penjualan ".self::rp($done->sum('total')).' · laba kotor '.self::rp($done->sum('total') - $done->sum('cost')),
             'Pembayaran diterima '.self::rp($paid).' · piutang terbuka '.self::rp($open),
-        ]));
+            $zero->isEmpty() ? null : '⚠️ Keluar dengan HPP Rp 0, laba kotor terlalu tinggi: '.$zero->take(10)->join(', ')
+                .($zero->count() > 10 ? ' +'.($zero->count() - 10).' lagi' : '').'. Isi harga beli di Barang & Stok.',
+        ])));
     }
 
     // ---- hauling
