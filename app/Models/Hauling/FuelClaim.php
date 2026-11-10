@@ -4,6 +4,7 @@ namespace App\Models\Hauling;
 
 use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockedByDate;
 use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\User;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\DB;
 #[Table('hauling_fuel_claims')]
 class FuelClaim extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, LockedByDate;
 
     public const STATUSES = ['pending' => 'Menunggu', 'approved' => 'Disetujui', 'deducted' => 'Dipotong'];
 

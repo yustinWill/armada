@@ -1,7 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
 import {
   Activity, CalendarRange, Car, ChartColumn, Check, CircleMinus, ClipboardCheck, ClipboardList, Contact, FileSpreadsheet, FileText, Fuel,
-  HandCoins, Handshake, HardHat, IdCard, KeyRound, Landmark, LayoutDashboard, Loader2, LogOut, type LucideIcon, MapPin, Menu, Monitor, Moon, NotebookPen,
+  HandCoins, Handshake, HardHat, History, IdCard, KeyRound, Landmark, LayoutDashboard, Loader2, LogOut, type LucideIcon, MapPin, Menu, Monitor, Moon, NotebookPen,
   Package, PanelLeft, Percent, Receipt, ReceiptText, Route, Settings, ShoppingCart, SquareKanban, Store, Sun, Tags, TrendingUp, Truck,
   Users, UtensilsCrossed, Wallet, Wrench,
 } from 'lucide-react'
@@ -34,6 +34,7 @@ const ICONS: Record<string, LucideIcon> = {
   'Pit & Pelabuhan': MapPin, 'Tarif Pelanggan': Tags, Kontak: Contact, 'Pengaturan Hauling': Settings, Periode: CalendarRange,
   'Work Order': Wrench, 'Papan Mekanik': SquareKanban, 'Barang & Stok': Package, Pembelian: ShoppingCart, 'Stok Opname': ClipboardCheck,
   'Komisi Mekanik': Percent, Kendaraan: Car, Mekanik: HardHat, Kasir: Store, Penjualan: ReceiptText, 'Siapa Berutang': NotebookPen,
+  'Riwayat Perubahan': History,
 }
 
 /** The account menu's Ganti kata sandi; the owner still sets anyone's at Pengguna & peran. */

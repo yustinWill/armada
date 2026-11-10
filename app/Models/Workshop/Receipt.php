@@ -3,6 +3,7 @@
 namespace App\Models\Workshop;
 
 use App\Casts\Day;
+use App\Models\Concerns\LockedByDate;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +12,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Unguarded]
 class Receipt extends Model
 {
+    use LockedByDate;
+
+    public function lockCompanyId(): ?int
+    {
+        return WorkOrder::withoutGlobalScopes()->whereKey($this->work_order_id)->value('company_id');
+    }
+
     protected $table = 'workshop_receipts';
 
     protected function casts(): array

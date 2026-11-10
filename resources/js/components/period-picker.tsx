@@ -93,7 +93,7 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
                     const on = value.view === 'period' && p.id === value.period
                     return (
                       <button key={p.id} type="button" disabled={!p.started} onClick={() => pick({ period: p.id })}
-                        title={`${p.name}${p.current ? ' · berjalan' : p.closed ? ' · ditutup' : !p.started ? ' · belum mulai' : ''}`}
+                        title={`${p.name}${p.current ? ' · berjalan' : p.closed ? ' · terkunci' : !p.started ? ' · belum mulai' : ''}`}
                         className={cn('flex h-7 items-center justify-between gap-1 rounded-md px-2 text-sm tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                           on ? 'bg-primary text-primary-foreground' : 'bg-muted/70 hover:bg-muted')}>
                         {span(p)}

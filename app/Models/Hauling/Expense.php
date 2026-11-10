@@ -4,6 +4,7 @@ namespace App\Models\Hauling;
 
 use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockedByDate;
 use App\Services\Numbers;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 #[Table('hauling_expenses')]
 class Expense extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, LockedByDate;
 
     public const KINDS = [
         'toll' => 'Tol', 'parking' => 'Parkir', 'tire' => 'Ban di jalan', 'fine' => 'Tilang', 'tow' => 'Derek',

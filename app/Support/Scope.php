@@ -63,7 +63,7 @@ class Scope
 
         return Period::orderBy('starts_on')->get()->map(fn (Period $p) => [
             'id' => (string) $p->id, 'name' => $p->name, 'from' => $p->starts_on->toDateString(), 'to' => $p->ends_on->toDateString(),
-            'closed' => (bool) $p->closed_at, 'started' => $p->starts_on->lte(BusinessTime::today()), 'current' => $p->id === $current,
+            'closed' => $p->isLocked(), 'started' => $p->starts_on->lte(BusinessTime::today()), 'current' => $p->id === $current,
         ])->all();
     }
 

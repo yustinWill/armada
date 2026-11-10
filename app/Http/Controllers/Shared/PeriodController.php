@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Shared;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Period;
+use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,8 +22,10 @@ class PeriodController extends Controller
                     'id' => $p->id, 'code' => $p->code, 'name' => $p->name,
                     'startsOn' => $p->starts_on->toDateString(), 'endsOn' => $p->ends_on->toDateString(),
                     'starts' => $p->starts_on->translatedFormat('j M Y'), 'ends' => $p->ends_on->translatedFormat('j M Y'),
-                    'days' => (int) $p->starts_on->diffInDays($p->ends_on) + 1, 'closed' => (bool) $p->closed_at,
+                    'days' => (int) $p->starts_on->diffInDays($p->ends_on) + 1, 'locked' => $p->isLocked(),
                 ]),
+            'lockedUntil' => $request->route('company')->locked_until?->toDateString(),
+            'lockedLabel' => $request->route('company')->locked_until?->translatedFormat('j M Y'),
             'filters' => ['q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
         ]);
     }
@@ -42,6 +45,18 @@ class PeriodController extends Controller
         $period = Period::create($this->validated($request, $company));
 
         return back()->with('success', "Periode {$period->name} ditambahkan.");
+    }
+
+    /** Tanggal penguncian (App\Models\Concerns\LockedByDate); empty = nothing locked. */
+    public function lock(Request $request, Company $company)
+    {
+        $data = $request->validate(['locked_until' => ['nullable', 'date', 'before_or_equal:'.BusinessTime::today()->toDateString()]],
+            ['locked_until.before_or_equal' => 'Tanggal penguncian tidak boleh setelah hari ini.'], ['locked_until' => 'tanggal penguncian']);
+        $company->update(['locked_until' => $data['locked_until'] ?? null]);
+
+        return back()->with('success', $company->locked_until
+            ? "{$company->name} dikunci sampai {$company->locked_until->translatedFormat('j M Y')}."
+            : "Penguncian {$company->name} dibuka.");
     }
 
     public function update(Request $request, Company $company, Period $period)

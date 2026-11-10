@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\Day;
 use App\Support\BusinessTime;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,33 @@ class Company extends Model
 
     /** Container key of the company in the URL of the current request (bound by UseCompany). */
     public const CURRENT = 'company.current';
+
+    protected function casts(): array
+    {
+        return ['locked_until' => Day::class];
+    }
+
+    /** One query per company per request (or command) for LockedByDate's check on every save; a saved company drops it. */
+    public static function cached(?int $id): ?self
+    {
+        if (! $id) {
+            return null;
+        }
+        $all = app()->bound('companies.cached') ? app('companies.cached') : app()->instance('companies.cached', new \ArrayObject);
+
+        return $all[$id] ??= static::find($id);
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => app()->forgetInstance('companies.cached'));
+    }
+
+    /** Tanggal penguncian: whether $date is on or before it (App\Models\Concerns\LockedByDate). */
+    public function isLocked($date): bool
+    {
+        return $this->locked_until !== null && Carbon::parse($date)->toDateString() <= $this->locked_until->toDateString();
+    }
 
     public function users(): BelongsToMany
     {

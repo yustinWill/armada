@@ -3,12 +3,14 @@
 namespace App\Models\Hauling;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockedByDate;
 use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\Period;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Kantin\Debts;
 use App\Services\Numbers;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
@@ -23,7 +25,12 @@ use Illuminate\Support\Facades\DB;
 #[Table('hauling_settlements')]
 class Settlement extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, LockedByDate;
+
+    public function lockDate(): ?CarbonInterface
+    {
+        return Period::withoutGlobalScopes()->find($this->period_id)?->ends_on; // a period's document is dated its last day
+    }
 
     protected function casts(): array
     {

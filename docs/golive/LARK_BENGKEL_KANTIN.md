@@ -18,9 +18,10 @@ Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this or
 7. Add the other logins at `/pengguna` from `storage/app/golive/akun-production.csv` (one row per person: name, email, and a group role or a role per company), and turn `DEV_LOGIN` off first if this is a shared server. Set `SESSION_LIFETIME=720` in the server's `.env`, so a Kasir page open through a shift doesn't sign out.
    - Passwords never go in the sheet. The owner types a temporary one per person and tells them in person; each changes it at the account menu → **Ganti kata sandi** on first sign-in.
    - Forgotten password: there is no email reset. The owner sets a new one at `/pengguna`.
-   - Someone leaves: the owner sets them a new password at `/pengguna`. That signs them out on every device at once, "remember me" included. There is no deactivate yet.
+   - Someone leaves: the owner opens them at `/pengguna` and unticks **Aktif**. They're signed out on every device at once ("remember me" included), can't sign in again, and what they did stays in Riwayat Perubahan. A new password does the same sign-out without blocking the account.
    - Five wrong passwords for one email from one address lock that sign-in for a minute.
 8. Set up backups ([BACKUP.md](../BACKUP.md)) before the first real entry.
+9. Once every import is in and checked, set **Tanggal penguncian** to 31 Okt 2026 (the last Lark day) on the Periode page of Hauling, Bengkel and Kantin, as Akuntan or Pemilik. Lark's history then can't be edited by accident; an Akuntan moves the date back to correct it.
 
 ## Runbook
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockedByDate;
 use App\Services\Stock;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Unguarded]
 class Purchase extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, LockedByDate;
 
     public const PAYMENTS = ['cash' => 'Tunai', 'credit' => 'Kredit'];
 

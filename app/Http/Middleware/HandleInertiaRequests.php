@@ -59,7 +59,7 @@ class HandleInertiaRequests extends Middleware
             'groupUrl' => $user && ($user->is_owner || $user->is_accountant) && collect(Route::getRoutes())->contains(fn ($r) => $r->uri() === 'pemilik') ? url('/pemilik') : null,
             'canManageUsers' => (bool) $user?->is_owner,
             // the user toggle while sign-in is off (config/app.php dev_login)
-            'devUsers' => $user && config('app.dev_login') ? User::with('companies')->orderBy('id')->get()->map(fn (User $u) => [
+            'devUsers' => $user && config('app.dev_login') ? User::with('companies')->where('is_active', true)->orderBy('id')->get()->map(fn (User $u) => [
                 'id' => $u->id, 'name' => $u->name,
                 'role' => $u->is_owner ? 'Pemilik' : ($u->is_accountant ? 'Akuntan' : $u->companies->map(fn ($c) => Access::ROLES[$c->pivot->role].' '.$c->short)->join(', ')),
             ]) : null,

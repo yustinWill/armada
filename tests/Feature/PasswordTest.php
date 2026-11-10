@@ -83,4 +83,35 @@ class PasswordTest extends TestCase
         $kasir->fresh()->update(['name' => 'Kasir Lagi']); // no new password: nobody is signed out
         $this->assertDatabaseHas('sessions', ['user_id' => $kasir->id]);
     }
+
+    public function test_a_nonaktif_user_is_signed_out_and_cant_sign_in_until_made_aktif_again(): void
+    {
+        $kasir = $this->kasir();
+        $owner = User::where('is_owner', true)->first();
+        $this->otherDevice($kasir);
+        $form = fn (array $more = []) => ['name' => $kasir->name, 'email' => $kasir->email, 'roles' => ['KT' => 'kasir']] + $more;
+
+        $this->actingAs($owner)->put("/pengguna/{$kasir->id}", $form(['active' => false]))->assertSessionHas('success');
+        $this->assertFalse($kasir->fresh()->is_active);
+        $this->assertDatabaseMissing('sessions', ['user_id' => $kasir->id]);
+        $this->put("/pengguna/{$kasir->id}", $form(['name' => 'Kasir Lama']));
+        $this->assertFalse($kasir->fresh()->is_active, 'a save without the switch keeps it off');
+        $this->put("/pengguna/{$owner->id}", ['name' => $owner->name, 'email' => $owner->email, 'group' => 'owner', 'active' => false])->assertStatus(409);
+        $this->assertTrue($owner->fresh()->is_active);
+
+        $this->post('/keluar');
+        $this->post('/masuk', ['email' => $kasir->email, 'password' => 'password'])->assertSessionHasErrors(['email' => 'Akun ini nonaktif. Hubungi Pemilik.']);
+        $this->assertGuest();
+
+        $kasir->fresh()->update(['is_active' => true]);
+        $this->post('/masuk', ['email' => $kasir->email, 'password' => 'password'])->assertRedirect('/');
+        $this->assertAuthenticatedAs($kasir);
+    }
+
+    public function test_dev_login_lists_only_aktif_users(): void
+    {
+        config(['app.dev_login' => true]);
+        $this->kasir()->update(['is_active' => false]);
+        $this->get('/KT')->assertInertia(fn ($p) => $p->where('devUsers', fn ($users) => ! collect($users)->contains('id', $this->kasir()->id))->etc());
+    }
 }

@@ -4,6 +4,7 @@ namespace App\Models\Workshop;
 
 use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockedByDate;
 use App\Models\Contact;
 use App\Models\Deduction;
 use App\Services\Stock;
@@ -23,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Unguarded]
 class WorkOrder extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, LockedByDate;
 
     protected $table = 'workshop_work_orders';
 

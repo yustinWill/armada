@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-#[Fillable(['name', 'email', 'password', 'is_owner', 'is_accountant'])]
+#[Fillable(['name', 'email', 'password', 'is_owner', 'is_accountant', 'is_active'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -21,18 +21,18 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * A new password (own, or set by the owner at /pengguna) signs the user out everywhere else: their other
-     * sessions are deleted and "remember me" cookies stop working. So the owner locks out someone who left.
+     * A new password (own, or set by the owner at /pengguna) or being made Nonaktif signs the user out everywhere
+     * else: their other sessions are deleted and "remember me" cookies stop working.
      */
     protected static function booted(): void
     {
         static::updating(function (User $user) {
-            if ($user->isDirty('password')) {
+            if ($user->isDirty('password') || ($user->isDirty('is_active') && ! $user->is_active)) {
                 $user->remember_token = Str::random(60);
             }
         });
         static::updated(function (User $user) {
-            if ($user->wasChanged('password')) {
+            if ($user->wasChanged('password') || ($user->wasChanged('is_active') && ! $user->is_active)) {
                 DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', session()->getId())->delete();
             }
         });
@@ -45,6 +45,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_owner' => 'boolean',
             'is_accountant' => 'boolean',
+            'is_active' => 'boolean',
         ];
     }
 

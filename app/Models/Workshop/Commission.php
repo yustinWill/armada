@@ -3,8 +3,10 @@
 namespace App\Models\Workshop;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockedByDate;
 use App\Models\Contact;
 use App\Models\Period;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,7 +15,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Unguarded]
 class Commission extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, LockedByDate;
+
+    public function lockDate(): ?CarbonInterface
+    {
+        return Period::withoutGlobalScopes()->find($this->period_id)?->ends_on; // a period's document is dated its last day
+    }
 
     protected $table = 'workshop_commissions';
 
