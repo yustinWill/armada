@@ -10,6 +10,7 @@ use App\Models\Hauling\Truck;
 use App\Models\Kantin\Sale;
 use App\Models\User;
 use App\Models\Workshop\WorkOrder;
+use App\Models\Workshop\WorkOrderLine;
 use App\Support\BusinessTime;
 use App\Support\Feed;
 use Database\Seeders\DatabaseSeeder;
@@ -114,6 +115,21 @@ class FeedTest extends TestCase
         config(['services.discord.kantin' => null]);
         Feed::post('kantin', 'tanpa webhook');
         Http::assertNothingSent();
+    }
+
+    public function test_the_bengkel_summary_flags_parts_that_went_out_at_hpp_zero(): void
+    {
+        $wo = WorkOrder::whereNull('source')->whereHas('lines', fn ($q) => $q->whereNotNull('unit_cost'))->latest('date')->first();
+        $day = $wo->date->toDateString();
+        $lines = WorkOrderLine::whereIn('work_order_id', WorkOrder::where('date', $day)->select('id'))->whereNotNull('unit_cost');
+        $lines->clone()->update(['unit_cost' => 1000]);
+        $this->artisan('feed:day', ['--date' => $day]);
+        $this->assertStringNotContainsString('HPP Rp 0', collect($this->posts())->keyBy(0)['workshop'][1]);
+
+        $part = $lines->clone()->with('item')->first();
+        $part->update(['unit_cost' => 0]);
+        $this->artisan('feed:day', ['--date' => $day]);
+        $this->assertStringContainsString('⚠️ Keluar dengan HPP Rp 0, laba kotor terlalu tinggi: '.$part->item->name, collect($this->posts())->where(0, 'workshop')->last()[1]);
     }
 
     public function test_the_day_summaries_post_at_00_05_wita_for_the_day_before(): void
