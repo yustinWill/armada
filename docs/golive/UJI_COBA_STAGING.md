@@ -11,14 +11,14 @@ menemukan yang membingungkan sebelum data asli masuk.
 
 ## 0. Persiapan — Pemilik, sekali sebelum yang lain mulai
 
-Periode terakhir di staging berakhir 27 Okt, jadi transaksi hari ini belum masuk periode mana pun.
+Okt periode 2 sudah ditambahkan di ketiga perusahaan (10 Nov 2026). Cukup periksa.
 
 | No | Langkah | Yang harus terlihat | OK | Catatan |
 |---|---|---|---|---|
-| 1 | Di tab **Hauling**: **Pengaturan → Periode** → **Tambah periode**. Kode `2026-10-P2`, nama `Okt periode 2`, mulai 28 Okt 2026, sampai 27 Nov 2026. | Periode baru ada di daftar. | ☐ | |
-| 2 | Ulangi di tab **Bengkel** dan **Kantin**, dengan isian yang sama. | Tiga perusahaan punya Okt periode 2. | ☐ | |
+| 1 | Di tab **Hauling**: **Pengaturan → Periode**. | Ada `2026-10-P2` Okt periode 2, 28 Okt 2026 – 27 Nov 2026, Terbuka. | ☐ | |
+| 2 | Ulangi di tab **Bengkel** dan **Kantin**. | Tiga perusahaan punya Okt periode 2. | ☐ | |
 
-**Sopir uji:** pilih satu sopir (siapa saja) dan pakai sopir yang sama di bagian 1 dan 2. Tulis namanya di sini: ________
+**Sopir uji:** **D-01 Budi Kurniawan**. Pakai sopir ini di bagian 1 dan 2.
 
 ## 1. Kasir Kantin
 
