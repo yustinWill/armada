@@ -44,6 +44,19 @@ class LoginController extends Controller
         return redirect()->route('home');
     }
 
+    /** The account menu's Ganti kata sandi: anyone changes their own, the owner still sets everyone's at /pengguna. */
+    public function password(Request $request)
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
+        ], ['current_password.current_password' => 'Kata sandi sekarang salah.', 'password.different' => 'Kata sandi baru harus beda dari yang sekarang.'],
+            ['current_password' => 'kata sandi sekarang', 'password' => 'kata sandi baru']);
+        $request->user()->update(['password' => $data['password']]);
+
+        return back()->with('success', 'Kata sandi diganti. Perangkat lain yang masuk dengan akun ini sudah dikeluarkan.');
+    }
+
     public function destroy(Request $request)
     {
         Auth::logout();

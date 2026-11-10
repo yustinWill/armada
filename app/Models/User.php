@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 #[Fillable(['name', 'email', 'password', 'is_owner', 'is_accountant'])]
 #[Hidden(['password', 'remember_token'])]
@@ -17,6 +19,24 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * A new password (own, or set by the owner at /pengguna) signs the user out everywhere else: their other
+     * sessions are deleted and "remember me" cookies stop working. So the owner locks out someone who left.
+     */
+    protected static function booted(): void
+    {
+        static::updating(function (User $user) {
+            if ($user->isDirty('password')) {
+                $user->remember_token = Str::random(60);
+            }
+        });
+        static::updated(function (User $user) {
+            if ($user->wasChanged('password')) {
+                DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', session()->getId())->delete();
+            }
+        });
+    }
 
     protected function casts(): array
     {

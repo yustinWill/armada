@@ -19,7 +19,7 @@ php artisan test                  # incl. tests/Feature/Ui/AllPagesTest (every p
 npx tsc --noEmit                  # type-check the front end
 npm run test:browser              # Playwright: sign in and switch company in a real browser (own db, port 8099; needs npm run build; once: npx playwright install chromium)
 ```
-Logins are `BaseSeeder::LOGINS` (password `password`), one per role: `owner@` (Pemilik), `akuntan@` (Akuntan), `hauling@`, `bengkel@`, `kantin@` (Kepala of their company), `admin.hauling@` (Admin), `kasir@` (Kasir), all `@armada.test`.
+Logins are `BaseSeeder::LOGINS` (password `password`), one per role: `owner@` (Pemilik), `akuntan@` (Akuntan), `hauling@`, `bengkel@`, `kantin@` (Kepala of their company), `admin.hauling@` (Admin), `kasir@` (Kasir), all `@armada.test`. A new password (account menu → Ganti kata sandi, or the owner at `/pengguna`) deletes that user's other `sessions` rows and cycles `remember_token` (`User::booted`), so keep sessions in the database.
 
 ## Pages
 - **Company in the URL:** `routes/web.php` wraps every company page in `/{company:code}` with `UseCompany` (404 for a company the user may not open; binds it as `Company::CURRENT`; sets the URL default so `route('x')` needs no company) and `AuthorizeRoute` (the role check below). `UseCompany` runs **before** route-model binding (`bootstrap/app.php`), so `{trip}` is looked up within the company and another company's id is a 404.

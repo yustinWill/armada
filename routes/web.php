@@ -15,6 +15,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/keluar', [LoginController::class, 'destroy'])->name('logout');
     Route::post('/masuk-sebagai/{user}', [LoginController::class, 'switch'])->name('login.switch');
+    Route::put('/kata-sandi', [LoginController::class, 'password'])->name('password.update');
     Route::get('/pengguna', [UserController::class, 'index'])->name('users.index');
     Route::post('/pengguna', [UserController::class, 'save'])->name('users.store');
     Route::put('/pengguna/{user}', [UserController::class, 'save'])->name('users.update');
