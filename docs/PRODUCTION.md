@@ -63,7 +63,7 @@ Write it before the first deploy (the deploy refuses to run without it), as root
 | `SESSION_LIFETIME` | `720`, so a Kasir page open through a shift doesn't sign out |
 | `SESSION_SECURE_COOKIE` | `true` (HTTPS only) |
 | `DB_*` | `mysql`, `127.0.0.1`, `armada`, `armada_app`, the generated password |
-| `DISCORD_WEBHOOK_URL` | the channel for failed backups and errors |
+| `DISCORD_WEBHOOK_URL` | the channel for failed backups and crashes (`App\Support\CrashAlert`: page, user and error, never form fields; the same crash once per 10 minutes) |
 
 After any `.env` change: `php artisan optimize` (config is cached).
 
