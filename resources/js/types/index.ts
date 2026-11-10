@@ -4,7 +4,7 @@ declare global {
   const route: typeof routeFn
 }
 
-export type Ability = 'view' | 'entry' | 'kasir' | 'approve' | 'period' | 'payments' | 'masters' | 'reports'
+export type Ability = 'view' | 'entry' | 'kasir' | 'approve' | 'period' | 'payments' | 'masters' | 'reports' | 'lock'
 
 /** A picker option; `inactive` (a contact who has left) is hidden unless already picked (components/pick.tsx). */
 export type Option = { value: number | string; label: string; inactive?: boolean }

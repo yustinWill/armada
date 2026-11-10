@@ -5,6 +5,7 @@ namespace App\Models\Hauling;
 use App\Casts\Day;
 use App\Models\Attachment;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockedByDate;
 use App\Models\Contact;
 use App\Models\User;
 use App\Services\Numbers;
@@ -25,7 +26,7 @@ use Illuminate\Validation\ValidationException;
 #[Table('hauling_trips')]
 class Trip extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, LockedByDate;
 
     public const STATUSES = ['open' => 'Berangkat', 'done' => 'Selesai', 'cancelled' => 'Batal'];
 

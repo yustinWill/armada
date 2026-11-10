@@ -21,6 +21,7 @@ Rehearsed start to finish on an empty MySQL database, 2026-11-04. Run in this or
    - Someone leaves: the owner sets them a new password at `/pengguna`. That signs them out on every device at once, "remember me" included. There is no deactivate yet.
    - Five wrong passwords for one email from one address lock that sign-in for a minute.
 8. Set up backups ([BACKUP.md](../BACKUP.md)) before the first real entry.
+9. Once every import is in and checked, set **Tanggal penguncian** to 31 Okt 2026 (the last Lark day) on the Periode page of Hauling, Bengkel and Kantin, as Akuntan or Pemilik. Lark's history then can't be edited by accident; an Akuntan moves the date back to correct it.
 
 ## Runbook
 

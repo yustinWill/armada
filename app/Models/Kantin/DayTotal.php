@@ -4,6 +4,7 @@ namespace App\Models\Kantin;
 
 use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockedByDate;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 #[Unguarded]
 class DayTotal extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, LockedByDate;
 
     protected $table = 'kantin_day_totals';
 

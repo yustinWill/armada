@@ -4,6 +4,7 @@ namespace App\Models\Hauling;
 
 use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockedByDate;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Table('hauling_tank_checks')]
 class TankCheck extends Model
 {
-    use BelongsToCompany, SoftDeletes;
+    use BelongsToCompany, LockedByDate, SoftDeletes;
 
     protected function casts(): array
     {

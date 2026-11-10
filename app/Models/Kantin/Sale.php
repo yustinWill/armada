@@ -4,6 +4,7 @@ namespace App\Models\Kantin;
 
 use App\Casts\Day;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockedByDate;
 use App\Models\Contact;
 use App\Models\Deduction;
 use App\Models\Item;
@@ -25,7 +26,7 @@ use RuntimeException;
 #[Unguarded]
 class Sale extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, LockedByDate;
 
     protected $table = 'kantin_sales';
 

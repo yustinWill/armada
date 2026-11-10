@@ -88,7 +88,7 @@ class SharedPagesTest extends TestCase
 
         $this->post('/WS/periode', ['code' => '2026-10-P1', 'name' => 'Okt periode 1', 'starts_on' => '2026-10-01', 'ends_on' => '2026-10-15'])->assertSessionHas('success');
         $this->post('/WS/periode', ['code' => '2026-10-P1', 'name' => 'Dobel', 'starts_on' => '2026-10-16', 'ends_on' => '2026-10-01'])->assertSessionHasErrors(['code', 'ends_on']);
-        $this->get('/WS/periode')->assertInertia(fn (Page $p) => $p->has('periods.data', 1)->where('periods.data.0.days', 15)->where('periods.data.0.closed', false));
+        $this->get('/WS/periode')->assertInertia(fn (Page $p) => $p->has('periods.data', 1)->where('periods.data.0.days', 15)->where('periods.data.0.locked', false));
 
         $period = Period::withoutGlobalScopes()->where('company_id', $this->ws->id)->sole();
         $this->put("/WS/periode/{$period->id}", ['code' => '2026-10-P1', 'name' => 'Okt P1', 'starts_on' => '2026-10-01', 'ends_on' => '2026-10-14'])->assertSessionHas('success');

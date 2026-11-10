@@ -31,6 +31,7 @@ class Access
         'payments' => ['kepala', 'accountant'],
         'masters' => ['kepala'],
         'reports' => ['kepala', 'admin', 'accountant'],
+        'lock' => ['accountant'], // tanggal penguncian: Akuntan and Pemilik (user, 2026-11-10)
     ];
 
     /** Route-name patterns whose ability differs from the default; the first match wins. */
@@ -77,6 +78,7 @@ class Access
         'hauling.rates.*' => 'masters',
         'hauling.settings.*' => 'masters',
         'workshop.mechanics.*' => 'masters',
+        'shared.periods.lock' => 'lock',
         'shared.periods.*' => 'masters',
     ];
 

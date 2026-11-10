@@ -61,7 +61,7 @@ class Figures
         return [
             'choices' => $periods->map(fn (Period $p) => [
                 'id' => $p->code, 'name' => $p->name, 'from' => $p->starts_on->toDateString(), 'to' => $p->ends_on->toDateString(),
-                'closed' => (bool) $p->closed_at, 'started' => $p->starts_on->lte(BusinessTime::today()), 'current' => $p->code === $newest,
+                'closed' => $p->isLocked(), 'started' => $p->starts_on->lte(BusinessTime::today()), 'current' => $p->code === $newest,
             ])->all(),
             'scope' => ['view' => 'period', 'period' => $code, 'from' => $chosen?->starts_on->toDateString(), 'to' => $chosen?->ends_on->toDateString(),
                 'label' => $chosen ? self::label($chosen) : 'Belum ada periode'],
