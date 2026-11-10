@@ -28,6 +28,10 @@ class LoginController extends Controller
             RateLimiter::hit($key);
             throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
         }
+        if (! Auth::user()->is_active) {
+            Auth::logout();
+            throw ValidationException::withMessages(['email' => 'Akun ini nonaktif. Hubungi Pemilik.']);
+        }
         RateLimiter::clear($key);
         $request->session()->regenerate();
 
