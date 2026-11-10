@@ -3,6 +3,7 @@
 use App\Http\Middleware\DevLogin;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\UseCompany;
+use App\Support\CrashAlert;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(AuthenticatesRequests::class, DevLogin::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->report(fn (Throwable $e) => CrashAlert::send($e)); // then logged as usual
         // a refused action on the new pages: a toast for a form post, a plain page for a visit
         $exceptions->render(function (HttpException $e, Request $request) {
             if (! $request->header('X-Inertia') || ! in_array($e->getStatusCode(), [403, 409], true)) {

@@ -10,7 +10,7 @@ armada gets its own VPS for production (spec §8).
   rights on that database only. The password is in the server's `.env` only. riyo's DB user can create users but not
   grant, and the MySQL root password is unknown: grants go through Ubuntu's maintenance login,
   `mysql --defaults-file=/etc/mysql/debian.cnf -e "…"` (never open that file).
-- **Scheduler:** a line in www-data's crontab, beside riyo's (`crontab -u www-data -l`), since 2026-11-08: the nightly `backup:db` at 01:30 WIB into `storage/app/backups`. No Discord webhook on staging, so a failed backup only shows in `storage/logs/backup.log`.
+- **Scheduler:** a line in www-data's crontab, beside riyo's (`crontab -u www-data -l`), since 2026-11-08: the nightly `backup:db` at 01:30 WIB into `storage/app/backups`. No Discord webhook on staging yet, so a failed backup only shows in `storage/logs/backup.log` and a crash only in `storage/logs/laravel.log`. Setting `DISCORD_WEBHOOK_URL` (then `php artisan config:cache`) sends both there (`App\Support\CrashAlert`).
 - **nginx:** site `armada-staging` on :8083, `php8.3-fpm-armada.sock`; session cookie `armada_staging_session`. Text compressed and `/build/assets/` cached a year, in that site only (added 2026-11-09, as in PRODUCTION.md step 5; the file before it: `/root/armada-staging.nginx.bak-20261109`).
 - **Logins:** the seeded logins (`owner@`, `akuntan@`, `hauling@`, `bengkel@`, `kantin@`, `admin.hauling@`, `kasir@`,
   all `@armada.test`) share one generated password, kept on the user's Mac in `~/.config/armada/staging-logins`, not here.
