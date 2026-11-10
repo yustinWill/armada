@@ -46,7 +46,7 @@ Staging is the model: [STAGING.md](STAGING.md). Nothing here exists yet; what is
 6. Scheduler (daily `backup:db` at 01:30 WIB, [BACKUP.md](BACKUP.md)) as the web user, `crontab -u www-data -e`:
    `* * * * * cd /var/www/armada && php artisan schedule:run >> /dev/null 2>&1`. Not root's crontab: run as root it
    leaves dumps and compiled views in `storage/` that www-data can't replace, and pages fail after the next deploy.
-7. Off-server copy: the staging server pulls each night's dump ([BACKUP.md](BACKUP.md), setup step 3).
+7. Off-server copy: the staging server pulls each night's dump and alerts production's channel when one is missing ([BACKUP.md](BACKUP.md), setup step 3).
 
 ## 2. `.env` **(you)** — differs from staging in these
 
