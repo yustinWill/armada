@@ -16,6 +16,7 @@ use App\Models\Shared\PaySlip;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Workshop;
+use App\Support\BusinessTime;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -129,7 +130,7 @@ class PeriodLockTest extends TestCase
     {
         $hl = Company::where('code', 'HL')->first();
         $this->actingAs(User::where('email', 'hauling@armada.test')->first())->put('/HL/periode/kunci', ['locked_until' => '2026-10-27'])->assertForbidden();
-        $this->actingAs(User::where('email', 'akuntan@armada.test')->first())->put('/HL/periode/kunci', ['locked_until' => now()->addDay()->toDateString()])->assertSessionHasErrors('locked_until');
+        $this->actingAs(User::where('email', 'akuntan@armada.test')->first())->put('/HL/periode/kunci', ['locked_until' => BusinessTime::today()->addDay()->toDateString()])->assertSessionHasErrors('locked_until');
         $this->put('/HL/periode/kunci', ['locked_until' => '2026-10-27'])->assertSessionHas('success');
         $this->assertSame('2026-10-27', $hl->fresh()->locked_until->toDateString());
         $this->actingAs(User::where('is_owner', true)->first())->put('/HL/periode/kunci', ['locked_until' => null])->assertSessionHas('success');

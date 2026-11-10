@@ -61,7 +61,9 @@ class TripController extends Controller
             'portPrice' => Setting::for($company->id)->fuel_price_port,
             'trucks' => Truck::with('partner')->where('active', true)->orderBy('code')->get()->map(fn ($t) => ['value' => $t->id, 'label' => $t->label]),
             'drivers' => Contact::role('driver')->orderBy('code')->get()->map->option(),
-            'customers' => Contact::role('customer')->orderBy('code')->get()->map->option(),
+            // contacts are shared, so Bengkel's customers are customers too: list only those with a Hauling tarif (a trip
+            // needs one; a new customer gets theirs on Tarif Pelanggan first)
+            'customers' => Contact::role('customer')->whereIn('id', Rate::select('customer_id'))->orderBy('code')->get()->map->option(),
             'routes' => Route::with('origin', 'destination')->orderBy('code')->get()
                 ->map(fn ($r) => ['value' => $r->id, 'label' => $r->label, 'km' => $r->km, 'standardLiters' => $r->standard_liters, 'defaultWage' => $r->default_wage]),
             'wages' => Wage::whereIn('route_id', Route::pluck('id'))->get()->map(fn ($w) => ['truck' => $w->truck_id, 'route' => $w->route_id, 'amount' => $w->amount]),

@@ -9,6 +9,7 @@ use App\Models\Kantin\Sale;
 use App\Services\Kantin\Report;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 /**
@@ -41,10 +42,11 @@ class DebtController extends Controller
     /** The person pays all their open kantin credit in cash. */
     public function pay(Company $company, Contact $contact)
     {
-        $sales = Sale::where('contact_id', $contact->id)->openCredit();
-        $amount = (float) $sales->clone()->sum('total');
+        $sales = Sale::where('contact_id', $contact->id)->openCredit()->get();
+        $amount = (float) $sales->sum('total');
         abort_unless($amount > 0, 409, 'Tidak ada kredit yang belum dibayar.');
-        $sales->update(['paid_at' => now()]);
+        // one save per sale, not one query: a query fires no model event, so Riwayat Perubahan wouldn't show who took the cash
+        DB::transaction(fn () => $sales->each->update(['paid_at' => now()]));
 
         return back()->with('success', "Pelunasan {$contact->label} Rp ".number_format($amount, 0, ',', '.').' tersimpan.');
     }

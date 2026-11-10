@@ -7,8 +7,12 @@ export const rp = (n: number | null | undefined) => (n === null || n === undefin
 export const jt = (n: number) => (n < 0 ? '−' : '') + 'Rp ' + num(Math.abs(n) / 1e6, 1) + ' jt'
 export const pct = (n: number, digits = 0, signed = true) => (signed && n > 0 ? '+' : '') + num(n * 100, digits) + '%'
 
-/** Today as YYYY-MM-DD in the user's own time zone (toISOString would give UTC: still yesterday early morning in Jakarta). */
-export const today = () => new Date().toLocaleDateString('sv-SE')
+let businessTz: string | undefined
+/** Set from each page's props (app.tsx): the zone the server's BusinessTime counts business days in. */
+export const setBusinessTz = (tz?: string) => { businessTz = tz }
+/** Today as YYYY-MM-DD in the business zone (WITA), the day the server files an entry under: a WIB device is still on
+ * yesterday from 23:00 to 24:00 WIB. Before any page props (sign-in page), the device's own day. */
+export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: businessTz })
 
 // ---- instants: the server sends UTC ISO strings ("2026-11-03T02:26:00Z"); they show in the viewer's own zone, named
 // (user, 2026-11-03: the server stays UTC, the screen says which zone it shows)

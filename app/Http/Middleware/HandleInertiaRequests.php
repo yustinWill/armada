@@ -50,6 +50,7 @@ class HandleInertiaRequests extends Middleware
             // when this page's data was read, for "Data diambil …" under a Dasbor (user, 2026-11-03)
             'fetchedAt' => BusinessTime::iso(now()),
             'businessZone' => now(BusinessTime::zone())->format('T'), // e.g. WITA: the zone business days are counted in
+            'businessTz' => BusinessTime::zone(), // the same zone by name, for the browser's "today" (lib/format.ts)
             'companies' => $user ? $user->accessibleCompanies()->map->only('code', 'name', 'short')->values() : [],
             'company' => $company?->only('code', 'name', 'short'),
             'role' => $user && $company ? Access::ROLES[Access::role($user, $company) ?? 'admin'] : ($user?->is_owner ? 'Pemilik' : ($user?->is_accountant ? 'Akuntan' : null)),

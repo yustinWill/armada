@@ -22,6 +22,8 @@ export type SharedProps = {
   fetchedAt: string
   /** the zone business days (a document's day, the current period) are counted in, e.g. "WITA" */
   businessZone: string
+  /** that zone by name, e.g. "Asia/Makassar" */
+  businessTz: string
   companies: { code: string; name: string; short: string }[]
   company: { code: string; name: string; short: string } | null
   /** the user's role in this company: Pemilik, Akuntan, Kepala, Admin or Kasir */

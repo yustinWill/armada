@@ -4,6 +4,7 @@ namespace Tests\Feature\Ui;
 
 use App\Models\Attachment;
 use App\Models\Company;
+use App\Models\Contact;
 use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Trip;
 use App\Models\User;
@@ -41,6 +42,13 @@ class HaulingTripsTest extends TestCase
             ->where('company.code', 'HL')->has('nav', 5)->where('kpis.openTrips', 0)
             ->where('fetchedAt', fn ($at) => str_ends_with($at, 'Z'))->where('businessZone', 'WITA'));
         $this->get('/KT')->assertNotFound();
+    }
+
+    public function test_the_customer_list_holds_only_customers_with_a_hauling_tarif(): void
+    {
+        Contact::create(['code' => 'CS-BKL', 'name' => 'Pelanggan Bengkel', 'is_customer' => true]); // shared, no Hauling tarif
+        $this->actingAs($this->admin)->get('/HL/surat-tugas')->assertInertia(fn (Page $page) => $page
+            ->where('options.customers', fn ($c) => collect($c)->pluck('value')->all() === [$this->customer->id]));
     }
 
     public function test_issue_weigh_and_cancel_through_the_new_page(): void
