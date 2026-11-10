@@ -12,6 +12,7 @@ use App\Models\Workshop\WorkOrder;
 use App\Models\Workshop\WorkOrderLine;
 use App\Services\Numbers;
 use App\Support\BusinessTime;
+use App\Support\Feed;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -171,6 +172,8 @@ class WorkOrderController extends Controller
     {
         $data = $this->validated($request, $company);
         $wo = DB::transaction(fn () => $this->save(new WorkOrder(['number' => Numbers::next(WorkOrder::class, $company->id, 'WO', $data['in_at'])]), $data));
+        Feed::workOrderIn($wo);
+        $wo->out_at && Feed::workOrderDone($wo);
 
         return redirect()->route('workshop.work-orders.show', ['company' => $company->code, 'workOrder' => $wo])->with('success', "Work order {$wo->number} dibuat.");
     }
@@ -178,7 +181,9 @@ class WorkOrderController extends Controller
     public function update(Request $request, Company $company, WorkOrder $workOrder)
     {
         abort_if((bool) $workOrder->source, 409, 'Saldo awal dari Lark tidak bisa diubah.');
+        $wasOpen = ! $workOrder->out_at;
         $this->save($workOrder, $this->validated($request, $company));
+        $wasOpen && $workOrder->out_at && Feed::workOrderDone($workOrder);
 
         return redirect()->route('workshop.work-orders.show', ['company' => $company->code, 'workOrder' => $workOrder])->with('success', "Work order {$workOrder->number} disimpan.");
     }
@@ -223,6 +228,8 @@ class WorkOrderController extends Controller
         } catch (ValidationException $e) {
             return back()->with('error', collect($e->errors())->flatten()->first());
         }
+
+        Feed::workOrderDone($workOrder->refresh());
 
         return back()->with('success', "{$workOrder->number} selesai dan diposting.");
     }

@@ -11,6 +11,11 @@ armada gets its own VPS for production (spec §8).
   grant, and the MySQL root password is unknown: grants go through Ubuntu's maintenance login,
   `mysql --defaults-file=/etc/mysql/debian.cnf -e "…"` (never open that file).
 - **Scheduler:** a line in www-data's crontab, beside riyo's (`crontab -u www-data -l`), since 2026-11-08: the nightly `backup:db` at 01:30 WIB into `storage/app/backups`. No Discord webhook on staging yet, so a failed backup only shows in `storage/logs/backup.log` and a crash only in `storage/logs/laravel.log`. Setting `DISCORD_WEBHOOK_URL` (then `php artisan config:cache`) sends both there (`App\Support\CrashAlert`).
+- **Discord (user, 2026-11-11):** four channels per server, one key each: `DISCORD_WEBHOOK_URL` (server: crashes, backups) and `DISCORD_KANTIN_`, `DISCORD_WORKSHOP_`, `DISCORD_HAULING_WEBHOOK_URL` (`App\Support\Feed`; outside production each message starts with the server's name, e.g. `[staging]`). The URLs live only in the server's `.env` and in `~/.config/armada/discord-staging.env` (0600) on the user's Mac, which installs them without showing them:
+  ```bash
+  ssh -o IdentitiesOnly=yes -i ~/.ssh/ssh_ucp_adit root@178.128.93.203 "cd /var/www/armada_staging && cp -p .env .env.bak-webhooks && sed -i -E '/^DISCORD_(KANTIN_|WORKSHOP_|HAULING_)?WEBHOOK_URL=/d' .env && cat >> .env && php artisan config:cache" < ~/.config/armada/discord-staging.env
+  ```
+  The old lines are deleted first because Laravel keeps a key's first value and ignores a repeat.
 - **nginx:** site `armada-staging` on :8083, `php8.3-fpm-armada.sock`; session cookie `armada_staging_session`. Text compressed and `/build/assets/` cached a year, in that site only (added 2026-11-09, as in PRODUCTION.md step 5; the file before it: `/root/armada-staging.nginx.bak-20261109`).
 - **Logins:** the seeded logins (`owner@`, `akuntan@`, `hauling@`, `bengkel@`, `kantin@`, `admin.hauling@`, `kasir@`,
   all `@armada.test`) share one generated password, kept on the user's Mac in `~/.config/armada/staging-logins`, not here.

@@ -14,6 +14,7 @@ use App\Models\Hauling\Truck;
 use App\Models\Hauling\Wage;
 use App\Support\Access;
 use App\Support\BusinessTime;
+use App\Support\Feed;
 use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -94,6 +95,7 @@ class TripController extends Controller
     {
         $trip = Trip::issue($this->validated($request, $company) + ['departed_by' => $request->user()->id]);
         Attachment::storeFor($trip, 'berangkat', $request->file('files', []), $request->user()->id);
+        Feed::tripIssued($trip);
 
         return back()->with('success', "Surat tugas {$trip->number} dibuat. Uang jalan Rp ".number_format($trip->advance, 0, ',', '.').'.');
     }
@@ -130,6 +132,7 @@ class TripController extends Controller
             'arrived_by' => $request->user()->id, 'arrived_at' => now(),
         ]);
         Attachment::storeFor($trip, 'tiba', $request->file('files', []), $request->user()->id);
+        Feed::tripArrived($trip, $correcting);
 
         return back()->with('success', "Timbangan {$trip->number} tersimpan; pendapatan Rp ".number_format($trip->income, 0, ',', '.').'.');
     }
@@ -138,6 +141,7 @@ class TripController extends Controller
     {
         abort_unless($trip->status === 'open', 409);
         $trip->update(['status' => 'cancelled']);
+        Feed::tripCancelled($trip, auth()->user());
 
         return back()->with('success', "Surat tugas {$trip->number} dibatalkan. Uang jalan harus dikembalikan sopir.");
     }
