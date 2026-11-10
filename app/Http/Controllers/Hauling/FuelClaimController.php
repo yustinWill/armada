@@ -9,6 +9,7 @@ use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
+use App\Support\Feed;
 use App\Support\Scope;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -111,6 +112,7 @@ class FuelClaimController extends Controller
     public function store(Request $request, Company $company)
     {
         $claim = FuelClaim::record($this->validated($request, $company), $company->id);
+        Feed::claimOver($claim, Setting::for($company->id)->fuel_tolerance_pct);
 
         return back()->with('success', "Klaim {$claim->number} dicatat: ".sprintf('%+.0f%%', $claim->variance() * 100).' dari standar.');
     }
@@ -118,7 +120,8 @@ class FuelClaimController extends Controller
     public function update(Request $request, Company $company, FuelClaim $claim)
     {
         abort_unless($claim->status === 'pending', 409, 'Klaim yang sudah diputuskan tidak bisa diubah.');
-        FuelClaim::record($this->validated($request, $company, $claim), $company->id, $claim);
+        $claim = FuelClaim::record($this->validated($request, $company, $claim), $company->id, $claim);
+        Feed::claimOver($claim, Setting::for($company->id)->fuel_tolerance_pct);
 
         return back()->with('success', "Klaim {$claim->number} diperbarui.");
     }

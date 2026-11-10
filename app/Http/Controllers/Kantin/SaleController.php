@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Kantin\Sale;
 use App\Support\Access;
 use App\Support\BusinessTime;
+use App\Support\Feed;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -69,6 +70,7 @@ class SaleController extends Controller
         } catch (RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
+        Feed::saleCancelled($sale, $request->user());
         $done = "{$sale->number} dibatalkan. Stok kembali.";
 
         return $request->boolean('to_list') ? to_route('kantin.sales.index', ['company' => $company->code])->with('success', $done) : back()->with('success', $done);

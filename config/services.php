@@ -36,7 +36,11 @@ return [
     ],
 
     'discord' => [
-        'webhook_url' => env('DISCORD_WEBHOOK_URL'),
+        'webhook_url' => env('DISCORD_WEBHOOK_URL'), // crashes and backups (CrashAlert)
+        // business channels (App\Support\Feed)
+        'kantin' => env('DISCORD_KANTIN_WEBHOOK_URL'),
+        'workshop' => env('DISCORD_WORKSHOP_WEBHOOK_URL'),
+        'hauling' => env('DISCORD_HAULING_WEBHOOK_URL'),
     ],
 
 ];

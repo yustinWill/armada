@@ -8,6 +8,7 @@ use App\Models\Deduction;
 use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
 use App\Support\BusinessTime;
+use App\Support\Feed;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -78,11 +79,13 @@ class ReceivableController extends Controller
     {
         $left = $workOrder->total - $workOrder->receipts()->sum('amount');
         abort_unless($workOrder->payment === 'credit' && $workOrder->out_at && $left > 0, 409, 'Work order ini tidak punya sisa piutang.');
-        $workOrder->receipts()->create($request->validate([
+        $receipt = $workOrder->receipts()->create($request->validate([
             'date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:1', "max:{$left}"],
             'note' => ['nullable', 'string', 'max:255'],
         ], [], ['date' => 'tanggal', 'amount' => 'jumlah', 'note' => 'catatan']));
+
+        Feed::receipt($workOrder, $receipt, $request->user());
 
         return back()->with('success', "Pembayaran {$workOrder->number} tercatat.");
     }

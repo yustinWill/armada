@@ -64,6 +64,7 @@ Write it before the first deploy (the deploy refuses to run without it), as root
 | `SESSION_SECURE_COOKIE` | `true` (HTTPS only) |
 | `DB_*` | `mysql`, `127.0.0.1`, `armada`, `armada_app`, the generated password |
 | `DISCORD_WEBHOOK_URL` | the channel for failed backups and crashes (`App\Support\CrashAlert`: page, user and error, never form fields; the same crash once per 10 minutes) |
+| `DISCORD_KANTIN_WEBHOOK_URL`, `DISCORD_WORKSHOP_WEBHOOK_URL`, `DISCORD_HAULING_WEBHOOK_URL` | the business channels (`App\Support\Feed`): Kantin day summary at 00:05 WITA and each cancelled nota; Bengkel vehicle in, finished work order, payment and day summary; Hauling trip berangkat, tiba, batal and fuel over tolerance. A key left empty sends nothing. The production set is kept on the deploying Mac in `~/.config/armada/discord-prod.env` (0600); install it as for staging (STAGING.md) |
 
 After any `.env` change: `php artisan optimize` (config is cached).
 
