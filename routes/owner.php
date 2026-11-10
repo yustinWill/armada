@@ -14,4 +14,5 @@ Route::prefix('pemilik')->name('owner.')->controller(OwnerController::class)->gr
     Route::get('piutang', 'receivables')->name('receivables');
     Route::get('potongan', 'deductions')->name('deductions');
     Route::get('laba-rugi', 'profit')->name('profit');
+    Route::get('riwayat', 'history')->name('history');
 });

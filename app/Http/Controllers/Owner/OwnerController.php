@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
+use App\Models\ChangeLog;
 use App\Models\Company;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Truck;
@@ -11,6 +12,7 @@ use App\Services\Kantin\Report;
 use App\Services\Owner\Figures;
 use App\Services\Workshop\Commissions;
 use App\Support\BusinessTime;
+use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -21,11 +23,25 @@ use Inertia\Response;
 /** The owner's all-companies pages under /pemilik, read-only. The owner and the group accountant (is_accountant, branch ui/roles); every figure comes from App\Services\Owner\Figures. */
 class OwnerController extends Controller implements HasMiddleware
 {
+    /** What each logged record is, in Bahasa (ChangeLog::subject_type); anything else shows its class name. */
+    private const TYPES = [
+        'Kantin\\Sale' => 'Penjualan kantin', 'Purchase' => 'Pembelian', 'PurchasePayment' => 'Bayar pemasok', 'Deduction' => 'Potongan',
+        'Item' => 'Barang', 'Contact' => 'Kontak', 'Period' => 'Periode', 'Company' => 'Perusahaan', 'User' => 'Pengguna', 'Attachment' => 'Lampiran',
+        'Workshop\\WorkOrder' => 'Work order', 'Workshop\\Receipt' => 'Terima bayar bengkel', 'Workshop\\Opname' => 'Stok opname',
+        'Workshop\\Commission' => 'Komisi mekanik', 'Workshop\\Vehicle' => 'Kendaraan', 'Hauling\\Trip' => 'Surat tugas',
+        'Hauling\\FuelClaim' => 'Klaim solar', 'Hauling\\Expense' => 'Biaya lain', 'Hauling\\Invoice' => 'Tagihan pelanggan',
+        'Hauling\\InvoicePayment' => 'Bayar tagihan', 'Hauling\\Slip' => 'Slip sopir', 'Hauling\\Settlement' => 'Settlement mitra',
+        'Hauling\\Truck' => 'Truk', 'Hauling\\TankCheck' => 'Cek tangki', 'Hauling\\Route' => 'Rute', 'Hauling\\Rate' => 'Tarif',
+        'Hauling\\Wage' => 'Upah', 'Hauling\\Place' => 'Pit & pelabuhan', 'Hauling\\Setting' => 'Pengaturan hauling',
+        'Shared\\PaySlip' => 'Gaji karyawan', 'Shared\\Employee' => 'Karyawan',
+    ];
+
     private const MENU = [
         'Ikhtisar' => [['Ringkasan', 'owner.index'], ['Laba Rugi', 'owner.profit']],
         'Hauling' => [['Laba per Truk', 'owner.trucks'], ['Sopir', 'owner.drivers'], ['Rute', 'owner.routes']],
         'Bengkel & Kantin' => [['Bengkel', 'owner.workshop'], ['Kantin', 'owner.kantin']],
         'Keuangan' => [['Piutang', 'owner.receivables'], ['Potongan', 'owner.deductions']],
+        'Kontrol' => [['Riwayat Perubahan', 'owner.history']],
     ];
 
     public function __construct(private Figures $figures) {}
@@ -179,6 +195,24 @@ class OwnerController extends Controller implements HasMiddleware
                 'pnl' => $codes->mapWithKeys(fn ($p) => [$p['value'] => $this->figures->pnl($co, $p['value'])]),
             ]),
             'intercompany' => $codes->mapWithKeys(fn ($p) => [$p['value'] => $this->figures->intercompany($p['value'])]),
+        ]);
+    }
+
+    /** Riwayat Perubahan: newest first; ?q= a number, name or user, ?aksi= created|updated|deleted, ?co= HL|WS|KT. */
+    public function history(Request $request)
+    {
+        $query = ChangeLog::with('user:id,name', 'company:id,code')
+            ->when(array_key_exists($request->query('aksi'), ChangeLog::ACTIONS), fn ($q) => $q->where('action', $request->query('aksi')))
+            ->when($request->query('co'), fn ($q, $co) => $q->whereHas('company', fn ($c) => $c->where('code', $co)));
+
+        return $this->render('history', $request, [
+            'logs' => TableQuery::paginate($query, $request, ['label', 'user.name'], ['created_at'], 'created_at')->through(fn (ChangeLog $l) => [
+                'id' => $l->id, 'at' => $l->created_at->toIso8601String(), 'user' => $l->user->name, 'company' => $l->company?->code,
+                'action' => $l->action, 'type' => self::TYPES[$type = str_replace('App\\Models\\', '', $l->subject_type)] ?? $type,
+                'label' => $l->label ?? '#'.$l->subject_id, 'changes' => $l->changes,
+            ]),
+            'actions' => ChangeLog::ACTIONS,
+            'filters' => $request->only('q', 'aksi', 'co', 'sort', 'dir'),
         ]);
     }
 }

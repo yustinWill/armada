@@ -23,7 +23,7 @@ class OwnerPagesTest extends TestCase
     use RefreshDatabase;
 
     private const PAGES = ['' => 'index', 'truk' => 'trucks', 'sopir' => 'drivers', 'rute' => 'routes', 'bengkel' => 'workshop',
-        'kantin' => 'kantin', 'piutang' => 'receivables', 'potongan' => 'deductions', 'laba-rugi' => 'profit'];
+        'kantin' => 'kantin', 'piutang' => 'receivables', 'potongan' => 'deductions', 'laba-rugi' => 'profit', 'riwayat' => 'history'];
 
     protected function setUp(): void
     {
@@ -62,7 +62,7 @@ class OwnerPagesTest extends TestCase
         $this->asOwner();
         foreach (self::PAGES as $path => $page) {
             $this->get("/pemilik/{$path}")->assertOk()->assertInertia(fn (Page $p) => $p->component("owner/{$page}")
-                ->where('company', null)->where('period', '2026-10-P1')->where('nav.0.items.0.href', route('owner.index'))->has('nav', 4));
+                ->where('company', null)->where('period', '2026-10-P1')->where('nav.0.items.0.href', route('owner.index'))->has('nav', 5));
         }
     }
 
