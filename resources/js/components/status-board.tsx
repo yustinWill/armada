@@ -3,12 +3,27 @@ import type { LucideIcon } from 'lucide-react'
 import { AlertTriangle, Search } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { when } from '@/lib/format'
 
-export type StatusStyle = { label: string; dot: string; tile: string; icon: LucideIcon }
+/** `hint`: what the status means, in its chip's tooltip (not a sentence under the title: user, 2026-11-11). */
+export type StatusStyle = { label: string; dot: string; tile: string; icon: LucideIcon; hint: string }
+
+/** A status count that filters the board on click; its meaning is in the tooltip. */
+export function StatusChip({ label, hint, n, dot, pressed, onClick }: { label: string; hint: string; n: number; dot: string; pressed: boolean; onClick: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<button type="button" aria-pressed={pressed} onClick={onClick}
+        className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors', pressed ? 'border-foreground bg-foreground text-background' : 'hover:bg-muted')} />}>
+        <span className={cn('size-2.5 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">{label}: {hint} Klik untuk menyaring.</TooltipContent>
+    </Tooltip>
+  )
+}
 
 export type BoardTile = {
   id: number; title: string; subtitle?: ReactNode; status: string; detail: string; since: string | null
@@ -27,8 +42,8 @@ const LIMIT = 15
 const IDLE_TILE = 'border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10'
 
 /** "What is each one doing now": one tile per mechanic (Papan Mekanik), coloured by status; the counts filter the board. */
-export function StatusBoard({ title, description, statuses, tiles, idleLabel }: {
-  title: string; description: ReactNode; statuses: Record<string, StatusStyle>; tiles: BoardTile[]; idleLabel: string
+export function StatusBoard({ title, statuses, tiles, idleLabel, idleHint }: {
+  title: string; statuses: Record<string, StatusStyle>; tiles: BoardTile[]; idleLabel: string; idleHint: string
 }) {
   const [only, setOnly] = useState<string | null>(null)
   const [q, setQ] = useState('')
@@ -38,21 +53,17 @@ export function StatusBoard({ title, description, statuses, tiles, idleLabel }: 
   const matching = tiles.filter(t => (!only || (only === 'idleLong' ? t.idleLong : t.status === only))
     && words.every(w => `${t.title} ${t.search ?? ''}`.toUpperCase().includes(w)))
   const shown = all || q ? matching : matching.slice(0, LIMIT)
-  const chip = (key: string, label: string, n: number, dot: string) => (
-    <button key={key} type="button" aria-pressed={only === key} onClick={() => setOnly(only === key ? null : key)}
-      className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors', only === key ? 'border-foreground bg-foreground text-background' : 'hover:bg-muted')}>
-      <span className={cn('size-2.5 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
-    </button>
+  const chip = (key: string, label: string, hint: string, n: number, dot: string) => (
+    <StatusChip key={key} label={label} hint={hint} n={n} dot={dot} pressed={only === key} onClick={() => setOnly(only === key ? null : key)} />
   )
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <CardDescription>{description} Klik status untuk menyaring.</CardDescription>
         <div className="flex flex-wrap gap-2 pt-1">
-          {Object.entries(statuses).map(([key, s]) => chip(key, s.label, tiles.filter(t => t.status === key).length, s.dot))}
-          {idle > 0 && chip('idleLong', idleLabel, idle, 'bg-amber-500')}
+          {Object.entries(statuses).map(([key, s]) => chip(key, s.label, s.hint, tiles.filter(t => t.status === key).length, s.dot))}
+          {idle > 0 && chip('idleLong', idleLabel, idleHint, idle, 'bg-amber-500')}
           {tiles.length > LIMIT && (
             <div className="relative ml-auto">
               <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
