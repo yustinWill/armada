@@ -51,7 +51,8 @@ class HandleInertiaRequests extends Middleware
             'fetchedAt' => BusinessTime::iso(now()),
             'businessZone' => now(BusinessTime::zone())->format('T'), // e.g. WITA: the zone business days are counted in
             'businessTz' => BusinessTime::zone(), // the same zone by name, for the browser's "today" (lib/format.ts)
-            'companies' => $user ? $user->accessibleCompanies()->map->only('code', 'name', 'short')->values() : [],
+            'companies' => $user ? $user->accessibleCompanies()->map(fn (Company $c) => $c->only('code', 'name', 'short')
+                + ['kind' => Company::KINDS[$c->code] ?? $c->short, 'role' => Access::ROLES[Access::role($user, $c) ?? 'admin']])->values() : [],
             'company' => $company?->only('code', 'name', 'short'),
             'role' => $user && $company ? Access::ROLES[Access::role($user, $company) ?? 'admin'] : ($user?->is_owner ? 'Pemilik' : ($user?->is_accountant ? 'Akuntan' : null)),
             'can' => $user && $company ? Access::abilities($user, $company) : [],

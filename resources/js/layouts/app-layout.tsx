@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
 import {
-  Activity, CalendarRange, Car, ChartColumn, Check, CircleMinus, ClipboardCheck, ClipboardList, Contact, FileSpreadsheet, FileText, Fuel,
+  Activity, CalendarRange, Car, ChartColumn, Check, ChevronsUpDown, CircleMinus, ClipboardCheck, ClipboardList, Contact, FileSpreadsheet, FileText, Fuel,
   HandCoins, Handshake, HardHat, History, IdCard, KeyRound, Landmark, LayoutDashboard, Loader2, LogOut, type LucideIcon, MapPin, Menu, Monitor, Moon, NotebookPen,
   Package, PanelLeft, Percent, Plug, Receipt, ReceiptText, Route, Settings, ShoppingCart, SquareKanban, Store, Sun, Tags, TrendingUp, Truck,
   Users, UtensilsCrossed, Wallet, Wrench,
@@ -35,6 +35,42 @@ const ICONS: Record<string, LucideIcon> = {
   'Work Order': Wrench, 'Papan Mekanik': SquareKanban, 'Barang & Stok': Package, Pembelian: ShoppingCart, 'Stok Opname': ClipboardCheck,
   'Komisi Mekanik': Percent, Kendaraan: Car, Mekanik: HardHat, Kasir: Store, Penjualan: ReceiptText, 'Siapa Berutang': NotebookPen,
   'Riwayat Perubahan': History, 'Biaya Operasional': Plug,
+}
+
+const KIND_ICONS: Record<string, LucideIcon> = { Hauling: Truck, Bengkel: Wrench, Kantin: UtensilsCrossed }
+
+/** The company switch: the current company (or Semua) on the button; Semua first, then each kind's companies with the user's role there. */
+function CompanySwitcher({ companies, current, groupUrl }: { companies: SharedProps['companies']; current: string | null; groupUrl: string | null }) {
+  const now = companies.find(c => c.code === current)
+  const NowIcon = now ? KIND_ICONS[now.kind] ?? Store : LayoutDashboard
+  const kinds = [...new Set(companies.map(c => c.kind))]
+  const row = (href: string, Icon: LucideIcon, name: string, role: string | null, on: boolean) => (
+    <DropdownMenuItem key={href} render={<Link href={href} />} className="gap-2">
+      <Icon className="text-muted-foreground" />
+      <span className="flex-1 truncate">{name}</span>
+      {role && <span className="text-xs text-muted-foreground">{role}</span>}
+      <Check className={cn('size-4', !on && 'invisible')} />
+    </DropdownMenuItem>
+  )
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="min-w-0 gap-2 px-2.5" aria-label={`Perusahaan: ${now?.name ?? 'Semua perusahaan'}`} />}>
+        <NowIcon className="shrink-0" />
+        <span className="truncate font-semibold">{now?.name ?? 'Semua perusahaan'}</span>
+        <ChevronsUpDown className="shrink-0 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-64">
+        {groupUrl && <DropdownMenuGroup>{row(groupUrl, LayoutDashboard, 'Semua perusahaan', null, !now)}</DropdownMenuGroup>}
+        {kinds.map(kind => (
+          <DropdownMenuGroup key={kind}>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs text-muted-foreground">{kind}</DropdownMenuLabel>
+            {companies.filter(c => c.kind === kind).map(c => row(route('dashboard', { company: c.code }), KIND_ICONS[c.kind] ?? Store, c.name, c.role, c.code === current))}
+          </DropdownMenuGroup>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 /** The account menu's Ganti kata sandi; the owner still sets anyone's at Pengguna & peran. */
@@ -139,24 +175,10 @@ export default function AppLayout({ title, description, facts, actions, active, 
             <span className="hidden sm:inline">armada</span>
           </Link>
 
-          {/* company switch: one click between the user's companies; a single-company user just sees its name */}
-          {(company || groupUrl) && (companies.length > 1 || groupUrl ? (
-            <div role="tablist" aria-label="Perusahaan" className="no-scrollbar flex min-w-0 items-center overflow-x-auto rounded-lg bg-muted p-0.5">
-              {groupUrl && (
-                <Link href={groupUrl} role="tab" aria-selected={!company} title="Semua perusahaan"
-                  className={cn('shrink-0 rounded-md px-2 py-1 text-sm font-medium sm:px-2.5 transition-colors', !company ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-                  Semua
-                </Link>
-              )}
-              {companies.map(c => (
-                <Link key={c.code} href={route('dashboard', { company: c.code })} role="tab" aria-selected={c.code === company?.code} title={c.name}
-                  className={cn('shrink-0 rounded-md px-2 py-1 text-sm font-medium sm:px-2.5 transition-colors',
-                    c.code === company?.code ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-                  {c.short}
-                </Link>
-              ))}
-            </div>
-          ) : <span className="px-2 text-sm font-semibold">{company?.name}</span>)}
+          {/* company switch: a drop-down grouped by kind, so more companies fit (user, 2026-11-11); a single-company user just sees its name */}
+          {(company || groupUrl) && (companies.length > 1 || groupUrl
+            ? <CompanySwitcher companies={companies} current={company?.code ?? null} groupUrl={groupUrl} />
+            : <span className="px-2 text-sm font-semibold">{company?.name}</span>)}
 
 
           <div className="ml-auto shrink-0">
