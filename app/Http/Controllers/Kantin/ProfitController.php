@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kantin;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Period;
+use App\Models\Shared\OperatingCost;
 use App\Services\Kantin\Report;
 use App\Services\Payroll;
 use App\Support\Scope;
@@ -34,12 +35,13 @@ class ProfitController extends Controller
         ]);
     }
 
-    /** Report::total plus the period's staff salaries (Payroll::cost: posted, or base pay as an estimate) and laba bersih. */
+    /** Report::total plus the period's staff salaries (Payroll::cost: posted, or base pay as an estimate), Biaya Operasional and laba bersih. */
     private static function withPay(array $total, Period $period): array
     {
         $pay = Payroll::cost($period);
+        $costs = collect(OperatingCost::forPeriod($period))->sum(1);
 
-        return $total + ['salaries' => $pay['total'], 'estimate' => $pay['estimate'], 'net' => $total['margin'] - $pay['total']];
+        return $total + ['salaries' => $pay['total'], 'estimate' => $pay['estimate'], 'costs' => $costs, 'net' => $total['margin'] - $pay['total'] - $costs];
     }
 
     /** Goods bought above their sell price (pack price vs piece price), shown as a warning on Laba Rugi and the Dasbor. */

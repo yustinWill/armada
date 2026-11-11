@@ -8,6 +8,7 @@ use App\Models\Hauling\Expense;
 use App\Models\Hauling\Invoice;
 use App\Models\Kantin\Sale;
 use App\Models\Period;
+use App\Models\Shared\OperatingCost;
 use App\Models\Workshop\WorkOrder;
 use App\Models\Workshop\WorkOrderLine;
 use App\Services\Hauling\TruckProfit;
@@ -228,6 +229,9 @@ class Figures
     public function pnl(string $company, ?string $code): ?array
     {
         $pnl = $this->operating($company, $code);
+        if ($pnl && $company !== Company::HAULING && ($period = $this->period($company, $code))) {
+            array_push($pnl['beban'], ...OperatingCost::forPeriod($period)); // Hauling's costs are per truck (Biaya Lain), already in operating()
+        }
         if ($pnl && ($period = $this->period($company, $code)) && ($pay = Payroll::cost($period))['total'] > 0) {
             $pnl['beban'][] = [$pay['estimate'] > 0 ? 'Gaji karyawan (termasuk perkiraan gaji pokok Rp '.number_format($pay['estimate'], 0, ',', '.').' yang belum diposting)' : 'Gaji karyawan', $pay['total']];
         }

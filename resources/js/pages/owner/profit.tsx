@@ -30,7 +30,14 @@ function Statement({ columns, get }: { columns: Option[]; get: (code: string) =>
   const pnls = codes.map(get)
   const shape = pnls.find(Boolean)
   if (!shape) return <p className="text-muted-foreground">Belum ada data.</p>
-  const at = (p: Pnl, key: 'pendapatan' | 'hpp' | 'beban', i: number) => p?.[key][i]?.[1] ?? 0
+  // rows by name, not position: a line can exist in one period only (a cost type, posted salaries); "Gaji karyawan (…)" is one row
+  const name = (label: string) => label.replace(/ \(.*$/, '')
+  const lines = (key: 'pendapatan' | 'hpp' | 'beban') => {
+    const seen = new Map<string, string>()
+    pnls.forEach(p => p?.[key].forEach(([label]) => { const n = name(label); seen.set(n, seen.has(n) && seen.get(n) !== label ? n : label) }))
+    return [...seen]
+  }
+  const at = (p: Pnl, key: 'pendapatan' | 'hpp' | 'beban', n: string) => (p?.[key] ?? []).filter(l => name(l[0]) === n).reduce((s, l) => s + l[1], 0)
   const sub = (p: Pnl, key: 'pendapatan' | 'hpp' | 'beban') => (p ? total(p[key]) : 0)
   const gross = (p: Pnl) => sub(p, 'pendapatan') - sub(p, 'hpp')
   const net = (p: Pnl) => gross(p) - sub(p, 'beban')
@@ -42,9 +49,9 @@ function Statement({ columns, get }: { columns: Option[]; get: (code: string) =>
       ))}
     </TableRow>
   )
-  const section = (title: string, key: 'pendapatan' | 'hpp' | 'beban') => shape[key].length ? [
+  const section = (title: string, key: 'pendapatan' | 'hpp' | 'beban') => lines(key).length ? [
     <TableRow key={title}><TableCell colSpan={codes.length + 2} className="pt-4 pl-4 text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</TableCell></TableRow>,
-    ...shape[key].map((l, i) => row(l[0], pnls.map(p => at(p, key, i)))),
+    ...lines(key).map(([n, label]) => row(label, pnls.map(p => at(p, key, n)))),
     row(`Total ${title.toLowerCase()}`, pnls.map(p => sub(p, key)), 'sub'),
   ] : []
 
@@ -74,7 +81,7 @@ export default function OwnerProfit({ columns, perCompany, intercompany }: Props
 
   return (
     <OwnerLayout title="Laba Rugi" active="Ikhtisar" withPeriod={false}
-      description="Per periode. Hauling dari laba per truk (truk mitra: labanya keluar sebagai bagian mitra). Bengkel dan kantin: penjualan − HPP rata-rata bergerak. Gabungan menghapus tagihan bengkel ke hauling dari pendapatan dan biaya; labanya tidak berubah.">
+      description="Per periode. Hauling dari laba per truk (truk mitra: labanya keluar sebagai bagian mitra). Bengkel dan kantin: penjualan − HPP rata-rata bergerak, lalu beban komisi, Biaya Operasional dan gaji. Gabungan menghapus tagihan bengkel ke hauling dari pendapatan dan biaya; labanya tidak berubah.">
       <Tabs value={tab} onValueChange={v => setTab(String(v))}>
         <TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="ALL">Gabungan</TabsTrigger>

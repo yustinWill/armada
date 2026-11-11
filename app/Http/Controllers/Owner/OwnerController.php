@@ -33,7 +33,7 @@ class OwnerController extends Controller implements HasMiddleware
         'Hauling\\InvoicePayment' => 'Bayar tagihan', 'Hauling\\Slip' => 'Slip sopir', 'Hauling\\Settlement' => 'Settlement mitra',
         'Hauling\\Truck' => 'Truk', 'Hauling\\TankCheck' => 'Cek tangki', 'Hauling\\Route' => 'Rute', 'Hauling\\Rate' => 'Tarif',
         'Hauling\\Wage' => 'Upah', 'Hauling\\Place' => 'Pit & pelabuhan', 'Hauling\\Setting' => 'Pengaturan hauling',
-        'Shared\\PaySlip' => 'Gaji karyawan', 'Shared\\Employee' => 'Karyawan',
+        'Shared\\PaySlip' => 'Gaji karyawan', 'Shared\\OperatingCost' => 'Biaya operasional', 'Shared\\Employee' => 'Karyawan',
     ];
 
     private const MENU = [
