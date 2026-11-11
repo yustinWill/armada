@@ -14,8 +14,13 @@ test('sign in, then switch between companies and the owner pages', async ({ page
   await expect(page).toHaveURL(/\/HL$/)
   await expect(page.getByRole('heading', { name: 'Dasbor' })).toBeVisible()
 
-  for (const [tab, code] of [['Bengkel', 'WS'], ['Kantin', 'KT'], ['Hauling', 'HL']]) {
-    await page.getByRole('tab', { name: tab }).click()
+  // the company switch is a drop-down grouped by kind: open it, pick the company
+  const pick = async (name: string) => {
+    await page.getByRole('button', { name: /^Perusahaan:/ }).click()
+    await page.getByRole('menuitem', { name: new RegExp(`^${name}`) }).click()
+  }
+  for (const [name, code] of [['Bengkel WSTA', 'WS'], ['Kantin', 'KT'], ['Armada Hauling', 'HL']]) {
+    await pick(name)
     await expect(page).toHaveURL(new RegExp(`/${code}$`))
     await expect(page.getByRole('heading', { name: 'Dasbor' })).toBeVisible()
     const hrefs = await page.locator('main a[href^="http"], aside nav a[href^="http"]').evaluateAll(as => as.map(a => a.getAttribute('href')))
@@ -24,7 +29,7 @@ test('sign in, then switch between companies and the owner pages', async ({ page
     expect(companyLinks.filter(h => !h!.includes(`/${code}`))).toEqual([])
   }
 
-  await page.getByRole('tab', { name: 'Semua' }).click()
+  await pick('Semua perusahaan')
   await expect(page).toHaveURL(/\/pemilik$/)
   await expect(page.getByRole('heading', { name: 'Ringkasan' })).toBeVisible()
 

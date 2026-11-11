@@ -24,7 +24,8 @@ export type SharedProps = {
   businessZone: string
   /** that zone by name, e.g. "Asia/Makassar" */
   businessTz: string
-  companies: { code: string; name: string; short: string }[]
+  /** kind: Hauling / Bengkel / Kantin, for grouping; role: the user's role there */
+  companies: { code: string; name: string; short: string; kind: string; role: string }[]
   company: { code: string; name: string; short: string } | null
   /** the user's role in this company: Pemilik, Akuntan, Kepala, Admin or Kasir */
   role: string | null

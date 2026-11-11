@@ -20,6 +20,9 @@ class Company extends Model
 
     public const KANTIN = 'KT';
 
+    /** The kind each code stands for, for grouping (the company switcher). A second company of a kind needs a kind column instead. */
+    public const KINDS = [self::HAULING => 'Hauling', self::WORKSHOP => 'Bengkel', self::KANTIN => 'Kantin'];
+
     /** Container key of the company in the URL of the current request (bound by UseCompany). */
     public const CURRENT = 'company.current';
 
