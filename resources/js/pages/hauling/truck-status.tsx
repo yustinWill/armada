@@ -2,7 +2,7 @@
 import { Link, router } from '@inertiajs/react'
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Fuel, Search, TrendingDown, Truck as TruckIcon, Wrench } from 'lucide-react'
 import { useState } from 'react'
-import type { StatusStyle } from '@/components/status-board'
+import { StatusChip, type StatusStyle } from '@/components/status-board'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -17,10 +17,10 @@ export type TruckRow = {
 }
 
 export const STATUS: Record<TruckRow['status'], StatusStyle> = {
-  trip: { label: 'Jalan', dot: 'bg-sky-500', tile: 'border-sky-300 bg-sky-50 dark:border-sky-500/40 dark:bg-sky-500/10', icon: TruckIcon },
-  workshop: { label: 'Di bengkel', dot: 'bg-orange-500', tile: 'border-orange-300 bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/10', icon: Wrench },
-  idle: { label: 'Siap', dot: 'bg-emerald-500', tile: 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-500/40 dark:bg-emerald-500/10', icon: TruckIcon },
-  inactive: { label: 'Nonaktif', dot: 'bg-zinc-400', tile: 'border-dashed bg-muted/40 opacity-70', icon: TruckIcon },
+  trip: { label: 'Jalan', dot: 'bg-sky-500', tile: 'border-sky-300 bg-sky-50 dark:border-sky-500/40 dark:bg-sky-500/10', icon: TruckIcon, hint: 'ada surat tugas yang belum tiba.' },
+  workshop: { label: 'Di bengkel', dot: 'bg-orange-500', tile: 'border-orange-300 bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/10', icon: Wrench, hint: 'ada work order Bengkel yang belum keluar.' },
+  idle: { label: 'Siap', dot: 'bg-emerald-500', tile: 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-500/40 dark:bg-emerald-500/10', icon: TruckIcon, hint: 'bebas, tidak jalan dan tidak di bengkel.' },
+  inactive: { label: 'Nonaktif', dot: 'bg-zinc-400', tile: 'border-dashed bg-muted/40 opacity-70', icon: TruckIcon, hint: 'Aktif tidak dicentang di Master → Truk, mis. dijual atau tidak dipakai lagi.' },
 }
 
 const IDLE = 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300'
@@ -46,9 +46,9 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
       if (x === null || y === null) return x === y ? a.code.localeCompare(b.code) : x === null ? 1 : -1 // no laba yet: last either way
       return (x < y ? -1 : x > y ? 1 : a.code.localeCompare(b.code)) * (dir === 'asc' ? 1 : -1)
     })
-  const chips: [string, string, number, string][] = [
-    ...Object.entries(STATUS).map(([key, s]): [string, string, number, string] => [key, s.label, trucks.filter(t => t.status === key).length, s.dot]),
-    ['idleLong', 'Nganggur ≥3 hari', trucks.filter(t => t.idleLong).length, 'bg-amber-500'],
+  const chips: [string, string, string, number, string][] = [
+    ...Object.entries(STATUS).map(([key, s]): [string, string, string, number, string] => [key, s.label, s.hint, trucks.filter(t => t.status === key).length, s.dot]),
+    ['idleLong', 'Nganggur ≥3 hari', 'siap, tapi tidak jalan 3 hari atau lebih.', trucks.filter(t => t.idleLong).length, 'bg-amber-500'],
   ]
   const head = (k: SortKey, label: string, className?: string) => (
     <TableHead className={className} aria-sort={sort[0] === k ? (sort[1] === 'asc' ? 'ascending' : 'descending') : undefined}>
@@ -70,13 +70,10 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
     <Card className="gap-0 pb-0">
       <CardHeader className="pb-3">
         <CardTitle>Status truk sekarang</CardTitle>
-        <CardDescription>Jalan = ada surat tugas belum selesai · Di bengkel = work order belum keluar · Siap = bebas. Klik status untuk menyaring, judul kolom untuk mengurutkan.</CardDescription>
         <div className="flex flex-wrap gap-2 pt-1">
-          {chips.filter(([key, , n]) => n > 0 || key !== 'idleLong').map(([key, label, n, dot]) => (
-            <button key={key} type="button" aria-pressed={only === key} onClick={() => setOnly(only === key ? null : key)}
-              className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors', only === key ? 'border-foreground bg-foreground text-background' : 'hover:bg-muted')}>
-              <span className={cn('size-2.5 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
-            </button>
+          {/* a status nobody is in only clutters: Nonaktif and Nganggur show once they count someone */}
+          {chips.filter(([key, , , n]) => n > 0 || !['idleLong', 'inactive'].includes(key)).map(([key, label, hint, n, dot]) => (
+            <StatusChip key={key} label={label} hint={hint} n={n} dot={dot} pressed={only === key} onClick={() => setOnly(only === key ? null : key)} />
           ))}
           <div className="relative ml-auto">
             <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
@@ -133,7 +130,7 @@ export function TruckStatusSummary({ trucks, query }: { trucks: TruckRow[]; quer
         <CardAction><Link href={page()} className="text-xs text-muted-foreground hover:text-foreground">Status truk <ArrowRight className="inline size-3" /></Link></CardAction>
       </CardHeader>
       <CardContent className="flex flex-wrap gap-1.5">
-        {chips.filter(([key, , n]) => n > 0 || key !== 'idleLong').map(([key, label, n, dot]) => (
+        {chips.filter(([key, , n]) => n > 0 || !['idleLong', 'inactive'].includes(key)).map(([key, label, n, dot]) => (
           <Link key={key} href={page({ status: key })} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition-colors hover:bg-muted">
             <span className={cn('size-2 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
           </Link>
