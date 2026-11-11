@@ -1,11 +1,12 @@
 <?php
 
 // Screens every company shares, inside the /{company} group of routes/web.php. Kontak and Periode are under every company;
-// Barang & Stok, Pembelian and Stok Opname only under the workshop and the kantin (another company's URL is a 404).
+// Barang & Stok, Pembelian, Stok Opname, Hutang and Biaya Operasional only under the workshop and the kantin (another company's URL is a 404).
 
 use App\Http\Controllers\Shared\AttachmentController;
 use App\Http\Controllers\Shared\ContactController;
 use App\Http\Controllers\Shared\ItemController;
+use App\Http\Controllers\Shared\OperatingCostController;
 use App\Http\Controllers\Shared\PayableController;
 use App\Http\Controllers\Shared\PayrollController;
 use App\Http\Controllers\Shared\PeriodController;
@@ -69,6 +70,13 @@ Route::name('shared.')->group(function () {
         Route::prefix('hutang')->name('payables.')->controller(PayableController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/{purchase}/bayar', 'pay')->name('pay');
+        });
+
+        Route::prefix('biaya-operasional')->name('costs.')->controller(OperatingCostController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{operatingCost}', 'update')->name('update');
+            Route::delete('/{operatingCost}', 'destroy')->name('destroy');
         });
     });
 });

@@ -12,6 +12,7 @@ use App\Models\Kantin\Sale;
 use App\Models\Period;
 use App\Models\Purchase;
 use App\Models\PurchasePayment;
+use App\Models\Shared\OperatingCost;
 use App\Models\Shared\PaySlip;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -34,7 +35,7 @@ class PeriodLockTest extends TestCase
         Workshop\WorkOrder::class, Workshop\Receipt::class, Workshop\Opname::class, Workshop\Commission::class,
         Hauling\Trip::class, Hauling\FuelClaim::class, Hauling\Expense::class, Hauling\Invoice::class, Hauling\InvoicePayment::class,
         Hauling\TankCheck::class, Hauling\Slip::class, Hauling\Settlement::class,
-        Sale::class, DayTotal::class, PaySlip::class,
+        Sale::class, DayTotal::class, PaySlip::class, OperatingCost::class,
     ];
 
     protected function setUp(): void
@@ -48,6 +49,7 @@ class PeriodLockTest extends TestCase
         $ws = Period::where('company_id', $purchase->company_id)->orderBy('starts_on')->first();
         $contact = Contact::first();
         Workshop\Commission::query()->exists() || Workshop\Commission::forceCreate(['company_id' => $ws->company_id, 'period_id' => $ws->id, 'contact_id' => $contact->id, 'service_lines' => 1, 'days_worked' => 1, 'share' => 1, 'net' => 1]);
+        OperatingCost::forceCreate(['company_id' => $ws->company_id, 'number' => 'BO-UJI', 'date' => $purchase->date, 'kind' => 'electricity', 'amount' => 1000]);
         PaySlip::query()->exists() || PaySlip::forceCreate(['company_id' => $ws->company_id, 'period_id' => $ws->id, 'contact_id' => $contact->id, 'number' => 'GJ-UJI', 'base_pay' => 1, 'net' => 1]);
         $truck = Hauling\Truck::first();
         Hauling\TankCheck::query()->exists() || Hauling\TankCheck::forceCreate(['company_id' => $truck->company_id, 'truck_id' => $truck->id, 'date' => now()->subDays(2)->toDateString(), 'liters' => 10, 'note' => 'uji', 'created_by' => User::first()->id]);
