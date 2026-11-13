@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useCan } from '@/lib/can'
-import { num, rp } from '@/lib/format'
+import { num } from '@/lib/format'
 
 export type TruckSpecProps = {
   id: number; code: string; plate: string | null; model: string | null; partner: string | null; own: boolean; active: boolean
@@ -20,14 +20,12 @@ export function Plate({ children }: { children: ReactNode }) {
 
 /** Spec card of Truk detail (user, 2026-11-13: the plate, model and ownership deserve more than a grey line; no picture, one row). */
 export function TruckSpec({ t, now }: { t: TruckSpecProps; now?: ReactNode }) {
-  // [label, value, second line]: short values, so six fit one row
+  // [label, value, second line]: what the truck is; what it still owes (leasing, DP) is with Laba
   const facts: [string, ReactNode, ReactNode?][] = [
     ['Tipe', t.model ?? '–'],
     t.own ? ['Kepemilikan', 'Milik sendiri'] : ['Pemilik (mitra)', t.partner],
     ['Beroperasi sejak', t.inService ?? '–', t.age],
     ['Tangki', t.tankLiters ? `${num(t.tankLiters)} L` : '–'],
-    ...(t.leasing > 0 || t.leasingLeft > 0 ? [['Leasing per periode', rp(t.leasing), `sisa ${rp(t.leasingLeft)}`] as [string, ReactNode, ReactNode]] : []),
-    ...(t.dp > 0 || t.dpLeft > 0 ? [['DP per periode', rp(t.dp), `sisa ${rp(t.dpLeft)}`] as [string, ReactNode, ReactNode]] : []),
   ]
   return (
     <Card className="flex-row flex-wrap items-center gap-x-8 gap-y-4 px-5 py-4">
@@ -35,8 +33,8 @@ export function TruckSpec({ t, now }: { t: TruckSpecProps; now?: ReactNode }) {
         {t.plate ? <Plate>{t.plate}</Plate> : <span className="text-sm text-muted-foreground">tanpa no. polisi</span>}
         {!t.active && <Badge variant="secondary">Nonaktif</Badge>}
       </div>
-      {/* one row on a wide screen, a column per fact however many there are (leasing and DP only when set) */}
-      <dl className="grid basis-full grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 lg:flex-1 lg:basis-0 lg:grid-flow-col lg:auto-cols-auto lg:grid-cols-none lg:justify-between">
+      {/* one row on a wide screen; under the plate on a phone */}
+      <dl className="grid basis-full grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 lg:flex-1 lg:basis-0 lg:grid-flow-col lg:auto-cols-max lg:grid-cols-none lg:gap-x-12">
         {facts.map(([label, value, sub]) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{label}</dt>
