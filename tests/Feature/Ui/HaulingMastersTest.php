@@ -121,6 +121,20 @@ class HaulingMastersTest extends TestCase
             ->where('history.0.changes', fn ($c) => collect($c)->contains(fn ($line) => str_starts_with($line, 'Jarak: ') && str_ends_with($line, '→ 61 km'))));
     }
 
+    public function test_a_customer_page_holds_its_tarif_invoices_trips_and_history(): void
+    {
+        $t = $this->trip($this->own, '2026-09-10');
+        $this->get('/HL/pelanggan')->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/customers/index')
+            ->where('customers', fn ($c) => collect($c)->pluck('id')->contains($this->customer->id)));
+        $rate = Rate::where('customer_id', $this->customer->id)->orderByDesc('valid_from')->first();
+        $this->put("/HL/tarif/{$rate->id}", ['customer_id' => $this->customer->id, 'valid_from' => $rate->valid_from->toDateString(), 'rate_ton_km' => 2222, 'weight_basis' => $rate->weight_basis, 'shrink_tolerance_pct' => 0.5])
+            ->assertSessionHas('success');
+        $this->get("/HL/pelanggan/{$this->customer->id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/customers/show')
+            ->where('customer.id', $this->customer->id)->where('trips.0.id', $t->id)
+            ->where('rates', fn ($r) => collect($r)->contains('rate_ton_km', 2222))
+            ->where('history.0.changes', fn ($c) => collect($c)->contains(fn ($l) => str_starts_with($l, 'Tarif per ton-km: ') && str_ends_with($l, '→ Rp 2.222'))));
+    }
+
     public function test_calibration_from_the_routes_page(): void
     {
         $t = $this->trip($this->own, '2026-09-10');
