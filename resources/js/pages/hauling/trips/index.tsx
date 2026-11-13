@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
 import { type LegendItem } from '@/components/status-legend'
 import { takeIntent } from '@/lib/intent'
+import { DriverFilter, TruckLink } from '../links'
 
 type Trip = {
   id: number; number: string; date: string; dateLabel: string
@@ -72,8 +73,8 @@ export default function Trips({ trips, counts, filters, periods, scope, options 
   const columns: Column<Trip>[] = [
     { key: 'number', label: 'No.', sortable: true, render: t => <Link href={route('hauling.trips.show', t.id)} className="font-mono text-xs text-primary hover:underline">{t.number}</Link> },
     { key: 'date', label: 'Tanggal', sortable: true, render: t => t.dateLabel },
-    { key: 'truck', label: 'Truk', render: t => <span className="font-semibold">{t.truck}</span> },
-    { key: 'driver', label: 'Sopir' },
+    { key: 'truck', label: 'Truk', render: t => <TruckLink id={t.truckId} code={t.truck} /> },
+    { key: 'driver', label: 'Sopir', render: t => <DriverFilter name={t.driver} /> },
     { key: 'route', label: 'Rute' },
     { key: 'customer', label: 'Pelanggan', className: 'text-muted-foreground' },
     { key: 'status', label: 'Status', legend: TRIP_LEGEND, render: t => <StatusPill style={TRIP_STATUS[t.status]} /> },
