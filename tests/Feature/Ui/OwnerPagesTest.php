@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Hauling\Productivity;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Kantin\Report;
+use App\Support\BusinessTime;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -80,7 +81,17 @@ class OwnerPagesTest extends TestCase
             ->where('rows', fn ($rows) => collect($rows)->pluck('profit', 'truck_id')->all() == $trucks->pluck('profit', 'truck_id')->all())
             // lifetime = the sum of both periods' TruckProfit
             ->where('lifetime', fn ($rows) => collect($rows)->every(fn ($r) => abs($r['lifetime'] - collect(['2026-09-P2', '2026-10-P1'])
-                ->sum(fn ($code) => TruckProfit::forPeriod($this->period(Company::HAULING, $code))[$r['truck_id']]['profit'] ?? 0)) < 0.01)));
+                ->sum(fn ($code) => TruckProfit::forPeriod($this->period(Company::HAULING, $code))[$r['truck_id']]['profit'] ?? 0)) < 0.01))
+            // Tren: the last two finished periods only, never the running one; no keep/sell verdict (user, 2026-11-13)
+            ->where('lifetime', function ($rows) {
+                $p = fn ($code) => $this->period(Company::HAULING, $code);
+                $done = fn ($code) => $p($code)->ends_on->toDateString() < BusinessTime::today()->toDateString();
+                $profit = fn ($code, $id) => TruckProfit::forPeriod($p($code))[$id]['profit'] ?? 0;
+
+                return collect($rows)->every(fn ($r) => ! isset($r['signal']) && ($done('2026-10-P1')
+                    ? abs($r['trend'] - ($profit('2026-10-P1', $r['truck_id']) - $profit('2026-09-P2', $r['truck_id']))) < 0.01
+                    : $r['trend'] === null));
+            }));
 
         $drivers = Productivity::byDriver($period);
         $this->get('/pemilik/sopir?periode=2026-09-P2')->assertInertia(fn (Page $p) => $p->has('rows', $drivers->count())

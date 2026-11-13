@@ -97,28 +97,26 @@ class Figures
         return $period ? TruckProfit::forPeriod($period) : collect();
     }
 
-    /** Per truck over every started HL period: profit per period (oldest first), lifetime, trend and a keep/sell signal. */
+    /**
+     * Per truck over every started HL period: profit per period (oldest first), lifetime, and the trend between the last
+     * two finished periods (the running one is still filling up). No keep/sell verdict: the owner judges (user, 2026-11-13).
+     */
     public function truckLifetime(): Collection
     {
+        $today = BusinessTime::today()->toDateString();
         $periods = Period::withoutGlobalScopes()->where('company_id', $this->companies[Company::HAULING]->id)
-            ->where('starts_on', '<=', BusinessTime::today()->toDateString())->orderBy('starts_on')->get();
+            ->where('starts_on', '<=', $today)->orderBy('starts_on')->get();
         $byPeriod = $periods->mapWithKeys(fn (Period $p) => [$p->code => TruckProfit::forPeriod($p)]);
+        $finished = $periods->filter(fn (Period $p) => $p->ends_on->toDateString() < $today)->pluck('code');
 
-        return $byPeriod->flatMap(fn ($rows) => $rows->keys())->unique()->map(function ($id) use ($byPeriod) {
+        return $byPeriod->flatMap(fn ($rows) => $rows->keys())->unique()->map(function ($id) use ($byPeriod, $finished) {
             $profits = $byPeriod->map(fn ($rows) => $rows[$id]['profit'] ?? 0.0);
             $any = $byPeriod->first(fn ($rows) => isset($rows[$id]))[$id];
-            [$prev, $last] = [$profits->count() > 1 ? $profits->slice(-2, 1)->first() : 0.0, $profits->last()];
-            $lifetime = $profits->sum();
-            $trend = $last - $prev;
-            $sell = $any['own'] ? 'Jual' : 'Lepas mitra';
-            [$signal, $tone] = match (true) {
-                $lifetime < 0 && $trend <= 0 => [$sell, 'bad'],
-                $lifetime < 0, $last < 0, $prev > 0 && $trend < -0.4 * $prev => ['Pantau', 'warn'],
-                default => ['Pertahankan', 'ok'],
-            };
+            $closed = $profits->only($finished->all())->values();
+            $trend = $closed->count() > 1 ? $closed->last() - $closed->slice(-2, 1)->first() : null;
 
             return ['truck_id' => $id, 'truck' => $any['truck'], 'own' => $any['own'], 'partner' => $any['partner'],
-                'profits' => $profits->all(), 'lifetime' => $lifetime, 'trend' => $trend, 'signal' => $signal, 'tone' => $tone];
+                'profits' => $profits->all(), 'lifetime' => $profits->sum(), 'trend' => $trend];
         })->sortBy('lifetime')->values();
     }
 
