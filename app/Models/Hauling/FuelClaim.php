@@ -143,7 +143,7 @@ class FuelClaim extends Model
             'steps' => array_values(array_filter([
                 ['Standar', 'jumlah standar liter rute dari '.$this->trips->count().' ritase', $n($this->standard_liters).' L'],
                 ['Diklaim', "{$n($this->port_liters)} L pelabuhan + {$n($this->wsta_liters)} L tangki WSTA", $n($this->liters()).' L'],
-                ['Selisih', "({$n($this->liters())} − {$n($this->standard_liters)}) ÷ {$n($this->standard_liters)}", sprintf('%+.1f%%', $this->variance() * 100)],
+                ['Selisih', "({$n($this->liters())} − {$n($this->standard_liters)}) L, ÷ {$n($this->standard_liters)} L", sprintf('%+d L · %+.1f%%', round($this->liters() - $this->standard_liters), $this->variance() * 100)],
                 ['Batas toleransi', "{$n($this->standard_liters)} L × (1 + {$n($tolerance * 100)}%)", $n($allowed, 1).' L'],
                 $this->excessAmount($tolerance) > 0
                     ? ['Kelebihan', "({$n($this->liters())} − {$n($allowed, 1)}) L × Rp {$n($avgPrice)}/L rata-rata", 'Rp '.$n($this->excessAmount($tolerance))]

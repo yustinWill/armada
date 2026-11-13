@@ -3,7 +3,6 @@ import { CircleCheck, CircleDot, Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { num, pct, when as fmtWhen } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -66,13 +65,17 @@ export function ClaimExplain({ data: d }: { data: Explain }) {
     <div className="grid gap-6">
       <section className="grid gap-2">
         <h3 className="text-sm font-semibold">Ritase yang diklaim</h3>
-        <Table>
-          <TableHeader><TableRow><TableHead>No.</TableHead><TableHead>Tanggal</TableHead><TableHead>Rute</TableHead><TableHead className="text-right">Standar</TableHead></TableRow></TableHeader>
-          <TableBody>{d.trips.map(t => (
-            <TableRow key={t.id}><TableCell className="font-mono text-xs"><Link href={route('hauling.trips.show', t.id)} className="text-primary hover:underline">{t.number}</Link></TableCell><TableCell>{t.date}</TableCell>
-              <TableCell className="max-w-56 truncate">{t.route}</TableCell><TableCell className="text-right tabular-nums">{num(t.standard)} L</TableCell></TableRow>
-          ))}</TableBody>
-        </Table>
+        {/* a list, not a table: the side panel is too narrow for four columns (it scrolled sideways) */}
+        <ul className="divide-y rounded-lg border text-sm">
+          {d.trips.map(t => (
+            <li key={t.id} className="grid grid-cols-[1fr_auto] gap-x-3 px-3 py-2">
+              <span><Link href={route('hauling.trips.show', t.id)} className="font-mono text-xs text-primary hover:underline">{t.number}</Link> <span className="text-muted-foreground">· {t.date}</span></span>
+              <span className="row-span-2 self-center font-medium tabular-nums">{num(t.standard)} L</span>
+              <span className="text-xs text-muted-foreground">{t.route}</span>
+            </li>
+          ))}
+          <li className="grid grid-cols-[1fr_auto] gap-x-3 bg-muted/40 px-3 py-2 font-medium"><span>Standar {d.trips.length} ritase</span><span className="tabular-nums">{num(d.trips.reduce((n, t) => n + t.standard, 0))} L</span></li>
+        </ul>
       </section>
       <section className="grid gap-2">
         <h3 className="text-sm font-semibold">Perhitungan</h3>
