@@ -38,7 +38,7 @@ function Files({ files, onRemove }: { files: File[]; onRemove?: (f: File) => voi
               : <span className="grid justify-items-center gap-1 px-1 text-center text-xs"><FileText className="size-6 text-muted-foreground" /><span className="line-clamp-2">{f.name}</span></span>}
           </a>
           {onRemove && <button type="button" aria-label={`Hapus ${f.name}`} onClick={() => onRemove(f)}
-            className="absolute -top-2 -right-2 hidden rounded-full border bg-background p-1 text-destructive shadow group-hover:block"><Trash2 className="size-3.5" /></button>}
+            className="absolute -top-2 -right-2 rounded-full border bg-background p-1 text-destructive shadow sm:hidden sm:group-hover:block sm:group-focus-within:block"><Trash2 className="size-3.5" /></button>}
         </div>
       ))}
     </div>

@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react'
 import { useForm } from '@/lib/use-form'
 import { Loader2, Plus, Printer, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Confirm } from '@/components/confirm'
 import { Field } from '@/components/field'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -25,6 +26,7 @@ type Props = {
 export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: Props) {
   const can = useCan()
   const [paying, setPaying] = useState(false)
+  const [removing, setRemoving] = useState<Props['payments'][number] | null>(null)
   return (
     <AppLayout title={`Tagihan ${i.customer}`} active="Periode" facts={[['No.', i.number], ['Pelanggan', i.customer], ['Tanggal', i.date], ['Jatuh tempo', <span className={i.overdue ? 'text-red-600' : undefined}>{i.due}</span>], ['Periode', i.period]]}
       actions={<>
@@ -63,7 +65,7 @@ export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: 
                     <TableCell className="pl-6">{p.date}<div className="text-xs text-muted-foreground">{p.note}</div></TableCell>
                     <TableCell>{p.method}</TableCell><TableCell className="text-right tabular-nums">{rp(p.amount)}</TableCell>
                     <TableCell className="pr-6 text-right">{can('payments') && <Button size="icon-sm" variant="ghost" className="text-destructive" aria-label="Hapus"
-                      onClick={() => router.delete(route('hauling.invoices.payments.destroy', { invoice: i.id, payment: p.id }))}><Trash2 /></Button>}</TableCell>
+                      onClick={() => setRemoving(p)}><Trash2 /></Button>}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -71,6 +73,10 @@ export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: 
           </CardContent>
         </Card>
       </div>
+      <Confirm open={!!removing} destructive title={`Hapus pembayaran ${rp(removing?.amount)}?`}
+        description={`Pembayaran ${i.number} tanggal ${removing?.date} dihapus, jadi jumlah itu tertagih lagi. Tercatat di Riwayat Perubahan.`}
+        confirmLabel="Hapus pembayaran" onCancel={() => setRemoving(null)}
+        onConfirm={() => router.delete(route('hauling.invoices.payments.destroy', { invoice: i.id, payment: removing!.id }), { preserveScroll: true, onFinish: () => setRemoving(null) })} />
       {paying && <PaymentForm invoiceId={i.id} balance={i.balance} methods={methods} onClose={() => setPaying(false)} />}
     </AppLayout>
   )
