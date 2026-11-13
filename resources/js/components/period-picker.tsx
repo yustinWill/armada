@@ -18,8 +18,6 @@ const fmt = (d: string, o: Intl.DateTimeFormatOptions) => day(d).toLocaleDateStr
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 /** A period's dates with their months, so one crossing a month reads whole: "28 Okt – 27 Nov". */
 const span = (p: PeriodChoice) => `${fmt(p.from, { day: 'numeric', month: 'short' })} – ${fmt(p.to, { day: 'numeric', month: 'short' })}`
-const yearDays = (y: number) => (new Date(y, 11, 31).getTime() - new Date(y, 0, 1).getTime()) / 864e5 + 1
-const dayOfYear = (d: string, y: number) => (day(d).getTime() - new Date(y, 0, 1).getTime()) / 864e5
 /** Last day of a month, or today in the running month. */
 const monthEnd = (y: number, m: number) => { const last = iso(new Date(y, m + 1, 0)); return last > today() ? today() : last }
 
@@ -51,7 +49,7 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
   const [to, setTo] = useState(value.to ?? today())
   const pick = (q: Record<string, string>) => (setOpen(false), onPick(q))
   // Per bulan is a date range of one calendar month: only where the page takes a range (user, 2026-11-13)
-  const tabs = ([['period', 'Per periode'], ['month', 'Per bulan'], ['all', 'Semua waktu'], ['range', 'Rentang']] as [Mode, string][])
+  const tabs = ([['period', 'Per periode'], ['month', 'Per bulan'], ['all', 'Semua'], ['range', 'Rentang']] as [Mode, string][])
     .filter(([m]) => modes.includes(m === 'month' ? 'range' : m))
   // one year at a time, so years of periods stay a 12-tile grid
   const years = [...new Set(periods.map(p => Number(p.from.slice(0, 4))))]
@@ -73,11 +71,11 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
         <PopoverTrigger render={<Button variant="outline" className="max-w-[calc(100vw-6rem)] justify-between gap-2" aria-label="Periode atau rentang" />}>
           <span className="truncate">{value.label}</span> <ChevronDown className="size-4 opacity-60" />
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-[min(34rem,calc(100vw-2rem))] gap-3 p-4">
+        <PopoverContent align="end" className="w-[min(26rem,calc(100vw-2rem))] gap-3 p-4">
           {tabs.length > 1 && <div role="tablist" className="grid auto-cols-fr grid-flow-col rounded-lg bg-muted p-0.5 text-sm">
             {tabs.map(([m, label]) => (
               <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => (m === 'all' ? pick({ view: 'all' }) : setMode(m))}
-                className={cn('rounded-md px-2 py-1.5 font-medium transition-colors', mode === m ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                className={cn('rounded-md px-2 py-1.5 font-medium whitespace-nowrap transition-colors', mode === m ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
                 {label}
               </button>
             ))}
@@ -92,34 +90,19 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
                 <Button variant="ghost" size="icon-sm" aria-label="Tahun berikutnya" disabled={year >= Math.max(...years)} onClick={() => setYear(year + 1)}><ChevronRight /></Button>
               </div>
             </div>
-            {/* one row per period with a 12-month track: a period crossing months shows as one bar across them */}
-            <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-x-3 px-2 text-[10px] text-muted-foreground uppercase sm:grid-cols-[minmax(0,1fr)_20rem]">
-              <span />
-              {/* the track's months by name (user, 2026-11-13: single letters J F M … were hard to read); a phone shows every third */}
-              <span className="grid grid-cols-12 text-center normal-case">{months.map((k, i) => <span key={k} className={cn(i % 3 && 'invisible sm:visible')}>{fmt(`${k}-01`, { month: 'short' })}</span>)}</span>
-            </div>
+            {/* one line per period: name and status, its dates with their months (user, 2026-11-13: simple and tidy) */}
             <div className="grid max-h-80 gap-1 overflow-y-auto">
               {yearPeriods.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Tidak ada periode di {year}.</p>}
               {yearPeriods.map(p => {
                 const on = value.view === 'period' && p.id === value.period
-                const total = yearDays(year)
-                const left = Math.max(0, dayOfYear(p.from, year)), right = Math.min(total, dayOfYear(p.to, year) + 1)
                 return (
                   <button key={p.id} type="button" disabled={!p.started} onClick={() => pick({ period: p.id })}
-                    className={cn('grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-x-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:grid-cols-[minmax(0,1fr)_20rem]',
+                    className={cn('flex items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                       on ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')}>
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-1.5 font-medium">{p.name}
-                        {p.current ? <span className={cn('size-1.5 shrink-0 rounded-full', on ? 'bg-primary-foreground' : 'bg-primary')} /> : p.closed ? <Check className="size-3 shrink-0 opacity-60" /> : null}
-                      </span>
-                      <span className={cn('block text-xs tabular-nums', on ? 'opacity-80' : 'text-muted-foreground')}>{span(p)}{!p.started && ' · belum mulai'}</span>
+                    <span className="flex min-w-0 items-center gap-1.5 font-medium">{p.name}
+                      {p.current ? <span className={cn('size-1.5 shrink-0 rounded-full', on ? 'bg-primary-foreground' : 'bg-primary')} /> : p.closed ? <Check className="size-3 shrink-0 opacity-60" /> : null}
                     </span>
-                    <span className={cn('relative h-2 rounded-full', on ? 'bg-primary-foreground/25' : 'bg-muted')}>
-                      {/* month dividers, then the period itself */}
-                      {months.slice(1).map(k => <span key={k} className={cn('absolute inset-y-0 w-px', on ? 'bg-primary-foreground/30' : 'bg-background')} style={{ left: `${(dayOfYear(`${k}-01`, year) / total) * 100}%` }} aria-hidden />)}
-                      <span className={cn('absolute inset-y-0 rounded-full', on ? 'bg-primary-foreground' : p.current ? 'bg-primary' : 'bg-foreground/40')}
-                        style={{ left: `${(left / total) * 100}%`, width: `${Math.max(1, ((right - left) / total) * 100)}%` }} />
-                    </span>
+                    <span className={cn('shrink-0 tabular-nums', on ? 'opacity-80' : 'text-muted-foreground')}>{p.started ? span(p) : 'belum mulai'}</span>
                   </button>
                 )
               })}
