@@ -111,7 +111,7 @@ class MasterController extends Controller
             ])->sortByDesc('trips')->values(),
             'trips' => $trips->map(fn (Trip $t) => [
                 'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M Y'), 'truckId' => $t->truck_id, 'truck' => $t->truck->code,
-                'driver' => $t->driver?->name, 'status' => $t->status, 'tonnes' => round(($t->billed_kg ?? 0) / 1000, 2), 'income' => $t->income, 'wage' => $t->wage,
+                'driverId' => $t->driver_id, 'driver' => $t->driver?->name, 'status' => $t->status, 'tonnes' => round(($t->billed_kg ?? 0) / 1000, 2), 'income' => $t->income, 'wage' => $t->wage,
             ]),
             'history' => ChangeLog::history(Route::class, $route->id, [
                 'code' => ['Kode', ''], 'km' => ['Jarak', 'km'], 'standard_liters' => ['Standar solar', 'L'], 'default_wage' => ['Upah standar', 'Rp'],

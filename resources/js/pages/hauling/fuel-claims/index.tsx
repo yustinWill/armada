@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
 import { type LegendItem } from '@/components/status-legend'
 import { takeIntent } from '@/lib/intent'
-import { DriverFilter, TruckLink } from '../links'
+import { DriverLink, TruckLink } from '../links'
 
 type Claim = {
   id: number; number: string; date: string; dateLabel: string; truckId: number; truck: string; driverId: number; driver: string
@@ -77,7 +77,7 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
     { key: 'number', label: 'No.', sortable: true, render: c => <><Link href={route('hauling.fuel-claims.show', c.id)} className="font-mono text-xs text-primary hover:underline">{c.number}</Link><Twins twins={c.twins} /></> },
     { key: 'date', label: 'Tanggal', sortable: true, render: c => c.dateLabel },
     { key: 'truck', label: 'Truk', render: c => <TruckLink id={c.truckId} code={c.truck} /> },
-    { key: 'driver', label: 'Sopir', render: c => <DriverFilter name={c.driver} /> },
+    { key: 'driver', label: 'Sopir', render: c => <DriverLink id={c.driverId} name={c.driver} /> },
     { key: 'trips', label: 'Ritase', align: 'right' },
     { key: 'liters', label: 'Diklaim', align: 'right', render: c => num(c.liters) + ' L' },
     { key: 'standard', label: 'Standar', align: 'right', render: c => num(c.standard) + ' L' },

@@ -10,12 +10,12 @@ import { useCan } from '@/lib/can'
 import { num, rp } from '@/lib/format'
 import type { Option } from '@/types'
 import { type Col, ReportTable } from '../../owner/parts'
-import { DriverFilter, TruckLink } from '../links'
+import { DriverLink, TruckLink } from '../links'
 import { TRIP_LEGEND, TRIP_STATUS } from '../trips/index'
 import { type Route, RouteForm } from './routes'
 
 type ByTruck = { id: number; code: string; trips: number; tonnes: number; income: number; wages: number; last: string }
-type Trip = { id: number; number: string; date: string; truckId: number; truck: string; driver: string | null; status: keyof typeof TRIP_STATUS; tonnes: number; income: number; wage: number }
+type Trip = { id: number; number: string; date: string; truckId: number; truck: string; driverId: number | null; driver: string | null; status: keyof typeof TRIP_STATUS; tonnes: number; income: number; wage: number }
 type Props = {
   route: Route & { origin: { id: number; name: string }; destination: { id: number; name: string } }
   byTruck: ByTruck[]
@@ -47,7 +47,7 @@ export default function RouteShow({ route: r, byTruck, trips, history, options }
     { key: 'number', label: 'Surat tugas', cell: t => <Link href={route('hauling.trips.show', t.id)} className="font-mono text-xs text-primary hover:underline">{t.number}</Link> },
     { key: 'date', label: 'Tanggal' },
     { key: 'truck', label: 'Truk', cell: t => <TruckLink id={t.truckId} code={t.truck} /> },
-    { key: 'driver', label: 'Sopir', cell: t => <DriverFilter name={t.driver} /> },
+    { key: 'driver', label: 'Sopir', cell: t => <DriverLink id={t.driverId} name={t.driver} /> },
     { key: 'tonnes', label: 'Ton', num: true, total: n => num(n, 1), cell: t => num(t.tonnes, 2) },
     { key: 'income', label: 'Pendapatan', num: true, total: true, cell: t => rp(t.income) },
     { key: 'wage', label: 'Upah', num: true, total: true, cell: t => rp(t.wage) },
