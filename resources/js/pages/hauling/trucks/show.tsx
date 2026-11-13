@@ -171,6 +171,13 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       ]} />
 
       <Chart id="laba" title="Laba dan biaya per periode" note="Semua periode sejak data ada (yang dipilih tebal). Batang = biaya bertumpuk, garis abu putus-putus = pendapatan, garis biru = laba (pendapatan − semua biaya). Arahkan ke periode untuk rinciannya.">
+        {/* what the truck still owes, only while it owes it (user, 2026-11-13: not a fact of every truck, so not on the spec card) */}
+        {(t.leasingLeft > 0 || t.dpLeft > 0) && (
+          <p className="mb-4 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+            <span className="text-muted-foreground">Cicilan truk: </span>
+            {[t.leasingLeft > 0 && `leasing ${jt(t.leasing)}/periode, sisa ${jt(t.leasingLeft)}`, t.dpLeft > 0 && `DP ${jt(t.dp)}/periode, sisa ${jt(t.dpLeft)}`].filter(Boolean).join(' · ')}
+          </p>
+        )}
         {byPeriod.length ? (
           <ChartContainer config={periodConfig} className="h-72 w-full">
             <ComposedChart data={byPeriod}>

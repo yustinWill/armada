@@ -75,7 +75,7 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
                 </div>
               ))}
             </dl>
-            {actions && <div className="flex flex-wrap items-center justify-end gap-1">{actions(row)}</div>}
+            {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions(row)}</div>}
           </div>
         ))}
       </div>
@@ -106,7 +106,7 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
                   {cell(row, c)}
                 </TableCell>
               ))}
-              {actions && <TableCell className="pr-4 text-right whitespace-nowrap">{actions(row)}</TableCell>}
+              {actions && <TableCell className="pr-4 text-right whitespace-nowrap"><div className="inline-flex items-center justify-end gap-2">{actions(row)}</div></TableCell>}
             </TableRow>
           ))}
         </TableBody>
