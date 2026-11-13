@@ -1,10 +1,11 @@
 import { Link } from '@inertiajs/react'
 import { useForm } from '@/lib/use-form'
 import { Gauge, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Field } from '@/components/field'
 import { Pick } from '@/components/pick'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -12,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { num, rp, today } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 
 export type Route = { id: number; code: string; origin_id: number; destination_id: number; km: number; standard_liters: number; default_wage: number; way: string; wages: { truck_id: number; amount: number }[] }
@@ -92,25 +94,81 @@ export function RouteForm({ route: r, options, onClose }: { route: Route | null;
   )
 }
 
+type Change = { code: string; id: number; way: string; old: number; new: number; trips: number }
+
+/**
+ * Kalibrasi standar solar with a preview (user, 2026-11-13: "what does this do?"): each route's standard against what
+ * its trips actually used in the range, before anything changes; routes measured on few trips can be left out.
+ */
 function Calibrate({ onClose }: { onClose: () => void }) {
   const ago = new Date(Date.now() - 60 * 864e5).toLocaleDateString('sv-SE')
-  const form = useForm({ from: ago, to: today() })
+  const form = useForm({ from: ago, to: today(), routes: [] as string[] })
+  const [rows, setRows] = useState<Change[] | null>(null)
+  useEffect(() => {
+    setRows(null)
+    const t = setTimeout(() => fetch(route('hauling.routes.calibrate-preview', { from: form.data.from, to: form.data.to }), { headers: { Accept: 'application/json' } })
+      .then(r => r.json()).then((list: Change[]) => (setRows(list), form.setData('routes', list.filter(c => c.trips >= FEW && c.new !== c.old).map(c => c.code)))), 300)
+    return () => clearTimeout(t)
+  }, [form.data.from, form.data.to])
+  const max = Math.max(1, ...(rows ?? []).flatMap(c => [c.old, c.new]))
+  const picked = form.data.routes
+  const toggle = (code: string, on: boolean) => form.setData('routes', on ? [...picked, code] : picked.filter(c => c !== code))
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Kalibrasi standar solar</DialogTitle>
-          <DialogDescription>Standar tiap rute diganti dengan rata-rata pemakaian nyata per ritase pada rentang ini. Surat tugas yang sudah terbit tetap memakai standar lamanya.</DialogDescription>
+          <DialogDescription>
+            Standar solar tiap rute diganti dengan rata-rata liter yang benar-benar dipakai per ritase pada rentang ini, dihitung dari klaim solar
+            (klaim untuk beberapa ritase dibagi menurut standarnya). Hanya surat tugas baru yang memakai standar baru; yang sudah terbit tetap.
+            Standar menentukan batas toleransi, jadi juga jumlah Potong.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Dari" error={form.errors.from}><Input type="date" value={form.data.from} onChange={e => form.setData('from', e.target.value)} /></Field>
           <Field label="Sampai" error={form.errors.to}><Input type="date" value={form.data.to} onChange={e => form.setData('to', e.target.value)} /></Field>
         </div>
+        {rows === null ? <Loader2 className="mx-auto my-6 animate-spin text-muted-foreground" />
+          : rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Tidak ada ritase berklaim solar pada rentang ini.</p> : (
+            <div className="max-h-[50vh] overflow-y-auto rounded-lg border">
+              <table className="w-full text-sm tabular-nums">
+                <thead className="sticky top-0 bg-background text-xs text-muted-foreground"><tr className="border-b">
+                  <th className="w-8 px-2 py-2" /><th className="px-2 py-2 text-left font-normal">Rute</th><th className="px-2 py-2 text-right font-normal">Ritase</th>
+                  <th className="px-2 py-2 text-left font-normal">Standar sekarang → terukur</th><th className="px-2 py-2 text-right font-normal">Perubahan</th>
+                </tr></thead>
+                <tbody>{rows.map(c => {
+                  const d = c.new - c.old, few = c.trips < FEW
+                  return (
+                    <tr key={c.code} className="border-b last:border-0">
+                      <td className="px-2 py-2"><Checkbox checked={picked.includes(c.code)} disabled={c.new === c.old} onCheckedChange={v => toggle(c.code, !!v)} aria-label={`Ubah ${c.code}`} /></td>
+                      <td className="px-2 py-2"><div className="font-medium">{c.code}</div><div className="text-xs text-muted-foreground">{c.way}</div></td>
+                      <td className="px-2 py-2 text-right">{num(c.trips)}{few && <div className="text-xs text-amber-700 dark:text-amber-300">sedikit</div>}</td>
+                      <td className="px-2 py-2">
+                        <div className="grid gap-0.5">
+                          <div className="flex items-center gap-2"><span className="h-2 rounded-full bg-muted-foreground/40" style={{ width: `${(c.old / max) * 100}%` }} /><span className="text-xs whitespace-nowrap text-muted-foreground">{num(c.old)} L</span></div>
+                          <div className="flex items-center gap-2"><span className="h-2 rounded-full bg-sky-500" style={{ width: `${(c.new / max) * 100}%` }} /><span className="text-xs font-medium whitespace-nowrap">{num(c.new)} L</span></div>
+                        </div>
+                      </td>
+                      <td className={cn('px-2 py-2 text-right whitespace-nowrap', d > 0 ? 'text-red-600' : d < 0 ? 'text-emerald-600' : 'text-muted-foreground')}>
+                        {d === 0 ? 'sama' : <>{d > 0 ? '+' : '−'}{num(Math.abs(d))} L<div className="text-xs">{d > 0 ? '+' : '−'}{num(Math.abs(d / (c.old || 1)) * 100, 1)}%</div></>}
+                      </td>
+                    </tr>
+                  )
+                })}</tbody>
+              </table>
+            </div>
+          )}
+        {rows && rows.length > 0 && <p className="text-xs text-muted-foreground">Abu = standar sekarang, biru = rata-rata terukur. Rute dengan kurang dari {FEW} ritase tidak dicentang: rata-ratanya belum bisa dipegang.</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Batal</Button>
-          <Button disabled={form.processing} onClick={() => form.post(route('hauling.routes.calibrate'), { onSuccess: onClose })}>{form.processing && <Loader2 className="animate-spin" />} Kalibrasi</Button>
+          <Button disabled={form.processing || !picked.length} onClick={() => form.post(route('hauling.routes.calibrate'), { onSuccess: onClose })}>
+            {form.processing && <Loader2 className="animate-spin" />} Terapkan ke {num(picked.length)} rute
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
+
+/** Fewer measured trips than this and a route's average is left unticked. */
+const FEW = 5

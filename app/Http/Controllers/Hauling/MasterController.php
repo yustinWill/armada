@@ -143,14 +143,26 @@ class MasterController extends Controller
         return back()->with('success', "Rute {$data['code']} tersimpan.");
     }
 
+    /** What Kalibrasi would set, without saving: per route the current and the measured standard (JSON for its dialog). */
+    public function calibratePreview(Request $request, Company $company)
+    {
+        $data = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date']]);
+        if (empty($data['from']) || empty($data['to']) || $data['from'] > $data['to']) {
+            return []; // no range yet (or a backwards one): nothing to preview
+        }
+
+        return array_values(collect(FuelStandards::calibrate($company->id, $data['from'], $data['to'], apply: false))->map(fn ($c, $code) => ['code' => $code] + $c)->all());
+    }
+
     public function calibrate(Request $request, Company $company)
     {
-        $data = $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after_or_equal:from']], [], ['from' => 'dari', 'to' => 'sampai']);
-        $changes = FuelStandards::calibrate($company->id, $data['from'], $data['to']);
+        $data = $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after_or_equal:from'], 'routes' => ['nullable', 'array'], 'routes.*' => ['string']],
+            [], ['from' => 'dari', 'to' => 'sampai', 'routes' => 'rute']);
+        $changes = FuelStandards::calibrate($company->id, $data['from'], $data['to'], only: $data['routes'] ?? null);
 
         return back()->with($changes ? 'success' : 'error', $changes
             ? 'Standar solar diperbarui: '.collect($changes)->map(fn ($c, $code) => "{$code} ".(float) $c['old'].'→'.(float) $c['new'].' L')->implode(', ').'.'
-            : 'Tidak ada klaim solar pada rentang itu.');
+            : 'Tidak ada rute yang diubah.');
     }
 
     // ---- pits and port

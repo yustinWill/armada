@@ -12,8 +12,11 @@ use App\Models\Hauling\Trip;
  */
 class FuelStandards
 {
-    /** @return array<string, array{old: float, new: float, trips: int}> keyed by route code; only routes with claimed trips */
-    public static function calibrate(int $companyId, string $from, string $to, bool $apply = true): array
+    /**
+     * @param  ?array<string>  $only  route codes to change (the preview lets the owner leave out a route measured on few trips)
+     * @return array<string, array{id: int, way: string, old: float, new: float, trips: int}> keyed by route code; only routes with claimed trips
+     */
+    public static function calibrate(int $companyId, string $from, string $to, bool $apply = true, ?array $only = null): array
     {
         $actual = Trip::withoutGlobalScopes()->join('hauling_fuel_claims as c', 'c.id', '=', 'hauling_trips.fuel_claim_id')
             ->where('hauling_trips.company_id', $companyId)->where('hauling_trips.status', 'done')
@@ -23,9 +26,12 @@ class FuelStandards
             ->get()->keyBy('route_id');
 
         $changes = [];
-        foreach (Route::withoutGlobalScopes()->where('company_id', $companyId)->whereIn('id', $actual->keys())->get() as $route) {
+        foreach (Route::withoutGlobalScopes()->with('origin', 'destination')->where('company_id', $companyId)->whereIn('id', $actual->keys())->orderBy('code')->get() as $route) {
+            if ($only !== null && ! in_array($route->code, $only, true)) {
+                continue;
+            }
             $new = round($actual[$route->id]->liters / $actual[$route->id]->trips);
-            $changes[$route->code] = ['old' => $route->standard_liters, 'new' => $new, 'trips' => (int) $actual[$route->id]->trips];
+            $changes[$route->code] = ['id' => $route->id, 'way' => "{$route->origin?->name} → {$route->destination?->name}", 'old' => $route->standard_liters, 'new' => $new, 'trips' => (int) $actual[$route->id]->trips];
             $apply && $route->update(['standard_liters' => $new]);
         }
 

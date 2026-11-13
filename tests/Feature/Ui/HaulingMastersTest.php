@@ -150,7 +150,16 @@ class HaulingMastersTest extends TestCase
     {
         $t = $this->trip($this->own, '2026-09-10');
         FuelClaim::record(['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id, 'trip_ids' => [$t->id], 'port_liters' => 62, 'wsta_liters' => 0], $this->hl->id);
-        $this->post('/HL/rute/kalibrasi', ['from' => '2026-09-01', 'to' => '2026-09-30'])->assertSessionHas('success');
+        $before = $this->route->standard_liters;
+        // the preview shows what would change and saves nothing
+        $this->getJson('/HL/rute/kalibrasi/pratinjau?from=2026-09-01&to=2026-09-30')->assertOk()
+            ->assertJsonPath('0.code', $this->route->code)->assertJsonPath('0.new', 62)->assertJsonPath('0.trips', 1);
+        $this->getJson('/HL/rute/kalibrasi/pratinjau')->assertOk()->assertExactJson([]);
+        $this->assertSame($before, $this->route->fresh()->standard_liters);
+        // only the routes left ticked change
+        $this->post('/HL/rute/kalibrasi', ['from' => '2026-09-01', 'to' => '2026-09-30', 'routes' => ['ANOTHER']])->assertSessionHas('error');
+        $this->assertSame($before, $this->route->fresh()->standard_liters);
+        $this->post('/HL/rute/kalibrasi', ['from' => '2026-09-01', 'to' => '2026-09-30', 'routes' => [$this->route->code]])->assertSessionHas('success');
         $this->assertSame(62.0, $this->route->fresh()->standard_liters);
     }
 

@@ -84,6 +84,7 @@ Route::controller(MasterController::class)->name('hauling.')->group(function () 
     Route::post('/rute', 'saveRoute')->name('routes.store');
     Route::get('/rute/{route}', 'route')->name('routes.show');
     Route::put('/rute/{route}', 'saveRoute')->name('routes.update');
+    Route::get('/rute/kalibrasi/pratinjau', 'calibratePreview')->name('routes.calibrate-preview');
     Route::post('/rute/kalibrasi', 'calibrate')->name('routes.calibrate');
     Route::get('/pit-pelabuhan', 'places')->name('places.index');
     Route::post('/pit-pelabuhan', 'savePlace')->name('places.store');
