@@ -108,6 +108,19 @@ class HaulingMastersTest extends TestCase
             ->where('history.0.by', 'Admin')->where('history.0.changes', fn ($c) => collect($c)->contains('Toleransi solar: 10% → 15%') && collect($c)->contains('Toleransi solar per ritase: 0 L → 8 L') && collect($c)->contains('Harga solar pelabuhan: Rp 10.000 → Rp 11.000')));
     }
 
+    public function test_a_place_and_a_route_have_their_own_pages(): void
+    {
+        $t = $this->trip($this->own, '2026-09-10');
+        $this->get("/HL/pit-pelabuhan/{$this->route->origin_id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/masters/place')
+            ->where('place.kind', 'pit')->has('routes', 1)->where('routes.0.id', $this->route->id)->where('routes.0.other.id', $this->route->destination_id)->where('routes.0.trips', 1));
+        $this->get("/HL/pit-pelabuhan/{$this->route->destination_id}")->assertInertia(fn (Page $p) => $p->where('place.kind', 'port')->where('routes.0.other.id', $this->route->origin_id));
+
+        $this->put("/HL/rute/{$this->route->id}", ['code' => $this->route->code, 'origin_id' => $this->route->origin_id, 'destination_id' => $this->route->destination_id, 'km' => 61, 'standard_liters' => $this->route->standard_liters, 'default_wage' => $this->route->default_wage])->assertSessionHas('success');
+        $this->get("/HL/rute/{$this->route->id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/masters/route')
+            ->where('byTruck.0.id', $this->own->id)->where('byTruck.0.trips', 1)->where('trips.0.id', $t->id)
+            ->where('history.0.changes', fn ($c) => collect($c)->contains(fn ($line) => str_starts_with($line, 'Jarak: ') && str_ends_with($line, '→ 61 km'))));
+    }
+
     public function test_calibration_from_the_routes_page(): void
     {
         $t = $this->trip($this->own, '2026-09-10');

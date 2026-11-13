@@ -80,10 +80,12 @@ Route::delete('/truk/{truck}/cek-tangki/{check}', [TruckController::class, 'dest
 Route::controller(MasterController::class)->name('hauling.')->group(function () {
     Route::get('/rute', 'routes')->name('routes.index');
     Route::post('/rute', 'saveRoute')->name('routes.store');
+    Route::get('/rute/{route}', 'route')->name('routes.show');
     Route::put('/rute/{route}', 'saveRoute')->name('routes.update');
     Route::post('/rute/kalibrasi', 'calibrate')->name('routes.calibrate');
     Route::get('/pit-pelabuhan', 'places')->name('places.index');
     Route::post('/pit-pelabuhan', 'savePlace')->name('places.store');
+    Route::get('/pit-pelabuhan/{place}', 'place')->name('places.show');
     Route::put('/pit-pelabuhan/{place}', 'savePlace')->name('places.update');
     Route::get('/tarif', 'rates')->name('rates.index');
     Route::post('/tarif', 'saveRate')->name('rates.store');

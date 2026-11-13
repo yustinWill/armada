@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\BusinessTime;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -59,5 +60,35 @@ class ChangeLog extends Model
             'label' => $model->getAttribute('number') ?? $model->getAttribute('code') ?? $model->getAttribute('name') ?? $model->getAttribute('plate'),
             'changes' => $changes,
         ]);
+    }
+
+    /**
+     * Riwayat perubahan of some records as a detail page shows it: who, when, what was done, and per field
+     * "Label: before → after" for the fields given ([column => [label, unit]]; unit '%' = a fraction shown ×100,
+     * 'Rp', 'L', 'km', or '' for text). A change touching none of those fields is left out.
+     */
+    public static function history(string $type, array|int $ids, array $fields, int $limit = 30): array
+    {
+        $num = fn ($v, $d) => $d ? rtrim(rtrim(number_format((float) $v, $d, ',', '.'), '0'), ',') : number_format((float) $v, 0, ',', '.');
+        $show = fn ($v, string $unit) => $v === null || $v === '' ? '–' : match ($unit) {
+            '%' => $num($v * 100, 2).'%', 'Rp' => 'Rp '.$num($v, 0), 'L', 'km' => $num($v, 2).' '.$unit, default => (string) $v,
+        };
+
+        $rows = [];
+        foreach (static::with('user')->where('subject_type', $type)->whereIn('subject_id', (array) $ids)->latest('id')->limit($limit)->get() as $l) {
+            $changes = [];
+            if ($l->action === 'updated') {
+                // getAttribute: inside this class $l->changes is Eloquent's own protected $changes (unsaved edits), not the column
+                foreach (array_intersect_key($l->getAttribute('changes') ?? [], $fields) as $k => [$before, $after]) {
+                    $changes[] = $fields[$k][0].': '.$show($before, $fields[$k][1]).' → '.$show($after, $fields[$k][1]);
+                }
+                if (! $changes) {
+                    continue;
+                }
+            }
+            $rows[] = ['id' => $l->id, 'at' => BusinessTime::iso($l->created_at), 'by' => $l->user?->name, 'action' => self::ACTIONS[$l->action] ?? $l->action, 'label' => $l->label, 'changes' => $changes];
+        }
+
+        return $rows;
     }
 }
