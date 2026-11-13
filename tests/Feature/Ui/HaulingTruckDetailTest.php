@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Hauling\Periods;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Owner\Figures;
+use App\Support\BusinessTime;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -62,7 +63,11 @@ class HaulingTruckDetailTest extends TestCase
 
     public function test_the_owner_opens_it_and_the_kantin_does_not(): void
     {
-        $this->actingAs(User::where('email', 'owner@armada.test')->first())->get("/HL/truk/{$this->truck->id}")->assertOk();
+        $this->truck->update(['in_service_on' => BusinessTime::today()->subMonthsNoOverflow(32), 'tank_liters' => 200]);
+        $this->actingAs(User::where('email', 'owner@armada.test')->first())->get("/HL/truk/{$this->truck->id}")->assertOk()
+            ->assertInertia(fn (Page $p) => $p->where('truck.age', '2 th 8 bln')->where('truck.tankLiters', 200)); // the spec card
+        $this->truck->update(['in_service_on' => BusinessTime::today()->subDays(3)]);
+        $this->get("/HL/truk/{$this->truck->id}")->assertInertia(fn (Page $p) => $p->where('truck.age', 'baru'));
         app()->forgetInstance(Company::CURRENT);
         $this->actingAs(User::where('email', 'kantin@armada.test')->first());
         $this->assertContains($this->get("/HL/truk/{$this->truck->id}")->status(), [403, 404]);

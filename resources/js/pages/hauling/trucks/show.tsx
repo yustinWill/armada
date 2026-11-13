@@ -23,6 +23,7 @@ import { Figures } from '../period-tools'
 import { CLAIM_LEGEND, CLAIM_STATUS, type Twin, Twins } from '../fuel-claims/index'
 import { STATUS, type TruckRow } from '../truck-status'
 import { TRIP_LEGEND, TRIP_STATUS } from '../trips/index'
+import { TruckActions, TruckSpec, type TruckSpecProps } from './spec'
 
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null; claimId: number | null }
@@ -31,7 +32,7 @@ type TankRow = { date: string; kind: 'fill' | 'trip' | 'arrival' | 'check'; id: 
 type Claim = { id: number; twins: Twin[]; number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; amount: number; status: keyof typeof CLAIM_STATUS }
 
 type Props = {
-  truck: { id: number; code: string; plate: string | null; model: string | null; partner: string | null; own: boolean; active: boolean; inService: string | null; leasing: number; leasingLeft: number }
+  truck: TruckSpecProps
   status: TruckRow | null
   scope: ScopeValue
   periods: PeriodChoice[]
@@ -143,15 +144,18 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
 
   return (
     <AppLayout title={`Truk ${t.code}`} active="Master"
-      description={[t.plate, t.model, t.partner ? `mitra ${t.partner}` : 'milik sendiri', t.inService && `sejak ${t.inService}`, t.leasing > 0 && `leasing ${rp(t.leasing)}/periode, sisa ${rp(t.leasingLeft)}`].filter(Boolean).join(' · ')}
-      actions={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
+      actions={<>
+        <TruckActions t={t} onTankCheck={() => setChecking(true)} />
+        <PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />
+      </>}>
+
+      <TruckSpec t={t} />
 
       {status && s && (
         <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-sm', s.tile)}>
           <span className="inline-flex items-center gap-2 font-medium"><span className={cn('size-2 rounded-full', s.dot)} /> {s.label}</span>
           <span>{status.detail}</span>
           {status.since && <span className="text-muted-foreground">sejak {when(status.since, { year: false })}</span>}
-          {!t.active && <Badge variant="secondary">Nonaktif</Badge>}
         </div>
       )}
 

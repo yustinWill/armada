@@ -17,6 +17,7 @@ import { useCan } from '@/lib/can'
 import { num, rp } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
 import { type LegendItem } from '@/components/status-legend'
+import { takeIntent } from '@/lib/intent'
 
 type Truck = {
   id: number; code: string; plate: string | null; model: string | null; partner_id: number | null; partner: string | null
@@ -32,7 +33,8 @@ const LEGEND: LegendItem[] = [
 
 export default function Trucks({ trucks, filters, options }: Props) {
   const can = useCan()
-  const [editing, setEditing] = useState<Truck | 'new' | null>(null)
+  // opened from Truk → Tindakan → Ubah data truk (with ?q=<code>, so the row is on this page)
+  const [editing, setEditing] = useState<Truck | 'new' | null>(() => { const id = takeIntent().edit; return trucks.data.find(t => t.id === id) ?? null })
   const columns: Column<Truck>[] = [
     { key: 'code', label: 'Truk', sortable: true, render: t => <div><Link href={route('hauling.trucks.show', { truck: t.id })} className="font-semibold text-primary hover:underline">{t.code}</Link><div className="text-xs text-muted-foreground">{t.plate}</div></div> },
     { key: 'model', label: 'Tipe', className: 'text-muted-foreground' },

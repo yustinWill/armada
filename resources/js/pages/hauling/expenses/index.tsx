@@ -16,6 +16,7 @@ import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { rp, today } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
+import { takeIntent } from '@/lib/intent'
 
 type Expense = {
   id: number; number: string; date: string; dateLabel: string; truckId: number; truck: string; kind: string; kindLabel: string
@@ -33,7 +34,8 @@ type Props = {
 }
 
 export default function Expenses({ expenses, total, filters, periods, scope, kinds, trucks, trips }: Props) {
-  const [editing, setEditing] = useState<Expense | 'new' | null>(null)
+  const [intent, setIntent] = useState(takeIntent) // opened from Truk → Tindakan: the new form, that truck filled in
+  const [editing, setEditing] = useState<Expense | 'new' | null>(intent.create ? 'new' : null)
   const [deleting, setDeleting] = useState<Expense | null>(null)
   const can = useCan()
   const reload = (params: Record<string, string | undefined>) =>
@@ -71,7 +73,7 @@ export default function Expenses({ expenses, total, filters, periods, scope, kin
             <Button size="icon-sm" variant="ghost" aria-label="Hapus" className="text-destructive" onClick={() => setDeleting(e)}><Trash2 /></Button>
           </>}
       />
-      {editing && <ExpenseForm expense={editing === 'new' ? null : editing} kinds={kinds.filter(k => k.value !== 'workshop')} trucks={trucks} trips={trips} onClose={() => setEditing(null)} />}
+      {editing && <ExpenseForm expense={editing === 'new' ? null : editing} kinds={kinds.filter(k => k.value !== 'workshop')} trucks={trucks} trips={trips} truckId={intent.truck} onClose={() => (setEditing(null), setIntent(i => ({ ...i, truck: null })))} />}
       <Confirm open={!!deleting} title={`Hapus ${deleting?.number}?`} description={`${deleting?.kindLabel} ${rp(deleting?.amount)} untuk ${deleting?.truck}.`}
         confirmLabel="Hapus" destructive onCancel={() => setDeleting(null)}
         onConfirm={() => router.delete(route('hauling.expenses.destroy', deleting!.id), { onSuccess: () => setDeleting(null) })} />
@@ -79,10 +81,10 @@ export default function Expenses({ expenses, total, filters, periods, scope, kin
   )
 }
 
-function ExpenseForm({ expense, kinds, trucks, trips, onClose }: { expense: Expense | null; kinds: Option[]; trucks: Option[]; trips: Props['trips']; onClose: () => void }) {
+function ExpenseForm({ expense, kinds, trucks, trips, truckId, onClose }: { expense: Expense | null; kinds: Option[]; trucks: Option[]; trips: Props['trips']; truckId?: number | null; onClose: () => void }) {
   const form = useForm({
     date: expense?.date ?? today(),
-    truck_id: expense?.truckId ?? null as number | null,
+    truck_id: expense?.truckId ?? truckId ?? null as number | null,
     kind: expense?.kind ?? '',
     amount: String(expense?.amount ?? ''),
     trip_id: expense?.tripId ?? null as number | null,

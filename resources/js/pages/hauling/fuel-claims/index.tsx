@@ -23,6 +23,7 @@ import { StatusPill } from '@/components/status-pill'
 import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
 import { type LegendItem } from '@/components/status-legend'
+import { takeIntent } from '@/lib/intent'
 
 type Claim = {
   id: number; number: string; date: string; dateLabel: string; truckId: number; truck: string; driverId: number; driver: string
@@ -63,7 +64,8 @@ export function Twins({ twins }: { twins: Twin[] }) {
 }
 
 export default function FuelClaims({ claims, counts, bulk, filters, periods, scope, settings, options }: Props) {
-  const [editing, setEditing] = useState<Claim | 'new' | null>(null)
+  const [intent, setIntent] = useState(takeIntent) // opened from Truk → Tindakan: the new form, that truck filled in
+  const [editing, setEditing] = useState<Claim | 'new' | null>(intent.create ? 'new' : null)
   const [deciding, setDeciding] = useState<{ claim: Claim; action: 'approve' | 'deduct' } | null>(null)
   const [bulkOpen, setBulkOpen] = useState(false)
   const can = useCan()
@@ -112,7 +114,7 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
         </>}
       />
 
-      {editing && <ClaimForm claim={editing === 'new' ? null : editing} options={options} settings={settings} onClose={() => setEditing(null)} />}
+      {editing && <ClaimForm claim={editing === 'new' ? null : editing} options={options} settings={settings} truckId={intent.truck} onClose={() => (setEditing(null), setIntent(i => ({ ...i, truck: null })))} />}
       <Confirm
         open={!!deciding}
         title={deciding?.action === 'deduct' ? `Potong kelebihan ${deciding.claim.number}?` : `Setujui ${deciding?.claim.number}?`}
@@ -138,10 +140,10 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
   )
 }
 
-function ClaimForm({ claim, options, settings, onClose }: { claim: Claim | null; options: Props['options']; settings: Props['settings']; onClose: () => void }) {
+function ClaimForm({ claim, options, settings, truckId, onClose }: { claim: Claim | null; options: Props['options']; settings: Props['settings']; truckId?: number | null; onClose: () => void }) {
   const form = useForm({
     date: claim?.date ?? today(),
-    truck_id: claim?.truckId ?? null as number | null,
+    truck_id: claim?.truckId ?? truckId ?? null as number | null,
     driver_id: claim?.driverId ?? null as number | null,
     trip_ids: [] as number[],
     port_liters: String(claim?.portLiters ?? ''),
