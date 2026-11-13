@@ -1,8 +1,10 @@
 import { Link, router } from '@inertiajs/react'
-import { Banknote, FileText, Loader2 } from 'lucide-react'
+import { Banknote, FileText, Loader2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
+import { Confirm } from '@/components/confirm'
 import { DataTable, type Column } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableFooter, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
@@ -13,21 +15,24 @@ import { useCan } from '@/lib/can'
 
 type Row = { id: number; label: string; kind: string; credit: number }
 type Notes = { contact: number; sales: SaleRow[] }
+type Settled = { contactId: number; label: string; paidAt: string; when: string; notes: number; amount: number }
 type Props = {
   rows: Paginated<Row>
   totals: { people: number; credit: number }
   filters: { q?: string; sort?: string; dir?: string }
   notes?: Notes
+  settled: Settled[]
 }
 
 /** Where the person's kredit can be deducted, if whoever makes that pay run ticks them. */
 const PAY_RUN: Record<string, string> = { Sopir: 'Slip sopir', Mekanik: 'Komisi mekanik', Mitra: 'Settlement mitra' }
 
-export default function Debts({ rows, totals: t, filters, notes }: Props) {
+export default function Debts({ rows, totals: t, filters, notes, settled }: Props) {
   const can = useCan()
   const [open, setOpen] = useState<Row | null>(null)
   const [paying, setPaying] = useState<Row | null>(null)
   const [busy, setBusy] = useState(false)
+  const [undoing, setUndoing] = useState<Settled | null>(null)
   const showNotes = (r: Row) => {
     setOpen(r)
     router.reload({ only: ['notes'], data: { contact: r.id } })
@@ -56,6 +61,38 @@ export default function Debts({ rows, totals: t, filters, notes }: Props) {
           <Button size="sm" variant="ghost" onClick={() => showNotes(r)}><FileText /> Nota</Button>
           {can('payments') && <Button size="sm" variant="outline" onClick={() => setPaying(r)}><Banknote /> Terima pelunasan</Button>}
         </>}
+      />
+
+      {can('payments') && settled.length > 0 && (
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b py-4">
+            <CardTitle>Pelunasan 30 hari terakhir</CardTitle>
+            <CardDescription>Salah orang atau belum benar-benar dibayar? Batalkan, notanya kembali belum dibayar.</CardDescription>
+          </CardHeader>
+          <Table>
+            <TableBody>
+              {settled.map(s => (
+                <TableRow key={`${s.contactId}-${s.paidAt}`}>
+                  <TableCell className="pl-4 whitespace-nowrap text-muted-foreground">{s.when}</TableCell>
+                  <TableCell className="font-medium">{s.label}</TableCell>
+                  <TableCell className="text-muted-foreground">{s.notes} nota</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{rp(s.amount)}</TableCell>
+                  <TableCell className="pr-4 text-right"><Button size="sm" variant="ghost" onClick={() => setUndoing(s)}><Undo2 /> Batalkan</Button></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+
+      <Confirm
+        open={!!undoing}
+        destructive
+        title={`Batalkan pelunasan ${undoing?.label}?`}
+        description={`${undoing?.notes} nota senilai ${rp(undoing?.amount)} kembali belum dibayar dan muncul lagi di Siapa Berutang. Tercatat di Riwayat Perubahan.`}
+        confirmLabel="Batalkan pelunasan"
+        onCancel={() => setUndoing(null)}
+        onConfirm={() => router.post(route('kantin.debts.unpay', undoing!.contactId), { paid_at: undoing!.paidAt }, { preserveScroll: true, onFinish: () => setUndoing(null) })}
       />
 
       <Dialog open={!!open} onOpenChange={o => !o && setOpen(null)}>

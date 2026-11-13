@@ -93,6 +93,17 @@ class KantinTest extends TestCase
         $this->assertNotNull(Sale::where('payment', 'credit')->sole()->paid_at);
         $this->post("/KT/siapa-berutang/{$buyer->id}/lunas")->assertStatus(409);
         $this->get('/KT/siapa-berutang')->assertInertia(fn (Page $page) => $page->has('rows.data', 0));
+
+        // a wrong pelunasan is undone from its row; a pay run's deduction (paid_at set too) is never offered nor touched
+        $deducted = Sale::create(['company_id' => $tea->company_id, 'number' => 'KS-X', 'date' => '2026-10-05', 'contact_id' => $buyer->id, 'payment' => 'credit', 'total' => 500, 'paid_at' => now()]);
+        Deduction::create(['company_id' => $deducted->company_id, 'contact_id' => $buyer->id, 'date' => '2026-10-05', 'amount' => 500, 'source' => 'kantin_sale', 'source_id' => $deducted->id]);
+        $paidAt = Sale::where('number', '!=', 'KS-X')->where('payment', 'credit')->sole()->paid_at->toDateTimeString();
+        $this->get('/KT/siapa-berutang')->assertInertia(fn (Page $page) => $page->has('settled', 1)
+            ->where('settled.0', ['contactId' => $buyer->id, 'label' => $buyer->label, 'paidAt' => $paidAt, 'when' => '5 Okt 2026 18:00', 'notes' => 1, 'amount' => 3000]));
+        $this->post("/KT/siapa-berutang/{$buyer->id}/batal-lunas", ['paid_at' => $paidAt])->assertSessionHas('success', "Pelunasan {$buyer->label} Rp 3.000 dibatalkan.");
+        $this->post("/KT/siapa-berutang/{$buyer->id}/batal-lunas", ['paid_at' => $paidAt])->assertStatus(409);
+        $this->assertNotNull($deducted->fresh()->paid_at);
+        $this->get('/KT/siapa-berutang')->assertInertia(fn (Page $page) => $page->where('rows.data.0.credit', 3000)->has('settled', 0));
     }
 
     public function test_a_buyer_who_left_is_not_offered_at_the_till(): void

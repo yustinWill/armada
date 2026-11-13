@@ -72,6 +72,12 @@ class FeedTest extends TestCase
         $this->assertSame('workshop', $channel);
         $this->assertStringContainsString("**Pembayaran** {$credit->number}", $text);
         $this->assertStringContainsString('Rp 1.000 · sisa', $text);
+
+        $this->delete("/WS/piutang/{$credit->id}/bayar/".$credit->receipts()->latest('id')->value('id'))->assertSessionHas('success');
+        [$channel, $text] = $this->posts()[2];
+        $this->assertSame('workshop', $channel);
+        $this->assertStringContainsString("**Pembayaran dihapus** {$credit->number}", $text);
+        $this->assertStringContainsString('oleh Akuntan', $text);
     }
 
     public function test_a_trip_posts_when_it_leaves_arrives_and_is_cancelled(): void

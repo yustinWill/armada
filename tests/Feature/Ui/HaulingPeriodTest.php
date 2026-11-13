@@ -78,6 +78,11 @@ class HaulingPeriodTest extends TestCase
         $this->assertNull($sale->fresh()->paid_at); // still kantin kredit
         $this->get("/HL/settlement-mitra/{$s->id}")->assertInertia(fn (Page $p) => $p->component('hauling/settlements/show')->has('settlement.lines', 1));
         $this->post("/HL/settlement-mitra/{$s->id}/bayar")->assertStatus(409);
+
+        $s->update(['paid_at' => now()]); // marked paid by mistake (here by hand: a loss can't be paid)
+        $this->post("/HL/settlement-mitra/{$s->id}/batal-bayar")->assertSessionHas('success');
+        $this->assertNull($s->fresh()->paid_at);
+        $this->post("/HL/settlement-mitra/{$s->id}/batal-bayar")->assertStatus(409);
     }
 
     public function test_invoices_and_payments(): void

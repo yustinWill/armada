@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Workshop;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Deduction;
+use App\Models\Workshop\Receipt;
 use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
 use App\Support\BusinessTime;
@@ -58,7 +59,7 @@ class ReceivableController extends Controller
                     'total' => $wo->total, 'paid' => (float) $wo->paid, 'left' => $wo->total - $wo->paid,
                     'age' => $wo->total <= $wo->paid ? 'Lunas' : ($late > 0 ? "lewat {$late} hari" : ($late === 0 ? 'jatuh tempo hari ini' : (-$late).' hari lagi')),
                     'late' => $wo->total > $wo->paid && $late > 0,
-                    'receipts' => $wo->receipts->sortBy('date')->map(fn ($r) => ['date' => $r->date->translatedFormat('j M Y'), 'amount' => $r->amount, 'note' => $r->note])->values(),
+                    'receipts' => $wo->receipts->sortBy('date')->map(fn ($r) => ['id' => $r->id, 'date' => $r->date->translatedFormat('j M Y'), 'amount' => $r->amount, 'note' => $r->note])->values(),
                 ];
             });
 
@@ -88,5 +89,15 @@ class ReceivableController extends Controller
         Feed::receipt($workOrder, $receipt, $request->user());
 
         return back()->with('success', "Pembayaran {$workOrder->number} tercatat.");
+    }
+
+    /** A payment typed wrong: removed, so the work order owes that amount again. */
+    public function destroyReceipt(Request $request, Company $company, WorkOrder $workOrder, Receipt $receipt)
+    {
+        abort_unless($receipt->work_order_id === $workOrder->id, 404);
+        $receipt->delete();
+        Feed::receiptRemoved($workOrder, $receipt, $request->user());
+
+        return back()->with('success', "Pembayaran {$workOrder->number} dihapus.");
     }
 }

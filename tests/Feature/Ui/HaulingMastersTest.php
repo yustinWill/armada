@@ -4,7 +4,9 @@ namespace Tests\Feature\Ui;
 
 use App\Models\Company;
 use App\Models\Hauling\FuelClaim;
+use App\Models\Hauling\Place;
 use App\Models\Hauling\Rate;
+use App\Models\Hauling\Route as HaulingRoute;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Truck;
 use App\Models\User;
@@ -76,8 +78,28 @@ class HaulingMastersTest extends TestCase
         $this->assertSame([60.0, 175000.0], [$this->route->fresh()->km, $this->route->fresh()->wageFor($t9)]);
         $this->assertSame(120000.0, $this->route->fresh()->wageFor($this->own), 'the old per-truck wage was replaced by the list');
 
+        $this->post('/HL/rute', ['code' => 'R2'] + $route)->assertSessionHas('success');
+        $this->assertSame(175000.0, HaulingRoute::where('code', 'R2')->sole()->wageFor($t9));
+
+        $truck = ['code' => 'T9', 'plate' => 'KT 8001 AB', 'leasing_per_period' => 0, 'leasing_left' => 0, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => false];
+        $this->put("/HL/truk/{$t9->id}", $truck)->assertSessionHas('success');
+        $this->assertSame(['KT 8001 AB', false], [$t9->fresh()->plate, (bool) $t9->fresh()->active]);
+        $this->put("/HL/truk/{$t9->id}", ['code' => $this->own->code] + $truck)->assertSessionHasErrors('code');
+
+        $this->post('/HL/pit-pelabuhan', ['code' => 'PIT-2', 'name' => 'Pit Dua', 'kind' => 'pit'])->assertSessionHas('success');
+        $pit = Place::where('code', 'PIT-2')->sole();
+        $this->put("/HL/pit-pelabuhan/{$pit->id}", ['code' => 'PIT-2', 'name' => 'Pit Dua Baru', 'kind' => 'pit'])->assertSessionHas('success');
+        $this->assertSame('Pit Dua Baru', $pit->fresh()->name);
+        $this->put("/HL/pit-pelabuhan/{$pit->id}", ['code' => Place::whereKeyNot($pit->id)->value('code'), 'name' => 'x', 'kind' => 'pit'])->assertSessionHasErrors('code');
+
         $this->post('/HL/tarif', ['customer_id' => $this->customer->id, 'valid_from' => '2026-11-01', 'rate_ton_km' => 2100, 'weight_basis' => 'pit', 'shrink_tolerance_pct' => 0.5])->assertSessionHas('success');
         $this->assertSame(0.005, Rate::where('valid_from', '2026-11-01')->sole()->shrink_tolerance_pct);
+
+        // a tarif edit reaches only trips issued after it: each trip keeps the tarif it was issued with
+        $trip = $this->trip($this->own, '2026-09-10');
+        $rate = Rate::where('valid_from', '<=', '2026-09-10')->orderByDesc('valid_from')->first();
+        $this->put("/HL/tarif/{$rate->id}", ['customer_id' => $this->customer->id, 'valid_from' => $rate->valid_from->toDateString(), 'rate_ton_km' => 9999, 'weight_basis' => 'pit', 'shrink_tolerance_pct' => 0])->assertSessionHas('success');
+        $this->assertSame([9999.0, $trip->rate_ton_km], [$rate->fresh()->rate_ton_km, $trip->fresh()->rate_ton_km]);
 
         $this->put('/HL/pengaturan-hauling', ['advance_pct' => 25, 'fuel_tolerance_pct' => 15, 'fuel_price_port' => 11000, 'fuel_price_wsta' => 12500])->assertSessionHas('success');
         $this->assertSame([0.25, 0.15], [Setting::for($this->hl->id)->advance_pct, Setting::for($this->hl->id)->fuel_tolerance_pct]);

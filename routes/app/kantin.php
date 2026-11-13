@@ -25,5 +25,6 @@ Route::where(['company' => Company::KANTIN])->group(function () {
 
     Route::get('/siapa-berutang', [DebtController::class, 'index'])->name('kantin.debts.index');
     Route::post('/siapa-berutang/{contact}/lunas', [DebtController::class, 'pay'])->name('kantin.debts.pay');
+    Route::post('/siapa-berutang/{contact}/batal-lunas', [DebtController::class, 'unpay'])->name('kantin.debts.unpay');
     Route::get('/laba-rugi', [ProfitController::class, 'index'])->name('kantin.profit.index');
 });

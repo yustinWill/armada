@@ -3,6 +3,7 @@ import { useForm } from '@/lib/use-form'
 import { Banknote, ChevronDown, ChevronRight, Loader2, Search } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Field } from '@/components/field'
+import { PaymentList, type Payment } from '@/components/payment-list'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -16,7 +17,7 @@ import { useCan } from '@/lib/can'
 
 type Invoice = {
   id: number; number: string; billTo: string; vehicle: string; date: string; dueOn: string; total: number; paid: number; left: number
-  age: string; late: boolean; receipts: { date: string; amount: number; note: string | null }[]
+  age: string; late: boolean; receipts: Payment[]
 }
 type Aging = Record<string, number | string> & { contact: string; potong: number; total: number }
 type Props = {
@@ -124,7 +125,7 @@ export default function Receivables({ aging, buckets, groups, filters, creditDay
                       <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', r.left <= 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
                         : r.late ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-muted text-muted-foreground')}>{r.age}</span>
                     </TableCell>
-                    <TableCell className="pr-4 text-right">{can('payments') && r.left > 0 && <Button size="sm" variant="outline" onClick={() => setReceiving(r)}><Banknote /> Catat bayar</Button>}</TableCell>
+                    <TableCell className="pr-4 text-right">{can('payments') && (r.left > 0 || r.receipts.length > 0) && <Button size="sm" variant="outline" onClick={() => setReceiving(r)}><Banknote /> {r.left > 0 ? 'Catat bayar' : 'Pembayaran'}</Button>}</TableCell>
                   </TableRow>
                 ))}
               </Fragment>
@@ -145,27 +146,19 @@ function ReceiveForm({ invoice: r, onClose }: { invoice: Invoice; onClose: () =>
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Terima pembayaran · {r.number}</DialogTitle>
+          <DialogTitle>{r.left > 0 ? 'Terima pembayaran' : 'Pembayaran'} · {r.number}</DialogTitle>
           <DialogDescription>{r.billTo} · {r.vehicle} · sisa {rp(r.left)}</DialogDescription>
         </DialogHeader>
-        {r.receipts.length > 0 && (
-          <div className="rounded-lg border text-sm">
-            {r.receipts.map((p, i) => (
-              <div key={i} className="flex justify-between gap-3 border-b px-3 py-1.5 last:border-0">
-                <span>{p.date} <span className="text-muted-foreground">{p.note}</span></span><span className="tabular-nums">{rp(p.amount)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-        <form id="receive-form" onSubmit={e => (e.preventDefault(), form.post(route('workshop.receivables.receive', r.id), { preserveScroll: true, onSuccess: onClose }))}
+        <PaymentList items={r.receipts} what={r.number} destroy={id => route('workshop.receivables.receipts.destroy', { workOrder: r.id, receipt: id })} onDone={onClose} />
+        {r.left > 0 && <form id="receive-form" onSubmit={e => (e.preventDefault(), form.post(route('workshop.receivables.receive', r.id), { preserveScroll: true, onSuccess: onClose }))}
           className="grid gap-4 sm:grid-cols-2">
           <Field label="Tanggal" required error={form.errors.date}><Input type="date" value={form.data.date} onChange={e => form.setData('date', e.target.value)} /></Field>
           <Field label="Jumlah (Rp)" required error={form.errors.amount}><Input type="number" inputMode="numeric" autoFocus value={form.data.amount} onChange={e => form.setData('amount', e.target.value)} /></Field>
           <Field label="Catatan" error={form.errors.note} className="sm:col-span-2"><Input value={form.data.note} placeholder="Mis. transfer BCA" onChange={e => form.setData('note', e.target.value)} /></Field>
-        </form>
+        </form>}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Batal</Button>
-          <Button type="submit" form="receive-form" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Simpan pembayaran</Button>
+          <Button variant="outline" onClick={onClose}>{r.left > 0 ? 'Batal' : 'Tutup'}</Button>
+          {r.left > 0 && <Button type="submit" form="receive-form" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Simpan pembayaran</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

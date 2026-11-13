@@ -100,6 +100,11 @@ final class Feed
         self::post('workshop', "💰 **Pembayaran** {$wo->number} · {$wo->bill_to} · ".self::rp($receipt->amount).' · '.($left > 0 ? 'sisa '.self::rp($left) : 'lunas').' · dicatat '.($by?->name ?? '-'));
     }
 
+    public static function receiptRemoved(WorkOrder $wo, Receipt $receipt, ?User $by): void
+    {
+        self::post('workshop', "↩️ **Pembayaran dihapus** {$wo->number} · {$wo->bill_to} · ".self::rp($receipt->amount).' tanggal '.$receipt->date->translatedFormat('j M Y').' · sisa '.self::rp($wo->total - $wo->receipts()->sum('amount')).' · oleh '.($by?->name ?? '-'));
+    }
+
     public static function workshopDay(Company $company, string $day): void
     {
         [$from, $to] = [BusinessTime::at("{$day} 00:00"), BusinessTime::at("{$day} 00:00")->addDay()];

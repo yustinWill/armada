@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Workshop\ReceivableController;
 use App\Models\Company;
 use App\Models\Purchase;
+use App\Models\PurchasePayment;
 use App\Support\BusinessTime;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -43,7 +44,7 @@ class PayableController extends Controller
                     'total' => $p->total, 'paid' => (float) $p->paid, 'left' => $p->total - $p->paid,
                     'age' => $p->total <= $p->paid ? 'Lunas' : ($days > 0 ? "lewat {$days} hari" : ($days === 0 ? 'jatuh tempo hari ini' : (-$days).' hari lagi')),
                     'late' => $p->total > $p->paid && $days > 0,
-                    'payments' => $p->payments->sortBy('date')->map(fn ($r) => ['date' => $r->date->translatedFormat('j M Y'), 'amount' => $r->amount, 'note' => $r->note])->values(),
+                    'payments' => $p->payments->sortBy('date')->map(fn ($r) => ['id' => $r->id, 'date' => $r->date->translatedFormat('j M Y'), 'amount' => $r->amount, 'note' => $r->note])->values(),
                 ];
             });
 
@@ -69,5 +70,14 @@ class PayableController extends Controller
         ], [], ['date' => 'tanggal', 'amount' => 'jumlah', 'note' => 'catatan']));
 
         return back()->with('success', "Pembayaran {$purchase->number} tercatat.");
+    }
+
+    /** A payment typed wrong: removed, so the purchase is owed again. */
+    public function destroyPayment(Company $company, Purchase $purchase, PurchasePayment $payment)
+    {
+        abort_unless($payment->purchase_id === $purchase->id, 404);
+        $payment->delete();
+
+        return back()->with('success', "Pembayaran {$purchase->number} dihapus.");
     }
 }
