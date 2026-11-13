@@ -9,10 +9,12 @@ import { StatusPill } from '@/components/status-pill'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
@@ -95,11 +97,11 @@ function Chart({ id, title, note, action, children, className }: { id?: string; 
 }
 
 /** A filter chip that switches one condition on and off, with its count. */
-const Toggle = ({ on, onClick, dot, label, n }: { on: boolean; onClick: () => void; dot: string; label: string; n: number }) => (
-  <button type="button" aria-pressed={on} onClick={onClick}
-    className={cn('inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm transition-colors', on ? 'border-foreground bg-foreground text-background' : 'hover:bg-muted')}>
-    <span className={cn('size-2.5 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
-  </button>
+/** An on/off filter that narrows whichever tab is picked (a checkbox, so it doesn't read as one more tab). */
+const Only = ({ on, onChange, label, n }: { on: boolean; onChange: (v: boolean) => void; label: string; n: number }) => (
+  <Label className="h-8 cursor-pointer gap-2 font-normal">
+    <Checkbox checked={on} onCheckedChange={v => onChange(!!v)} /> Hanya {label} <span className="text-muted-foreground tabular-nums">{n}</span>
+  </Label>
 )
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="py-10 text-center text-sm text-muted-foreground">{children}</p>
@@ -149,15 +151,11 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         <PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />
       </>}>
 
-      <TruckSpec t={t} />
-
-      {status && s && (
-        <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-sm', s.tile)}>
-          <span className="inline-flex items-center gap-2 font-medium"><span className={cn('size-2 rounded-full', s.dot)} /> {s.label}</span>
-          <span>{status.detail}</span>
-          {status.since && <span className="text-muted-foreground">sejak {when(status.since, { year: false })}</span>}
-        </div>
-      )}
+      <TruckSpec t={t} now={status && s && <>
+        <span className="inline-flex items-center gap-2 font-medium"><span className={cn('size-2 rounded-full', s.dot)} /> {s.label}</span>
+        <span>{status.detail}</span>
+        {status.since && <span className="text-muted-foreground">sejak {when(status.since, { year: false })}</span>}
+      </>} />
 
       <Figures items={[
         { label: 'Rit', value: num(kpis.trips), note: `${num(kpis.tonnes, 1)} ton`, href: '#ritase' },
@@ -287,7 +285,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
                   <TabsTrigger key={s} value={s}>{s === 'all' ? 'Semua' : CLAIM_STATUS[s][0]} <span className="text-muted-foreground tabular-nums">{s === 'all' ? claims.length : claims.filter(c => c.status === s).length}</span></TabsTrigger>
                 ))}</TabsList>
               </Tabs>
-              <Toggle on={overOnly} onClick={() => setOverOnly(!overOnly)} dot="bg-amber-500" label="Di atas toleransi" n={claims.filter(isOver).length} />
+              <Only on={overOnly} onChange={setOverOnly} label="di atas toleransi" n={claims.filter(isOver).length} />
             </>}
             cols={[
             { key: 'number', label: 'Klaim', cell: c => <><Link href={route('hauling.fuel-claims.show', c.id)} className="font-medium text-primary hover:underline">{c.number}</Link><Twins twins={c.twins} /></> },
@@ -317,7 +315,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
               <TabsTrigger key={s} value={s}>{s === 'all' ? 'Semua' : TRIP_STATUS[s][0]} <span className="text-muted-foreground tabular-nums">{s === 'all' ? trips.length : trips.filter(r => r.status === s).length}</span></TabsTrigger>
             ))}</TabsList>
           </Tabs>
-          <Toggle on={unclaimed} onClick={() => setUnclaimed(!unclaimed)} dot="bg-sky-500" label="Belum diklaim" n={trips.filter(r => !r.claimId).length} />
+          <Only on={unclaimed} onChange={setUnclaimed} label="belum diklaim" n={trips.filter(r => !r.claimId).length} />
         </>}
         cols={[
         { key: 'number', label: 'Surat tugas', cell: r => <Link href={route('hauling.trips.show', r.id)} className="font-medium whitespace-nowrap text-primary hover:underline">{r.number}</Link> },
