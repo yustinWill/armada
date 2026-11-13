@@ -3,18 +3,23 @@ import { CircleCheck, CircleDot, Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { num, pct, when as fmtWhen } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export type Explain = {
-  id: number; number: string; status: string; truck: string; driver: string; date: string; variance: number; tolerance: number
+  id: number; number: string; status: string; truck: string; driver: string; date: string; variance: number; tolerance: number; over: boolean; toleranceLabel: string
   trips: { id: number; number: string; date: string; route: string; km: number; standard: number }[]
   steps: [string, string, string][]
   tank: { capacity: number | null; level: number }
   slip: { id: number; number: string } | null
   timeline: [string, string | null, string | null][]
+}
+
+/** Litres claimed above (+) or below (−) the routes' standard, the Selisih people read first (user, 2026-11-13). */
+export const litersOver = (liters: number, standard: number) => {
+  const d = Math.round(liters - standard)
+  return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${num(Math.abs(d))} L`
 }
 
 /**
@@ -35,9 +40,12 @@ export function ClaimVariance({ claimId, variance, over, liters, standard, trips
   return <>
     <Tooltip>
       <TooltipTrigger render={<button type="button" onClick={() => setOpen(true)} className="cursor-pointer" />}>
-        <Badge variant={over ? 'destructive' : 'secondary'} className="underline decoration-dotted underline-offset-2">{pct(variance)}</Badge>
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <Badge variant={over ? 'destructive' : 'secondary'} className="tabular-nums underline decoration-dotted underline-offset-2">{litersOver(liters, standard)}</Badge>
+          <span className={cn('text-xs tabular-nums', over ? 'text-destructive' : 'text-muted-foreground')}>{pct(variance)}</span>
+        </span>
       </TooltipTrigger>
-      <TooltipContent>Diklaim {num(liters)} L vs standar {num(standard)} L ({trips} ritase) → {pct(variance, 1)}. Klik untuk rinciannya.</TooltipContent>
+      <TooltipContent>Diklaim {num(liters)} L vs standar {num(standard)} L ({trips} ritase) → {litersOver(liters, standard)}, {pct(variance, 1)}. Klik untuk rinciannya.</TooltipContent>
     </Tooltip>
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
@@ -57,13 +65,17 @@ export function ClaimExplain({ data: d }: { data: Explain }) {
     <div className="grid gap-6">
       <section className="grid gap-2">
         <h3 className="text-sm font-semibold">Ritase yang diklaim</h3>
-        <Table>
-          <TableHeader><TableRow><TableHead>No.</TableHead><TableHead>Tanggal</TableHead><TableHead>Rute</TableHead><TableHead className="text-right">Standar</TableHead></TableRow></TableHeader>
-          <TableBody>{d.trips.map(t => (
-            <TableRow key={t.id}><TableCell className="font-mono text-xs"><Link href={route('hauling.trips.show', t.id)} className="text-primary hover:underline">{t.number}</Link></TableCell><TableCell>{t.date}</TableCell>
-              <TableCell className="max-w-56 truncate">{t.route}</TableCell><TableCell className="text-right tabular-nums">{num(t.standard)} L</TableCell></TableRow>
-          ))}</TableBody>
-        </Table>
+        {/* a list, not a table: the side panel is too narrow for four columns (it scrolled sideways) */}
+        <ul className="divide-y rounded-lg border text-sm">
+          {d.trips.map(t => (
+            <li key={t.id} className="grid grid-cols-[1fr_auto] gap-x-3 px-3 py-2">
+              <span><Link href={route('hauling.trips.show', t.id)} className="font-mono text-xs text-primary hover:underline">{t.number}</Link> <span className="text-muted-foreground">· {t.date}</span></span>
+              <span className="row-span-2 self-center font-medium tabular-nums">{num(t.standard)} L</span>
+              <span className="text-xs text-muted-foreground">{t.route}</span>
+            </li>
+          ))}
+          <li className="grid grid-cols-[1fr_auto] gap-x-3 bg-muted/40 px-3 py-2 font-medium"><span>Standar {d.trips.length} ritase</span><span className="tabular-nums">{num(d.trips.reduce((n, t) => n + t.standard, 0))} L</span></li>
+        </ul>
       </section>
       <section className="grid gap-2">
         <h3 className="text-sm font-semibold">Perhitungan</h3>
@@ -72,12 +84,12 @@ export function ClaimExplain({ data: d }: { data: Explain }) {
             <li key={label} className="grid grid-cols-[1.5rem_1fr_auto] items-baseline gap-x-2 rounded-lg border p-2.5">
               <span className="text-xs text-muted-foreground tabular-nums">{i + 1}.</span>
               <div><div className="text-sm font-medium">{label}</div><div className="text-xs text-muted-foreground">{formula}</div></div>
-              <span className={label === 'Selisih' && d.variance > d.tolerance ? 'font-semibold text-red-600 tabular-nums' : 'font-semibold tabular-nums'}>{result}</span>
+              <span className={label === 'Selisih' && d.over ? 'font-semibold text-red-600 tabular-nums' : 'font-semibold tabular-nums'}>{result}</span>
             </li>
           ))}
         </ol>
         <p className="text-xs text-muted-foreground">
-          Standar tiap ritase diambil dari rute saat surat tugasnya terbit. Di atas batas {num(d.tolerance * 100)}%, klaim bisa disetujui seluruhnya
+          Standar tiap ritase diambil dari rute saat surat tugasnya terbit. Di atas batas toleransi ({d.toleranceLabel}), klaim bisa disetujui seluruhnya
           atau kelebihannya dipotong dari slip sopir.
         </p>
       </section>

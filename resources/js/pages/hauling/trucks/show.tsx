@@ -26,12 +26,13 @@ import { CLAIM_LEGEND, CLAIM_STATUS, type Twin, Twins } from '../fuel-claims/ind
 import { STATUS, type TruckRow } from '../truck-status'
 import { TRIP_LEGEND, TRIP_STATUS } from '../trips/index'
 import { TruckActions, TruckSpec, type TruckSpecProps } from './spec'
+import { litersOver } from '../claim-variance'
 
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null; claimId: number | null }
 type Job = { id: number; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
 type TankRow = { date: string; kind: 'fill' | 'trip' | 'arrival' | 'check'; id: number; number: string; driver: string | null; liters: number; balance: number; note?: string }
-type Claim = { id: number; twins: Twin[]; number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; amount: number; status: keyof typeof CLAIM_STATUS }
+type Claim = { id: number; twins: Twin[]; number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; over: boolean; amount: number; status: keyof typeof CLAIM_STATUS }
 
 type Props = {
   truck: TruckSpecProps
@@ -135,7 +136,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
   const [overOnly, setOverOnly] = useState(false)
   const [tripStatus, setTripStatus] = useState<keyof typeof TRIP_STATUS | 'all'>('all')
   const [unclaimed, setUnclaimed] = useState(false)
-  const isOver = (c: Claim) => c.variance > tolerance
+  const isOver = (c: Claim) => c.over
   const cap = tank.capacity
   // the verdict counts from the latest check in the scope: what came before it was dealt with
   const lastCheck = tank.rows.map(r => r.kind).lastIndexOf('check')
@@ -299,7 +300,8 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
             { key: 'date', label: 'Tanggal' }, { key: 'driver', label: 'Sopir' },
             { key: 'liters', label: 'Diklaim (L)', num: true, total: n => num(n), cell: c => num(c.liters) },
             { key: 'standard', label: 'Standar rute (L)', num: true, total: n => num(n), cell: c => num(c.standard) },
-            { key: 'variance', label: 'Selisih', num: true, cell: c => <span className={cn(c.variance > tolerance && 'font-medium text-amber-600')}>{pct(c.variance, 1)}</span> },
+            { key: 'variance', label: 'Selisih', num: true, cell: c => <span className={cn('whitespace-nowrap tabular-nums', c.over && 'font-medium text-amber-600')}>{litersOver(c.liters, c.standard)} <span className="text-xs text-muted-foreground">{pct(c.variance, 1)}</span></span> },
+
             { key: 'amount', label: 'Jumlah', num: true, total: true, cell: c => rp(c.amount) },
             { key: 'status', label: 'Status', legend: CLAIM_LEGEND, cell: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
           ]} />

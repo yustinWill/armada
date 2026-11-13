@@ -58,17 +58,28 @@ class FuelClaim extends Model
         return $this->standard_liters > 0 ? ($this->liters() - $this->standard_liters) / $this->standard_liters : 0;
     }
 
-    public function isOver(float $tolerance): bool
+    public function tripCount(): int
     {
-        return $this->variance() > $tolerance;
+        return $this->trips_count ?? ($this->relationLoaded('trips') ? $this->trips->count() : $this->trips()->count());
     }
 
-    /** Rupiah of the liters above standard × (1 + tolerance), at the claim's average price per liter. */
-    public function excessAmount(float $tolerance): float
+    /** Standard + the tolerance (Setting::fuelAllowance: the larger of the percent and the litres per ritase). */
+    public function allowedLiters(Setting $s): float
     {
-        $excessLiters = $this->liters() - $this->standard_liters * (1 + $tolerance);
+        return $this->standard_liters + $s->fuelAllowance($this->standard_liters, $this->tripCount());
+    }
 
-        return $excessLiters > 0 && $this->liters() > 0 ? round($excessLiters * $this->amount / $this->liters(), 2) : 0;
+    public function isOver(Setting $s): bool
+    {
+        return $this->liters() > $this->allowedLiters($s) + 0.0001;
+    }
+
+    /** Rupiah of the liters above the allowed liters, at the claim's average price per liter. */
+    public function excessAmount(Setting $s): float
+    {
+        $excessLiters = $this->liters() - $this->allowedLiters($s);
+
+        return $excessLiters > 0.0001 && $this->liters() > 0 ? round($excessLiters * $this->amount / $this->liters(), 2) : 0;
     }
 
     /** Create or update a claim at the company's current fuel prices, numbered KS-, then link its trips. */
@@ -107,11 +118,11 @@ class FuelClaim extends Model
         ] : []));
     }
 
-    public function deductExcess(float $tolerance): void
+    public function deductExcess(Setting $s): void
     {
         $deduction = Deduction::create([
             'company_id' => $this->company_id, 'contact_id' => $this->driver_id, 'date' => $this->date,
-            'amount' => $this->excessAmount($tolerance), 'source' => 'fuel_claim', 'source_id' => $this->id,
+            'amount' => $this->excessAmount($s), 'source' => 'fuel_claim', 'source_id' => $this->id,
             'note' => "Kelebihan solar {$this->number}",
         ]);
         $this->update(['status' => 'deducted', 'deduction_id' => $deduction->id, 'decided_at' => now(), 'decided_by' => auth()->id()]);
@@ -126,16 +137,20 @@ class FuelClaim extends Model
      * The calculation behind the claim's Selisih, step by step, and its timeline, for the "why" panel.
      * Each step: [label, formula, result].
      */
-    public function explain(float $tolerance): array
+    public function explain(Setting $s): array
     {
         $this->loadMissing('trips.route.origin', 'trips.route.destination', 'creator', 'decider', 'deduction');
         $n = fn ($v, $d = 0) => number_format($v, $d, ',', '.');
-        $allowed = $this->standard_liters * (1 + $tolerance);
+        $allowed = $this->allowedLiters($s);
+        $byPct = $this->standard_liters * $s->fuel_tolerance_pct;
+        $byLiters = $s->fuel_tolerance_liters * $this->tripCount();
+        $pct = rtrim(rtrim($n($s->fuel_tolerance_pct * 100, 1), '0'), ',').'%';
         $avgPrice = $this->liters() > 0 ? $this->amount / $this->liters() : 0;
         $settledSlip = $this->deduction?->settled_by && str_starts_with($this->deduction->settled_by, 'slip:')
             ? Slip::withoutGlobalScopes()->find((int) substr($this->deduction->settled_by, 5)) : null;
 
         return [
+            'over' => $this->isOver($s), 'toleranceLabel' => $s->fuelToleranceLabel(),
             'trips' => $this->trips->sortBy('date')->values()->map(fn (Trip $t) => [
                 'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M'),
                 'route' => "{$t->route->code} · {$t->route->origin->name} → {$t->route->destination->name}", 'km' => $t->km, 'standard' => $t->standard_liters,
@@ -143,10 +158,12 @@ class FuelClaim extends Model
             'steps' => array_values(array_filter([
                 ['Standar', 'jumlah standar liter rute dari '.$this->trips->count().' ritase', $n($this->standard_liters).' L'],
                 ['Diklaim', "{$n($this->port_liters)} L pelabuhan + {$n($this->wsta_liters)} L tangki WSTA", $n($this->liters()).' L'],
-                ['Selisih', "({$n($this->liters())} − {$n($this->standard_liters)}) ÷ {$n($this->standard_liters)}", sprintf('%+.1f%%', $this->variance() * 100)],
-                ['Batas toleransi', "{$n($this->standard_liters)} L × (1 + {$n($tolerance * 100)}%)", $n($allowed, 1).' L'],
-                $this->excessAmount($tolerance) > 0
-                    ? ['Kelebihan', "({$n($this->liters())} − {$n($allowed, 1)}) L × Rp {$n($avgPrice)}/L rata-rata", 'Rp '.$n($this->excessAmount($tolerance))]
+                ['Selisih', "({$n($this->liters())} − {$n($this->standard_liters)}) L, ÷ {$n($this->standard_liters)} L", sprintf('%+d L · %+.1f%%', round($this->liters() - $this->standard_liters), $this->variance() * 100)],
+                ['Batas toleransi', $s->fuel_tolerance_liters > 0
+                    ? "{$n($this->standard_liters)} L + yang lebih besar: {$pct} ({$n($byPct, 1)} L) atau {$n($s->fuel_tolerance_liters, 1)} L × {$this->tripCount()} ritase ({$n($byLiters, 1)} L)"
+                    : "{$n($this->standard_liters)} L × (1 + {$pct})", $n($allowed, 1).' L'],
+                $this->excessAmount($s) > 0
+                    ? ['Kelebihan', "({$n($this->liters())} − {$n($allowed, 1)}) L × Rp {$n($avgPrice)}/L rata-rata", 'Rp '.$n($this->excessAmount($s))]
                     : ['Kelebihan', 'di bawah batas toleransi', 'Rp 0'],
                 ['Nilai klaim', "{$n($this->port_liters)} L × Rp {$n($this->port_price)} + {$n($this->wsta_liters)} L × Rp {$n($this->wsta_price)}", 'Rp '.$n($this->amount)],
             ])),

@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { useForm } from '@/lib/use-form'
 import { Gauge, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -13,8 +14,8 @@ import { useCan } from '@/lib/can'
 import { num, rp, today } from '@/lib/format'
 import type { Option } from '@/types'
 
-type Route = { id: number; code: string; origin_id: number; destination_id: number; km: number; standard_liters: number; default_wage: number; way: string; wages: { truck_id: number; amount: number }[] }
-type Props = { routes: Route[]; options: { trucks: Option[]; places: (Option & { kind: string })[] } }
+export type Route = { id: number; code: string; origin_id: number; destination_id: number; km: number; standard_liters: number; default_wage: number; way: string; wages: { truck_id: number; amount: number }[] }
+export type Props = { routes: Route[]; options: { trucks: Option[]; places: (Option & { kind: string })[] } }
 
 export default function Routes({ routes, options }: Props) {
   const can = useCan()
@@ -34,7 +35,7 @@ export default function Routes({ routes, options }: Props) {
           </TableRow></TableHeader>
           <TableBody>{routes.map(r => (
             <TableRow key={r.id}>
-              <TableCell className="pl-4 font-semibold">{r.code}</TableCell><TableCell>{r.way}</TableCell>
+              <TableCell className="pl-4 font-semibold"><Link href={route('hauling.routes.show', r.id)} className="text-primary hover:underline">{r.code}</Link></TableCell><TableCell>{r.way}</TableCell>
               <TableCell className="text-right tabular-nums">{num(r.km)} km</TableCell><TableCell className="text-right tabular-nums">{num(r.standard_liters)} L</TableCell>
               <TableCell className="text-right tabular-nums">{num(r.standard_liters / r.km, 2)}</TableCell><TableCell className="text-right tabular-nums">{rp(r.default_wage)}</TableCell>
               <TableCell className="text-right text-muted-foreground">{r.wages.length ? `${r.wages.length} truk` : '–'}</TableCell>
@@ -49,7 +50,7 @@ export default function Routes({ routes, options }: Props) {
   )
 }
 
-function RouteForm({ route: r, options, onClose }: { route: Route | null; options: Props['options']; onClose: () => void }) {
+export function RouteForm({ route: r, options, onClose }: { route: Route | null; options: Props['options']; onClose: () => void }) {
   const form = useForm({
     code: r?.code ?? '', origin_id: r?.origin_id ?? null as number | null, destination_id: r?.destination_id ?? null as number | null,
     km: String(r?.km ?? ''), standard_liters: String(r?.standard_liters ?? ''), default_wage: String(r?.default_wage ?? ''),

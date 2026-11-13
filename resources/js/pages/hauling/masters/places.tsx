@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import { useForm } from '@/lib/use-form'
 import { Loader2, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
@@ -21,12 +22,12 @@ export default function Places({ places, kinds }: { places: Place[]; kinds: Opti
   return (
     <AppLayout title="Pit & Pelabuhan" active="Master" description="Titik muat (pit tambang) dan titik bongkar (pelabuhan)."
       actions={can('masters') && <Button onClick={() => setEditing('new')}><Plus /> Tambah lokasi</Button>}>
-      <Card className="max-w-3xl gap-0 overflow-hidden py-0">
+      <Card className="gap-0 overflow-hidden py-0">
         <Table>
           <TableHeader className="bg-muted/50"><TableRow><TableHead className="pl-4">Kode</TableHead><TableHead>Nama</TableHead><TableHead>Jenis</TableHead><TableHead className="pr-4" /></TableRow></TableHeader>
           <TableBody>{places.map(p => (
             <TableRow key={p.id}>
-              <TableCell className="pl-4 font-mono text-xs">{p.code}</TableCell><TableCell className="font-medium">{p.name}</TableCell>
+              <TableCell className="pl-4 font-mono text-xs">{p.code}</TableCell><TableCell className="font-medium"><Link href={route('hauling.places.show', p.id)} className="text-primary hover:underline">{p.name}</Link></TableCell>
               <TableCell><Badge variant={p.kind === 'port' ? 'default' : 'secondary'}>{p.kindLabel}</Badge></TableCell>
               <TableCell className="pr-4 text-right">{can('masters') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(p)}><Pencil /></Button>}</TableCell>
             </TableRow>

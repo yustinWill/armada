@@ -151,7 +151,8 @@ class HaulingTruckDetailTest extends TestCase
         $this->get("/HL/klaim-solar/{$claim->id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/fuel-claims/show')
             ->where('claim.number', $claim->number)->where('claim.liters', fn ($l) => abs($l - $claim->liters()) < 0.01)
             ->where('claim.trips', fn ($trips) => collect($trips)->pluck('id')->contains($trip->id)));
-        $this->getJson("/HL/klaim-solar/{$claim->id}")->assertOk()->assertJsonPath('number', $claim->number);
+        $selisih = collect($this->getJson("/HL/klaim-solar/{$claim->id}")->assertOk()->assertJsonPath('number', $claim->number)->json('steps'))->firstWhere(0, 'Selisih');
+        $this->assertSame(sprintf('%+d L · %+.1f%%', round($claim->liters() - $claim->standard_liters), $claim->variance() * 100), $selisih[2]); // litres first
         $this->get("/HL/surat-tugas/{$trip->id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/trips/show')
             ->where('trip.number', $trip->number)->where('trip.claim.number', $claim->number));
     }
