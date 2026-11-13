@@ -127,6 +127,10 @@
   html {
     @apply font-sans;
     }
+  /* a hand over everything clickable (Tailwind 4 leaves buttons on the arrow; user, 2026-11-13: no hover feedback) */
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"], [role="menuitem"], [role="option"], [role="checkbox"], label[for], summary {
+    cursor: pointer;
+    }
 }
 @utility no-scrollbar {
   scrollbar-width: none;
