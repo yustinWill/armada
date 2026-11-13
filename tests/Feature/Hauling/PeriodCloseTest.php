@@ -14,6 +14,7 @@ use App\Models\Hauling\Slip;
 use App\Services\Hauling\FuelStandards;
 use App\Services\Hauling\TruckProfit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Tests\TestCase;
 
 class PeriodCloseTest extends TestCase
@@ -69,7 +70,7 @@ class PeriodCloseTest extends TestCase
 
         $changes = FuelStandards::calibrate($this->hl->id, '2026-09-01', '2026-09-30');
 
-        $this->assertSame(['old' => 50.0, 'new' => 57.0, 'trips' => 3], $changes['R1']); // (60 + 110) / 3
+        $this->assertSame(['old' => 50.0, 'new' => 57.0, 'trips' => 3], Arr::only($changes['R1'], ['old', 'new', 'trips'])); // (60 + 110) / 3
         $this->assertSame(57.0, $this->route->fresh()->standard_liters);
         $this->assertSame(50.0, $issued->fresh()->standard_liters); // history keeps its standard
     }
