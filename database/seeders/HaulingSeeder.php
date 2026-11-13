@@ -185,11 +185,11 @@ class HaulingSeeder extends Seeder
             $claim->syncTrips($group->pluck('trip.id')->all());
             $claim->forceFill(['created_at' => $first->date->copy()->setTime(18, 0)->shiftTimezone(BusinessTime::zone())->utc(), 'created_by' => User::where('email', 'admin.hauling@armada.test')->value('id')])->save(); // entered the evening of the trip
             $date = $first->date->toDateString();
-            $over = $claim->isOver($setting->fuel_tolerance_pct);
+            $over = $claim->isOver($setting);
             if ($date >= '2026-10-23' || ($over && $date >= '2026-10-18')) {
                 continue; // pending
             }
-            $over ? $claim->deductExcess($setting->fuel_tolerance_pct) : $claim->approve();
+            $over ? $claim->deductExcess($setting) : $claim->approve();
             $claim->update(['decided_at' => $first->date->copy()->addDay()->setTime(9, 0)->shiftTimezone(BusinessTime::zone())->utc(), 'decided_by' => User::where('email', 'hauling@armada.test')->value('id')]); // decided the next morning by the Kepala
         }
     }

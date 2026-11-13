@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Hauling;
 
 use App\Http\Controllers\Controller;
+use App\Models\ChangeLog;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Hauling\Place;
@@ -12,6 +13,7 @@ use App\Models\Hauling\Setting;
 use App\Models\Hauling\Truck;
 use App\Models\Hauling\Wage;
 use App\Services\Hauling\FuelStandards;
+use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -177,21 +179,42 @@ class MasterController extends Controller
         $s = Setting::for($company->id);
 
         return Inertia::render('hauling/masters/settings', ['settings' => [
-            'advance_pct' => $s->advance_pct * 100, 'fuel_tolerance_pct' => $s->fuel_tolerance_pct * 100,
+            'advance_pct' => $s->advance_pct * 100, 'fuel_tolerance_pct' => $s->fuel_tolerance_pct * 100, 'fuel_tolerance_liters' => $s->fuel_tolerance_liters,
             'fuel_price_port' => $s->fuel_price_port, 'fuel_price_wsta' => $s->fuel_price_wsta,
-        ]]);
+        ], 'history' => self::settingsHistory($s)]);
     }
 
     public function saveSettings(Request $request, Company $company)
     {
         $data = $request->validate([
-            'advance_pct' => ['required', 'numeric', 'min:0', 'max:100'], 'fuel_tolerance_pct' => ['required', 'numeric', 'min:0', 'max:100'],
+            'advance_pct' => ['required', 'numeric', 'min:0', 'max:100'], 'fuel_tolerance_pct' => ['required', 'numeric', 'min:0', 'max:100'], 'fuel_tolerance_liters' => ['required', 'numeric', 'min:0', 'max:500'],
             'fuel_price_port' => ['required', 'numeric', 'min:0'], 'fuel_price_wsta' => ['required', 'numeric', 'min:0'],
-        ], [], ['advance_pct' => 'uang jalan', 'fuel_tolerance_pct' => 'toleransi solar', 'fuel_price_port' => 'harga solar pelabuhan', 'fuel_price_wsta' => 'harga solar WSTA']);
+        ], [], ['advance_pct' => 'uang jalan', 'fuel_tolerance_pct' => 'toleransi solar', 'fuel_tolerance_liters' => 'toleransi solar per ritase', 'fuel_price_port' => 'harga solar pelabuhan', 'fuel_price_wsta' => 'harga solar WSTA']);
         $data['advance_pct'] /= 100;
         $data['fuel_tolerance_pct'] /= 100;
         Setting::for($company->id)->update($data);
 
         return back()->with('success', 'Pengaturan tersimpan; berlaku untuk surat tugas dan klaim berikutnya.');
+    }
+
+    /** Who changed which setting, from what to what (Riwayat Perubahan rows of this Setting; user, 2026-11-13). */
+    private static function settingsHistory(Setting $s): array
+    {
+        $n = fn ($v, $d = 0) => $d ? rtrim(rtrim(number_format((float) $v, $d, ',', '.'), '0'), ',') : number_format((float) $v, 0, ',', '.');
+        $fields = [
+            'advance_pct' => ['Uang jalan', fn ($v) => $n($v * 100, 2).'%'],
+            'fuel_tolerance_pct' => ['Toleransi solar', fn ($v) => $n($v * 100, 2).'%'],
+            'fuel_tolerance_liters' => ['Toleransi solar per ritase', fn ($v) => $n($v, 2).' L'],
+            'fuel_price_port' => ['Harga solar pelabuhan', fn ($v) => 'Rp '.$n($v)],
+            'fuel_price_wsta' => ['Harga solar tangki WSTA', fn ($v) => 'Rp '.$n($v)],
+        ];
+
+        return ChangeLog::with('user')->where('subject_type', Setting::class)->where('subject_id', $s->id)->where('action', 'updated')
+            ->latest('id')->limit(30)->get()
+            ->map(fn (ChangeLog $l) => [
+                'id' => $l->id, 'at' => BusinessTime::iso($l->created_at), 'by' => $l->user?->name,
+                'changes' => collect($l->changes)->only(array_keys($fields))
+                    ->map(fn ($c, $k) => $fields[$k][0].': '.$fields[$k][1]($c[0]).' → '.$fields[$k][1]($c[1]))->values(),
+            ])->filter(fn ($r) => $r['changes']->isNotEmpty())->values()->all();
     }
 }

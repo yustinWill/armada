@@ -101,9 +101,11 @@ class HaulingMastersTest extends TestCase
         $this->put("/HL/tarif/{$rate->id}", ['customer_id' => $this->customer->id, 'valid_from' => $rate->valid_from->toDateString(), 'rate_ton_km' => 9999, 'weight_basis' => 'pit', 'shrink_tolerance_pct' => 0])->assertSessionHas('success');
         $this->assertSame([9999.0, $trip->rate_ton_km], [$rate->fresh()->rate_ton_km, $trip->fresh()->rate_ton_km]);
 
-        $this->put('/HL/pengaturan-hauling', ['advance_pct' => 25, 'fuel_tolerance_pct' => 15, 'fuel_price_port' => 11000, 'fuel_price_wsta' => 12500])->assertSessionHas('success');
-        $this->assertSame([0.25, 0.15], [Setting::for($this->hl->id)->advance_pct, Setting::for($this->hl->id)->fuel_tolerance_pct]);
-        $this->get('/HL/pengaturan-hauling')->assertInertia(fn (Page $p) => $p->where('settings.advance_pct', 25));
+        $this->put('/HL/pengaturan-hauling', ['advance_pct' => 25, 'fuel_tolerance_pct' => 15, 'fuel_tolerance_liters' => 8, 'fuel_price_port' => 11000, 'fuel_price_wsta' => 12500])->assertSessionHas('success');
+        $this->assertSame([0.25, 0.15, 8.0], [Setting::for($this->hl->id)->advance_pct, Setting::for($this->hl->id)->fuel_tolerance_pct, Setting::for($this->hl->id)->fuel_tolerance_liters]);
+        // who changed what, shown under the form
+        $this->get('/HL/pengaturan-hauling')->assertInertia(fn (Page $p) => $p->where('settings.advance_pct', 25)->where('settings.fuel_tolerance_liters', 8)
+            ->where('history.0.by', 'Admin')->where('history.0.changes', fn ($c) => collect($c)->contains('Toleransi solar: 10% → 15%') && collect($c)->contains('Toleransi solar per ritase: 0 L → 8 L') && collect($c)->contains('Harga solar pelabuhan: Rp 10.000 → Rp 11.000')));
     }
 
     public function test_calibration_from_the_routes_page(): void

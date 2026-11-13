@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
-import { ClaimVariance } from '../claim-variance'
+import { ClaimVariance, litersOver } from '../claim-variance'
 import { num, pct, rp, today } from '@/lib/format'
 import { StatusPill } from '@/components/status-pill'
 import { cn } from '@/lib/utils'
@@ -39,7 +39,7 @@ type Props = {
   filters: Record<string, string | undefined>
   periods: PeriodChoice[]
   scope: ScopeValue
-  settings: { tolerance: number; portPrice: number; wstaPrice: number }
+  settings: { tolerance: number; toleranceLiters: number; toleranceLabel: string; portPrice: number; wstaPrice: number }
   options: { trucks: Option[]; drivers: Option[] }
 }
 
@@ -88,7 +88,7 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
 
   return (
     <AppLayout title="Klaim Solar" active="Harian"
-      description={`Klaim dibanding standar liter rute; batas toleransi ${num(settings.tolerance * 100)}%.`}
+      description={`Klaim dibanding standar liter rute; batas toleransi ${settings.toleranceLabel}${settings.toleranceLiters > 0 ? ', yang lebih besar' : ''}.`}
       actions={<>
         {can('approve') && !!bulk?.ids.length && <Button variant="outline" onClick={() => setBulkOpen(true)}><CheckCheck /> Setujui {num(bulk.ids.length)} dalam toleransi</Button>}
         {can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Klaim baru</Button>}
@@ -175,6 +175,8 @@ function ClaimForm({ claim, options, settings, truckId, onClose }: { claim: Clai
   const liters = portLiters + Number(d.wsta_liters || 0)
   const amount = (fromTiba ? picked.reduce((s, t) => s + (t.portAmount ?? 0), 0) : portLiters * settings.portPrice) + Number(d.wsta_liters || 0) * settings.wstaPrice
   const variance = standard ? (liters - standard) / standard : null
+  // the same rule as Setting::fuelAllowance: the larger of the percent and the litres per ritase
+  const allowed = standard + Math.max(standard * settings.tolerance, settings.toleranceLiters * picked.length)
   // ticking a trip also fills in its driver when none is chosen yet
   const toggle = (id: number, on: boolean) => form.setData(f => ({
     ...f,
@@ -224,8 +226,8 @@ function ClaimForm({ claim, options, settings, truckId, onClose }: { claim: Clai
           <div><div className="text-xs text-muted-foreground">Standar</div><div className="text-sm">{num(standard)} L</div></div>
           <div><div className="text-xs text-muted-foreground">Diklaim</div><div className="text-sm">{num(liters)} L</div></div>
           <div><div className="text-xs text-muted-foreground">Selisih</div>
-            <div className={cn('text-sm font-semibold', variance !== null && (variance > settings.tolerance ? 'text-red-600' : 'text-emerald-600'))}>
-              {variance === null ? '–' : `${pct(variance, 1)} (batas ${num(settings.tolerance * 100)}%)`}
+            <div className={cn('text-sm font-semibold', variance !== null && (liters > allowed + 0.0001 ? 'text-red-600' : 'text-emerald-600'))}>
+              {variance === null ? '–' : <>{litersOver(liters, standard)} · {pct(variance, 1)}<div className="text-xs font-normal text-muted-foreground">batas {num(allowed, 1)} L</div></>}
             </div></div>
           <div><div className="text-xs text-muted-foreground">Nilai klaim</div><div className="text-sm font-semibold">{rp(amount)}</div></div>
         </div>

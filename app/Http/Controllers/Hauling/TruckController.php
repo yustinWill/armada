@@ -62,7 +62,8 @@ class TruckController extends Controller
             ->whereNull('source')->where(fn ($q) => $q->whereNull('out_at')->orWhere(fn ($q) => $in($q)))
             ->orderByDesc('in_at')->get();
         $outside = $in(Expense::where('truck_id', $truck->id)->where('kind', 'workshop')->whereNull('work_order_id'))->orderByDesc('date')->get();
-        $claims = $in(FuelClaim::where('truck_id', $truck->id))->with('driver')->orderBy('date')->get();
+        $claims = $in(FuelClaim::where('truck_id', $truck->id))->with('driver')->withCount('trips')->orderBy('date')->get();
+        $setting = Setting::for($company->id);
 
         $periods = Period::where('starts_on', '<=', BusinessTime::today())->orderBy('starts_on')->get();
         $twins = FuelClaim::sameDay($claims);
@@ -108,7 +109,7 @@ class TruckController extends Controller
             ],
             'claims' => $claims->map(fn (FuelClaim $c) => ['twins' => $twins[$c->id] ?? []] + [
                 'id' => $c->id, 'number' => $c->number, 'date' => $c->date->translatedFormat('j M'), 'driver' => $c->driver?->name, 'liters' => $c->liters(),
-                'standard' => $c->standard_liters, 'variance' => $c->variance(), 'amount' => $c->amount, 'status' => $c->status,
+                'standard' => $c->standard_liters, 'variance' => $c->variance(), 'over' => $c->isOver($setting), 'amount' => $c->amount, 'status' => $c->status,
             ])->values(),
         ]);
     }

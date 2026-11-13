@@ -8,6 +8,7 @@ use App\Models\Hauling\Expense;
 use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Invoice;
 use App\Models\Hauling\InvoicePayment;
+use App\Models\Hauling\Setting;
 use App\Models\Hauling\Settlement;
 use App\Models\Hauling\Slip;
 use App\Services\Hauling\FuelStandards;
@@ -38,10 +39,22 @@ class PeriodCloseTest extends TestCase
         $this->assertSame(100.0, $claim->standard_liters);
         $this->assertSame(1300000.0, $claim->amount);
         $this->assertEqualsWithDelta(0.3, $claim->variance(), 1e-9);
-        $this->assertTrue($claim->isOver(0.1));
-        $this->assertSame(200000.0, $claim->excessAmount(0.1)); // 130 − 110 L, at 10.000
+        $s = Setting::for($this->hl->id); // 10%, no litres
+        $this->assertTrue($claim->isOver($s));
+        $this->assertSame(200000.0, $claim->excessAmount($s)); // 130 − 110 L, at 10.000
 
-        $claim->deductExcess(0.1);
+        // litres per ritase: the larger of the two counts (user, 2026-11-13)
+        $s->fuel_tolerance_liters = 12; // 2 ritase × 12 = 24 L > 10 L
+        $this->assertSame(60000.0, $claim->excessAmount($s)); // 130 − 124 L
+        $this->assertSame(1, FuelClaim::whereRaw('(port_liters + wsta_liters) > standard_liters + '.$s->fuelAllowanceSql()[0], $s->fuelAllowanceSql()[1])->count(), 'the list filter agrees');
+        $s->fuel_tolerance_liters = 16; // 32 L: 130 is within 132
+        $this->assertFalse($claim->isOver($s));
+        $this->assertSame(0, FuelClaim::whereRaw('(port_liters + wsta_liters) > standard_liters + '.$s->fuelAllowanceSql()[0], $s->fuelAllowanceSql()[1])->count());
+        $s->fuel_tolerance_liters = 3; // 6 L < 10%: the percent wins
+        $this->assertSame(200000.0, $claim->excessAmount($s));
+
+        $s->fuel_tolerance_liters = 0;
+        $claim->deductExcess($s);
         $this->assertSame('deducted', $claim->status);
         $this->assertSame(200000.0, Deduction::sole()->amount);
         $this->assertSame($this->driver->id, Deduction::sole()->contact_id);

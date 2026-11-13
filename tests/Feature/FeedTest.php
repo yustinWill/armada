@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Contact;
 use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Route;
+use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Kantin\Sale;
@@ -103,9 +104,13 @@ class FeedTest extends TestCase
     public function test_a_fuel_claim_posts_only_over_tolerance(): void
     {
         $claim = FuelClaim::first();
-        Feed::claimOver($claim, $claim->variance() + 0.01);
+        $s = Setting::for($claim->company_id);
+        $s->fuel_tolerance_liters = 0;
+        $s->fuel_tolerance_pct = $claim->variance() + 0.01;
+        Feed::claimOver($claim, $s);
         $this->assertSame([], $this->posts());
-        Feed::claimOver($claim, $claim->variance() - 0.01);
+        $s->fuel_tolerance_pct = $claim->variance() - 0.01;
+        Feed::claimOver($claim, $s);
         $this->assertStringContainsString("**Solar di atas toleransi** {$claim->number}", $this->posts()[0][1]);
     }
 

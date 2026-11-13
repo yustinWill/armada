@@ -8,7 +8,7 @@ import { num, pct, when as fmtWhen } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export type Explain = {
-  id: number; number: string; status: string; truck: string; driver: string; date: string; variance: number; tolerance: number
+  id: number; number: string; status: string; truck: string; driver: string; date: string; variance: number; tolerance: number; over: boolean; toleranceLabel: string
   trips: { id: number; number: string; date: string; route: string; km: number; standard: number }[]
   steps: [string, string, string][]
   tank: { capacity: number | null; level: number }
@@ -84,12 +84,12 @@ export function ClaimExplain({ data: d }: { data: Explain }) {
             <li key={label} className="grid grid-cols-[1.5rem_1fr_auto] items-baseline gap-x-2 rounded-lg border p-2.5">
               <span className="text-xs text-muted-foreground tabular-nums">{i + 1}.</span>
               <div><div className="text-sm font-medium">{label}</div><div className="text-xs text-muted-foreground">{formula}</div></div>
-              <span className={label === 'Selisih' && d.variance > d.tolerance ? 'font-semibold text-red-600 tabular-nums' : 'font-semibold tabular-nums'}>{result}</span>
+              <span className={label === 'Selisih' && d.over ? 'font-semibold text-red-600 tabular-nums' : 'font-semibold tabular-nums'}>{result}</span>
             </li>
           ))}
         </ol>
         <p className="text-xs text-muted-foreground">
-          Standar tiap ritase diambil dari rute saat surat tugasnya terbit. Di atas batas {num(d.tolerance * 100)}%, klaim bisa disetujui seluruhnya
+          Standar tiap ritase diambil dari rute saat surat tugasnya terbit. Di atas batas toleransi ({d.toleranceLabel}), klaim bisa disetujui seluruhnya
           atau kelebihannya dipotong dari slip sopir.
         </p>
       </section>

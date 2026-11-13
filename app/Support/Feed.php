@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Company;
 use App\Models\Hauling\FuelClaim;
+use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
 use App\Models\Kantin\Sale;
 use App\Models\Kantin\SaleLine;
@@ -152,13 +153,13 @@ final class Feed
         self::post('hauling', '❌ **Batal** '.self::tripHead($trip).' · uang jalan '.self::rp($trip->advance).' harus dikembalikan · oleh '.($by?->name ?? '-'));
     }
 
-    public static function claimOver(FuelClaim $claim, float $tolerance): void
+    public static function claimOver(FuelClaim $claim, Setting $s): void
     {
-        if (! $claim->isOver($tolerance)) {
+        if (! $claim->isOver($s)) {
             return;
         }
         $claim->loadMissing('truck', 'driver');
         self::post('hauling', "⚠️ **Solar di atas toleransi** {$claim->number} · {$claim->truck->code} · {$claim->driver->name} · "
-            .self::num($claim->liters()).' L vs standar '.self::num($claim->standard_liters).' L ('.sprintf('%+.0f%%', $claim->variance() * 100).') · kelebihan '.self::rp($claim->excessAmount($tolerance)));
+            .self::num($claim->liters()).' L vs standar '.self::num($claim->standard_liters).' L ('.sprintf('%+.0f%%', $claim->variance() * 100).') · kelebihan '.self::rp($claim->excessAmount($s)));
     }
 }

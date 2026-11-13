@@ -20,7 +20,7 @@ type Claim = Explain & {
 export default function FuelClaimShow({ claim: c }: { claim: Claim }) {
   const can = useCan()
   const [deciding, setDeciding] = useState<'approve' | 'deduct' | null>(null)
-  const over = c.variance > c.tolerance
+  const over = c.over
 
   return (
     <AppLayout title={`Klaim solar ${c.number}`} active="Harian"
@@ -40,7 +40,8 @@ export default function FuelClaimShow({ claim: c }: { claim: Claim }) {
       <Figures items={[
         { label: 'Diklaim', value: `${num(c.liters)} L`, note: `${num(c.portLiters)} L pelabuhan + ${num(c.wstaLiters)} L tangki WSTA` },
         { label: 'Standar rute', value: `${num(c.standard)} L`, note: `${c.trips.length} ritase` },
-        { label: 'Selisih', value: litersOver(c.liters, c.standard), tone: over ? 'bad' : undefined, note: `${pct(c.variance, 1)} · toleransi ${pct(c.tolerance, 0, false)}` },
+        { label: 'Selisih', value: litersOver(c.liters, c.standard), tone: over ? 'bad' : undefined, note: `${pct(c.variance, 1)} · toleransi ${c.toleranceLabel}` },
+
         { label: 'Nilai klaim', value: rp(c.amount), note: c.note ?? undefined },
         { label: 'Kelebihan', value: rp(c.excess), tone: c.excess > 0 ? 'bad' : undefined,
           note: c.status === 'deducted' ? 'dipotong dari slip sopir' : c.excess > 0 ? 'bisa dipotong dari slip sopir' : 'di bawah batas toleransi' },
