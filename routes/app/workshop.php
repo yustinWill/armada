@@ -37,6 +37,7 @@ Route::where(['company' => Company::WORKSHOP])->name('workshop.')->group(functio
     Route::prefix('piutang')->name('receivables.')->controller(ReceivableController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/{workOrder}/bayar', 'receive')->name('receive');
+        Route::delete('/{workOrder}/bayar/{receipt}', 'destroyReceipt')->name('receipts.destroy');
     });
 
     Route::prefix('kendaraan')->name('vehicles.')->controller(VehicleController::class)->group(function () {

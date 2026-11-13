@@ -51,6 +51,27 @@ class HaulingTripsTest extends TestCase
             ->where('options.customers', fn ($c) => collect($c)->pluck('value')->all() === [$this->customer->id]));
     }
 
+    public function test_an_open_surat_tugas_is_edited_and_a_wrong_photo_removed(): void
+    {
+        Storage::fake('local');
+        $this->actingAs($this->admin);
+        $form = ['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id, 'route_id' => $this->route->id, 'customer_id' => $this->customer->id];
+        $this->post('/HL/surat-tugas', $form + ['files' => [UploadedFile::fake()->image('salah.jpg')]])->assertSessionHas('success');
+        $trip = Trip::sole();
+
+        $other = Contact::create(['code' => 'D-09', 'name' => 'Sopir Dua', 'is_driver' => true]);
+        $this->put("/HL/surat-tugas/{$trip->id}", ['driver_id' => $other->id, 'date' => '2026-09-11'] + $form)->assertSessionHas('success');
+        $this->assertSame([$other->id, '2026-09-11'], [$trip->fresh()->driver_id, $trip->fresh()->date->toDateString()]);
+
+        $file = Attachment::sole();
+        $this->delete("/HL/lampiran/{$file->id}")->assertSessionHas('success', 'Lampiran salah.jpg dihapus.');
+        $this->assertModelMissing($file);
+        Storage::disk('local')->assertMissing($file->path);
+
+        $this->post("/HL/surat-tugas/{$trip->id}/timbangan", ['pit_kg' => 20100, 'destination_kg' => 20000])->assertSessionHas('success');
+        $this->put("/HL/surat-tugas/{$trip->id}", $form)->assertStatus(409); // after Tiba it is corrected through Tiba, not edited
+    }
+
     public function test_issue_weigh_and_cancel_through_the_new_page(): void
     {
         $this->actingAs($this->admin);

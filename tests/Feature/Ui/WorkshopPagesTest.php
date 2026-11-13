@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Ui;
 
+use App\Models\ChangeLog;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Deduction;
@@ -13,6 +14,7 @@ use App\Models\Period;
 use App\Models\User;
 use App\Models\Workshop\Commission;
 use App\Models\Workshop\Opname;
+use App\Models\Workshop\Receipt;
 use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Stock;
@@ -230,6 +232,13 @@ class WorkshopPagesTest extends TestCase
 
         $this->get('/WS/piutang')->assertInertia(fn (Page $p) => $p->has('aging', 0)->has('groups', 0));
         $this->get('/WS/piutang?tab=paid')->assertInertia(fn (Page $p) => $p->where('groups.0.rows.0.age', 'Lunas')->has('groups.0.rows.0.receipts', 2));
+
+        // a payment typed wrong is deleted from its work order (not another's), and the rest is owed again
+        $receipt = $wo->receipts()->where('amount', 100000)->sole();
+        $this->delete('/WS/piutang/'.($wo->id + 1)."/bayar/{$receipt->id}")->assertNotFound();
+        $this->delete("/WS/piutang/{$wo->id}/bayar/{$receipt->id}")->assertSessionHas('success', "Pembayaran {$wo->number} dihapus.");
+        $this->get('/WS/piutang')->assertInertia(fn (Page $p) => $p->where('aging.0.total', 100000)->has('groups.0.rows.0.receipts', 1));
+        $this->assertTrue(ChangeLog::where('action', 'deleted')->where('subject_type', Receipt::class)->where('subject_id', $receipt->id)->exists());
     }
 
     public function test_stock_opname_posts_the_counted_differences(): void

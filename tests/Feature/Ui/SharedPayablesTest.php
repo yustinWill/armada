@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Ui;
 
+use App\Models\ChangeLog;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Item;
 use App\Models\Purchase;
+use App\Models\PurchasePayment;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,6 +66,23 @@ class SharedPayablesTest extends TestCase
         $this->post("/WS/hutang/{$p->id}/bayar", ['date' => '2026-11-04', 'amount' => 1])->assertStatus(409);
         $this->get('/WS/hutang')->assertInertia(fn (Page $page) => $page->has('aging', 0)->has('groups', 0));
         $this->get('/WS/hutang?tab=paid')->assertInertia(fn (Page $page) => $page->where('groups.0.rows.0.age', 'Lunas'));
+    }
+
+    public function test_a_wrong_payment_is_deleted_and_owed_again_unless_locked(): void
+    {
+        $p = $this->purchase();
+        $other = $this->purchase(['number' => 'PB-2610-0002']);
+        $wrong = $p->payments()->create(['date' => '2026-10-10', 'amount' => 1000000]);
+
+        $this->delete("/WS/hutang/{$other->id}/bayar/{$wrong->id}")->assertNotFound();
+        $this->delete("/WS/hutang/{$p->id}/bayar/{$wrong->id}")->assertSessionHas('success', 'Pembayaran PB-2610-0001 dihapus.');
+        $this->get('/WS/hutang')->assertInertia(fn (Page $page) => $page->where('aging.0.total', 2000000));
+        $this->assertTrue(ChangeLog::where('action', 'deleted')->where('subject_type', PurchasePayment::class)->exists());
+
+        $old = $p->payments()->create(['date' => '2026-10-10', 'amount' => 1]);
+        $this->ws->update(['locked_until' => '2026-10-31']);
+        $this->delete("/WS/hutang/{$p->id}/bayar/{$old->id}")->assertStatus(409);
+        $this->assertModelExists($old);
     }
 
     public function test_a_paid_purchase_cannot_go_below_what_was_paid(): void

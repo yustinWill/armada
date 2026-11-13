@@ -70,6 +70,7 @@ Route::name('shared.')->group(function () {
         Route::prefix('hutang')->name('payables.')->controller(PayableController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/{purchase}/bayar', 'pay')->name('pay');
+            Route::delete('/{purchase}/bayar/{payment}', 'destroyPayment')->name('payments.destroy');
         });
 
         Route::prefix('biaya-operasional')->name('costs.')->controller(OperatingCostController::class)->group(function () {

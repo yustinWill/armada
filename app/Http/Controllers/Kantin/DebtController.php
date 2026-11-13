@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Kantin\Sale;
 use App\Services\Kantin\Report;
+use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,14 @@ class DebtController extends Controller
                 ]),
             'totals' => ['people' => $all->count(), 'credit' => (float) $all->sum('credit')],
             'filters' => $request->only('q', 'sort', 'dir'),
+            // cash pelunasan of the last 30 days, one row per click of Terima pelunasan, so a wrong one can be undone
+            'settled' => self::settled()->where('paid_at', '>=', now()->subDays(30))
+                ->selectRaw('contact_id, paid_at, COUNT(*) notes, SUM(total) amount')->groupBy('contact_id', 'paid_at')
+                ->orderByDesc('paid_at')->limit(20)->with('contact')->get()
+                ->map(fn (Sale $s) => [
+                    'contactId' => $s->contact_id, 'label' => $s->contact->label, 'paidAt' => $s->paid_at->toDateTimeString(),
+                    'when' => BusinessTime::day($s->paid_at, 'j M Y H:i'), 'notes' => (int) $s->notes, 'amount' => (float) $s->amount,
+                ]),
             // the person's open notes, asked for when their row is opened
             'notes' => Inertia::optional(fn () => [
                 'contact' => (int) $request->query('contact'),
@@ -49,5 +58,22 @@ class DebtController extends Controller
         DB::transaction(fn () => $sales->each->update(['paid_at' => now()]));
 
         return back()->with('success', "Pelunasan {$contact->label} Rp ".number_format($amount, 0, ',', '.').' tersimpan.');
+    }
+
+    /** Kredit paid in cash here: not deducted by a pay run (Kantin\Debts sets paid_at too, and its own batal-bayar undoes that). */
+    private static function settled()
+    {
+        return Sale::where('payment', 'credit')->whereNotNull('paid_at')->doesntHave('deduction');
+    }
+
+    /** Undo one pelunasan (the notes paid together at `paid_at`): they are owed again. */
+    public function unpay(Request $request, Company $company, Contact $contact)
+    {
+        $paidAt = $request->validate(['paid_at' => ['required', 'date']])['paid_at'];
+        $sales = self::settled()->where('contact_id', $contact->id)->where('paid_at', $paidAt)->get();
+        abort_if($sales->isEmpty(), 409, 'Pelunasan ini tidak ditemukan.');
+        DB::transaction(fn () => $sales->each->update(['paid_at' => null]));
+
+        return back()->with('success', "Pelunasan {$contact->label} Rp ".number_format($sales->sum('total'), 0, ',', '.').' dibatalkan.');
     }
 }
