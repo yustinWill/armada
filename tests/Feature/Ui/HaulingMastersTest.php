@@ -135,6 +135,17 @@ class HaulingMastersTest extends TestCase
             ->where('history.0.changes', fn ($c) => collect($c)->contains(fn ($l) => str_starts_with($l, 'Tarif per ton-km: ') && str_ends_with($l, '→ Rp 2.222'))));
     }
 
+    public function test_a_driver_page_shows_the_trips_and_days_behind_productivity(): void
+    {
+        $this->trip($this->own, '2026-09-20');
+        $this->trip($this->own, '2026-09-20');
+        $this->trip($this->own, '2026-09-22');
+        $days = $this->sep->starts_on->diffInDays($this->sep->ends_on) + 1;
+        $this->get("/HL/sopir/{$this->driver->id}?period={$this->sep->id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/drivers/show')
+            ->where('driver.id', $this->driver->id)->has('trips', 3)->has('days', (int) $days)
+            ->where('days', fn ($d) => collect($d)->where('trips', '>', 0)->count() === 2 && collect($d)->firstWhere('date', '2026-09-20')['trips'] === 2));
+    }
+
     public function test_calibration_from_the_routes_page(): void
     {
         $t = $this->trip($this->own, '2026-09-10');

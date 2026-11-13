@@ -2,10 +2,11 @@ import { num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { type Col, OwnerLayout, ReportTable } from './parts'
 
-type Row = { driver: string; trips: number; tonnes: number; tonnes_per_trip: number; income: number; wages: number; days: number; occupancy: number; trucks: number; fuel_liters: number; standard_liters: number; fuel_variance: number }
+type Row = { driver_id: number; driver: string; trips: number; tonnes: number; tonnes_per_trip: number; income: number; wages: number; days: number; occupancy: number; trucks: number; fuel_liters: number; standard_liters: number; fuel_variance: number }
 
 const columns = (tolerance: number): Col<Row>[] => [
-  { key: 'driver', label: 'Sopir', className: 'font-medium' },
+  // a full page load: the driver page is Hauling's (same as a truck from Laba per Truk)
+  { key: 'driver', label: 'Sopir', className: 'font-medium', cell: r => <a href={route('hauling.drivers.show', { company: 'HL', contact: r.driver_id })} className="text-primary hover:underline">{r.driver}</a> },
   { key: 'trips', label: 'Rit', num: true, total: n => num(n) },
   { key: 'tonnes', label: 'Ton', num: true, total: n => num(n, 1), cell: r => num(r.tonnes, 1) },
   { key: 'tonnes_per_trip', label: 'Ton/rit', num: true, cell: r => num(r.tonnes_per_trip, 2) },

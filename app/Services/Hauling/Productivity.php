@@ -22,7 +22,7 @@ class Productivity
         return self::trips($period)->groupBy('driver_id')
             ->selectRaw('driver_id, COUNT(*) trips, SUM(billed_kg) kg, SUM(income) income, SUM(wage) wages, COUNT(DISTINCT date) days, COUNT(DISTINCT truck_id) trucks')
             ->get()->mapWithKeys(fn ($r) => [$r->driver_id => self::row($r, $fuel[$r->driver_id] ?? null) + [
-                'driver' => $names[$r->driver_id]->label, 'days' => (int) $r->days, 'occupancy' => $r->days / $days, 'trucks' => (int) $r->trucks,
+                'driver_id' => $r->driver_id, 'driver' => $names[$r->driver_id]->label, 'days' => (int) $r->days, 'occupancy' => $r->days / $days, 'trucks' => (int) $r->trucks,
             ]])->sortByDesc('tonnes');
     }
 
