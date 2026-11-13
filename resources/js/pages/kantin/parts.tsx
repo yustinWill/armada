@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { SharedProps } from '@/types'
+import { type LegendItem } from '@/components/status-legend'
 
 /** A sale as SaleController::row sends it. */
 export type SaleRow = {
@@ -25,6 +26,14 @@ export const PAYMENT_TONE: Record<Payment, string> = {
 }
 
 export const statusClass = (p: Payment) => 'inline-block rounded-md px-2 py-0.5 text-xs font-medium ' + PAYMENT_TONE[p]
+
+/** What a sale's Bayar badge means (Penjualan, Kasir). */
+export const SALE_LEGEND: LegendItem[] = [
+  [<span className={statusClass('cash')}>Tunai</span>, 'Dibayar di kasir.'],
+  [<span className={statusClass('credit')}>Kredit · belum dibayar</span>, 'Dicatat atas nama pembeli; muncul di Siapa Berutang.'],
+  [<span className={statusClass('credit')}>Kredit · lunas</span>, 'Dilunasi tunai di Siapa Berutang.'],
+  [<span className={statusClass('credit')}>Kredit · dipotong gaji</span>, 'Dipotong di slip sopir, settlement mitra atau komisi mekanik.'],
+]
 
 /** Confirm and cancel a sale; `toList` sends the browser back to Penjualan (from the sale's own page). */
 export function VoidDialog({ sale, onClose, toList }: { sale: { id: number; number: string; payment: Payment } | null; onClose: () => void; toList?: boolean }) {

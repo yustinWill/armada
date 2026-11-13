@@ -22,6 +22,7 @@ import { num, pct, rp, today } from '@/lib/format'
 import { StatusPill } from '@/components/status-pill'
 import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
+import { type LegendItem } from '@/components/status-legend'
 
 type Claim = {
   id: number; number: string; date: string; dateLabel: string; truckId: number; truck: string; driverId: number; driver: string
@@ -45,6 +46,12 @@ export const CLAIM_STATUS = {
   approved: ['Disetujui', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'],
   deducted: ['Dipotong', 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'],
 } as const
+
+export const CLAIM_LEGEND: LegendItem[] = [
+  [<StatusPill style={CLAIM_STATUS.pending} />, 'Belum diputuskan Kepala Hauling.'],
+  [<StatusPill style={CLAIM_STATUS.approved} />, 'Diterima tanpa potongan.'],
+  [<StatusPill style={CLAIM_STATUS.deducted} />, 'Solar melebihi standar + toleransi; kelebihannya dipotong dari slip sopir.'],
+]
 
 export type Twin = { id: number; number: string }
 
@@ -73,7 +80,7 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
     { key: 'standard', label: 'Standar', align: 'right', render: c => num(c.standard) + ' L' },
     { key: 'variance', label: 'Selisih', align: 'right', render: c => <ClaimVariance claimId={c.id} variance={c.variance} over={c.over} liters={c.liters} standard={c.standard} trips={c.trips} /> },
     { key: 'amount', label: 'Nilai', align: 'right', sortable: true, render: c => rp(c.amount) },
-    { key: 'status', label: 'Status', render: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
+    { key: 'status', label: 'Status', legend: CLAIM_LEGEND, render: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
   ]
 
   return (

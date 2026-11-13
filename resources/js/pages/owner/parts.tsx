@@ -11,6 +11,7 @@ import AppLayout from '@/layouts/app-layout'
 import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
+import { LegendHead, type LegendItem } from '@/components/status-legend'
 
 export type OwnerProps = { periods: Option[]; period: string | null; scope: ScopeValue; choices: PeriodChoice[] }
 
@@ -70,6 +71,7 @@ export function useOwnerRoute() {
 export type Col<T> = {
   key: string
   label: string
+  legend?: readonly LegendItem[]
   num?: boolean
   /** sum this column in group rows and the footer: true = money, or a formatter */
   total?: boolean | ((n: number) => ReactNode)
@@ -120,7 +122,7 @@ export function ReportTable<T extends object>({ cols, rows, groups, search = 'Ca
       </div>
       <Table>
         <TableHeader className="bg-muted/50"><TableRow>
-          {cols.map((c, i) => <TableHead key={c.key} className={cn(c.num && 'text-right', i === 0 && 'pl-4', i === cols.length - 1 && 'pr-4')}>{c.label}</TableHead>)}
+          {cols.map((c, i) => <TableHead key={c.key} className={cn(c.num && 'text-right', i === 0 && 'pl-4', i === cols.length - 1 && 'pr-4')}>{c.legend ? <LegendHead label={c.label} items={c.legend} /> : c.label}</TableHead>)}
         </TableRow></TableHeader>
         <TableBody>
           {all.length === 0 && <TableRow><TableCell colSpan={cols.length} className="py-10 text-center text-muted-foreground">{empty}</TableCell></TableRow>}

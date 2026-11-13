@@ -14,6 +14,7 @@ import AppLayout from '@/layouts/app-layout'
 import { rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCan } from '@/lib/can'
+import { AGE_LEGEND, LegendHead } from '@/components/status-legend'
 
 type Invoice = {
   id: number; number: string; supplierInvoice: string | null; supplier: string; date: string; dueOn: string; total: number; paid: number; left: number
@@ -94,7 +95,7 @@ export default function Payables({ aging, buckets, groups, filters }: Props) {
           <TableHeader className="bg-muted/50"><TableRow>
             <TableHead className="pl-4">Pembelian</TableHead><TableHead>Faktur pemasok</TableHead><TableHead>Tanggal</TableHead><TableHead>Jatuh tempo</TableHead>
             <TableHead className="text-right">Total</TableHead><TableHead className="text-right">Dibayar</TableHead><TableHead className="text-right">Sisa</TableHead>
-            <TableHead>Umur</TableHead><TableHead className="pr-4" />
+            <TableHead><LegendHead label="Umur" items={AGE_LEGEND} /></TableHead><TableHead className="pr-4" />
           </TableRow></TableHeader>
           <TableBody>
             {groups.length === 0 && <TableRow><TableCell colSpan={9} className="py-10 text-center text-muted-foreground">Tidak ada pembelian kredit.</TableCell></TableRow>}

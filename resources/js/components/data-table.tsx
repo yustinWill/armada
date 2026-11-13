@@ -9,10 +9,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { num } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
+import { LegendHead, StatusLegend, type LegendItem } from '@/components/status-legend'
 
 export type Column<T> = {
   key: string
   label: string
+  /** badges this column shows and what they mean: an ⓘ beside the header */
+  legend?: readonly LegendItem[]
   align?: 'right'
   /** the server accepts ?sort=<key> */
   sortable?: boolean
@@ -67,7 +70,7 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
               {columns.map(c => (
                 <div key={c.key} className="min-w-0 tabular-nums">
-                  <dt className="text-xs text-muted-foreground">{c.label}</dt>
+                  <dt className="text-xs text-muted-foreground">{c.legend ? <LegendHead label={c.label} items={c.legend} /> : c.label}</dt>
                   <dd className="text-sm break-words">{cell(row, c)}</dd>
                 </div>
               ))}
@@ -82,11 +85,11 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
             {columns.map(c => (
               <TableHead key={c.key} className={cn('first:pl-4', c.align === 'right' && 'text-right', c.className)}>
                 {c.sortable ? (
-                  <button type="button" onClick={() => sort(c.key)} className="inline-flex items-center gap-1 hover:text-foreground pointer-coarse:-my-2 pointer-coarse:py-2">
+                  <span className="inline-flex items-center gap-1.5"><button type="button" onClick={() => sort(c.key)} className="inline-flex items-center gap-1 hover:text-foreground pointer-coarse:-my-2 pointer-coarse:py-2">
                     {c.label}
                     {filters.sort === c.key && (filters.dir === 'asc' ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
-                  </button>
-                ) : c.label}
+                  </button>{c.legend && <StatusLegend items={c.legend} label={c.label} />}</span>
+                ) : c.legend ? <LegendHead label={c.label} items={c.legend} /> : c.label}
               </TableHead>
             ))}
             {actions && <TableHead className="pr-4" />}

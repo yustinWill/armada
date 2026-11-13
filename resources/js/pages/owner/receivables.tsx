@@ -4,6 +4,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Co, type Col, OwnerLayout, ReportTable } from './parts'
+import { AGE_LEGEND } from '@/components/status-legend'
 
 type Row = { company: string; contact: string; doc: string; date: string; due: string; amount: number; paid: number; open: number; late: number; age: string; ic: boolean; note: string | null }
 type Props = { rows: Row[]; ages: Record<string, string>; today: string }
@@ -18,7 +19,7 @@ const cols: Col<Row>[] = [
   { key: 'amount', label: 'Nilai', num: true, total: true, cell: r => rp(r.amount) },
   { key: 'paid', label: 'Dibayar', num: true, total: true, cell: r => (r.paid ? rp(r.paid) : '–') },
   { key: 'open', label: 'Sisa', num: true, total: true, cell: r => <span className="font-semibold">{rp(r.open)}</span> },
-  { key: 'late', label: 'Umur', cell: r => (
+  { key: 'late', label: 'Umur', legend: AGE_LEGEND.slice(0, 3), cell: r => (
     <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', r.late > 0 ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-muted text-muted-foreground')}>
       {r.late > 0 ? `lewat ${r.late} hari` : r.late === 0 ? 'jatuh tempo hari ini' : `${-r.late} hari lagi`}
     </span>

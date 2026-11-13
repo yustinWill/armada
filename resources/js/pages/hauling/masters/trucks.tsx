@@ -16,6 +16,7 @@ import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { num, rp } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
+import { type LegendItem } from '@/components/status-legend'
 
 type Truck = {
   id: number; code: string; plate: string | null; model: string | null; partner_id: number | null; partner: string | null
@@ -23,6 +24,11 @@ type Truck = {
   tank_liters: number | null; leasing_per_period: number; leasing_left: number; dp_per_period: number; dp_left: number
 }
 type Props = { trucks: Paginated<Truck>; filters: Record<string, string>; options: { partners: Option[] } }
+
+const LEGEND: LegendItem[] = [
+  ['Aktif', 'Dipakai: muncul di surat tugas, Status Truk dan laporan.'],
+  [<span className="text-muted-foreground">Nonaktif</span>, 'Dijual atau tidak dipakai lagi; riwayatnya tetap ada.'],
+]
 
 export default function Trucks({ trucks, filters, options }: Props) {
   const can = useCan()
@@ -36,7 +42,7 @@ export default function Trucks({ trucks, filters, options }: Props) {
     { key: 'income', label: 'Pendapatan seumur', align: 'right', render: t => rp(t.income) },
     { key: 'leasing_left', label: 'Sisa leasing', align: 'right', sortable: true, render: t => rp(t.leasing_left) },
     { key: 'dp_left', label: 'Sisa DP', align: 'right', render: t => rp(t.dp_left) },
-    { key: 'active', label: 'Status', render: t => t.active ? 'Aktif' : <span className="text-muted-foreground">Nonaktif</span> },
+    { key: 'active', label: 'Status', legend: LEGEND, render: t => t.active ? 'Aktif' : <span className="text-muted-foreground">Nonaktif</span> },
   ]
   return (
     <AppLayout title="Truk" active="Master" description="Truk sendiri dan truk mitra; ritase dan pendapatan dihitung sejak mulai beroperasi."

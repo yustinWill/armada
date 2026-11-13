@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 import { useCan } from '@/lib/can'
 import { MarkPaid } from '@/components/mark-paid'
+import { StatusPill } from '@/components/status-pill'
+import { LegendHead, type LegendItem } from '@/components/status-legend'
 
 type Row = {
   id: number; mechanic: string; service_lines: number; days: number; occupancy: number; fees: number; recap: number
@@ -26,6 +28,12 @@ const STATUS = {
   posted: ['Hutang', 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
   open: ['Belum diposting', 'bg-muted text-muted-foreground'],
 } as const
+
+const LEGEND: LegendItem[] = [
+  [<StatusPill style={STATUS.open} />, 'Komisi periode ini belum diposting.'],
+  [<StatusPill style={STATUS.posted} />, 'Diposting, belum dibayar ke mekanik.'],
+  [<StatusPill style={STATUS.paid} />, 'Ditandai dibayar. Salah tekan? Batal dibayar.'],
+]
 
 export default function Commissions({ period, rows, scope, choices, mechanicShare }: Props) {
   const can = useCan()
@@ -49,7 +57,7 @@ export default function Commissions({ period, rows, scope, choices, mechanicShar
           <TableHeader className="bg-muted/50"><TableRow>
             <TableHead className="pl-4">Mekanik</TableHead><TableHead className="text-right">Jasa</TableHead><TableHead className="text-right">Hari kerja</TableHead>
             <TableHead className="text-right">Okupansi</TableHead><TableHead className="text-right">Komisi {num(mechanicShare * 100)}%</TableHead>
-            <TableHead className="text-right">Potongan</TableHead><TableHead className="text-right">Utang kantin</TableHead><TableHead className="text-right">Bersih</TableHead><TableHead>Status</TableHead><TableHead className="pr-4" />
+            <TableHead className="text-right">Potongan</TableHead><TableHead className="text-right">Utang kantin</TableHead><TableHead className="text-right">Bersih</TableHead><TableHead><LegendHead items={LEGEND} /></TableHead><TableHead className="pr-4" />
           </TableRow></TableHeader>
           <TableBody>
             {rows.length === 0 && <TableRow><TableCell colSpan={10} className="py-10 text-center text-muted-foreground">Belum ada periode.</TableCell></TableRow>}

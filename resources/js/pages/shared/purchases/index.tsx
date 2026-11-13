@@ -8,6 +8,7 @@ import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
 import { useCan } from '@/lib/can'
+import { type LegendItem } from '@/components/status-legend'
 
 type Purchase = {
   id: number; number: string; date: string; supplier: string; supplierInvoice: string | null
@@ -25,6 +26,11 @@ export const PAYMENT_TONE: Record<string, string> = {
   credit: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
 }
 
+const PAYMENT_LEGEND: LegendItem[] = [
+  [<span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE.cash)}>Tunai</span>, 'Dibayar saat beli.'],
+  [<span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE.credit)}>Kredit</span>, 'Masuk Hutang sampai dibayar.'],
+]
+
 export default function Purchases({ purchases, total, filters, payments }: Props) {
   const can = useCan()
   const reload = (params: Record<string, string | undefined>) =>
@@ -35,7 +41,7 @@ export default function Purchases({ purchases, total, filters, payments }: Props
     { key: 'date', label: 'Tanggal', sortable: true },
     { key: 'supplier', label: 'Pemasok', render: p => <span className="font-medium">{p.supplier}</span> },
     { key: 'supplierInvoice', label: 'Faktur pemasok', className: 'text-muted-foreground' },
-    { key: 'payment', label: 'Bayar', render: p => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE[p.payment])}>{payments[p.payment] ?? p.payment}</span> },
+    { key: 'payment', label: 'Bayar', legend: PAYMENT_LEGEND, render: p => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE[p.payment])}>{payments[p.payment] ?? p.payment}</span> },
     { key: 'dueOn', label: 'Jatuh tempo', render: p => <span className={cn(p.overdue && 'font-medium text-destructive')}>{p.dueOn ?? '–'}</span> },
     { key: 'total', label: 'Total', align: 'right', sortable: true, render: p => <span className="font-medium">{rp(p.total)}</span> },
   ]

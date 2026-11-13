@@ -20,9 +20,9 @@ import { jt, num, pct, rp, stamp, today, when } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { type Col, ReportTable } from '../../owner/parts'
 import { Figures } from '../period-tools'
-import { CLAIM_STATUS, type Twin, Twins } from '../fuel-claims/index'
+import { CLAIM_LEGEND, CLAIM_STATUS, type Twin, Twins } from '../fuel-claims/index'
 import { STATUS, type TruckRow } from '../truck-status'
-import { TRIP_STATUS } from '../trips/index'
+import { TRIP_LEGEND, TRIP_STATUS } from '../trips/index'
 
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null; claimId: number | null }
@@ -292,7 +292,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
             { key: 'standard', label: 'Standar rute (L)', num: true, total: n => num(n), cell: c => num(c.standard) },
             { key: 'variance', label: 'Selisih', num: true, cell: c => <span className={cn(c.variance > tolerance && 'font-medium text-amber-600')}>{pct(c.variance, 1)}</span> },
             { key: 'amount', label: 'Jumlah', num: true, total: true, cell: c => rp(c.amount) },
-            { key: 'status', label: 'Status', cell: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
+            { key: 'status', label: 'Status', legend: CLAIM_LEGEND, cell: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
           ]} />
         </> : <Empty>Tidak ada klaim solar di {scope.label.toLowerCase()}.</Empty>}
       </Chart>
@@ -323,7 +323,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         { key: 'income', label: 'Pendapatan', num: true, total: true, cell: r => rp(r.income) },
         { key: 'wage', label: 'Upah', num: true, total: true, cell: r => rp(r.wage) },
         { key: 'claim', label: 'Klaim solar', cell: r => r.claimId ? <Link href={route('hauling.fuel-claims.show', r.claimId)} className="text-primary hover:underline">{r.claim}</Link> : <span className="text-muted-foreground">belum</span> },
-        { key: 'status', label: 'Status', cell: r => <StatusPill style={TRIP_STATUS[r.status]} /> },
+        { key: 'status', label: 'Status', legend: TRIP_LEGEND, cell: r => <StatusPill style={TRIP_STATUS[r.status]} /> },
       ]} />
 
       <div id="servis" className="scroll-mt-20">

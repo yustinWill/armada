@@ -7,11 +7,19 @@ import { useCan } from '@/lib/can'
 import { jt, rp } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
 import { GenerateButton } from '../period-tools'
+import { type LegendItem } from '@/components/status-legend'
 
 type Invoice = { id: number; number: string; date: string; customer: string; period: string | null; amount: number; paid: number; balance: number; due: string; overdue: boolean; status: string }
 type Props = { invoices: Paginated<Invoice>; totals: { receivable: number; overdue: number }; filters: Record<string, string>; periods: Option[] }
 
 const TONE: Record<string, 'secondary' | 'destructive' | 'outline' | 'default'> = { Lunas: 'secondary', Sebagian: 'default', 'Belum dibayar': 'outline', 'Lewat jatuh tempo': 'destructive' }
+
+const LEGEND: LegendItem[] = [
+  [<Badge variant="outline">Belum dibayar</Badge>, 'Belum ada pembayaran, belum jatuh tempo.'],
+  [<Badge variant="destructive">Lewat jatuh tempo</Badge>, 'Belum ada pembayaran dan jatuh temponya sudah lewat.'],
+  [<Badge>Sebagian</Badge>, 'Dibayar sebagian; sisanya masih ditagih. Jatuh tempo merah = sisa itu sudah lewat jatuh tempo.'],
+  [<Badge variant="secondary">Lunas</Badge>, 'Dibayar penuh.'],
+]
 
 export default function Invoices({ invoices, totals, filters, periods }: Props) {
   const can = useCan()
@@ -24,7 +32,7 @@ export default function Invoices({ invoices, totals, filters, periods }: Props) 
     { key: 'paid', label: 'Dibayar', align: 'right', render: i => rp(i.paid) },
     { key: 'balance', label: 'Sisa', align: 'right', render: i => <span className={i.balance > 0 ? 'font-semibold text-red-600' : ''}>{rp(i.balance)}</span> },
     { key: 'due_on', label: 'Jatuh tempo', sortable: true, render: i => <span className={i.overdue ? 'text-red-600' : ''}>{i.due}</span> },
-    { key: 'status', label: 'Status', render: i => <Badge variant={TONE[i.status]}>{i.status}</Badge> },
+    { key: 'status', label: 'Status', legend: LEGEND, render: i => <Badge variant={TONE[i.status]}>{i.status}</Badge> },
   ]
   return (
     <AppLayout title="Tagihan Pelanggan" active="Periode"

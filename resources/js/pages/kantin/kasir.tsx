@@ -15,8 +15,9 @@ import AppLayout from '@/layouts/app-layout'
 import { num, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
-import { PAYMENT_TONE, statusClass, VoidDialog, type Payment, type SaleRow } from './parts'
+import { PAYMENT_TONE, SALE_LEGEND, statusClass, VoidDialog, type Payment, type SaleRow } from './parts'
 import { useCan } from '@/lib/can'
+import { LegendHead } from '@/components/status-legend'
 
 type Item = { id: number; code: string; name: string; price: number; buy: number; onHand: number }
 type Buyer = Option & { code: string; credit: number }
@@ -252,7 +253,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
         </CardHeader>
         <Table>
           <TableHeader className="bg-muted/50"><TableRow>
-            <TableHead className="pl-4">No.</TableHead><TableHead>Pembeli</TableHead><TableHead>Barang</TableHead><TableHead>Bayar</TableHead>
+            <TableHead className="pl-4">No.</TableHead><TableHead>Pembeli</TableHead><TableHead>Barang</TableHead><TableHead><LegendHead label="Bayar" items={SALE_LEGEND} /></TableHead>
             <TableHead className="text-right">Total</TableHead><TableHead className="pr-4" />
           </TableRow></TableHeader>
           <TableBody>

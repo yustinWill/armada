@@ -21,7 +21,7 @@ export default function OwnerWorkshop({ summary: s, byPeriod, mechanics }: Props
     { key: 'service_lines', label: 'Baris jasa', num: true, total: n => num(n) },
     { key: 'days', label: 'Hari kerja', num: true, cell: r => `${r.days} (${pct(r.occupancy, 0, false)})` },
     money('share', 'Komisi'), money('deductions', 'Potong'), money('net', 'Bersih'),
-    { key: 'status', label: 'Status', cell: r => (r.paid ? 'Dibayar' : r.posted ? 'Diposting' : 'Belum diposting') },
+    { key: 'status', label: 'Status', legend: [['Belum diposting', 'Komisi periode ini belum diposting.'], ['Diposting', 'Diposting, belum dibayar ke mekanik.'], ['Dibayar', 'Sudah dibayar.']], cell: r => (r.paid ? 'Dibayar' : r.posted ? 'Diposting' : 'Belum diposting') },
   ]
 
   return (
