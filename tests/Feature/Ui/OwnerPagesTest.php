@@ -78,6 +78,7 @@ class OwnerPagesTest extends TestCase
             ->where('hauling.trips', $trucks->sum('trips'))->has('lossTrucks', $trucks->where('profit', '<', 0)->count()));
 
         $this->get('/pemilik/truk?periode=2026-09-P2')->assertInertia(fn (Page $p) => $p->has('rows', $trucks->count())
+            ->where('tripsByTruck', fn ($t) => collect($t)->map(fn ($trips) => count($trips))->all() == $trucks->where('trips', '>', 0)->map->trips->all()) // the drill-down's trips = the row's Rit
             ->where('rows', fn ($rows) => collect($rows)->pluck('profit', 'truck_id')->all() == $trucks->pluck('profit', 'truck_id')->all())
             // lifetime = the sum of both periods' TruckProfit
             ->where('lifetime', fn ($rows) => collect($rows)->every(fn ($r) => abs($r['lifetime'] - collect(['2026-09-P2', '2026-10-P1'])

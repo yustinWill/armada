@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ChangeLog;
 use App\Models\Company;
 use App\Models\Hauling\Setting;
+use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Services\Hauling\Productivity;
 use App\Services\Kantin\Report;
@@ -124,6 +125,15 @@ class OwnerController extends Controller implements HasMiddleware
                 ->whereNotIn('id', $rows->keys())->orderBy('code')->get()
                 ->map(fn (Truck $t) => ['code' => $t->code, 'partner' => $t->partner?->name, 'leasing' => $t->leasing_per_period]),
             'tolerance' => (float) Setting::for($hl->id)->fuel_tolerance_pct,
+            // each truck's trips in the period, for its row's drill-down (the same trips TruckProfit sums)
+            'tripsByTruck' => ($period = $this->figures->period(Company::HAULING, $code))
+                ? Trip::withoutGlobalScopes()->with(['route' => fn ($q) => $q->withoutGlobalScopes()])->where('company_id', $hl->id)->where('status', 'done')
+                    ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->orderBy('date')->get()
+                    ->groupBy('truck_id')->map(fn ($trips) => $trips->map(fn (Trip $t) => [
+                        'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M'), 'route' => $t->route?->code,
+                        'tonnes' => round(($t->billed_kg ?? 0) / 1000, 2), 'income' => $t->income, 'wage' => $t->wage,
+                    ])->values())
+                : (object) [],
             // only on the newest period: an older one is already billed
             'inWorkshop' => $code === $this->figures->periods()->first()['value'] ? $this->figures->inWorkshop() : (object) [],
         ]);
