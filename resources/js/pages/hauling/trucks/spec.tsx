@@ -20,13 +20,14 @@ export function Plate({ children }: { children: ReactNode }) {
 
 /** Spec card of Truk detail (user, 2026-11-13: the plate, model and ownership deserve more than a grey line; no picture, one row). */
 export function TruckSpec({ t, now }: { t: TruckSpecProps; now?: ReactNode }) {
-  const facts: [string, ReactNode][] = [
+  // [label, value, second line]: short values, so six fit one row
+  const facts: [string, ReactNode, ReactNode?][] = [
     ['Tipe', t.model ?? '–'],
     t.own ? ['Kepemilikan', 'Milik sendiri'] : ['Pemilik (mitra)', t.partner],
-    ['Beroperasi', t.inService ? <>sejak {t.inService}{t.age && <span className="whitespace-nowrap text-muted-foreground"> · {t.age}</span>}</> : '–'],
+    ['Beroperasi sejak', t.inService ?? '–', t.age],
     ['Tangki', t.tankLiters ? `${num(t.tankLiters)} L` : '–'],
-    ...(t.leasing > 0 || t.leasingLeft > 0 ? [['Leasing', <><span className="whitespace-nowrap">{rp(t.leasing)}</span>/periode<div className="text-xs font-normal text-muted-foreground">sisa {rp(t.leasingLeft)}</div></>] as [string, ReactNode]] : []),
-    ...(t.dp > 0 || t.dpLeft > 0 ? [['DP', <><span className="whitespace-nowrap">{rp(t.dp)}</span>/periode<div className="text-xs font-normal text-muted-foreground">sisa {rp(t.dpLeft)}</div></>] as [string, ReactNode]] : []),
+    ...(t.leasing > 0 || t.leasingLeft > 0 ? [['Leasing per periode', rp(t.leasing), `sisa ${rp(t.leasingLeft)}`] as [string, ReactNode, ReactNode]] : []),
+    ...(t.dp > 0 || t.dpLeft > 0 ? [['DP per periode', rp(t.dp), `sisa ${rp(t.dpLeft)}`] as [string, ReactNode, ReactNode]] : []),
   ]
   return (
     <Card className="flex-row flex-wrap items-center gap-x-8 gap-y-4 px-5 py-4">
@@ -35,11 +36,12 @@ export function TruckSpec({ t, now }: { t: TruckSpecProps; now?: ReactNode }) {
         {!t.active && <Badge variant="secondary">Nonaktif</Badge>}
       </div>
       {/* one row on a wide screen, a column per fact however many there are (leasing and DP only when set) */}
-      <dl className="grid flex-1 grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
-        {facts.map(([label, value]) => (
+      <dl className="grid basis-full grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 lg:flex-1 lg:basis-0 lg:grid-flow-col lg:auto-cols-auto lg:grid-cols-none lg:justify-between">
+        {facts.map(([label, value, sub]) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="font-medium">{value}</dd>
+            <dd className="font-medium lg:whitespace-nowrap">{value}</dd>
+            {sub && <dd className="text-xs text-muted-foreground lg:whitespace-nowrap">{sub}</dd>}
           </div>
         ))}
       </dl>
