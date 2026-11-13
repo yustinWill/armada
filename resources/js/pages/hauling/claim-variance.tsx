@@ -17,6 +17,12 @@ export type Explain = {
   timeline: [string, string | null, string | null][]
 }
 
+/** Litres claimed above (+) or below (−) the routes' standard, the Selisih people read first (user, 2026-11-13). */
+export const litersOver = (liters: number, standard: number) => {
+  const d = Math.round(liters - standard)
+  return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${num(Math.abs(d))} L`
+}
+
 /**
  * A fuel claim's Selisih badge: hover for the one-line sum, click for the whole calculation (trips, each step,
  * the tolerance and the excess) and the claim's timeline (entered, decided, deducted on which slip).
@@ -35,9 +41,12 @@ export function ClaimVariance({ claimId, variance, over, liters, standard, trips
   return <>
     <Tooltip>
       <TooltipTrigger render={<button type="button" onClick={() => setOpen(true)} className="cursor-pointer" />}>
-        <Badge variant={over ? 'destructive' : 'secondary'} className="underline decoration-dotted underline-offset-2">{pct(variance)}</Badge>
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <Badge variant={over ? 'destructive' : 'secondary'} className="tabular-nums underline decoration-dotted underline-offset-2">{litersOver(liters, standard)}</Badge>
+          <span className={cn('text-xs tabular-nums', over ? 'text-destructive' : 'text-muted-foreground')}>{pct(variance)}</span>
+        </span>
       </TooltipTrigger>
-      <TooltipContent>Diklaim {num(liters)} L vs standar {num(standard)} L ({trips} ritase) → {pct(variance, 1)}. Klik untuk rinciannya.</TooltipContent>
+      <TooltipContent>Diklaim {num(liters)} L vs standar {num(standard)} L ({trips} ritase) → {litersOver(liters, standard)}, {pct(variance, 1)}. Klik untuk rinciannya.</TooltipContent>
     </Tooltip>
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">

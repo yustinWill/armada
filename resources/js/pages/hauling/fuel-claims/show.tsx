@@ -8,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
 import { num, pct, rp } from '@/lib/format'
-import { ClaimExplain, type Explain } from '../claim-variance'
+import { ClaimExplain, type Explain, litersOver } from '../claim-variance'
 import { Figures } from '../period-tools'
 import { CLAIM_STATUS, type Twin } from './index'
 
@@ -27,7 +27,7 @@ export default function FuelClaimShow({ claim: c }: { claim: Claim }) {
       facts={[
         ['Tanggal', c.date],
         ['Truk', <Link href={route('hauling.trucks.show', c.truckId)} className="text-primary hover:underline">{c.truck}</Link>],
-        ['Sopir', c.driver],
+        ['Sopir', <Link href={route('hauling.fuel-claims.index', { tab: 'all', q: c.driver })} className="text-primary hover:underline" title={`Semua klaim ${c.driver}`}>{c.driver}</Link>],
         ['Ritase', `${c.trips.length} ritase`],
       ]}
       actions={<>
@@ -40,7 +40,7 @@ export default function FuelClaimShow({ claim: c }: { claim: Claim }) {
       <Figures items={[
         { label: 'Diklaim', value: `${num(c.liters)} L`, note: `${num(c.portLiters)} L pelabuhan + ${num(c.wstaLiters)} L tangki WSTA` },
         { label: 'Standar rute', value: `${num(c.standard)} L`, note: `${c.trips.length} ritase` },
-        { label: 'Selisih', value: pct(c.variance, 1), tone: over ? 'bad' : undefined, note: `toleransi ${pct(c.tolerance, 0, false)}` },
+        { label: 'Selisih', value: litersOver(c.liters, c.standard), tone: over ? 'bad' : undefined, note: `${pct(c.variance, 1)} · toleransi ${pct(c.tolerance, 0, false)}` },
         { label: 'Nilai klaim', value: rp(c.amount), note: c.note ?? undefined },
         { label: 'Kelebihan', value: rp(c.excess), tone: c.excess > 0 ? 'bad' : undefined,
           note: c.status === 'deducted' ? 'dipotong dari slip sopir' : c.excess > 0 ? 'bisa dipotong dari slip sopir' : 'di bawah batas toleransi' },
