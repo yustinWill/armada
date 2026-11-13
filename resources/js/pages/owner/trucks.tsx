@@ -37,7 +37,7 @@ export default function OwnerTrucks({ rows: raw, lifetime, periodCodes, idle, to
   const name = (code: string) => String(periods.find(p => p.value === code)?.label ?? code).split(' · ')[0]
   const money = (key: keyof Row, label: string): Col<Row> => ({ key, label, num: true, total: true, cell: r => rp(r[key] as number) })
   const cols: Col<Row>[] = [
-    { key: 'truck', label: 'Truk', cell: r => <><Truck r={r} /><InWorkshop job={inWorkshop[r.truck]} /></> },
+    { key: 'truck', label: 'Truk', cell: r => <><Truck r={r} />{r.trips === 0 && <Badge variant="outline" className="ml-1">tidak jalan</Badge>}<InWorkshop job={inWorkshop[r.truck]} /></> },
     { key: 'trips', label: 'Rit', num: true, total: n => num(n) },
     { key: 'tonnes', label: 'Ton', num: true, total: n => num(n, 1), cell: r => num(r.tonnes, 1) },
     money('income', 'Pendapatan'), money('wages', 'Upah'), money('fuel', 'Solar'), money('workshop', 'Bengkel'), money('other', 'Lain'), money('leasing', 'Leasing'),
@@ -75,7 +75,7 @@ export default function OwnerTrucks({ rows: raw, lifetime, periodCodes, idle, to
       <ReportTable cols={cols} rows={rows} search="Cari truk, mitra…" empty="Tidak ada ritase di periode ini." />
       {idle.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          Tanpa ritase di periode ini (tidak masuk laba per truk): {idle.map(t => t.code + (t.leasing ? ` (leasing ${rp(t.leasing)})` : '') + (inWorkshop[t.code] ? ', di bengkel' : '')).join('; ')}.
+          Truk mitra tanpa ritase di periode ini (leasingnya belum dihitung di sini): {idle.map(t => t.code + (t.leasing ? ` (leasing ${rp(t.leasing)})` : '') + (inWorkshop[t.code] ? ', di bengkel' : '')).join('; ')}.
         </p>
       )}
 
