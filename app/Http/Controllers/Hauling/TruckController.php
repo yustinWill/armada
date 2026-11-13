@@ -17,6 +17,7 @@ use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
 use App\Support\BusinessTime;
 use App\Support\Scope;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -72,7 +73,8 @@ class TruckController extends Controller
             'truck' => [
                 'id' => $truck->id, 'code' => $truck->code, 'plate' => $truck->plate, 'model' => $truck->model, 'partner' => $truck->partner?->name,
                 'own' => $truck->isOwn(), 'active' => $truck->active, 'inService' => $truck->in_service_on?->translatedFormat('M Y'),
-                'leasing' => $truck->leasing_per_period, 'leasingLeft' => $truck->leasing_left,
+                'leasing' => $truck->leasing_per_period, 'leasingLeft' => $truck->leasing_left, 'dp' => $truck->dp_per_period, 'dpLeft' => $truck->dp_left,
+                'tankLiters' => $truck->tank_liters, 'age' => $truck->in_service_on ? self::age($truck->in_service_on) : null,
             ],
             'status' => collect(TruckStatus::all(collect()))->firstWhere('id', $truck->id),
             'scope' => Scope::prop($view, $period, $from, $to),
@@ -159,5 +161,14 @@ class TruckController extends Controller
             'wsta' => isset($costs[$key]) ? $costs[$key]->whereNotNull('work_order_id')->sum('amount') : 0,
             'outside' => isset($costs[$key]) ? $costs[$key]->whereNull('work_order_id')->sum('amount') : 0,
         ])->all();
+    }
+
+    /** "2 th 8 bln" in service, for the spec card. */
+    private static function age(CarbonInterface $since): string
+    {
+        // calendar dates on both sides: the date column is UTC midnight, today is WITA midnight, 8 h apart
+        $m = (int) Carbon::parse($since->toDateString())->diffInMonths(Carbon::parse(BusinessTime::today()->toDateString()));
+
+        return trim((intdiv($m, 12) ? intdiv($m, 12).' th ' : '').($m % 12 ? ($m % 12).' bln' : ($m < 12 ? 'baru' : '')));
     }
 }

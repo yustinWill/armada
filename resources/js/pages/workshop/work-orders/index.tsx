@@ -12,6 +12,7 @@ import { num, rp, stamp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
 import { useCan } from '@/lib/can'
+import { type LegendItem } from '@/components/status-legend'
 
 type WorkOrder = {
   id: number; number: string; inAt: string; out: string | null; vehicle: string; complaint: string | null
@@ -31,6 +32,12 @@ export const PAYMENT_TONE = {
 } as const
 export const WAITING = 'rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
 
+const PAYMENT_LEGEND: LegendItem[] = [
+  [<span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE.cash)}>Tunai</span>, 'Dibayar saat kendaraan keluar.'],
+  [<span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE.credit)}>Kredit</span>, 'Ditagih ke pemilik; masuk Piutang, jatuh tempo 30 hari.'],
+  [<span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE.potong)}>Potong</span>, 'Dipotong dari slip, settlement, komisi atau gaji orangnya saat pembayaran periode dibuat.'],
+]
+
 export default function WorkOrders({ workOrders, counts, filters, payments }: Props) {
   const can = useCan()
   const [finishing, setFinishing] = useState<WorkOrder | null>(null)
@@ -47,7 +54,7 @@ export default function WorkOrders({ workOrders, counts, filters, payments }: Pr
     },
     { key: 'billTo', label: 'Ditagih ke', render: w => <div><div>{w.billTo}</div>{w.billing && <div className="text-xs text-muted-foreground">{w.billing}</div>}</div> },
     { key: 'mechanics', label: 'Mekanik', render: w => w.mechanics.length ? w.mechanics.join(', ') : w.out ? '–' : <span className={WAITING}>Menunggu</span> },
-    { key: 'payment', label: 'Bayar', render: w => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE[w.payment])}>{payments[w.payment]}</span> },
+    { key: 'payment', label: 'Bayar', legend: PAYMENT_LEGEND, render: w => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE[w.payment])}>{payments[w.payment]}</span> },
     { key: 'total', label: 'Total', align: 'right', sortable: true, render: w => <span className="font-medium">{rp(w.total)}</span> },
   ]
 

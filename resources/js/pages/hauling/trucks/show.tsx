@@ -20,9 +20,10 @@ import { jt, num, pct, rp, stamp, today, when } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { type Col, ReportTable } from '../../owner/parts'
 import { Figures } from '../period-tools'
-import { CLAIM_STATUS, type Twin, Twins } from '../fuel-claims/index'
+import { CLAIM_LEGEND, CLAIM_STATUS, type Twin, Twins } from '../fuel-claims/index'
 import { STATUS, type TruckRow } from '../truck-status'
-import { TRIP_STATUS } from '../trips/index'
+import { TRIP_LEGEND, TRIP_STATUS } from '../trips/index'
+import { TruckActions, TruckSpec, type TruckSpecProps } from './spec'
 
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null; claimId: number | null }
@@ -31,7 +32,7 @@ type TankRow = { date: string; kind: 'fill' | 'trip' | 'arrival' | 'check'; id: 
 type Claim = { id: number; twins: Twin[]; number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; amount: number; status: keyof typeof CLAIM_STATUS }
 
 type Props = {
-  truck: { id: number; code: string; plate: string | null; model: string | null; partner: string | null; own: boolean; active: boolean; inService: string | null; leasing: number; leasingLeft: number }
+  truck: TruckSpecProps
   status: TruckRow | null
   scope: ScopeValue
   periods: PeriodChoice[]
@@ -143,15 +144,18 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
 
   return (
     <AppLayout title={`Truk ${t.code}`} active="Master"
-      description={[t.plate, t.model, t.partner ? `mitra ${t.partner}` : 'milik sendiri', t.inService && `sejak ${t.inService}`, t.leasing > 0 && `leasing ${rp(t.leasing)}/periode, sisa ${rp(t.leasingLeft)}`].filter(Boolean).join(' · ')}
-      actions={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
+      actions={<>
+        <TruckActions t={t} onTankCheck={() => setChecking(true)} />
+        <PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />
+      </>}>
+
+      <TruckSpec t={t} />
 
       {status && s && (
         <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-sm', s.tile)}>
           <span className="inline-flex items-center gap-2 font-medium"><span className={cn('size-2 rounded-full', s.dot)} /> {s.label}</span>
           <span>{status.detail}</span>
           {status.since && <span className="text-muted-foreground">sejak {when(status.since, { year: false })}</span>}
-          {!t.active && <Badge variant="secondary">Nonaktif</Badge>}
         </div>
       )}
 
@@ -292,7 +296,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
             { key: 'standard', label: 'Standar rute (L)', num: true, total: n => num(n), cell: c => num(c.standard) },
             { key: 'variance', label: 'Selisih', num: true, cell: c => <span className={cn(c.variance > tolerance && 'font-medium text-amber-600')}>{pct(c.variance, 1)}</span> },
             { key: 'amount', label: 'Jumlah', num: true, total: true, cell: c => rp(c.amount) },
-            { key: 'status', label: 'Status', cell: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
+            { key: 'status', label: 'Status', legend: CLAIM_LEGEND, cell: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
           ]} />
         </> : <Empty>Tidak ada klaim solar di {scope.label.toLowerCase()}.</Empty>}
       </Chart>
@@ -323,7 +327,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         { key: 'income', label: 'Pendapatan', num: true, total: true, cell: r => rp(r.income) },
         { key: 'wage', label: 'Upah', num: true, total: true, cell: r => rp(r.wage) },
         { key: 'claim', label: 'Klaim solar', cell: r => r.claimId ? <Link href={route('hauling.fuel-claims.show', r.claimId)} className="text-primary hover:underline">{r.claim}</Link> : <span className="text-muted-foreground">belum</span> },
-        { key: 'status', label: 'Status', cell: r => <StatusPill style={TRIP_STATUS[r.status]} /> },
+        { key: 'status', label: 'Status', legend: TRIP_LEGEND, cell: r => <StatusPill style={TRIP_STATUS[r.status]} /> },
       ]} />
 
       <div id="servis" className="scroll-mt-20">

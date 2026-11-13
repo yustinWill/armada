@@ -22,6 +22,8 @@ import { num, pct, rp, today } from '@/lib/format'
 import { StatusPill } from '@/components/status-pill'
 import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
+import { type LegendItem } from '@/components/status-legend'
+import { takeIntent } from '@/lib/intent'
 
 type Claim = {
   id: number; number: string; date: string; dateLabel: string; truckId: number; truck: string; driverId: number; driver: string
@@ -46,6 +48,12 @@ export const CLAIM_STATUS = {
   deducted: ['Dipotong', 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'],
 } as const
 
+export const CLAIM_LEGEND: LegendItem[] = [
+  [<StatusPill style={CLAIM_STATUS.pending} />, 'Belum diputuskan Kepala Hauling.'],
+  [<StatusPill style={CLAIM_STATUS.approved} />, 'Diterima tanpa potongan.'],
+  [<StatusPill style={CLAIM_STATUS.deducted} />, 'Solar melebihi standar + toleransi; kelebihannya dipotong dari slip sopir.'],
+]
+
 export type Twin = { id: number; number: string }
 
 /** "dobel?": the truck has another claim on the same date, maybe the same fill entered twice. */
@@ -56,7 +64,8 @@ export function Twins({ twins }: { twins: Twin[] }) {
 }
 
 export default function FuelClaims({ claims, counts, bulk, filters, periods, scope, settings, options }: Props) {
-  const [editing, setEditing] = useState<Claim | 'new' | null>(null)
+  const [intent, setIntent] = useState(takeIntent) // opened from Truk → Tindakan: the new form, that truck filled in
+  const [editing, setEditing] = useState<Claim | 'new' | null>(intent.create ? 'new' : null)
   const [deciding, setDeciding] = useState<{ claim: Claim; action: 'approve' | 'deduct' } | null>(null)
   const [bulkOpen, setBulkOpen] = useState(false)
   const can = useCan()
@@ -73,7 +82,7 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
     { key: 'standard', label: 'Standar', align: 'right', render: c => num(c.standard) + ' L' },
     { key: 'variance', label: 'Selisih', align: 'right', render: c => <ClaimVariance claimId={c.id} variance={c.variance} over={c.over} liters={c.liters} standard={c.standard} trips={c.trips} /> },
     { key: 'amount', label: 'Nilai', align: 'right', sortable: true, render: c => rp(c.amount) },
-    { key: 'status', label: 'Status', render: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
+    { key: 'status', label: 'Status', legend: CLAIM_LEGEND, render: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
   ]
 
   return (
@@ -105,7 +114,7 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
         </>}
       />
 
-      {editing && <ClaimForm claim={editing === 'new' ? null : editing} options={options} settings={settings} onClose={() => setEditing(null)} />}
+      {editing && <ClaimForm claim={editing === 'new' ? null : editing} options={options} settings={settings} truckId={intent.truck} onClose={() => (setEditing(null), setIntent(i => ({ ...i, truck: null })))} />}
       <Confirm
         open={!!deciding}
         title={deciding?.action === 'deduct' ? `Potong kelebihan ${deciding.claim.number}?` : `Setujui ${deciding?.claim.number}?`}
@@ -131,10 +140,10 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
   )
 }
 
-function ClaimForm({ claim, options, settings, onClose }: { claim: Claim | null; options: Props['options']; settings: Props['settings']; onClose: () => void }) {
+function ClaimForm({ claim, options, settings, truckId, onClose }: { claim: Claim | null; options: Props['options']; settings: Props['settings']; truckId?: number | null; onClose: () => void }) {
   const form = useForm({
     date: claim?.date ?? today(),
-    truck_id: claim?.truckId ?? null as number | null,
+    truck_id: claim?.truckId ?? truckId ?? null as number | null,
     driver_id: claim?.driverId ?? null as number | null,
     trip_ids: [] as number[],
     port_liters: String(claim?.portLiters ?? ''),

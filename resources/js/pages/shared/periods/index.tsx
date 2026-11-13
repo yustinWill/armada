@@ -13,9 +13,15 @@ import { num, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
 import { useCan } from '@/lib/can'
+import { type LegendItem } from '@/components/status-legend'
 
 type Period = { id: number; code: string; name: string; startsOn: string; endsOn: string; starts: string; ends: string; days: number; locked: boolean }
 type Props = { periods: Paginated<Period>; lockedUntil: string | null; lockedLabel: string | null; filters: { q: string; sort: string | null; dir: string | null } }
+
+const LEGEND: LegendItem[] = [
+  [<span className="rounded-md px-2 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">Terbuka</span>, 'Data di periode ini masih bisa ditambah dan diubah.'],
+  [<span className="rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground">Terkunci</span>, 'Sudah lewat tanggal penguncian: data di dalamnya tidak bisa ditambah, diubah atau dihapus.'],
+]
 
 export default function Periods({ periods, lockedUntil, lockedLabel, filters }: Props) {
   const can = useCan()
@@ -29,7 +35,7 @@ export default function Periods({ periods, lockedUntil, lockedLabel, filters }: 
     { key: 'ends', label: 'Sampai' },
     { key: 'days', label: 'Hari', align: 'right', render: p => num(p.days) },
     {
-      key: 'locked', label: 'Status',
+      key: 'locked', label: 'Status', legend: LEGEND,
       render: p => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', p.locked ? 'bg-muted text-muted-foreground' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300')}>{p.locked ? 'Terkunci' : 'Terbuka'}</span>,
     },
   ]

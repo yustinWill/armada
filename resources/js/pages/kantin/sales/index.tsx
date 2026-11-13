@@ -9,7 +9,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
 import type { Paginated } from '@/types'
-import { statusClass, VoidDialog, type SaleRow } from '../parts'
+import { SALE_LEGEND, statusClass, VoidDialog, type SaleRow } from '../parts'
 import { useCan } from '@/lib/can'
 
 type Props = {
@@ -30,7 +30,7 @@ export default function Sales({ sales, sum, counts, filters }: Props) {
     { key: 'date', label: 'Tanggal', sortable: true, render: s => s.dateLabel },
     { key: 'buyer', label: 'Pembeli', render: s => s.buyer ?? <span className="text-muted-foreground">Umum</span> },
     { key: 'items', label: 'Barang', className: 'max-w-md truncate text-muted-foreground' },
-    { key: 'status', label: 'Bayar', render: s => <span className={statusClass(s.payment)}>{s.status}</span> },
+    { key: 'status', label: 'Bayar', legend: SALE_LEGEND, render: s => <span className={statusClass(s.payment)}>{s.status}</span> },
     { key: 'total', label: 'Total', align: 'right', sortable: true, render: s => <span className="font-medium">{rp(s.total)}</span> },
   ]
 

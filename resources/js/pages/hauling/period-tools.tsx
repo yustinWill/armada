@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react'
 import { useForm } from '@/lib/use-form'
-import { Loader2, Sparkles } from 'lucide-react'
+import { Loader2, FilePlus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Field } from '@/components/field'
 import { KantinDebts, type KantinPerson } from '@/components/kantin-debts'
@@ -28,7 +28,7 @@ export function GenerateButton({ label, noun, routeName, periods, defaultPeriod,
     kantin && router.reload({ only: ['kantin'], data: { kantin_period: period } })
   }
   return <>
-    <Button onClick={() => (setOpen(true), choose(form.data.period_id))}><Sparkles /> {label}</Button>
+    <Button onClick={() => (setOpen(true), choose(form.data.period_id))}><FilePlus /> {label}</Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent>
         <DialogHeader>

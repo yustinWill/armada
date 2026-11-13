@@ -227,12 +227,13 @@ export default function AppLayout({ title, description, facts, actions, active, 
         </aside>
       )}
       <main className="mx-auto grid min-w-0 max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)] content-start gap-5 p-4 md:p-6">
+        {/* the actions stay on the right on every page: a long description wraps beside them instead of pushing them under it */}
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
+          <div className="min-w-0 flex-[1_1_20rem]">
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
             {description && <div className="text-sm text-muted-foreground">{description}</div>}
           </div>
-          {actions && <div className={cn('flex flex-wrap items-center gap-2')}>{actions}</div>}
+          {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>}
         </div>
         {facts && (
           <dl className="-mt-1 flex flex-wrap gap-x-10 gap-y-3 rounded-xl border bg-card px-5 py-3.5">

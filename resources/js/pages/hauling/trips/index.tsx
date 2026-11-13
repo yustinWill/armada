@@ -20,6 +20,8 @@ import { num, rp, today } from '@/lib/format'
 import { StatusPill } from '@/components/status-pill'
 import { cn } from '@/lib/utils'
 import type { Option, Paginated } from '@/types'
+import { type LegendItem } from '@/components/status-legend'
+import { takeIntent } from '@/lib/intent'
 
 type Trip = {
   id: number; number: string; date: string; dateLabel: string
@@ -50,10 +52,17 @@ export const TRIP_STATUS = {
   cancelled: ['Batal', 'bg-muted text-muted-foreground'],
 } as const
 
+export const TRIP_LEGEND: LegendItem[] = [
+  [<StatusPill style={TRIP_STATUS.open} />, 'Sudah berangkat dari pit; timbangan tujuan belum dicatat (Catat tiba).'],
+  [<StatusPill style={TRIP_STATUS.done} />, 'Tiba: netto tujuan tercatat, ritase dan pendapatan terhitung.'],
+  [<StatusPill style={TRIP_STATUS.cancelled} />, 'Dibatalkan Kepala; tidak dihitung, uang jalan dikembalikan sopir.'],
+]
+
 const shrinkLabel = (s: number | null) => (s === null ? '–' : num(s * 100, 2) + '%')
 
 export default function Trips({ trips, counts, filters, periods, scope, options }: Props) {
-  const [editing, setEditing] = useState<Trip | 'new' | null>(null)
+  const [intent, setIntent] = useState(takeIntent) // opened from Truk → Tindakan: the new form, that truck filled in
+  const [editing, setEditing] = useState<Trip | 'new' | null>(intent.create ? 'new' : null)
   const [weighing, setWeighing] = useState<Trip | null>(null)
   const [cancelling, setCancelling] = useState<Trip | null>(null)
   const can = useCan()
@@ -67,7 +76,7 @@ export default function Trips({ trips, counts, filters, periods, scope, options 
     { key: 'driver', label: 'Sopir' },
     { key: 'route', label: 'Rute' },
     { key: 'customer', label: 'Pelanggan', className: 'text-muted-foreground' },
-    { key: 'status', label: 'Status', render: t => <StatusPill style={TRIP_STATUS[t.status]} /> },
+    { key: 'status', label: 'Status', legend: TRIP_LEGEND, render: t => <StatusPill style={TRIP_STATUS[t.status]} /> },
     { key: 'destination_kg', label: 'Netto tujuan', align: 'right', sortable: true, render: t => (t.destinationKg ? num(t.destinationKg) + ' kg' : '–') },
     {
       key: 'shrink', label: 'Susut', align: 'right',
@@ -115,7 +124,7 @@ export default function Trips({ trips, counts, filters, periods, scope, options 
         </>}
       />
 
-      {editing && <TripForm trip={editing === 'new' ? null : editing} options={options} onClose={() => setEditing(null)} />}
+      {editing && <TripForm trip={editing === 'new' ? null : editing} options={options} truckId={intent.truck} onClose={() => (setEditing(null), setIntent(i => ({ ...i, truck: null })))} />}
       {weighing && <WeighForm trip={weighing} portPrice={options.portPrice} onClose={() => setWeighing(null)} />}
       <Dialog open={!!cancelling} onOpenChange={o => !o && setCancelling(null)}>
         <DialogContent>
@@ -133,10 +142,10 @@ export default function Trips({ trips, counts, filters, periods, scope, options 
   )
 }
 
-function TripForm({ trip, options: o, onClose }: { trip: Trip | null; options: Options; onClose: () => void }) {
+function TripForm({ trip, options: o, truckId, onClose }: { trip: Trip | null; options: Options; truckId?: number | null; onClose: () => void }) {
   const form = useForm({
     date: trip?.date ?? today(),
-    truck_id: trip?.truckId ?? null as number | null,
+    truck_id: trip?.truckId ?? truckId ?? null as number | null,
     driver_id: trip?.driverId ?? null as number | null,
     route_id: trip?.routeId ?? null as number | null,
     customer_id: trip?.customerId ?? null as number | null,

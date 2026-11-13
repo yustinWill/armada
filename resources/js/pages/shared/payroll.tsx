@@ -19,6 +19,8 @@ import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 import { MarkPaid } from '@/components/mark-paid'
+import { StatusPill } from '@/components/status-pill'
+import { LegendHead, type LegendItem } from '@/components/status-legend'
 
 type Row = {
   id: number; employee: string; position: string | null; employeeId: number | null
@@ -33,6 +35,12 @@ const STATUS = {
   posted: ['Hutang', 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
   open: ['Belum diposting', 'bg-muted text-muted-foreground'],
 } as const
+
+const LEGEND: LegendItem[] = [
+  [<StatusPill style={STATUS.open} />, 'Belum masuk slip gaji periode ini; gaji pokok masih bisa diubah.'],
+  [<StatusPill style={STATUS.posted} />, 'Slip gaji sudah diposting, belum dibayar ke karyawan.'],
+  [<StatusPill style={STATUS.paid} />, 'Ditandai dibayar. Salah tekan? Batal dibayar.'],
+]
 
 /** Gaji Karyawan (App\Services\Payroll): base + lembur + bonus − potongan per period, as the sheet; posting freezes the slips. */
 export default function Payroll({ period, rows, scope, choices, candidates }: Props) {
@@ -69,7 +77,7 @@ export default function Payroll({ period, rows, scope, choices, candidates }: Pr
           <TableHeader className="bg-muted/50"><TableRow>
             <TableHead className="pl-4">Karyawan</TableHead><TableHead className="text-right">Gaji pokok</TableHead><TableHead className="text-right">Lembur</TableHead>
             <TableHead className="text-right">Bonus</TableHead><TableHead className="text-right">Potongan</TableHead><TableHead className="text-right">Utang kantin</TableHead>
-            <TableHead className="text-right">Bersih</TableHead><TableHead>Status</TableHead><TableHead className="pr-4" />
+            <TableHead className="text-right">Bersih</TableHead><TableHead><LegendHead items={LEGEND} /></TableHead><TableHead className="pr-4" />
           </TableRow></TableHeader>
           <TableBody>
             {rows.length === 0 && <TableRow><TableCell colSpan={9} className="py-10 text-center text-muted-foreground">Belum ada karyawan di daftar gaji. Tambahkan dengan "Tambah karyawan".</TableCell></TableRow>}
