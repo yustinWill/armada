@@ -39,12 +39,12 @@ class DriverController extends Controller
             // the calendar of the scope: each day with the driver's finished trips (Okupansi = days with one ÷ days)
             'days' => $from ? collect(CarbonPeriod::create($from, $to))->map(fn ($d) => ['date' => $d->toDateString(), 'label' => $d->translatedFormat('D j M'), 'trips' => $done->filter(fn ($t) => $t->date->isSameDay($d))->count()])->values() : [],
             'trips' => $trips->map(fn (Trip $t) => [
-                'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M Y'), 'truckId' => $t->truck_id, 'truck' => $t->truck->code,
+                'id' => $t->id, 'number' => $t->number, 'day' => $t->date->toDateString(), 'date' => $t->date->translatedFormat('j M Y'), 'truckId' => $t->truck_id, 'truck' => $t->truck->code,
                 'routeId' => $t->route_id, 'route' => $t->route?->code, 'status' => $t->status, 'tonnes' => round(($t->billed_kg ?? 0) / 1000, 2),
                 'income' => $t->income, 'wage' => $t->wage, 'advance' => $t->advance, 'claimed' => (bool) $t->fuel_claim_id,
             ])->values(),
             'claims' => $claims->map(fn (FuelClaim $c) => [
-                'id' => $c->id, 'number' => $c->number, 'date' => $c->date->translatedFormat('j M Y'), 'truck' => $c->truck->code, 'truckId' => $c->truck_id, 'trips' => $c->trips_count,
+                'id' => $c->id, 'number' => $c->number, 'day' => $c->date->toDateString(), 'date' => $c->date->translatedFormat('j M Y'), 'truck' => $c->truck->code, 'truckId' => $c->truck_id, 'trips' => $c->trips_count,
                 'liters' => $c->liters(), 'standard' => $c->standard_liters, 'variance' => $c->variance(), 'over' => $c->isOver($setting), 'amount' => $c->amount, 'status' => $c->status,
             ])->values(),
             'slips' => Slip::with('period')->where('driver_id', $contact->id)->orderByDesc('id')->limit(12)->get()->map(fn (Slip $s) => [
