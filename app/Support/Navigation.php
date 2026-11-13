@@ -16,7 +16,7 @@ class Navigation
             'Harian' => [['Status Truk', 'hauling.trucks.status'], ['Surat Tugas & Ritase', 'hauling.trips.index'], ['Klaim Solar', 'hauling.fuel-claims.index'], ['Biaya Lain', 'hauling.expenses.index']],
             'Periode' => [['Slip Sopir', 'hauling.slips.index'], ['Settlement Mitra', 'hauling.settlements.index'], ['Tagihan Pelanggan', 'hauling.invoices.index'], ['Gaji Karyawan', 'shared.payroll.index']],
             'Laporan' => [['Laba per Truk', 'hauling.reports.show', ['report' => 'laba-truk']], ['Sopir', 'hauling.reports.show', ['report' => 'sopir']], ['Rute', 'hauling.reports.show', ['report' => 'rute']]],
-            'Master' => [['Truk', 'hauling.trucks.index'], ['Rute & Upah', 'hauling.routes.index'], ['Pit & Pelabuhan', 'hauling.places.index'], ['Tarif Pelanggan', 'hauling.rates.index'], ['Kontak', 'shared.contacts.index']],
+            'Master' => [['Truk', 'hauling.trucks.index'], ['Rute & Upah', 'hauling.routes.index'], ['Pit & Pelabuhan', 'hauling.places.index'], ['Pelanggan', 'hauling.customers.index'], ['Kontak', 'shared.contacts.index']],
             'Pengaturan' => [['Pengaturan Hauling', 'hauling.settings'], ['Periode', 'shared.periods.index']],
         ],
         Company::WORKSHOP => [

@@ -1,8 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
 import {
-  Activity, CalendarRange, Car, ChartColumn, Check, ChevronsUpDown, CircleMinus, ClipboardCheck, ClipboardList, Contact, FileSpreadsheet, FileText, Fuel,
+  Activity, Building2, CalendarRange, Car, ChartColumn, Check, ChevronsUpDown, CircleMinus, ClipboardCheck, ClipboardList, Contact, FileSpreadsheet, FileText, Fuel,
   HandCoins, Handshake, HardHat, History, IdCard, KeyRound, Landmark, LayoutDashboard, Loader2, LogOut, type LucideIcon, MapPin, Menu, Monitor, Moon, NotebookPen,
-  Package, PanelLeft, Percent, Plug, Receipt, ReceiptText, Route, Settings, ShoppingCart, SquareKanban, Store, Sun, Tags, TrendingUp, Truck,
+  Package, PanelLeft, Percent, Plug, Receipt, ReceiptText, Route, Settings, ShoppingCart, SquareKanban, Store, Sun, TrendingUp, Truck,
   Users, UtensilsCrossed, Wallet, Wrench,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -31,7 +31,7 @@ const ICONS: Record<string, LucideIcon> = {
   Bengkel: Wrench, Kantin: UtensilsCrossed, Piutang: HandCoins, Potongan: CircleMinus, Hutang: Landmark,
   'Status Truk': Activity, 'Surat Tugas & Ritase': ClipboardList, 'Klaim Solar': Fuel, 'Biaya Lain': Receipt, 'Slip Sopir': FileText,
   'Settlement Mitra': Handshake, 'Tagihan Pelanggan': FileSpreadsheet, 'Gaji Karyawan': Wallet, Truk: Truck, 'Rute & Upah': Route,
-  'Pit & Pelabuhan': MapPin, 'Tarif Pelanggan': Tags, Kontak: Contact, 'Pengaturan Hauling': Settings, Periode: CalendarRange,
+  'Pit & Pelabuhan': MapPin, Pelanggan: Building2, Kontak: Contact, 'Pengaturan Hauling': Settings, Periode: CalendarRange,
   'Work Order': Wrench, 'Papan Mekanik': SquareKanban, 'Barang & Stok': Package, Pembelian: ShoppingCart, 'Stok Opname': ClipboardCheck,
   'Komisi Mekanik': Percent, Kendaraan: Car, Mekanik: HardHat, Kasir: Store, Penjualan: ReceiptText, 'Siapa Berutang': NotebookPen,
   'Riwayat Perubahan': History, 'Biaya Operasional': Plug,

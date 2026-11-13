@@ -202,18 +202,6 @@ class MasterController extends Controller
 
     // ---- customer rates
 
-    public function rates(Company $company)
-    {
-        return Inertia::render('hauling/masters/rates', [
-            'rates' => Rate::with('customer')->orderByDesc('valid_from')->get()->map(fn (Rate $r) => $r->only('id', 'customer_id', 'rate_ton_km', 'weight_basis', 'shrink_tolerance_pct') + [
-                'customer' => $r->customer->label, 'validFrom' => $r->valid_from->toDateString(), 'validFromLabel' => $r->valid_from->translatedFormat('j M Y'),
-                'basisLabel' => Rate::BASES[$r->weight_basis],
-            ]),
-            'bases' => collect(Rate::BASES)->map(fn ($label, $value) => compact('value', 'label'))->values(),
-            'customers' => $this->options()['customers'],
-        ]);
-    }
-
     public function saveRate(Request $request, Company $company, ?Rate $rate = null)
     {
         $data = $request->validate([

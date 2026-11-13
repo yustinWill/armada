@@ -2,6 +2,7 @@
 
 // Hauling pages, inside the /{company} group of routes/web.php (company bound and queries scoped by UseCompany).
 
+use App\Http\Controllers\Hauling\CustomerController;
 use App\Http\Controllers\Hauling\ExpenseController;
 use App\Http\Controllers\Hauling\FuelClaimController;
 use App\Http\Controllers\Hauling\InvoiceController;
@@ -87,9 +88,12 @@ Route::controller(MasterController::class)->name('hauling.')->group(function () 
     Route::post('/pit-pelabuhan', 'savePlace')->name('places.store');
     Route::get('/pit-pelabuhan/{place}', 'place')->name('places.show');
     Route::put('/pit-pelabuhan/{place}', 'savePlace')->name('places.update');
-    Route::get('/tarif', 'rates')->name('rates.index');
     Route::post('/tarif', 'saveRate')->name('rates.store');
     Route::put('/tarif/{rate}', 'saveRate')->name('rates.update');
     Route::get('/pengaturan-hauling', 'settings')->name('settings');
     Route::put('/pengaturan-hauling', 'saveSettings')->name('settings.update');
 });
+
+// Pelanggan (user, 2026-11-13): each customer with its tarif, invoices, trips and history; the tarif is saved through hauling.rates.*
+Route::get('/pelanggan', [CustomerController::class, 'index'])->name('hauling.customers.index');
+Route::get('/pelanggan/{contact}', [CustomerController::class, 'show'])->name('hauling.customers.show');
