@@ -93,9 +93,10 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
               </div>
             </div>
             {/* one row per period with a 12-month track: a period crossing months shows as one bar across them */}
-            <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-x-3 px-2 text-[10px] text-muted-foreground uppercase sm:grid-cols-[minmax(0,1fr)_14rem]">
+            <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-x-3 px-2 text-[10px] text-muted-foreground uppercase sm:grid-cols-[minmax(0,1fr)_20rem]">
               <span />
-              <span className="grid grid-cols-12 text-center">{months.map(k => <span key={k}>{fmt(`${k}-01`, { month: 'narrow' })}</span>)}</span>
+              {/* the track's months by name (user, 2026-11-13: single letters J F M … were hard to read); a phone shows every third */}
+              <span className="grid grid-cols-12 text-center normal-case">{months.map((k, i) => <span key={k} className={cn(i % 3 && 'invisible sm:visible')}>{fmt(`${k}-01`, { month: 'short' })}</span>)}</span>
             </div>
             <div className="grid max-h-80 gap-1 overflow-y-auto">
               {yearPeriods.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Tidak ada periode di {year}.</p>}
@@ -105,7 +106,7 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
                 const left = Math.max(0, dayOfYear(p.from, year)), right = Math.min(total, dayOfYear(p.to, year) + 1)
                 return (
                   <button key={p.id} type="button" disabled={!p.started} onClick={() => pick({ period: p.id })}
-                    className={cn('grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-x-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:grid-cols-[minmax(0,1fr)_14rem]',
+                    className={cn('grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-x-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:grid-cols-[minmax(0,1fr)_20rem]',
                       on ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')}>
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 font-medium">{p.name}
