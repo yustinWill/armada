@@ -49,9 +49,9 @@ class TruckProfit
             ->selectRaw("truck_id, SUM(CASE WHEN kind = 'workshop' THEN amount ELSE 0 END) workshop, SUM(CASE WHEN work_order_id IS NOT NULL THEN amount ELSE 0 END) wsta, SUM(CASE WHEN kind = 'workshop' THEN 0 ELSE amount END) other")
             ->get()->keyBy('truck_id');
 
-        // an own truck still costs its leasing in a period it doesn't run: in the table and in Laba Rugi (user, 2026-11-13).
-        // ponytail: an idle partner truck stays out until the owner decides whether its settlement bears the leasing.
-        $idle = Truck::withoutGlobalScopes()->where('company_id', $company)->where('active', true)->whereNull('partner_id')->pluck('id');
+        // a truck still costs its leasing in a period it doesn't run (user, 2026-11-13/14): in the table, in Laba Rugi, and
+        // for a partner's truck in their settlement (a loss like any other, carried when the net goes negative)
+        $idle = Truck::withoutGlobalScopes()->where('company_id', $company)->where('active', true)->pluck('id');
         $ids = $trips->keys()->merge($fuel->keys())->merge($costs->keys())->merge($idle)->unique();
         $previous = $carry ? Period::where('company_id', $company)->where('ends_on', '<', $from)->orderByDesc('ends_on')->first() : null;
         $prevLoss = $previous ? static::forPeriod($previous, false)->filter(fn ($r) => ! $r['own'] && $r['profit'] < 0)->map->profit : collect();

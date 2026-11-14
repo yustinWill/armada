@@ -7,7 +7,6 @@ use App\Models\ChangeLog;
 use App\Models\Company;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
-use App\Models\Hauling\Truck;
 use App\Services\Hauling\Productivity;
 use App\Services\Kantin\Report;
 use App\Services\Owner\Figures;
@@ -121,9 +120,6 @@ class OwnerController extends Controller implements HasMiddleware
             'rows' => $rows->values()->map(fn ($r) => $r + ['lifetime' => $lifetime[$r['truck_id']] ?? null]),
             'lifetime' => $lifetime->values(),
             'periodCodes' => array_keys($lifetime->first()['profits'] ?? []),
-            'idle' => Truck::withoutGlobalScopes()->with('partner')->where('company_id', $hl->id)->where('active', true)
-                ->whereNotIn('id', $rows->keys())->orderBy('code')->get()
-                ->map(fn (Truck $t) => ['code' => $t->code, 'partner' => $t->partner?->name, 'leasing' => $t->leasing_per_period]),
             'tolerance' => (float) Setting::for($hl->id)->fuel_tolerance_pct,
             // each truck's trips in the period, for its row's drill-down (the same trips TruckProfit sums)
             'tripsByTruck' => ($period = $this->figures->period(Company::HAULING, $code))
