@@ -25,7 +25,7 @@ type Row = {
 type Trip = { id: number; number: string; date: string; route: string | null; tonnes: number; income: number; wage: number }
 type Job = { number: string; since: string; total: number }
 type Props = {
-  rows: Row[]; lifetime: Lifetime[]; periodCodes: string[]; idle: { code: string; partner: string | null; leasing: number }[]
+  rows: Row[]; lifetime: Lifetime[]; periodCodes: string[]
   tolerance: number; inWorkshop: Record<string, Job>; tripsByTruck: Record<number, Trip[]>
 }
 
@@ -198,7 +198,7 @@ function PeriodTable({ rows, tolerance, inWorkshop, tripsByTruck }: { rows: Row[
   )
 }
 
-export default function OwnerTrucks({ rows, lifetime, periodCodes, idle, tolerance, inWorkshop, tripsByTruck }: Props) {
+export default function OwnerTrucks({ rows, lifetime, periodCodes, tolerance, inWorkshop, tripsByTruck }: Props) {
   const { periods } = usePage<OwnerProps>().props
   const [tab, setTab] = useState<'period' | 'life'>(() => (new URLSearchParams(window.location.search).get('tampil') === 'seumur' ? 'life' : 'period'))
   const name = (code: string) => String(periods.find(p => p.value === code)?.label ?? code).split(' · ')[0]
@@ -244,12 +244,7 @@ export default function OwnerTrucks({ rows, lifetime, periodCodes, idle, toleran
 
       {tab === 'period' ? <>
         <PeriodTable rows={rows} tolerance={tolerance} inWorkshop={inWorkshop} tripsByTruck={tripsByTruck} />
-        <p className="text-sm text-muted-foreground">Klik ▸ untuk rincian biaya dan ritase truk; klik angka laba untuk hitungannya. Truk sendiri yang tidak jalan tetap muncul: leasingnya tetap biaya.</p>
-        {idle.length > 0 && (
-          <p className="text-sm text-muted-foreground">
-            Truk mitra tanpa ritase di periode ini (leasingnya belum dihitung di sini): {idle.map(t => t.code + (t.leasing ? ` (leasing ${rp(t.leasing)})` : '') + (inWorkshop[t.code] ? ', di bengkel' : '')).join('; ')}.
-          </p>
-        )}
+        <p className="text-sm text-muted-foreground">Klik ▸ untuk rincian biaya dan ritase truk; klik angka laba untuk hitungannya. Truk yang tidak jalan tetap muncul: leasingnya tetap biaya (truk mitra: ditanggung mitra lewat settlement).</p>
       </> : <>
         <p className="text-sm text-muted-foreground">Laba tiap periode sejak data ada. Tren = periode selesai terakhir dibanding sebelumnya; periode yang masih berjalan belum dihitung.</p>
         <ReportTable cols={lifeCols} rows={lifetime} search="Cari truk, mitra…" />

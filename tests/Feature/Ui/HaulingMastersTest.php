@@ -57,8 +57,9 @@ class HaulingMastersTest extends TestCase
     {
         $this->trip($this->own, '2026-09-10');
         $this->get("/HL/laporan/laba-truk?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->component('hauling/reports/show')
-            ->has('rows', 1)->where('rows.0.truck', 'T1')->where('rows.0.income', 2000000)
-            ->has('rows.0.routes', 1)->where('rows.0.routes.0.trips', 1)->where('rows.0.routes.0.income', 2000000)); // the truck's routes, as Lark's Report Houling
+            ->has('rows', 2)->where('rows.0.truck', 'T1')->where('rows.0.income', 2000000)
+            ->has('rows.0.routes', 1)->where('rows.0.routes.0.trips', 1)->where('rows.0.routes.0.income', 2000000) // the truck's routes, as Lark's Report Houling
+            ->where('rows.1.truck', 'T2')->where('rows.1.trips', 0)); // the partner's truck didn't run: still a row, for its leasing
         $this->get("/HL/laporan/sopir?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->has('rows', 1));
         $this->get("/HL/laporan/rute?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->has('rows', 1));
         $csv = $this->get("/HL/laporan/laba-truk/csv?period={$this->sep->id}")->assertOk()->streamedContent();
