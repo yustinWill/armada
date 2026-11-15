@@ -9,6 +9,7 @@ use App\Models\Hauling\Truck;
 use App\Models\Period;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Truck P&L for a period, the one source for the hauling and owner reports and partner settlements:
@@ -34,7 +35,11 @@ class TruckProfit
     public static function forRange(int $company, string $from, string $to, bool $carry = false): Collection
     {
         $days = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
-        $leasingPeriods = max(1, Period::withoutGlobalScopes()->where('company_id', $company)->where('starts_on', '<=', $to)->where('ends_on', '>=', $from)->count());
+        // leasing: a closed period's as charged when it closed (Leasing::close); each open one per_period, at most the sisa
+        $touched = Period::withoutGlobalScopes()->where('company_id', $company)->where('starts_on', '<=', $to)->where('ends_on', '>=', $from)->get(['id', 'closed_at']);
+        $closed = $touched->whereNotNull('closed_at')->pluck('id');
+        $openPeriods = max(1, $touched->count()) - $closed->count();
+        $charged = DB::table('hauling_leasing_charges')->whereIn('period_id', $closed)->groupBy('truck_id')->selectRaw('truck_id, SUM(amount) amount')->pluck('amount', 'truck_id');
 
         $trips = Trip::withoutGlobalScopes()->where('company_id', $company)->where('status', 'done')->whereBetween('date', [$from, $to])
             ->groupBy('truck_id')
@@ -57,7 +62,7 @@ class TruckProfit
         $prevLoss = $previous ? static::forPeriod($previous, false)->filter(fn ($r) => ! $r['own'] && $r['profit'] < 0)->map->profit : collect();
 
         return Truck::withoutGlobalScopes()->with('partner')->whereIn('id', $ids)->orderBy('code')->get()
-            ->mapWithKeys(function (Truck $truck) use ($trips, $fuel, $costs, $days, $prevLoss, $leasingPeriods) {
+            ->mapWithKeys(function (Truck $truck) use ($trips, $fuel, $costs, $days, $prevLoss, $openPeriods, $charged) {
                 $t = $trips[$truck->id] ?? null;
                 $f = $fuel[$truck->id] ?? null;
                 $c = $costs[$truck->id] ?? null;
@@ -67,7 +72,8 @@ class TruckProfit
                     'trips' => (int) ($t->trips ?? 0), 'tonnes' => (float) ($t->kg ?? 0) / 1000,
                     'income' => (float) ($t->income ?? 0), 'wages' => (float) ($t->wages ?? 0),
                     'fuel' => (float) ($f->amount ?? 0), 'workshop' => (float) ($c->workshop ?? 0), 'wsta' => (float) ($c->wsta ?? 0), 'other' => (float) ($c->other ?? 0),
-                    'leasing' => $truck->leasing_per_period * $leasingPeriods,
+                    // a sisa of 0 = not tracked (Leasing::close zeroes the leasing itself once paid off)
+                    'leasing' => (float) ($charged[$truck->id] ?? 0) + ($truck->leasing_left > 0 ? min($truck->leasing_per_period * $openPeriods, $truck->leasing_left) : $truck->leasing_per_period * $openPeriods),
                     'active_days' => (int) ($t->active_days ?? 0), 'occupancy' => ($t->active_days ?? 0) / $days,
                     'fuel_liters' => (float) ($f->liters ?? 0), 'standard_liters' => (float) ($f->standard ?? 0),
                 ];

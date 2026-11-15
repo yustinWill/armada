@@ -69,8 +69,8 @@ function TruckForm({ truck: t, partners, onClose }: { truck: Truck | null; partn
   const text = (k: 'code' | 'plate' | 'model', label: string, required = false) => (
     <Field label={label} required={required} error={form.errors[k]}><Input value={d[k]} onChange={e => form.setData(k, e.target.value)} /></Field>
   )
-  const money = (k: 'leasing_per_period' | 'leasing_left' | 'dp_per_period' | 'dp_left', label: string) => (
-    <Field label={label} error={form.errors[k]}><Input type="number" inputMode="numeric" value={d[k]} onChange={e => form.setData(k, e.target.value)} /></Field>
+  const money = (k: 'leasing_per_period' | 'leasing_left' | 'dp_per_period' | 'dp_left', label: string, hint?: string) => (
+    <Field label={label} error={form.errors[k]} hint={hint}><Input type="number" inputMode="numeric" value={d[k]} onChange={e => form.setData(k, e.target.value)} /></Field>
   )
   const submit = (e: React.FormEvent) => (e.preventDefault(), t ? form.put(route('hauling.trucks.update', t.id), { onSuccess: onClose }) : form.post(route('hauling.trucks.store'), { onSuccess: onClose }))
   return (
@@ -90,7 +90,7 @@ function TruckForm({ truck: t, partners, onClose }: { truck: Truck | null; partn
             <Input type="number" inputMode="numeric" value={d.tank_liters} onChange={e => form.setData('tank_liters', e.target.value)} />
           </Field>
           <Label className="self-end pb-2 font-normal"><Checkbox checked={d.active} onCheckedChange={v => form.setData('active', !!v)} /> Aktif</Label>
-          {money('leasing_per_period', 'Leasing per periode')}{money('leasing_left', 'Sisa leasing')}{money('dp_per_period', 'Cicilan DP per periode')}{money('dp_left', 'Sisa DP')}
+          {money('leasing_per_period', 'Leasing per periode')}{money('leasing_left', 'Sisa leasing', 'Berkurang saat periode dikunci · 0 = sisa tidak dicatat')}{money('dp_per_period', 'Cicilan DP per periode')}{money('dp_left', 'Sisa DP')}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Batal</Button>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Shared;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Period;
+use App\Services\Hauling\Leasing;
 use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -53,9 +54,10 @@ class PeriodController extends Controller
         $data = $request->validate(['locked_until' => ['nullable', 'date', 'before_or_equal:'.BusinessTime::today()->toDateString()]],
             ['locked_until.before_or_equal' => 'Tanggal penguncian tidak boleh setelah hari ini.'], ['locked_until' => 'tanggal penguncian']);
         $company->update(['locked_until' => $data['locked_until'] ?? null]);
+        $closed = Leasing::close($company); // the periods this closes count their leasing off the sisa
 
         return back()->with('success', $company->locked_until
-            ? "{$company->name} dikunci sampai {$company->locked_until->translatedFormat('j M Y')}."
+            ? "{$company->name} dikunci sampai {$company->locked_until->translatedFormat('j M Y')}.".($closed ? " Leasing {$closed} periode dicatat dan dikurangi dari sisa leasing truk." : '')
             : "Penguncian {$company->name} dibuka.");
     }
 
