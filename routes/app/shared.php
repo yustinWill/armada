@@ -40,6 +40,7 @@ Route::name('shared.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::put('/kunci', 'lock')->name('lock');
+        Route::get('/kunci/pratinjau', 'lockPreview')->name('lock-preview');
         Route::put('/{period}', 'update')->name('update');
     });
 

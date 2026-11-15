@@ -81,6 +81,7 @@ class Access
         'hauling.settings.*' => 'masters',
         'workshop.mechanics.*' => 'masters',
         'shared.periods.lock' => 'lock',
+        'shared.periods.lock-preview' => 'lock',
         'shared.periods.*' => 'masters',
     ];
 

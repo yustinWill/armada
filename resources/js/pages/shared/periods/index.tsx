@@ -1,7 +1,7 @@
-import { router } from '@inertiajs/react'
+import { Link, router } from '@inertiajs/react'
 import { useForm } from '@/lib/use-form'
-import { Loader2, Lock, LockOpen, Pencil, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { Loader2, Lock, LockOpen, Pencil, Plus, TriangleAlert } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { DataTable, type Column } from '@/components/data-table'
 import { Field } from '@/components/field'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import AppLayout from '@/layouts/app-layout'
-import { num, today } from '@/lib/format'
+import { num, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
 import { useCan } from '@/lib/can'
@@ -100,27 +100,74 @@ function PeriodForm({ period, onClose }: { period: Period | null; onClose: () =>
   )
 }
 
-/** Tanggal penguncian: Akuntan and Pemilik only; moving it back reopens what was locked. */
+type LeasingPreview = { name: string; total: number; trucks: { truck: string; partner: string | null; amount: number; left: number | null }[]; unsettled: { partner: string; trucks: string[]; amount: number }[] }
+
+/**
+ * Tanggal penguncian: Akuntan and Pemilik only; moving it back reopens what was locked. Locking also charges the trucks'
+ * leasing for each period it closes (Leasing::close), so the dialog shows that first, and warns about a partner with no
+ * settlement yet: none can be made once the period is locked (user, 2026-11-16).
+ */
 function LockForm({ lockedUntil, onClose }: { lockedUntil: string | null; onClose: () => void }) {
   const form = useForm({ locked_until: lockedUntil ?? '' })
   const done = { preserveScroll: true, onSuccess: onClose }
+  const [preview, setPreview] = useState<LeasingPreview[] | null>([])
+  const until = form.data.locked_until
+  useEffect(() => {
+    if (!until || until === lockedUntil) return setPreview([])
+    setPreview(null)
+    const t = setTimeout(() => fetch(route('shared.periods.lock-preview', { locked_until: until }), { headers: { Accept: 'application/json' } })
+      .then(r => r.json()).then(setPreview), 300)
+    return () => clearTimeout(t)
+  }, [until])
+  const unsettled = (preview ?? []).flatMap(p => p.unsettled.map(u => ({ ...u, period: p.name })))
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Tanggal penguncian</DialogTitle>
-          <DialogDescription>Biasanya hari terakhir periode yang sudah dilaporkan. Semua data bertanggal sampai hari itu terkunci, kecuali pembayaran yang dicatat sesudahnya.</DialogDescription>
+          <DialogDescription>
+            Biasanya hari terakhir periode yang sudah dilaporkan. Semua data bertanggal sampai hari itu terkunci, kecuali pembayaran yang dicatat sesudahnya.
+            Leasing truk tiap periode yang ikut terkunci dicatat dan dikurangi dari sisa leasing, sekali saja.
+          </DialogDescription>
         </DialogHeader>
         <form id="lock-form" onSubmit={e => (e.preventDefault(), form.put(route('shared.periods.lock'), done))}>
           <Field label="Kunci sampai" required error={form.errors.locked_until}>
-            <Input type="date" autoFocus value={form.data.locked_until} max={today()} onChange={e => form.setData('locked_until', e.target.value)} />
+            <Input type="date" autoFocus value={until} max={today()} onChange={e => form.setData('locked_until', e.target.value)} />
           </Field>
         </form>
+
+        {preview === null && <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Menghitung leasing…</p>}
+        {unsettled.length > 0 && (
+          <div role="alert" className="grid gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">
+            <p className="flex items-center gap-1.5 font-medium"><TriangleAlert className="size-4 shrink-0" /> Settlement mitra belum dibuat</p>
+            <ul className="grid gap-0.5">
+              {unsettled.map(u => <li key={u.period + u.partner}>{u.partner}, {u.period}: leasing {u.trucks.join(', ')} {rp(u.amount)}</li>)}
+            </ul>
+            <p>Settlement tidak bisa dibuat lagi setelah periodenya terkunci, jadi leasing ini tidak akan ditanggung mitra.{' '}
+              <Link href={route('hauling.settlements.index')} className="font-medium underline">Buat settlement dulu</Link>, lalu kunci.</p>
+          </div>
+        )}
+        {(preview ?? []).map(p => (
+          <div key={p.name} className="grid gap-1">
+            <div className="flex justify-between font-medium"><span>Leasing {p.name}</span><span className="tabular-nums">{rp(p.total)}</span></div>
+            <table className="w-full text-xs">
+              <thead className="text-muted-foreground"><tr><th className="py-1 text-left font-normal">Truk</th><th className="text-right font-normal">Dicatat</th><th className="text-right font-normal">Sisa sesudahnya</th></tr></thead>
+              <tbody>{p.trucks.map(t => (
+                <tr key={t.truck} className="border-t">
+                  <td className="py-1">{t.truck}{t.partner && <span className="text-muted-foreground"> · {t.partner}</span>}</td>
+                  <td className="text-right tabular-nums">{rp(t.amount)}</td>
+                  <td className="text-right tabular-nums">{t.left === null ? <span className="text-muted-foreground">tidak dicatat</span> : t.left === 0 ? 'lunas' : rp(t.left)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ))}
+
         <DialogFooter>
           {lockedUntil && <Button variant="outline" className="sm:mr-auto" disabled={form.processing} onClick={() => router.put(route('shared.periods.lock'), { locked_until: null }, done)}><LockOpen /> Buka semua</Button>}
           <Button variant="outline" onClick={onClose}>Batal</Button>
-          <Button type="submit" form="lock-form" disabled={form.processing || !form.data.locked_until}>{form.processing && <Loader2 className="animate-spin" />} Simpan</Button>
+          <Button type="submit" form="lock-form" disabled={form.processing || !until || preview === null}>{form.processing && <Loader2 className="animate-spin" />} Simpan</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
