@@ -18,6 +18,8 @@ class LeasingCountdownTest extends TestCase
         $this->world();
         $truck = Truck::create(['company_id' => $this->hl->id, 'code' => 'LS-1', 'leasing_per_period' => 1000000, 'leasing_left' => 1500000, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true]);
         $leasing = fn ($period, $id) => TruckProfit::forPeriod($period)[$id]['leasing'];
+        $this->sep->update(['closed_at' => now()]); // as the sample close sets it (HaulingCloseSeeder): not "leasing charged"
+        $this->assertSame(1000000.0, $leasing($this->sep, $truck->id));
 
         $this->hl->update(['locked_until' => '2026-09-30']);
         $this->assertSame(1, Leasing::close($this->hl));

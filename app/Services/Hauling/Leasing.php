@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Sisa leasing counts down when a period closes (user, 2026-11-15): once the tanggal penguncian reaches a period's last
  * day, each truck's leasing in it (what TruckProfit showed while it was open) is recorded in hauling_leasing_charges and
- * taken off the truck's leasing_left, oldest period first. A period is charged once (periods.closed_at); moving the lock
+ * taken off the truck's leasing_left, oldest period first. A period is charged once (periods.leasing_charged_at); moving the lock
  * back keeps the charge, so locking again charges nothing twice. A sisa of 0 means not tracked: charged as before.
  */
 class Leasing
@@ -21,7 +21,7 @@ class Leasing
         if (! $company->locked_until) {
             return 0;
         }
-        $periods = Period::withoutGlobalScopes()->where('company_id', $company->id)->whereNull('closed_at')
+        $periods = Period::withoutGlobalScopes()->where('company_id', $company->id)->whereNull('leasing_charged_at')
             ->where('ends_on', '<=', $company->locked_until->toDateString())->orderBy('starts_on')->get();
 
         return DB::transaction(function () use ($periods, $countDown) {
@@ -39,7 +39,7 @@ class Leasing
                             ? ['leasing_left' => $left] : ['leasing_left' => 0, 'leasing_per_period' => 0]));
                 }
                 // a bulk update: the period itself is locked by now (LockedByDate)
-                Period::withoutGlobalScopes()->whereKey($period->id)->update(['closed_at' => now()]);
+                Period::withoutGlobalScopes()->whereKey($period->id)->update(['leasing_charged_at' => now()]);
             }
 
             return $periods->count();

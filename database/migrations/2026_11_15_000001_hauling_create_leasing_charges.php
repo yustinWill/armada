@@ -1,16 +1,12 @@
 <?php
 
-use App\Models\Company;
-use App\Models\Period;
-use App\Services\Hauling\Leasing;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
  * What each truck's leasing cost in a closed period (user, 2026-11-15: sisa leasing counts down when the period closes).
- * Periods already locked are recorded at what the reports show now, without lowering sisa leasing: the sisa entered on
- * the truck is taken as today's.
+ * Periods already locked are recorded by 2026_11_16_000001.
  */
 return new class extends Migration
 {
@@ -27,12 +23,10 @@ return new class extends Migration
                 $t->unique(['period_id', 'truck_id']);
             });
         }
-        Company::whereNotNull('locked_until')->get()->each(fn (Company $c) => Leasing::close($c, countDown: false));
     }
 
     public function down(): void
     {
         Schema::dropIfExists('hauling_leasing_charges');
-        Period::withoutGlobalScopes()->update(['closed_at' => null]);
     }
 };

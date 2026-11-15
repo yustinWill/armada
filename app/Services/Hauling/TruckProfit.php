@@ -36,8 +36,8 @@ class TruckProfit
     {
         $days = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
         // leasing: a closed period's as charged when it closed (Leasing::close); each open one per_period, at most the sisa
-        $touched = Period::withoutGlobalScopes()->where('company_id', $company)->where('starts_on', '<=', $to)->where('ends_on', '>=', $from)->get(['id', 'closed_at']);
-        $closed = $touched->whereNotNull('closed_at')->pluck('id');
+        $touched = Period::withoutGlobalScopes()->where('company_id', $company)->where('starts_on', '<=', $to)->where('ends_on', '>=', $from)->get(['id', 'leasing_charged_at']);
+        $closed = $touched->whereNotNull('leasing_charged_at')->pluck('id');
         $openPeriods = max(1, $touched->count()) - $closed->count();
         $charged = DB::table('hauling_leasing_charges')->whereIn('period_id', $closed)->groupBy('truck_id')->selectRaw('truck_id, SUM(amount) amount')->pluck('amount', 'truck_id');
 
