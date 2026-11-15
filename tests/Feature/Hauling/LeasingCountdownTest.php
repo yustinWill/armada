@@ -1,0 +1,39 @@
+<?php
+
+namespace Tests\Feature\Hauling;
+
+use App\Models\Hauling\Truck;
+use App\Services\Hauling\Leasing;
+use App\Services\Hauling\TruckProfit;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Sisa leasing counts down when the period closes (user, 2026-11-15). */
+class LeasingCountdownTest extends TestCase
+{
+    use HaulingFixture, RefreshDatabase;
+
+    public function test_closing_a_period_charges_its_leasing_once_and_stops_at_lunas(): void
+    {
+        $this->world();
+        $truck = Truck::create(['company_id' => $this->hl->id, 'code' => 'LS-1', 'leasing_per_period' => 1000000, 'leasing_left' => 1500000, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true]);
+        $leasing = fn ($period, $id) => TruckProfit::forPeriod($period)[$id]['leasing'];
+
+        $this->hl->update(['locked_until' => '2026-09-30']);
+        $this->assertSame(1, Leasing::close($this->hl));
+        $this->assertSame(500000.0, $truck->fresh()->leasing_left);
+        $this->assertSame(1000000.0, $leasing($this->sep, $truck->id)); // as charged
+        $this->assertSame(500000.0, $leasing($this->oct, $truck->id));  // open: at most the sisa
+        $this->assertSame(0, Leasing::close($this->hl));                // once only
+        $this->assertSame(500000.0, $truck->fresh()->leasing_left);
+
+        $this->hl->update(['locked_until' => '2026-10-31']);
+        $this->assertSame(1, Leasing::close($this->hl));
+        $this->assertSame([0.0, 0.0], [$truck->fresh()->leasing_left, $truck->fresh()->leasing_per_period]); // lunas
+        $this->assertSame([1000000.0, 500000.0], [$leasing($this->sep, $truck->id), $leasing($this->oct, $truck->id)]); // history kept
+
+        // no sisa entered (T1): charged in full every period, nothing to count down
+        $this->assertSame([1000000.0, 1000000.0], [$leasing($this->sep, $this->own->id), $leasing($this->oct, $this->own->id)]);
+        $this->assertSame([0.0, 1000000.0], [$this->own->fresh()->leasing_left, $this->own->fresh()->leasing_per_period]);
+    }
+}
