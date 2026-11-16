@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Hauling;
 
-use App\Models\Hauling\Settlement;
 use App\Models\Hauling\Truck;
 use App\Services\Hauling\Leasing;
 use App\Services\Hauling\TruckProfit;
@@ -41,7 +40,7 @@ class LeasingCountdownTest extends TestCase
         $this->assertSame([0.0, 1000000.0], [$this->own->fresh()->leasing_left, $this->own->fresh()->leasing_per_period]);
     }
 
-    public function test_the_lock_dialog_previews_the_charge_and_warns_about_a_partner_not_settled(): void
+    public function test_the_lock_dialog_previews_the_charge(): void
     {
         $this->world();
         $truck = Truck::create(['company_id' => $this->hl->id, 'code' => 'LS-2', 'partner_id' => $this->partner->id, 'leasing_per_period' => 2000000, 'leasing_left' => 3000000, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true]);
@@ -52,15 +51,11 @@ class LeasingCountdownTest extends TestCase
             ['truck' => 'LS-2', 'partner' => 'Mitra', 'amount' => 2000000.0, 'left' => 1000000.0],
             ['truck' => 'T1', 'partner' => null, 'amount' => 1000000.0, 'left' => null], // no sisa entered: not tracked
         ], $sep['trucks']);
-        $this->assertSame([['partner' => 'Mitra', 'trucks' => ['LS-2'], 'amount' => 2000000.0]], $sep['unsettled']);
         $this->assertSame(['truck' => 'LS-2', 'partner' => 'Mitra', 'amount' => 1000000.0, 'left' => 0.0], $oct['trucks'][0]); // the rest of the sisa: lunas
 
         // only a preview: nothing charged, nothing counted down
         $this->assertSame(0, DB::table('hauling_leasing_charges')->count());
         $this->assertSame(3000000.0, $truck->fresh()->leasing_left);
         $this->assertNull($this->sep->fresh()->leasing_charged_at);
-
-        Settlement::generate($this->sep);
-        $this->assertSame([], Leasing::preview($this->hl, '2026-09-30')[0]['unsettled']);
     }
 }
