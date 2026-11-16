@@ -21,6 +21,19 @@ class ChangeLog extends Model
 
     public const ACTIONS = ['created' => 'Tambah', 'updated' => 'Ubah', 'deleted' => 'Hapus'];
 
+    /** What each record is, by its class under App\Models (Riwayat Perubahan, the Hauling Aktivitas). */
+    public const TYPES = [
+        'Kantin\\Sale' => 'Penjualan kantin', 'Purchase' => 'Pembelian', 'PurchasePayment' => 'Bayar pemasok', 'Deduction' => 'Potongan',
+        'Item' => 'Barang', 'Contact' => 'Kontak', 'Period' => 'Periode', 'Company' => 'Perusahaan', 'User' => 'Pengguna', 'Attachment' => 'Lampiran',
+        'Workshop\\WorkOrder' => 'Work order', 'Workshop\\Receipt' => 'Terima bayar bengkel', 'Workshop\\Opname' => 'Stok opname',
+        'Workshop\\Commission' => 'Komisi mekanik', 'Workshop\\Vehicle' => 'Kendaraan', 'Hauling\\Trip' => 'Surat tugas',
+        'Hauling\\FuelClaim' => 'Klaim solar', 'Hauling\\Expense' => 'Biaya lain', 'Hauling\\Invoice' => 'Tagihan pelanggan',
+        'Hauling\\InvoicePayment' => 'Bayar tagihan', 'Hauling\\Slip' => 'Slip sopir', 'Hauling\\Settlement' => 'Settlement mitra',
+        'Hauling\\Truck' => 'Truk', 'Hauling\\TankCheck' => 'Cek tangki', 'Hauling\\Route' => 'Rute', 'Hauling\\Rate' => 'Tarif',
+        'Hauling\\Wage' => 'Upah', 'Hauling\\Place' => 'Pit & pelabuhan', 'Hauling\\Setting' => 'Pengaturan hauling',
+        'Shared\\PaySlip' => 'Gaji karyawan', 'Shared\\OperatingCost' => 'Biaya operasional', 'Shared\\Employee' => 'Karyawan',
+    ];
+
     private const SKIP = [
         self::class, StockMovement::class, ImportRef::class, Kantin\DayTotal::class, Kantin\SaleLine::class, PurchaseLine::class,
         Workshop\WorkOrderLine::class, Workshop\LineMechanic::class, Workshop\OpnameLine::class, Workshop\MechanicRecap::class,

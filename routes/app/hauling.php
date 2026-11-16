@@ -3,6 +3,7 @@
 // Hauling pages, inside the /{company} group of routes/web.php (company bound and queries scoped by UseCompany).
 
 use App\Http\Controllers\Hauling\CustomerController;
+use App\Http\Controllers\Hauling\DashboardController;
 use App\Http\Controllers\Hauling\DriverController;
 use App\Http\Controllers\Hauling\ExpenseController;
 use App\Http\Controllers\Hauling\FuelClaimController;
@@ -14,6 +15,8 @@ use App\Http\Controllers\Hauling\SlipController;
 use App\Http\Controllers\Hauling\TripController;
 use App\Http\Controllers\Hauling\TruckController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/aktivitas', [DashboardController::class, 'activity'])->name('hauling.activity');
 
 Route::prefix('surat-tugas')->name('hauling.trips.')->controller(TripController::class)->group(function () {
     Route::get('/', 'index')->name('index');

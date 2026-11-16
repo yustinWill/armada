@@ -6,6 +6,7 @@ use App\Models\Attachment;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Hauling\FuelClaim;
+use App\Models\Hauling\Place;
 use App\Models\Hauling\Trip;
 use App\Models\User;
 use App\Services\Hauling\FuelBalance;
@@ -157,5 +158,32 @@ class HaulingTripsTest extends TestCase
         // the Dasbor's Aktivitas terbaru says who did each step
         $did = fn ($feed, string $kind, string $who) => collect($feed)->contains(fn ($a) => $a['kind'] === $kind && $a['who'] === $who);
         $this->get('/HL')->assertInertia(fn (Page $p) => $p->where('activity', fn ($feed) => $did($feed, 'berangkat', 'Admin Pit') && $did($feed, 'tiba', 'Admin Pelabuhan')));
+    }
+
+    /** Aktivitas (user, 2026-11-16): edits, deletes and the lock show beside the events, paged by time, one kind at a time. */
+    public function test_aktivitas_shows_edits_deletes_and_the_lock_and_pages_older(): void
+    {
+        $this->actingAs($this->admin)->post('/HL/surat-tugas', ['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id,
+            'route_id' => $this->route->id, 'customer_id' => $this->customer->id, 'pit_kg' => 20100])->assertSessionHas('success');
+        $trip = Trip::sole();
+        $this->travel(1)->minutes();
+        $this->post("/HL/surat-tugas/{$trip->id}/timbangan", ['destination_kg' => 20000])->assertSessionHas('success'); // Tiba: its own row, not an edit
+        $this->travel(1)->minutes();
+        $trip->refresh()->update(['destination_kg' => 19800]); // a fix after the fact
+        $this->travel(1)->minutes();
+        Place::create(['company_id' => $this->hl->id, 'code' => 'PX', 'name' => 'Pit X', 'kind' => 'pit'])->delete();
+        $this->travel(1)->minutes();
+        $this->hl->update(['locked_until' => '2026-09-30']);
+
+        $feed = fn (string $url) => $this->get($url)->assertOk()->viewData('page')['props']['items'];
+        $all = $feed('/HL/aktivitas');
+        $this->assertSame(['kunci', 'hapus', 'ubah', 'tiba', 'berangkat'], array_column($all, 'kind'));
+        $this->assertSame(['Tanggal penguncian', 'dikunci sampai 30 Sep 2026', 'Admin Hauling'], [$all[0]['doc'], $all[0]['detail'], $all[0]['who']]);
+        $this->assertSame(['PX', 'Pit & pelabuhan dihapus', null], [$all[1]['doc'], $all[1]['detail'], $all[1]['href']]);
+        $this->assertStringContainsString('Surat tugas · Netto tujuan (kg): 20.000 → 19.800', $all[2]['detail']);
+
+        $this->assertSame(['ubah', 'tiba', 'berangkat'], array_column($feed('/HL/aktivitas?sebelum='.urlencode($all[1]['at'])), 'kind'));
+        $this->assertSame(['ubah'], array_column($feed('/HL/aktivitas?jenis=ubah'), 'kind'));
+        $this->get('/HL')->assertInertia(fn (Page $p) => $p->where('activity.0.kind', 'kunci'));
     }
 }
