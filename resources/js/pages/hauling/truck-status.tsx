@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { jt, num, pct, rp, when } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -14,7 +15,10 @@ export type TruckRow = {
   id: number; code: string; plate: string | null; own: boolean; partner: string | null
   status: 'trip' | 'workshop' | 'idle' | 'inactive'; detail: string; since: string | null; idleLong: boolean
   trips: number; profit: number | null; fuelVariance: number
+  profitParts: { income: number; wages: number; fuel: number; workshop: number; other: number; leasing: number } | null
 }
+
+const COSTS = [['wages', 'Upah sopir'], ['fuel', 'Klaim solar'], ['workshop', 'Bengkel'], ['other', 'Biaya lain'], ['leasing', 'Leasing']] as const
 
 export const STATUS: Record<TruckRow['status'], StatusStyle> = {
   trip: { label: 'Jalan', dot: 'bg-sky-500', tile: 'border-sky-300 bg-sky-50 dark:border-sky-500/40 dark:bg-sky-500/10', icon: TruckIcon, hint: 'ada surat tugas yang belum tiba.' },
@@ -63,7 +67,24 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
       {t.idleLong ? <AlertTriangle className="size-3.5" /> : <s.icon className="size-3.5" />} {t.idleLong ? 'Nganggur' : s.label}
     </span>
   }
-  const profit = (t: TruckRow) => (t.profit === null ? '–' : <span className="inline-flex items-center gap-1">{t.profit < 0 && <TrendingDown className="size-3.5" />}{rp(t.profit)}</span>)
+  // the arrow only marks a loss (below zero); the hover shows what makes up the figure
+  const profit = (t: TruckRow) => (t.profit === null ? '–' : (
+    <Tooltip>
+      <TooltipTrigger render={<button type="button" onClick={e => e.stopPropagation()} className="inline-flex cursor-help items-center gap-1 underline decoration-dotted underline-offset-4" />}>
+        {t.profit < 0 && <TrendingDown className="size-3.5" aria-label="rugi" />}{rp(t.profit)}
+      </TooltipTrigger>
+      {t.profitParts && (
+        <TooltipContent className="grid gap-1 text-xs">
+          <p className="font-medium">{t.profit < 0 ? 'Rugi: biaya lebih besar dari pendapatan' : 'Laba: pendapatan dikurangi biaya'}</p>
+          <table className="tabular-nums"><tbody>
+            <tr><td className="pr-4">Pendapatan</td><td className="text-right">{rp(t.profitParts.income)}</td></tr>
+            {COSTS.filter(([k]) => t.profitParts![k]).map(([k, label]) => <tr key={k}><td className="pr-4">− {label}</td><td className="text-right">{rp(t.profitParts![k])}</td></tr>)}
+            <tr className="border-t font-medium"><td className="pr-4 pt-1">Laba</td><td className="pt-1 text-right">{rp(t.profit)}</td></tr>
+          </tbody></table>
+        </TooltipContent>
+      )}
+    </Tooltip>
+  ))
   const detail = (t: TruckRow) => <>{t.detail}{t.since && <span className="text-muted-foreground"> · sejak {when(t.since, { year: false })}</span>}</>
 
   return (

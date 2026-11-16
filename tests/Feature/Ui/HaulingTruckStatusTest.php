@@ -47,6 +47,10 @@ class HaulingTruckStatusTest extends TestCase
                 ['T4', 'inactive', 'Tidak dipakai', null, false],
                 ['T5', 'idle', 'Belum pernah jalan', null, false],
             ])
-            ->where('trucks.0.trips', 1)->where('trucks.2.plate', 'KT 3')->where('trucks.1.own', false));
+            ->where('trucks.0.trips', 1)->where('trucks.2.plate', 'KT 3')->where('trucks.1.own', false)
+            // the laba's hover: pendapatan − each cost = laba, leasing included
+            ->where('trucks.0.profitParts.leasing', 1000000)
+            ->where('trucks', fn ($trucks) => collect($trucks)->every(fn ($t) => $t['profitParts'] === null
+                ? $t['profit'] === null : abs($t['profitParts']['income'] - collect($t['profitParts'])->except('income')->sum() - $t['profit']) < 0.01)));
     }
 }
