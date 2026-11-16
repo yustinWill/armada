@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 
 export type TruckRow = {
   id: number; code: string; plate: string | null; own: boolean; partner: string | null
-  status: 'trip' | 'workshop' | 'idle' | 'inactive'; detail: string; since: string | null; idleLong: boolean
+  status: 'trip' | 'workshop' | 'idle' | 'inactive'; detail: string; since: string | null; idleLong: boolean; stuck: boolean
   trips: number; profit: number | null; fuelVariance: number
   profitParts: { income: number; wages: number; fuel: number; workshop: number; other: number; leasing: number } | null
 }
@@ -29,8 +29,12 @@ export const STATUS: Record<TruckRow['status'], StatusStyle> = {
 
 const IDLE = 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300'
 
-/** What needs a look first: in the workshop, idle for days, on a trip, ready, switched off. */
-export const rank = (t: TruckRow) => (t.idleLong ? 1 : { workshop: 0, trip: 2, idle: 3, inactive: 4 }[t.status])
+/** What needs a look first: in the workshop, a trip left open or idle for days, on a trip, ready, switched off. */
+export const rank = (t: TruckRow) => (t.idleLong || t.stuck ? 1 : { workshop: 0, trip: 2, idle: 3, inactive: 4 }[t.status])
+
+/** The flags beside the statuses: shown, as a chip, only once they count a truck. */
+const FLAGS = { idleLong: ['Nganggur ≥3 hari', 'siap, tapi tidak jalan 3 hari atau lebih.'], stuck: ['Belum ditutup ≥2 hari', 'surat tugas 2 hari atau lebih tanpa timbangan: isi timbangannya atau batalkan.'] } as const
+const matches = (t: TruckRow, only: string | null) => !only || (only === 'idleLong' || only === 'stuck' ? t[only] : t.status === only)
 
 type SortKey = 'code' | 'status' | 'trips' | 'profit' | 'fuelVariance'
 
@@ -43,7 +47,7 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
   const words = q.toUpperCase().split(/\s+/).filter(Boolean)
   const value = (t: TruckRow, k: SortKey) => (k === 'status' ? rank(t) : t[k])
   const rows = trucks
-    .filter(t => (!only || (only === 'idleLong' ? t.idleLong : t.status === only)) && words.every(w => `${t.code} ${t.plate ?? ''} ${t.partner ?? ''}`.toUpperCase().includes(w)))
+    .filter(t => matches(t, only) && words.every(w => `${t.code} ${t.plate ?? ''} ${t.partner ?? ''}`.toUpperCase().includes(w)))
     .sort((a, b) => {
       const [k, dir] = sort
       const x = value(a, k), y = value(b, k)
@@ -52,7 +56,7 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
     })
   const chips: [string, string, string, number, string][] = [
     ...Object.entries(STATUS).map(([key, s]): [string, string, string, number, string] => [key, s.label, s.hint, trucks.filter(t => t.status === key).length, s.dot]),
-    ['idleLong', 'Nganggur ≥3 hari', 'siap, tapi tidak jalan 3 hari atau lebih.', trucks.filter(t => t.idleLong).length, 'bg-amber-500'],
+    ...(['idleLong', 'stuck'] as const).map((key): [string, string, string, number, string] => [key, FLAGS[key][0], FLAGS[key][1], trucks.filter(t => t[key]).length, 'bg-amber-500']),
   ]
   const head = (k: SortKey, label: string, className?: string) => (
     <TableHead className={className} aria-sort={sort[0] === k ? (sort[1] === 'asc' ? 'ascending' : 'descending') : undefined}>
@@ -63,8 +67,9 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
   )
   const badge = (t: TruckRow) => {
     const s = STATUS[t.status]
-    return <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap', t.idleLong ? IDLE : s.tile)}>
-      {t.idleLong ? <AlertTriangle className="size-3.5" /> : <s.icon className="size-3.5" />} {t.idleLong ? 'Nganggur' : s.label}
+    const flag = t.idleLong ? 'Nganggur' : t.stuck ? 'Belum ditutup' : null
+    return <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap', flag ? IDLE : s.tile)}>
+      {flag ? <AlertTriangle className="size-3.5" /> : <s.icon className="size-3.5" />} {flag ?? s.label}
     </span>
   }
   // the arrow only marks a loss (below zero); the hover shows what makes up the figure
@@ -92,8 +97,8 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
       <CardHeader className="pb-3">
         <CardTitle>Status truk sekarang</CardTitle>
         <div className="flex flex-wrap gap-2 pt-1">
-          {/* a status nobody is in only clutters: Nonaktif and Nganggur show once they count someone */}
-          {chips.filter(([key, , , n]) => n > 0 || !['idleLong', 'inactive'].includes(key)).map(([key, label, hint, n, dot]) => (
+          {/* a status nobody is in only clutters: Nonaktif and the flags show once they count someone */}
+          {chips.filter(([key, , , n]) => n > 0 || !['idleLong', 'stuck', 'inactive'].includes(key)).map(([key, label, hint, n, dot]) => (
             <StatusChip key={key} label={label} hint={hint} n={n} dot={dot} pressed={only === key} onClick={() => setOnly(only === key ? null : key)} />
           ))}
           <div className="relative ml-auto">
@@ -142,7 +147,7 @@ export function TruckStatusSummary({ trucks, query }: { trucks: TruckRow[]; quer
   const page = (q: Record<string, string> = {}) => route('hauling.trucks.status', { ...query, ...q })
   const chips: [string, string, number, string][] = [
     ...Object.entries(STATUS).map(([key, s]): [string, string, number, string] => [key, s.label, trucks.filter(t => t.status === key).length, s.dot]),
-    ['idleLong', 'Nganggur ≥3 hari', trucks.filter(t => t.idleLong).length, 'bg-amber-500'],
+    ...(['idleLong', 'stuck'] as const).map((key): [string, string, number, string] => [key, FLAGS[key][0], trucks.filter(t => t[key]).length, 'bg-amber-500']),
   ]
   return (
     <Card size="sm" className="h-full gap-2">
@@ -151,7 +156,7 @@ export function TruckStatusSummary({ trucks, query }: { trucks: TruckRow[]; quer
         <CardAction><Link href={page()} className="text-xs text-muted-foreground hover:text-foreground">Status truk <ArrowRight className="inline size-3" /></Link></CardAction>
       </CardHeader>
       <CardContent className="flex flex-wrap gap-1.5">
-        {chips.filter(([key, , n]) => n > 0 || !['idleLong', 'inactive'].includes(key)).map(([key, label, n, dot]) => (
+        {chips.filter(([key, , n]) => n > 0 || !['idleLong', 'stuck', 'inactive'].includes(key)).map(([key, label, n, dot]) => (
           <Link key={key} href={page({ status: key })} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition-colors hover:bg-muted">
             <span className={cn('size-2 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
           </Link>

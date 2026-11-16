@@ -28,6 +28,8 @@ class HaulingTruckStatusTest extends TestCase
         $idle = Truck::create($c + ['code' => 'T3', 'plate' => 'KT 3']);
         $off = Truck::create($c + ['code' => 'T4', 'active' => false]);
         Truck::create($c + ['code' => 'T5']); // never ran
+        $stuck = Trip::issue(['date' => '2026-10-18', 'truck_id' => Truck::create($c + ['code' => 'T6'])->id, 'driver_id' => $this->driver->id,
+            'route_id' => $this->route->id, 'customer_id' => $this->customer->id]); // out 2 days, no weights yet
         $this->trip($this->own, '2026-10-19');                             // done yesterday…
         $open = Trip::issue(['date' => '2026-10-20', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id,
             'route_id' => $this->route->id, 'customer_id' => $this->customer->id]); // …and out again today
@@ -46,7 +48,10 @@ class HaulingTruckStatusTest extends TestCase
                 ['T3', 'idle', 'Jalan terakhir 5 hari lalu', null, true],
                 ['T4', 'inactive', 'Tidak dipakai', null, false],
                 ['T5', 'idle', 'Belum pernah jalan', null, false],
+                ['T6', 'trip', "{$stuck->number} · Pit → Port · Sopir", '18 Okt', false],
             ])
+            // a surat tugas open 2 days or more is flagged; T1's, out today, is not
+            ->where('trucks', fn ($trucks) => collect($trucks)->where('stuck', true)->pluck('code')->all() === ['T6'])
             ->where('trucks.0.trips', 1)->where('trucks.2.plate', 'KT 3')->where('trucks.1.own', false)
             // the laba's hover: pendapatan − each cost = laba, leasing included
             ->where('trucks.0.profitParts.leasing', 1000000)
