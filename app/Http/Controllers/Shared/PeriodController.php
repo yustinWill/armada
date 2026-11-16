@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Period;
 use App\Services\Hauling\Leasing;
+use App\Services\PeriodClose;
 use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
@@ -61,12 +62,16 @@ class PeriodController extends Controller
             : "Penguncian {$company->name} dibuka.");
     }
 
-    /** What a lock date would charge in leasing, before Simpan (Leasing::preview); a bad date previews nothing. */
+    /** Before Simpan: the leasing a lock date charges, what it would block still to do, and what moving it back leaves stale; a bad date previews nothing. */
     public function lockPreview(Request $request, Company $company)
     {
         $until = $request->query('locked_until');
 
-        return response()->json(is_string($until) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) && $until <= BusinessTime::today()->toDateString() ? Leasing::preview($company, $until) : []);
+        if (! is_string($until) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) || $until > BusinessTime::today()->toDateString()) {
+            return response()->json(['leasing' => [], 'missing' => [], 'made' => []]);
+        }
+
+        return response()->json(['leasing' => Leasing::preview($company, $until), 'missing' => PeriodClose::missing($company, $until), 'made' => PeriodClose::made($company, $until)]);
     }
 
     public function update(Request $request, Company $company, Period $period)

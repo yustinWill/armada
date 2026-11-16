@@ -100,26 +100,30 @@ function PeriodForm({ period, onClose }: { period: Period | null; onClose: () =>
   )
 }
 
-type LeasingPreview = { name: string; total: number; trucks: { truck: string; partner: string | null; amount: number; left: number | null }[]; unsettled: { partner: string; trucks: string[]; amount: number }[] }
+type Preview = {
+  leasing: { name: string; total: number; trucks: { truck: string; partner: string | null; amount: number; left: number | null }[] }[]
+  missing: { period: string; label: string; names: string[]; route: string }[]
+  made: { period: string; docs: string[] }[]
+}
+const NO_PREVIEW: Preview = { leasing: [], missing: [], made: [] }
 
 /**
- * Tanggal penguncian: Akuntan and Pemilik only; moving it back reopens what was locked. Locking also charges the trucks'
- * leasing for each period it closes (Leasing::close), so the dialog shows that first, and warns about a partner with no
- * settlement yet: none can be made once the period is locked (user, 2026-11-16).
+ * Tanggal penguncian: Akuntan and Pemilik only; moving it back reopens what was locked. The dialog checks the date first
+ * (user, 2026-11-16, PeriodClose): what the periods it closes still lack (none can be made once locked), the leasing
+ * locking charges (Leasing::close), and when moved back, the documents already made there, which an edit won't reach.
  */
 function LockForm({ lockedUntil, onClose }: { lockedUntil: string | null; onClose: () => void }) {
   const form = useForm({ locked_until: lockedUntil ?? '' })
   const done = { preserveScroll: true, onSuccess: onClose }
-  const [preview, setPreview] = useState<LeasingPreview[] | null>([])
+  const [preview, setPreview] = useState<Preview | null>(NO_PREVIEW)
   const until = form.data.locked_until
   useEffect(() => {
-    if (!until || until === lockedUntil) return setPreview([])
+    if (!until || until === lockedUntil) return setPreview(NO_PREVIEW)
     setPreview(null)
     const t = setTimeout(() => fetch(route('shared.periods.lock-preview', { locked_until: until }), { headers: { Accept: 'application/json' } })
       .then(r => r.json()).then(setPreview), 300)
     return () => clearTimeout(t)
   }, [until])
-  const unsettled = (preview ?? []).flatMap(p => p.unsettled.map(u => ({ ...u, period: p.name })))
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
@@ -137,18 +141,28 @@ function LockForm({ lockedUntil, onClose }: { lockedUntil: string | null; onClos
           </Field>
         </form>
 
-        {preview === null && <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Menghitung leasing…</p>}
-        {unsettled.length > 0 && (
+        {preview === null && <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Memeriksa periode…</p>}
+        {!!preview?.missing.length && (
           <div role="alert" className="grid gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">
-            <p className="flex items-center gap-1.5 font-medium"><TriangleAlert className="size-4 shrink-0" /> Settlement mitra belum dibuat</p>
-            <ul className="grid gap-0.5">
-              {unsettled.map(u => <li key={u.period + u.partner}>{u.partner}, {u.period}: leasing {u.trucks.join(', ')} {rp(u.amount)}</li>)}
+            <p className="flex items-center gap-1.5 font-medium"><TriangleAlert className="size-4 shrink-0" /> Belum selesai di periode yang akan dikunci</p>
+            <ul className="grid gap-1">
+              {preview.missing.map(m => (
+                <li key={m.period + m.label}>
+                  <Link href={route(m.route)} className="font-medium underline">{m.label}</Link>, {m.period}: {m.names.slice(0, 4).join(', ')}{m.names.length > 4 && ` dan ${m.names.length - 4} lainnya`}
+                </li>
+              ))}
             </ul>
-            <p>Settlement tidak bisa dibuat lagi setelah periodenya terkunci, jadi leasing ini tidak akan ditanggung mitra.{' '}
-              <Link href={route('hauling.settlements.index')} className="font-medium underline">Buat settlement dulu</Link>, lalu kunci.</p>
+            <p>Setelah periodenya terkunci, dokumen ini tidak bisa dibuat dan Surat Tugas tidak bisa diselesaikan. Selesaikan dulu, lalu kunci.</p>
           </div>
         )}
-        {(preview ?? []).map(p => (
+        {!!preview?.made.length && (
+          <div className="grid gap-1.5 rounded-lg border p-3">
+            <p className="font-medium">Dokumen yang sudah dibuat tidak ikut berubah</p>
+            <ul className="grid gap-0.5">{preview.made.map(m => <li key={m.period}>{m.period}: {m.docs.join(', ')}</li>)}</ul>
+            <p className="text-muted-foreground">Kalau data di periode ini diubah, dokumen di atas tetap memakai angka lama. Periksa dan sesuaikan sendiri.</p>
+          </div>
+        )}
+        {(preview?.leasing ?? []).map(p => (
           <div key={p.name} className="grid gap-1">
             <div className="flex justify-between font-medium"><span>Leasing {p.name}</span><span className="tabular-nums">{rp(p.total)}</span></div>
             <table className="w-full text-xs">
