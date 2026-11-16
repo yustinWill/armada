@@ -61,6 +61,14 @@ class PeriodController extends Controller
             : "Penguncian {$company->name} dibuka.");
     }
 
+    /** What a lock date would charge in leasing, before Simpan (Leasing::preview); a bad date previews nothing. */
+    public function lockPreview(Request $request, Company $company)
+    {
+        $until = $request->query('locked_until');
+
+        return response()->json(is_string($until) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) && $until <= BusinessTime::today()->toDateString() ? Leasing::preview($company, $until) : []);
+    }
+
     public function update(Request $request, Company $company, Period $period)
     {
         $period->update($this->validated($request, $company, $period));
