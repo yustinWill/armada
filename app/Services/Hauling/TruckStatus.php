@@ -50,6 +50,8 @@ class TruckStatus
                 'status' => $status, 'detail' => $detail, 'since' => $since,
                 'idleLong' => $status === 'idle' && $idle !== null && $idle >= self::IDLE_DAYS,
                 'trips' => $p['trips'] ?? 0, 'profit' => $p['profit'] ?? null, 'fuelVariance' => $p['fuel_variance'] ?? 0,
+                // how the laba is made up, for its hover (user, 2026-11-16: the loss arrow compares with nothing but zero)
+                'profitParts' => $p ? array_map('floatval', array_intersect_key($p, array_flip(['income', 'wages', 'fuel', 'workshop', 'other', 'leasing']))) : null,
                 'tripId' => $trip?->id, 'workOrderId' => $job?->id,
             ];
         })->values()->all();
