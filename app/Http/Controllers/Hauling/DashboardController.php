@@ -29,6 +29,18 @@ class DashboardController extends Controller
     /** Spans longer than this are charted per month instead of per day. */
     private const DAILY_UP_TO = 62;
 
+    /** Aktivitas: the Dasbor's feed in full, 30 at a time ("Lebih lama" asks for the rows before the last one shown), one kind or all. */
+    public function activity(Request $request, Company $company)
+    {
+        $kind = in_array($request->query('jenis'), Activity::KINDS, true) ? $request->query('jenis') : null;
+        $before = rescue(fn () => $request->query('sebelum') ? Carbon::parse($request->query('sebelum')) : null, report: false);
+        $items = Activity::latest(31, $before, $kind);
+
+        return Inertia::render('hauling/activity', [
+            'items' => $items->take(30)->values(), 'more' => $items->count() > 30, 'kind' => $kind, 'before' => $before ? $request->query('sebelum') : null,
+        ]);
+    }
+
     public function __invoke(Request $request, Company $company)
     {
         [$view, $period, $from, $to] = Scope::read($request, first: fn () => Trip::where('status', 'done')->min('date'));

@@ -1,19 +1,18 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
 import { Link, router } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import { ArrowRight, Ban, Check, Fuel, Gauge, History, type LucideIcon, MapPinCheck, Scissors, Truck } from 'lucide-react'
-import { InfoTip } from '@/components/info-tip'
+import { ArrowRight } from 'lucide-react'
 import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
 import { Section } from '@/components/dash-section'
 import { type TruckRow, TruckProblems, TruckStatusSummary } from './truck-status'
+import { type Activity, ActivityFeed } from './activity-feed'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
-import { ago, clock, dayLabel, jt, num, pct, rp, stamp, zoneName } from '@/lib/format'
+import { ago, jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-type Activity = { kind: string; doc: string; detail: string; who: string | null; href: string; at: string }
 type Point = { label: string; t: number; trips: number; income: number }
 type Props = {
   scope: ScopeValue
@@ -65,65 +64,6 @@ function Change({ now, before, money }: { now: number; before: number; money?: b
 }
 
 
-/** Each kind of event: its label, icon and colour (the legend says which is which). */
-const KIND: Record<string, [string, LucideIcon, string, string]> = {
-  berangkat: ['Berangkat', Truck, 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300', 'admin pit menerbitkan surat tugas'],
-  tiba: ['Tiba', MapPinCheck, 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300', 'admin pelabuhan mencatat netto tujuan dan solar'],
-  batal: ['Batal', Ban, 'bg-zinc-200 text-zinc-700 dark:bg-zinc-500/20 dark:text-zinc-300', 'surat tugas dibatalkan kepala'],
-  klaim: ['Klaim solar', Fuel, 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', 'klaim solar sopir dicatat, menunggu keputusan'],
-  setuju: ['Disetujui', Check, 'bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300', 'kepala menyetujui klaim tanpa potongan'],
-  potong: ['Dipotong', Scissors, 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300', 'kelebihan klaim dipotong dari slip sopir'],
-  cek: ['Cek tangki', Gauge, 'bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300', 'isi tangki dibaca, estimasi solar mulai dari sini'],
-}
-
-const KindBadge = ({ kind }: { kind: string }) => {
-  const [label, Icon, tone] = KIND[kind] ?? [kind, History, 'bg-muted text-muted-foreground', '']
-  return <span className={cn('inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', tone)}><Icon className="size-3.5" /> {label}</span>
-}
-
-/**
- * Aktivitas terbaru (user, 2026-11-03): one line per event under a slim column header; each detail names its numbers,
- * and the ⓘ by the title explains the colours.
- */
-function ActivityFeed({ items, rows = 6 }: { items: Activity[]; rows?: number }) {
-  const cols = 'flex flex-wrap items-start gap-x-3 gap-y-0.5 px-3 sm:grid sm:grid-cols-[7rem_7.5rem_minmax(0,1fr)]'
-  return (
-    <Card size="sm" className="h-full gap-2">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <History className="size-4" /> Aktivitas terbaru
-          <InfoTip label="Arti warna">
-            <span className="grid grid-cols-[auto_1fr] items-center justify-items-start gap-x-3 gap-y-2 py-1">
-              {Object.entries(KIND).map(([k, [, , , what]]) => <span key={k} className="contents"><KindBadge kind={k} /><span>{what}</span></span>)}
-            </span>
-          </InfoTip>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="px-0">
-        <div className={cn(cols, 'hidden border-b pb-1 text-xs font-medium text-muted-foreground sm:grid')}><span>Waktu ({zoneName()}) · oleh</span><span>Jenis</span><span>Dokumen dan keterangan</span></div>
-        {items.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Belum ada aktivitas.</p>}
-        <ul className="divide-y">
-          {items.slice(0, rows).map((a, i) => (
-            <li key={i}>
-              <Link href={a.href} className={cn(cols, 'py-1.5 text-sm hover:bg-muted/50')} title={`${a.doc} · ${a.detail}`}>
-                <span className="text-xs text-muted-foreground" title={`${stamp(a.at)} · ${ago(a.at)}`}>
-                  <span className="block whitespace-nowrap tabular-nums">{dayLabel(a.at) === 'Hari ini' ? clock(a.at) : stamp(a.at, { year: false, zone: false })}</span>
-                  <span className="block truncate">{a.who ?? 'tidak tercatat'}</span>
-                </span>
-                <span><KindBadge kind={a.kind} /></span>
-                <span className="order-last min-w-0 basis-full sm:order-none sm:basis-auto">
-                  <b className={cn('block font-medium', a.kind === 'batal' && 'line-through')}>{a.doc}</b>
-                  <span className="block text-xs text-muted-foreground">{a.detail}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
-  )
-}
-
 export default function Dashboard({ scope, periods, kpis: k, chart, compare, activity, trucks, tolerance }: Props) {
   const inPeriod = scope.view === 'period' && scope.period ? { period: scope.period } : {} // list pages filter by period only
   const points = chart.points
@@ -147,7 +87,7 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
               sub={`${k.receivableCustomers} pelanggan belum lunas`} />
             <TruckStatusSummary trucks={trucks} query={inPeriod} />
           </div>
-          <div className="lg:col-span-3"><ActivityFeed items={activity} /></div>
+          <div className="lg:col-span-3"><ActivityFeed items={activity} rows={6} all={route('hauling.activity')} /></div>
         </div>
       </Section>
 

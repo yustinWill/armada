@@ -24,18 +24,6 @@ use Inertia\Response;
 class OwnerController extends Controller implements HasMiddleware
 {
     /** What each logged record is, in Bahasa (ChangeLog::subject_type); anything else shows its class name. */
-    private const TYPES = [
-        'Kantin\\Sale' => 'Penjualan kantin', 'Purchase' => 'Pembelian', 'PurchasePayment' => 'Bayar pemasok', 'Deduction' => 'Potongan',
-        'Item' => 'Barang', 'Contact' => 'Kontak', 'Period' => 'Periode', 'Company' => 'Perusahaan', 'User' => 'Pengguna', 'Attachment' => 'Lampiran',
-        'Workshop\\WorkOrder' => 'Work order', 'Workshop\\Receipt' => 'Terima bayar bengkel', 'Workshop\\Opname' => 'Stok opname',
-        'Workshop\\Commission' => 'Komisi mekanik', 'Workshop\\Vehicle' => 'Kendaraan', 'Hauling\\Trip' => 'Surat tugas',
-        'Hauling\\FuelClaim' => 'Klaim solar', 'Hauling\\Expense' => 'Biaya lain', 'Hauling\\Invoice' => 'Tagihan pelanggan',
-        'Hauling\\InvoicePayment' => 'Bayar tagihan', 'Hauling\\Slip' => 'Slip sopir', 'Hauling\\Settlement' => 'Settlement mitra',
-        'Hauling\\Truck' => 'Truk', 'Hauling\\TankCheck' => 'Cek tangki', 'Hauling\\Route' => 'Rute', 'Hauling\\Rate' => 'Tarif',
-        'Hauling\\Wage' => 'Upah', 'Hauling\\Place' => 'Pit & pelabuhan', 'Hauling\\Setting' => 'Pengaturan hauling',
-        'Shared\\PaySlip' => 'Gaji karyawan', 'Shared\\OperatingCost' => 'Biaya operasional', 'Shared\\Employee' => 'Karyawan',
-    ];
-
     private const MENU = [
         'Ikhtisar' => [['Ringkasan', 'owner.index'], ['Laba Rugi', 'owner.profit']],
         'Hauling' => [['Laba per Truk', 'owner.trucks'], ['Sopir', 'owner.drivers'], ['Rute', 'owner.routes']],
@@ -214,7 +202,7 @@ class OwnerController extends Controller implements HasMiddleware
         return $this->render('history', $request, [
             'logs' => TableQuery::paginate($query, $request, ['label', 'user.name'], ['created_at'], 'created_at')->through(fn (ChangeLog $l) => [
                 'id' => $l->id, 'at' => $l->created_at->toIso8601String(), 'user' => $l->user->name, 'company' => $l->company?->code,
-                'action' => $l->action, 'type' => self::TYPES[$type = str_replace('App\\Models\\', '', $l->subject_type)] ?? $type,
+                'action' => $l->action, 'type' => ChangeLog::TYPES[$type = str_replace('App\\Models\\', '', $l->subject_type)] ?? $type,
                 'label' => $l->label ?? '#'.$l->subject_id, 'changes' => $l->changes,
             ]),
             'actions' => ChangeLog::ACTIONS,
