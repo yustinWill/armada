@@ -115,7 +115,10 @@ class Activity
         }
         $type = ChangeLog::TYPES[str_replace('App\\Models\\', '', $c->subject_type)];
         if ($c->action === 'deleted') {
-            return ['hapus', $c->created_at, $c->label ?? $type, "{$type} dihapus".(isset($changes['amount']) ? ' · '.self::value('amount', $changes['amount']) : ''), $c->user?->name, null];
+            // a payment has no number of its own: name its tagihan
+            $doc = $c->label ?? ($c->subject_type === Hauling\InvoicePayment::class ? Hauling\Invoice::withoutGlobalScopes()->find($changes['invoice_id'] ?? 0)?->number : null) ?? $type;
+
+            return ['hapus', $c->created_at, $doc, "{$type} dihapus".(isset($changes['amount']) ? ' · '.self::value('amount', $changes['amount']) : ''), $c->user?->name, null];
         }
         $shown = collect($changes)->reject(fn ($v, $k) => str_ends_with($k, '_id') || in_array($k, ['source', 'arrived_at', 'decided_at'], true))
             ->map(fn ($v, $k) => (self::MONEY[$k] ?? self::FIELDS[$k] ?? str_replace('_', ' ', $k)).': '.self::value($k, $v[0]).' → '.self::value($k, $v[1]));
