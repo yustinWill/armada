@@ -7,6 +7,7 @@ use App\Models\Attachment;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\LockedByDate;
 use App\Models\Contact;
+use App\Models\Period;
 use App\Models\User;
 use App\Services\Numbers;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -50,7 +51,28 @@ class Trip extends Model
                 $trip->income = round($trip->km * $trip->rate_ton_km * $trip->billed_kg / 1000, 2);
                 $trip->status = $trip->status === 'open' ? 'done' : $trip->status;
             }
+            $trip->refuseIfPaidOut();
         });
+    }
+
+    /**
+     * A trip can't be added to, finished in, or moved into a period whose slip for its driver or settlement for its
+     * mitra truck is already made: those are copies, and the generators skip a driver or mitra who has one (user, 2026-11-17).
+     */
+    private function refuseIfPaidOut(): void
+    {
+        if ($this->source || $this->slip_id || $this->status === 'cancelled' || ! $this->date
+            || ($this->exists && ! $this->isDirty(['date', 'driver_id', 'truck_id', 'status']))) {
+            return;
+        }
+        $day = $this->date->toDateString();
+        $period = Period::withoutGlobalScopes()->where('company_id', $this->company_id)->where('starts_on', '<=', $day)->where('ends_on', '>=', $day)->first();
+        $truck = Truck::withoutGlobalScopes()->with('partner')->find($this->truck_id);
+        $slip = $period ? Slip::withoutGlobalScopes()->with('driver')->where('period_id', $period->id)->where('driver_id', $this->driver_id)->first() : null;
+        $settlement = $period && $truck?->partner_id ? Settlement::withoutGlobalScopes()->where('period_id', $period->id)->where('partner_id', $truck->partner_id)->first() : null;
+        $made = $slip ? "slip sopir {$slip->number} ({$slip->driver->name})" : ($settlement ? "settlement {$settlement->number} ({$truck->partner->name})" : null);
+        abort_if((bool) $made, 409, "Surat tugas tanggal {$this->date->translatedFormat('j M Y')} tidak bisa dicatat atau diselesaikan: {$made} untuk {$period?->name} sudah dibuat. "
+            .'Catat dengan tanggal di periode berjalan, atau batalkan surat tugas ini.');
     }
 
     public static function billedKg(string $basis, float $pitKg, float $destinationKg): float
