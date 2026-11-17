@@ -29,34 +29,17 @@ class Expense extends Model
         return ['date' => Day::class, 'amount' => 'float'];
     }
 
-    /**
-     * A Mitra truck's cost in a period whose settlement is made is refused (user, 2026-11-16): the settlement is a copy
-     * of that period's laba, so the cost would never reach the partner (or, deleted, stay charged). A save that changes
-     * nothing (a work order synced again) passes.
-     */
+    /** A Mitra truck's cost in a settled period is refused (Settlement::refuseIfCovers); a save that changes nothing (a work order synced again) passes. */
     protected static function booted(): void
     {
         static::saving(function (self $e) {
             if ($e->exists && ! $e->isDirty()) {
                 return;
             }
-            $e->exists && $e->refuseIfSettled($e->original());
-            $e->refuseIfSettled($e);
+            $e->exists && Settlement::refuseIfCovers($e->original(), 'Biaya');
+            Settlement::refuseIfCovers($e, 'Biaya');
         });
-        static::deleting(fn (self $e) => $e->refuseIfSettled($e->original()));
-    }
-
-    private function refuseIfSettled(self $e): void
-    {
-        $truck = $e->truck_id ? Truck::withoutGlobalScopes()->with('partner')->find($e->truck_id) : null;
-        if (! $truck?->partner_id || ! $e->date) {
-            return;
-        }
-        $day = $e->date->toDateString();
-        $settlement = Settlement::withoutGlobalScopes()->where('partner_id', $truck->partner_id)
-            ->whereHas('period', fn ($q) => $q->withoutGlobalScopes()->where('company_id', $e->company_id)->where('starts_on', '<=', $day)->where('ends_on', '>=', $day))->first();
-        abort_if((bool) $settlement, 409, "Biaya truk {$truck->code} tanggal {$e->date->translatedFormat('j M Y')} sudah masuk settlement {$settlement?->number} ({$truck->partner->name}), "
-            .'jadi tidak bisa ditambah, diubah atau dihapus. Catat koreksinya di periode berjalan.');
+        static::deleting(fn (self $e) => Settlement::refuseIfCovers($e->original(), 'Biaya'));
     }
 
     /** A new expense numbered BL- on its date. */

@@ -37,6 +37,33 @@ class Settlement extends Model
         return ['lines' => 'array', 'profit' => 'float', 'carried_loss' => 'float', 'dp' => 'float', 'deductions' => 'float', 'net' => 'float', 'paid_at' => 'datetime'];
     }
 
+    /**
+     * A Mitra truck's cost or claim in a period whose settlement is made is refused (user, 2026-11-16/17): the settlement
+     * is a copy of that period's laba, so it would never reach the partner (or, deleted, stay charged).
+     */
+    public static function refuseIfCovers(Model $record, string $what): void
+    {
+        $truck = $record->truck_id ? Truck::withoutGlobalScopes()->with('partner')->find($record->truck_id) : null;
+        if (! $truck?->partner_id || ! $record->date) {
+            return;
+        }
+        $day = $record->date->toDateString();
+        $settlement = static::withoutGlobalScopes()->where('partner_id', $truck->partner_id)
+            ->whereHas('period', fn ($q) => $q->withoutGlobalScopes()->where('company_id', $record->company_id)->where('starts_on', '<=', $day)->where('ends_on', '>=', $day))->first();
+        abort_if((bool) $settlement, 409, "{$what} truk {$truck->code} tanggal {$record->date->translatedFormat('j M Y')} sudah masuk settlement {$settlement?->number} ({$truck->partner->name}), "
+            .'jadi tidak bisa ditambah, diubah atau dihapus. Catat koreksinya di periode berjalan.');
+    }
+
+    /** Where today's Laba per Truk differs from this copy: [{truck, field, saved, now}]; empty when they agree. */
+    public function gaps(): array
+    {
+        $now = TruckProfit::forPeriod($this->period, carry: false);
+
+        return collect($this->lines)->flatMap(fn ($line) => collect(['income', 'wages', 'fuel', 'workshop', 'other', 'leasing'])
+            ->map(fn ($field) => ['truck' => $line['truck'] ?? '', 'field' => $field, 'saved' => (float) ($line[$field] ?? 0), 'now' => (float) ($now[$line['truck_id']][$field] ?? 0)])
+            ->filter(fn ($g) => abs($g['now'] - $g['saved']) > 0.5))->values()->all();
+    }
+
     /** Settlements for every partner not yet settled in the period; $kantin = partners whose open kantin kredit is deducted too. */
     public static function generate(Period $period, array $kantin = []): int
     {

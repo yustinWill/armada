@@ -76,7 +76,7 @@ class HaulingPeriodTest extends TestCase
         $s = Settlement::sole();
         $this->assertSame(2000000.0 - 100000 - 2500000 - 300000, $s->net); // −900.000 after the 300.000 DP
         $this->assertNull($sale->fresh()->paid_at); // still kantin kredit
-        $this->get("/HL/settlement-mitra/{$s->id}")->assertInertia(fn (Page $p) => $p->component('hauling/settlements/show')->has('settlement.lines', 1));
+        $this->get("/HL/settlement-mitra/{$s->id}")->assertInertia(fn (Page $p) => $p->component('hauling/settlements/show')->has('settlement.lines', 1)->where('settlement.gaps', []));
         $this->post("/HL/settlement-mitra/{$s->id}/bayar")->assertStatus(409);
 
         $s->update(['paid_at' => now()]); // marked paid by mistake (here by hand: a loss can't be paid)
