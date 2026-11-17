@@ -48,7 +48,7 @@ class Slip extends Model
             $made = 0;
             foreach ($trips as $driverId => $list) {
                 if (static::where('period_id', $period->id)->where('driver_id', $driverId)->exists()) {
-                    continue; // ponytail: a late trip after the slip stays unslipped; shown on the slip page
+                    continue; // Trip refuses a trip dated into a period its driver already has a slip for
                 }
                 if (in_array($driverId, $kantin)) {
                     Debts::include($driverId, $period->ends_on->toDateString());
