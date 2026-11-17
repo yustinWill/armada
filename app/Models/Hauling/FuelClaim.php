@@ -44,7 +44,14 @@ class FuelClaim extends Model
     {
         static::saving(function (FuelClaim $claim) {
             $claim->amount = round($claim->port_liters * $claim->port_price + $claim->wsta_liters * $claim->wsta_price, 2);
+            // a Mitra truck's claim in a settled period: refused, as its Biaya Lain; deciding it doesn't change the cost
+            if ($claim->exists && ! $claim->isDirty(['date', 'truck_id', 'amount'])) {
+                return;
+            }
+            $claim->exists && Settlement::refuseIfCovers($claim->original(), 'Klaim solar');
+            Settlement::refuseIfCovers($claim, 'Klaim solar');
         });
+        static::deleting(fn (FuelClaim $claim) => Settlement::refuseIfCovers($claim->original(), 'Klaim solar'));
     }
 
     public function liters(): float

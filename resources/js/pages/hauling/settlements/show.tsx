@@ -10,7 +10,8 @@ import { Figures } from '../period-tools'
 import { MarkPaid } from '@/components/mark-paid'
 
 type Line = { truck: string; trips: number; tonnes: number; income: number; wages: number; fuel: number; workshop: number; other: number; leasing: number; profit: number }
-type Props = { settlement: { id: number; number: string; partner: string; period: string; profit: number; carried: number; dp: number; deductions: number; net: number; paid: string | null; lines: Line[] } }
+type Props = { settlement: { id: number; number: string; partner: string; period: string; profit: number; carried: number; dp: number; deductions: number; net: number; paid: string | null; lines: Line[]; gaps: Gap[] } }
+type Gap = { truck: string; field: keyof Line; saved: number; now: number }
 
 const money: [keyof Line, string][] = [['income', 'Pendapatan'], ['wages', 'Upah sopir'], ['fuel', 'Solar'], ['workshop', 'Bengkel'], ['other', 'Biaya lain'], ['leasing', 'Leasing'], ['profit', 'Laba']]
 
@@ -29,6 +30,16 @@ export default function SettlementShow({ settlement: s }: Props) {
         { label: '− Cicilan DP & potongan', value: rp(s.dp + s.deductions) },
         { label: 'Hasil', value: rp(s.net), strong: true, tone: s.net < 0 ? 'bad' : 'good', note: s.net < 0 ? 'Tidak dibayar; dibawa ke settlement berikutnya.' : undefined },
       ]} />
+      {s.gaps.length > 0 && (
+        // the settlement is a copy: show where today's Laba per Truk has moved since, never rewrite it (user, 2026-11-17)
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 print:hidden dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          <p className="font-semibold">Laba per Truk periode ini sekarang berbeda dari settlement ini</p>
+          <p className="mt-1">Settlement tidak ikut berubah. Periksa yang diubah sesudah settlement dibuat, lalu catat koreksinya di periode berjalan.</p>
+          <ul className="mt-2 space-y-0.5">{s.gaps.map(g => (
+            <li key={g.truck + g.field}>Truk {g.truck} · {money.find(([k]) => k === g.field)?.[1]}: {rp(g.saved)} di settlement, sekarang {rp(g.now)} (<span className="tabular-nums">{g.now > g.saved ? '+' : '−'}{rp(Math.abs(g.now - g.saved))}</span>)</li>
+          ))}</ul>
+        </div>
+      )}
       <Card>
         <CardHeader><CardTitle>Per truk</CardTitle></CardHeader>
         <CardContent className="px-0">

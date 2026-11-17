@@ -50,7 +50,7 @@ class SettlementController extends Controller
         return Inertia::render('hauling/settlements/show', ['settlement' => [
             'id' => $settlement->id, 'number' => $settlement->number, 'partner' => $settlement->partner->label, 'period' => $settlement->period->name,
             'profit' => $settlement->profit, 'carried' => $settlement->carried_loss, 'dp' => $settlement->dp, 'deductions' => $settlement->deductions,
-            'net' => $settlement->net, 'paid' => BusinessTime::day($settlement->paid_at), 'lines' => $settlement->lines,
+            'net' => $settlement->net, 'paid' => BusinessTime::day($settlement->paid_at), 'lines' => $settlement->lines, 'gaps' => $settlement->gaps(),
         ]]);
     }
 

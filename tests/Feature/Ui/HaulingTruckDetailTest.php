@@ -161,7 +161,7 @@ class HaulingTruckDetailTest extends TestCase
     public function test_two_claims_of_a_truck_on_one_day_are_marked(): void
     {
         $this->actingAs(User::where('email', 'hauling@armada.test')->first());
-        $first = FuelClaim::where('truck_id', $this->truck->id)->first();
+        $first = FuelClaim::where('truck_id', $this->truck->id)->latest('date')->first(); // the latest: an earlier one may be in a settled period (a mitra truck)
         $this->assertSame([], FuelClaim::sameDay([$first]), 'the sample has one claim a day');
         $second = $first->replicate(['number'])->fill(['number' => 'KS-DOBEL', 'status' => 'pending', 'deduction_id' => null]);
         $second->save();
