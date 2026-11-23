@@ -17,7 +17,7 @@ class LeasingCountdownTest extends TestCase
     public function test_closing_a_period_charges_its_leasing_once_and_stops_at_lunas(): void
     {
         $this->world();
-        $truck = Truck::create(['company_id' => $this->hl->id, 'code' => 'LS-1', 'leasing_per_period' => 1000000, 'leasing_left' => 1500000, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true]);
+        $truck = Truck::create(['company_id' => $this->hl->id, 'code' => 'LS-1', 'leasing_per_month' => 1000000, 'leasing_left' => 1500000, 'dp_per_month' => 0, 'dp_left' => 0, 'active' => true]);
         $leasing = fn ($period, $id) => TruckProfit::forPeriod($period)[$id]['leasing'];
         $this->sep->update(['closed_at' => now()]); // as the sample close sets it (HaulingCloseSeeder): not "leasing charged"
         $this->assertSame(1000000.0, $leasing($this->sep, $truck->id));
@@ -32,18 +32,18 @@ class LeasingCountdownTest extends TestCase
 
         $this->hl->update(['locked_until' => '2026-10-31']);
         $this->assertSame(1, Leasing::close($this->hl));
-        $this->assertSame([0.0, 0.0], [$truck->fresh()->leasing_left, $truck->fresh()->leasing_per_period]); // lunas
+        $this->assertSame([0.0, 0.0], [$truck->fresh()->leasing_left, $truck->fresh()->leasing_per_month]); // lunas
         $this->assertSame([1000000.0, 500000.0], [$leasing($this->sep, $truck->id), $leasing($this->oct, $truck->id)]); // history kept
 
         // no sisa entered (T1): charged in full every period, nothing to count down
         $this->assertSame([1000000.0, 1000000.0], [$leasing($this->sep, $this->own->id), $leasing($this->oct, $this->own->id)]);
-        $this->assertSame([0.0, 1000000.0], [$this->own->fresh()->leasing_left, $this->own->fresh()->leasing_per_period]);
+        $this->assertSame([0.0, 1000000.0], [$this->own->fresh()->leasing_left, $this->own->fresh()->leasing_per_month]);
     }
 
     public function test_the_lock_dialog_previews_the_charge(): void
     {
         $this->world();
-        $truck = Truck::create(['company_id' => $this->hl->id, 'code' => 'LS-2', 'partner_id' => $this->partner->id, 'leasing_per_period' => 2000000, 'leasing_left' => 3000000, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true]);
+        $truck = Truck::create(['company_id' => $this->hl->id, 'code' => 'LS-2', 'partner_id' => $this->partner->id, 'leasing_per_month' => 2000000, 'leasing_left' => 3000000, 'dp_per_month' => 0, 'dp_left' => 0, 'active' => true]);
 
         [$sep, $oct] = Leasing::preview($this->hl, '2026-10-31');
         $this->assertSame([3000000.0, 'Sep'], [$sep['total'], $sep['name']]);

@@ -22,7 +22,7 @@ import { takeIntent } from '@/lib/intent'
 type Truck = {
   id: number; code: string; plate: string | null; model: string | null; partner_id: number | null; partner: string | null
   inService: string | null; inServiceLabel: string | null; age: string | null; trips: number; income: number; active: boolean
-  tank_liters: number | null; leasing_per_period: number; leasing_left: number; dp_per_period: number; dp_left: number
+  tank_liters: number | null; leasing_per_month: number; leasing_left: number; dp_per_month: number; dp_left: number
 }
 type Props = { trucks: Paginated<Truck>; filters: Record<string, string>; options: { partners: Option[] } }
 
@@ -63,13 +63,13 @@ function TruckForm({ truck: t, partners, onClose }: { truck: Truck | null; partn
   const form = useForm({
     code: t?.code ?? '', plate: t?.plate ?? '', model: t?.model ?? '', partner_id: t?.partner_id ?? null as number | null,
     in_service_on: t?.inService ?? '', active: t?.active ?? true, tank_liters: t?.tank_liters == null ? '' : String(t.tank_liters),
-    leasing_per_period: String(t?.leasing_per_period ?? 0), leasing_left: String(t?.leasing_left ?? 0), dp_per_period: String(t?.dp_per_period ?? 0), dp_left: String(t?.dp_left ?? 0),
+    leasing_per_month: String(t?.leasing_per_month ?? 0), leasing_left: String(t?.leasing_left ?? 0), dp_per_month: String(t?.dp_per_month ?? 0), dp_left: String(t?.dp_left ?? 0),
   })
   const d = form.data
   const text = (k: 'code' | 'plate' | 'model', label: string, required = false) => (
     <Field label={label} required={required} error={form.errors[k]}><Input value={d[k]} onChange={e => form.setData(k, e.target.value)} /></Field>
   )
-  const money = (k: 'leasing_per_period' | 'leasing_left' | 'dp_per_period' | 'dp_left', label: string, hint?: string) => (
+  const money = (k: 'leasing_per_month' | 'leasing_left' | 'dp_per_month' | 'dp_left', label: string, hint?: string) => (
     <Field label={label} error={form.errors[k]} hint={hint}><Input type="number" inputMode="numeric" value={d[k]} onChange={e => form.setData(k, e.target.value)} /></Field>
   )
   const submit = (e: React.FormEvent) => (e.preventDefault(), t ? form.put(route('hauling.trucks.update', t.id), { onSuccess: onClose }) : form.post(route('hauling.trucks.store'), { onSuccess: onClose }))
@@ -90,7 +90,7 @@ function TruckForm({ truck: t, partners, onClose }: { truck: Truck | null; partn
             <Input type="number" inputMode="numeric" value={d.tank_liters} onChange={e => form.setData('tank_liters', e.target.value)} />
           </Field>
           <Label className="self-end pb-2 font-normal"><Checkbox checked={d.active} onCheckedChange={v => form.setData('active', !!v)} /> Aktif</Label>
-          {money('leasing_per_period', 'Leasing per periode')}{money('leasing_left', 'Sisa leasing', 'Berkurang saat periode dikunci · 0 = sisa tidak dicatat')}{money('dp_per_period', 'Cicilan DP per periode')}{money('dp_left', 'Sisa DP')}
+          {money('leasing_per_month', 'Leasing per bulan', 'Separuhnya tiap periode 1–14 dan 15–akhir')}{money('leasing_left', 'Sisa leasing', 'Berkurang saat periode dikunci · 0 = sisa tidak dicatat')}{money('dp_per_month', 'Cicilan DP per bulan', 'Separuhnya tiap periode')}{money('dp_left', 'Sisa DP')}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Batal</Button>

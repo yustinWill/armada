@@ -16,14 +16,15 @@ import { useCan } from '@/lib/can'
 import { type LegendItem } from '@/components/status-legend'
 
 type Period = { id: number; code: string; name: string; startsOn: string; endsOn: string; starts: string; ends: string; days: number; locked: boolean }
-type Props = { periods: Paginated<Period>; lockedUntil: string | null; lockedLabel: string | null; filters: { q: string; sort: string | null; dir: string | null } }
+type Next = { code: string; name: string; starts_on: string; ends_on: string }
+type Props = { periods: Paginated<Period>; next: Next; lockedUntil: string | null; lockedLabel: string | null; filters: { q: string; sort: string | null; dir: string | null } }
 
 const LEGEND: LegendItem[] = [
   [<span className="rounded-md px-2 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">Terbuka</span>, 'Data di periode ini masih bisa ditambah dan diubah.'],
   [<span className="rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground">Terkunci</span>, 'Sudah lewat tanggal penguncian: data di dalamnya tidak bisa ditambah, diubah atau dihapus.'],
 ]
 
-export default function Periods({ periods, lockedUntil, lockedLabel, filters }: Props) {
+export default function Periods({ periods, next, lockedUntil, lockedLabel, filters }: Props) {
   const can = useCan()
   const [editing, setEditing] = useState<Period | 'new' | null>(null)
   const [locking, setLocking] = useState(false)
@@ -58,13 +59,14 @@ export default function Periods({ periods, lockedUntil, lockedLabel, filters }: 
       <DataTable rows={periods} columns={columns} filters={filters} searchPlaceholder="Cari periode…"
         actions={p => can('masters') && !p.locked && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(p)}><Pencil /></Button>} />
       {locking && <LockForm lockedUntil={lockedUntil} onClose={() => setLocking(false)} />}
-      {editing && <PeriodForm period={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <PeriodForm period={editing === 'new' ? null : editing} next={next} onClose={() => setEditing(null)} />}
     </AppLayout>
   )
 }
 
-function PeriodForm({ period, onClose }: { period: Period | null; onClose: () => void }) {
-  const form = useForm({ code: period?.code ?? '', name: period?.name ?? '', starts_on: period?.startsOn ?? '', ends_on: period?.endsOn ?? '' })
+/** A new period starts as the next half-month (1–14, then 15–end; user, 2026-11-24). */
+function PeriodForm({ period, next, onClose }: { period: Period | null; next: Next; onClose: () => void }) {
+  const form = useForm(period ? { code: period.code, name: period.name, starts_on: period.startsOn, ends_on: period.endsOn } : next)
   const submit = () => {
     const done = { preserveScroll: true, onSuccess: onClose }
     period ? form.put(route('shared.periods.update', period.id), done) : form.post(route('shared.periods.store'), done)

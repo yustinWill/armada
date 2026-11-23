@@ -78,8 +78,9 @@ class Settlement extends Model
                     ->latest('id')->first();
                 $carried = $previous && $previous->net < 0 ? $previous->net : 0;
                 $trucks = Truck::whereIn('id', $lines->pluck('truck_id'))->get();
-                $dp = $trucks->sum(fn (Truck $t) => min($t->dp_per_period, $t->dp_left));
-                $trucks->each(fn (Truck $t) => $t->decrement('dp_left', min($t->dp_per_period, $t->dp_left)));
+                $instalment = fn (Truck $t) => min($t->dp_per_month * $period->monthShare(), $t->dp_left); // a monthly DP: half in a half-month period
+                $dp = $trucks->sum($instalment);
+                $trucks->each(fn (Truck $t) => $t->decrement('dp_left', $instalment($t)));
                 if (in_array($partnerId, $kantin)) {
                     Debts::include($partnerId, $period->ends_on->toDateString());
                 }

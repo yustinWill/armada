@@ -27,7 +27,7 @@ type Row = {
   base: number; overtime: number; bonus: number; deductions: number; kantin: number
   net: number | null; posted: boolean; paid: boolean; slipId: number | null; number: string | null
 }
-type Props = { period: { id: string; name: string } | null; rows: Row[]; scope: ScopeValue; choices: PeriodChoice[]; candidates: Option[] }
+type Props = { period: { id: string; name: string; paysSalary: boolean } | null; rows: Row[]; scope: ScopeValue; choices: PeriodChoice[]; candidates: Option[] }
 type Extras = Record<number, { overtime: string; bonus: string }>
 
 const STATUS = {
@@ -63,7 +63,7 @@ export default function Payroll({ period, rows, scope, choices, candidates }: Pr
 
   return (
     <AppLayout title="Gaji Karyawan" active="Periode"
-      description="Gaji pokok + lembur + bonus − potongan per periode, seperti di sheet. Lembur dan bonus diisi sebelum posting; potongan terbuka (bengkel, solar, dll.) ikut dinetkan, utang kantin hanya yang dicentang."
+      description="Gaji pokok + lembur + bonus − potongan, sebulan sekali di periode 15–akhir. Lembur dan bonus diisi sebelum posting; potongan terbuka (bengkel, solar, dll.) ikut dinetkan, utang kantin hanya yang dicentang."
       actions={can('period') && <>
         <Button variant="outline" onClick={() => setEditing('new')}><UserPlus /> Tambah karyawan</Button>
         <Button disabled={!period || !open.length} onClick={() => (setKantin([]), setPosting(true))}><CheckCheck /> Posting gaji periode</Button>
@@ -80,7 +80,7 @@ export default function Payroll({ period, rows, scope, choices, candidates }: Pr
             <TableHead className="text-right">Bersih</TableHead><TableHead><LegendHead items={LEGEND} /></TableHead><TableHead className="pr-4" />
           </TableRow></TableHeader>
           <TableBody>
-            {rows.length === 0 && <TableRow><TableCell colSpan={9} className="py-10 text-center text-muted-foreground">Belum ada karyawan di daftar gaji. Tambahkan dengan "Tambah karyawan".</TableCell></TableRow>}
+            {rows.length === 0 && <TableRow><TableCell colSpan={9} className="py-10 text-center text-muted-foreground">{period && !period.paysSalary ? 'Gaji dibayar sebulan sekali, di periode yang berakhir di akhir bulan (15–akhir). Pilih periode itu.' : 'Belum ada karyawan di daftar gaji. Tambahkan dengan "Tambah karyawan".'}</TableCell></TableRow>}
             {rows.map(r => {
               const [label, tone] = STATUS[r.paid ? 'paid' : r.posted ? 'posted' : 'open']
               return (
@@ -154,7 +154,7 @@ function EmployeeForm({ row, candidates, onClose }: { row: Row | null; candidate
               <Pick options={candidates} value={form.data.contact_id} onChange={v => form.setData('contact_id', v)} placeholder="Cari karyawan…" invalid={!!form.errors.contact_id} />
             </Field>
           )}
-          <Field label="Gaji pokok (Rp)" required error={form.errors.base_pay} hint="per periode">
+          <Field label="Gaji pokok (Rp)" required error={form.errors.base_pay} hint="per bulan, diposting di periode 15–akhir">
             <Input type="number" min={0} step="any" value={form.data.base_pay} onChange={e => form.setData('base_pay', e.target.value)} />
           </Field>
           <Field label="Jabatan" error={form.errors.position}>

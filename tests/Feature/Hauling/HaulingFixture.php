@@ -50,8 +50,8 @@ trait HaulingFixture
         $this->driver = Contact::create(['code' => 'D1', 'name' => 'Sopir', 'is_driver' => true]);
         $this->customer = Contact::create(['code' => 'C1', 'name' => 'Pelanggan', 'is_customer' => true]);
         $this->partner = Contact::create(['code' => 'M1', 'name' => 'Mitra', 'is_partner' => true]);
-        $this->own = Truck::create($c + ['code' => 'T1', 'leasing_per_period' => 1000000]);
-        $this->partnerTruck = Truck::create($c + ['code' => 'T2', 'partner_id' => $this->partner->id, 'dp_per_period' => 500000, 'dp_left' => 300000]);
+        $this->own = Truck::create($c + ['code' => 'T1', 'leasing_per_month' => 1000000]);
+        $this->partnerTruck = Truck::create($c + ['code' => 'T2', 'partner_id' => $this->partner->id, 'dp_per_month' => 500000, 'dp_left' => 300000]);
         Wage::create(['route_id' => $this->route->id, 'truck_id' => $this->own->id, 'amount' => 150000]);
         Rate::create($c + ['customer_id' => $this->customer->id, 'valid_from' => '2026-09-01', 'rate_ton_km' => 2000, 'weight_basis' => 'destination', 'shrink_tolerance_pct' => 0.005]);
     }

@@ -16,9 +16,9 @@ class IdleTruckTest extends TestCase
     public function test_an_idle_truck_counts_its_leasing_and_a_partner_bears_theirs(): void
     {
         $this->world();
-        $own = Truck::create(['company_id' => $this->hl->id, 'code' => 'IDLE-1', 'leasing_per_period' => 2900000, 'leasing_left' => 29000000, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true]);
-        $partner = Truck::create(['company_id' => $this->hl->id, 'code' => 'IDLE-2', 'partner_id' => $this->partner->id, 'leasing_per_period' => 1000000, 'leasing_left' => 10000000, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true]);
-        $sold = Truck::create(['company_id' => $this->hl->id, 'code' => 'IDLE-3', 'leasing_per_period' => 500000, 'leasing_left' => 5000000, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => false]);
+        $own = Truck::create(['company_id' => $this->hl->id, 'code' => 'IDLE-1', 'leasing_per_month' => 2900000, 'leasing_left' => 29000000, 'dp_per_month' => 0, 'dp_left' => 0, 'active' => true]);
+        $partner = Truck::create(['company_id' => $this->hl->id, 'code' => 'IDLE-2', 'partner_id' => $this->partner->id, 'leasing_per_month' => 1000000, 'leasing_left' => 10000000, 'dp_per_month' => 0, 'dp_left' => 0, 'active' => true]);
+        $sold = Truck::create(['company_id' => $this->hl->id, 'code' => 'IDLE-3', 'leasing_per_month' => 500000, 'leasing_left' => 5000000, 'dp_per_month' => 0, 'dp_left' => 0, 'active' => false]);
 
         $rows = TruckProfit::forPeriod($this->sep);
         $this->assertSame([0, -2900000.0], [$rows[$own->id]['trips'], $rows[$own->id]['profit']]);

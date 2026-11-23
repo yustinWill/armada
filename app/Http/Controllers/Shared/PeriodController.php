@@ -26,6 +26,7 @@ class PeriodController extends Controller
                     'starts' => $p->starts_on->translatedFormat('j M Y'), 'ends' => $p->ends_on->translatedFormat('j M Y'),
                     'days' => (int) $p->starts_on->diffInDays($p->ends_on) + 1, 'locked' => $p->isLocked(),
                 ]),
+            'next' => Period::nextHalf(Period::orderByDesc('ends_on')->first()),
             'lockedUntil' => $request->route('company')->locked_until?->toDateString(),
             'lockedLabel' => $request->route('company')->locked_until?->translatedFormat('j M Y'),
             'filters' => ['q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
