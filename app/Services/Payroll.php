@@ -29,7 +29,8 @@ class Payroll
     {
         $to = $period->ends_on->toDateString();
         $posted = PaySlip::with('contact')->where('period_id', $period->id)->get()->keyBy('contact_id');
-        $roster = Employee::with('contact')->get()->filter(fn (Employee $e) => $e->contact->active || $posted->has($e->contact_id))->keyBy('contact_id');
+        // salaries are monthly: only the month's last period has a roster to post (Period::paysSalary)
+        $roster = ! $period->paysSalary() ? collect() : Employee::with('contact')->get()->filter(fn (Employee $e) => $e->contact->active || $posted->has($e->contact_id))->keyBy('contact_id');
         $ids = $roster->keys()->merge($posted->keys())->unique();
         $open = self::openDeductions($ids, $to)->groupBy('contact_id')->selectRaw('contact_id, SUM(amount) amount')->pluck('amount', 'contact_id');
         $kantin = collect(Debts::people($ids->diff($posted->keys()), $to))->pluck('amount', 'id');
@@ -89,7 +90,7 @@ class Payroll
     {
         $slips = PaySlip::withoutGlobalScopes()->where('period_id', $period->id);
         $posted = (float) (clone $slips)->sum(DB::raw('base_pay + overtime + bonus'));
-        $estimate = (float) Employee::withoutGlobalScopes()->where('company_id', $period->company_id)
+        $estimate = ! $period->paysSalary() ? 0.0 : (float) Employee::withoutGlobalScopes()->where('company_id', $period->company_id)
             ->whereNotIn('contact_id', (clone $slips)->select('contact_id'))
             ->whereHas('contact', fn ($q) => $q->where('active', true))->sum('base_pay');
 

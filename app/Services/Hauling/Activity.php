@@ -40,8 +40,8 @@ class Activity
 
     private const MONEY = [
         'wage' => 'Upah', 'advance' => 'Uang jalan', 'income' => 'Pendapatan', 'amount' => 'Jumlah', 'default_wage' => 'Upah standar',
-        'rate_ton_km' => 'Tarif per ton-km', 'leasing_left' => 'Sisa leasing', 'leasing_per_period' => 'Leasing per periode',
-        'dp_left' => 'Sisa DP', 'dp_per_period' => 'DP per periode', 'fuel_price_port' => 'Harga solar pelabuhan', 'fuel_price_wsta' => 'Harga solar WSTA',
+        'rate_ton_km' => 'Tarif per ton-km', 'leasing_left' => 'Sisa leasing', 'leasing_per_month' => 'Leasing per bulan',
+        'dp_left' => 'Sisa DP', 'dp_per_month' => 'DP per bulan', 'fuel_price_port' => 'Harga solar pelabuhan', 'fuel_price_wsta' => 'Harga solar WSTA',
         'port_price' => 'Harga solar pelabuhan', 'net' => 'Bersih', 'profit' => 'Laba',
     ];
 

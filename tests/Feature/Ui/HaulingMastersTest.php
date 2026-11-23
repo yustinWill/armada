@@ -34,7 +34,7 @@ class HaulingMastersTest extends TestCase
     {
         $ws = Company::create(['code' => Company::WORKSHOP, 'name' => 'Bengkel', 'short' => 'Bengkel']);
         Vehicle::create(['company_id' => $ws->id, 'code' => 'T8', 'type' => 'external', 'contact_id' => $this->customer->id]);
-        $truck = fn (string $code, array $more = []) => $this->post('/HL/truk', ['code' => $code, 'leasing_per_period' => 0, 'leasing_left' => 0, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true] + $more)->assertSessionHas('success');
+        $truck = fn (string $code, array $more = []) => $this->post('/HL/truk', ['code' => $code, 'leasing_per_month' => 0, 'leasing_left' => 0, 'dp_per_month' => 0, 'dp_left' => 0, 'active' => true] + $more)->assertSessionHas('success');
 
         $truck('T9', ['partner_id' => $this->partner->id]);
         $truck('T8'); // Bengkel already has T8 as an outside vehicle: left as it is
@@ -69,8 +69,8 @@ class HaulingMastersTest extends TestCase
 
     public function test_masters_save(): void
     {
-        $this->post('/HL/truk', ['code' => 'T9', 'leasing_per_period' => 0, 'leasing_left' => 0, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => true])->assertSessionHas('success');
-        $this->post('/HL/truk', ['code' => 'T9', 'leasing_per_period' => 0, 'leasing_left' => 0, 'dp_per_period' => 0, 'dp_left' => 0])->assertSessionHasErrors('code');
+        $this->post('/HL/truk', ['code' => 'T9', 'leasing_per_month' => 0, 'leasing_left' => 0, 'dp_per_month' => 0, 'dp_left' => 0, 'active' => true])->assertSessionHas('success');
+        $this->post('/HL/truk', ['code' => 'T9', 'leasing_per_month' => 0, 'leasing_left' => 0, 'dp_per_month' => 0, 'dp_left' => 0])->assertSessionHasErrors('code');
         $t9 = Truck::where('code', 'T9')->sole();
 
         $route = ['code' => 'R1', 'origin_id' => $this->route->origin_id, 'destination_id' => $this->route->destination_id, 'km' => 60, 'standard_liters' => 70, 'default_wage' => 120000,
@@ -82,7 +82,7 @@ class HaulingMastersTest extends TestCase
         $this->post('/HL/rute', ['code' => 'R2'] + $route)->assertSessionHas('success');
         $this->assertSame(175000.0, HaulingRoute::where('code', 'R2')->sole()->wageFor($t9));
 
-        $truck = ['code' => 'T9', 'plate' => 'KT 8001 AB', 'leasing_per_period' => 0, 'leasing_left' => 0, 'dp_per_period' => 0, 'dp_left' => 0, 'active' => false];
+        $truck = ['code' => 'T9', 'plate' => 'KT 8001 AB', 'leasing_per_month' => 0, 'leasing_left' => 0, 'dp_per_month' => 0, 'dp_left' => 0, 'active' => false];
         $this->put("/HL/truk/{$t9->id}", $truck)->assertSessionHas('success');
         $this->assertSame(['KT 8001 AB', false], [$t9->fresh()->plate, (bool) $t9->fresh()->active]);
         $this->put("/HL/truk/{$t9->id}", ['code' => $this->own->code] + $truck)->assertSessionHasErrors('code');

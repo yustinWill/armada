@@ -76,7 +76,7 @@ class TruckController extends Controller
             'truck' => [
                 'id' => $truck->id, 'code' => $truck->code, 'plate' => $truck->plate, 'model' => $truck->model, 'partner' => $truck->partner?->name,
                 'own' => $truck->isOwn(), 'active' => $truck->active, 'inService' => $truck->in_service_on?->translatedFormat('M Y'),
-                'leasing' => $truck->leasing_per_period, 'leasingLeft' => $truck->leasing_left, 'dp' => $truck->dp_per_period, 'dpLeft' => $truck->dp_left,
+                'leasing' => $truck->leasing_per_month, 'leasingLeft' => $truck->leasing_left, 'dp' => $truck->dp_per_month, 'dpLeft' => $truck->dp_left,
                 'tankLiters' => $truck->tank_liters, 'age' => $truck->in_service_on ? self::age($truck->in_service_on) : null,
             ],
             'status' => collect(TruckStatus::all(collect()))->firstWhere('id', $truck->id),

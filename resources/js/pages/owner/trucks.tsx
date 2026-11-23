@@ -56,7 +56,7 @@ function lines(r: Row) {
     ['Solar', r.fuel, r.standard_liters ? `${num(r.fuel_liters)} L diklaim, standar ${num(r.standard_liters)} L (${pct(r.fuel_variance, 1)})` : 'belum ada klaim'],
     ['Bengkel', r.workshop, r.wsta ? `${rp(r.wsta)} dari Bengkel WSTA, sisanya bengkel luar` : 'work order masuk setelah selesai dan ditagih'],
     ['Biaya lain', r.other, 'Biaya Lain truk ini di periode'],
-    ['Leasing', r.leasing, r.leasing ? 'per periode, jalan atau tidak' : 'tidak ada leasing'],
+    ['Leasing', r.leasing, r.leasing ? 'separuh leasing bulanan per periode, jalan atau tidak' : 'tidak ada leasing'],
   ] as const
 }
 

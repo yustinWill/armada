@@ -27,7 +27,7 @@ class PayrollController extends Controller
         $period = $this->period($request);
 
         return Inertia::render('shared/payroll', [
-            'period' => $period ? ['id' => (string) $period->id, 'name' => $period->name] : null,
+            'period' => $period ? ['id' => (string) $period->id, 'name' => $period->name, 'paysSalary' => $period->paysSalary()] : null,
             'rows' => $period ? Payroll::forPeriod($period) : [],
             ...Scope::forPeriod($period),
             // staff contacts not yet on this company's payroll

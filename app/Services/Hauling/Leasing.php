@@ -69,7 +69,7 @@ class Leasing
                     // (else the truck would read as not tracked and be charged again). An open period's leasing is at most the sisa.
                     Truck::withoutGlobalScopes()->whereIn('id', $charges->keys())->where('leasing_left', '>', 0)->get()
                         ->each(fn (Truck $t) => Truck::withoutGlobalScopes()->whereKey($t->id)->update(($left = round($t->leasing_left - $charges[$t->id]['leasing'], 2)) > 0
-                            ? ['leasing_left' => $left] : ['leasing_left' => 0, 'leasing_per_period' => 0]));
+                            ? ['leasing_left' => $left] : ['leasing_left' => 0, 'leasing_per_month' => 0]));
                 }
                 // a bulk update: the period itself is locked by now (LockedByDate)
                 Period::withoutGlobalScopes()->whereKey($period->id)->update(['leasing_charged_at' => now()]);

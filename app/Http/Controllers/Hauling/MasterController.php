@@ -52,7 +52,7 @@ class MasterController extends Controller
 
         return Inertia::render('hauling/masters/trucks', [
             'trucks' => TableQuery::paginate($query, $request, ['code', 'plate', 'model'], ['code', 'trips_count', 'leasing_left'], 'code', 'asc')
-                ->through(fn (Truck $t) => $t->only('id', 'code', 'plate', 'model', 'tank_liters', 'partner_id', 'leasing_per_period', 'leasing_left', 'dp_per_period', 'dp_left', 'active') + [
+                ->through(fn (Truck $t) => $t->only('id', 'code', 'plate', 'model', 'tank_liters', 'partner_id', 'leasing_per_month', 'leasing_left', 'dp_per_month', 'dp_left', 'active') + [
                     'partner' => $t->partner?->name, 'inService' => $t->in_service_on?->toDateString(),
                     'inServiceLabel' => $t->in_service_on?->translatedFormat('M Y'), 'age' => $t->in_service_on?->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE),
                     'trips' => $t->trips_count, 'income' => (float) $t->trips_sum_income,
@@ -70,7 +70,7 @@ class MasterController extends Controller
             'plate' => ['nullable', 'string', 'max:20'], 'model' => ['nullable', 'string', 'max:60'], 'tank_liters' => ['nullable', 'numeric', 'min:1', 'max:2000'],
             'partner_id' => ['nullable', Rule::exists('contacts', 'id')->where('is_partner', true)],
             'in_service_on' => ['nullable', 'date'], 'active' => ['boolean'],
-            'leasing_per_period' => $money, 'leasing_left' => $money, 'dp_per_period' => $money, 'dp_left' => $money,
+            'leasing_per_month' => $money, 'leasing_left' => $money, 'dp_per_month' => $money, 'dp_left' => $money,
         ], [], ['code' => 'kode lambung', 'plate' => 'no. polisi', 'partner_id' => 'mitra', 'tank_liters' => 'kapasitas tangki']);
         $truck ? $truck->update($data) : Truck::create($data);
 

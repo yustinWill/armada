@@ -180,7 +180,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         {(t.leasingLeft > 0 || t.dpLeft > 0) && (
           <p className="mb-4 rounded-lg bg-muted/50 px-3 py-2 text-sm">
             <span className="text-muted-foreground">Cicilan truk: </span>
-            {[t.leasingLeft > 0 && `leasing ${jt(t.leasing)}/periode, sisa ${jt(t.leasingLeft)}`, t.dpLeft > 0 && `DP ${jt(t.dp)}/periode, sisa ${jt(t.dpLeft)}`].filter(Boolean).join(' · ')}
+            {[t.leasingLeft > 0 && `leasing ${jt(t.leasing)}/bulan, sisa ${jt(t.leasingLeft)}`, t.dpLeft > 0 && `DP ${jt(t.dp)}/bulan, sisa ${jt(t.dpLeft)}`].filter(Boolean).join(' · ')}
           </p>
         )}
         {byPeriod.length ? (

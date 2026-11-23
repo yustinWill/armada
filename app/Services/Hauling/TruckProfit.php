@@ -36,9 +36,10 @@ class TruckProfit
     {
         $days = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
         // leasing: a closed period's as charged when it closed (Leasing::close); each open one per_period, at most the sisa
-        $touched = Period::withoutGlobalScopes()->where('company_id', $company)->where('starts_on', '<=', $to)->where('ends_on', '>=', $from)->get(['id', 'leasing_charged_at']);
+        $touched = Period::withoutGlobalScopes()->where('company_id', $company)->where('starts_on', '<=', $to)->where('ends_on', '>=', $from)->get(['id', 'starts_on', 'ends_on', 'leasing_charged_at']);
         $closed = $touched->whereNotNull('leasing_charged_at')->pluck('id');
-        $openPeriods = max(1, $touched->count()) - $closed->count();
+        // a monthly leasing: half in a half-month period (Period::monthShare)
+        $openShare = $touched->isEmpty() ? 1.0 : $touched->whereNull('leasing_charged_at')->sum(fn (Period $p) => $p->monthShare());
         $charged = DB::table('hauling_leasing_charges')->whereIn('period_id', $closed)->groupBy('truck_id')->selectRaw('truck_id, SUM(amount) amount')->pluck('amount', 'truck_id');
 
         $trips = Trip::withoutGlobalScopes()->where('company_id', $company)->where('status', 'done')->whereBetween('date', [$from, $to])
@@ -62,7 +63,7 @@ class TruckProfit
         $prevLoss = $previous ? static::forPeriod($previous, false)->filter(fn ($r) => ! $r['own'] && $r['profit'] < 0)->map->profit : collect();
 
         return Truck::withoutGlobalScopes()->with('partner')->whereIn('id', $ids)->orderBy('code')->get()
-            ->mapWithKeys(function (Truck $truck) use ($trips, $fuel, $costs, $days, $prevLoss, $openPeriods, $charged) {
+            ->mapWithKeys(function (Truck $truck) use ($trips, $fuel, $costs, $days, $prevLoss, $openShare, $charged) {
                 $t = $trips[$truck->id] ?? null;
                 $f = $fuel[$truck->id] ?? null;
                 $c = $costs[$truck->id] ?? null;
@@ -73,7 +74,7 @@ class TruckProfit
                     'income' => (float) ($t->income ?? 0), 'wages' => (float) ($t->wages ?? 0),
                     'fuel' => (float) ($f->amount ?? 0), 'workshop' => (float) ($c->workshop ?? 0), 'wsta' => (float) ($c->wsta ?? 0), 'other' => (float) ($c->other ?? 0),
                     // a sisa of 0 = not tracked (Leasing::close zeroes the leasing itself once paid off)
-                    'leasing' => (float) ($charged[$truck->id] ?? 0) + ($truck->leasing_left > 0 ? min($truck->leasing_per_period * $openPeriods, $truck->leasing_left) : $truck->leasing_per_period * $openPeriods),
+                    'leasing' => (float) ($charged[$truck->id] ?? 0) + ($truck->leasing_left > 0 ? min($truck->leasing_per_month * $openShare, $truck->leasing_left) : $truck->leasing_per_month * $openShare),
                     'active_days' => (int) ($t->active_days ?? 0), 'occupancy' => ($t->active_days ?? 0) / $days,
                     'fuel_liters' => (float) ($f->liters ?? 0), 'standard_liters' => (float) ($f->standard ?? 0),
                 ];

@@ -37,7 +37,7 @@ class Truck extends Model
     {
         return [
             'in_service_on' => Day::class, 'active' => 'boolean',
-            'tank_liters' => 'float', 'leasing_per_period' => 'float', 'leasing_left' => 'float', 'dp_per_period' => 'float', 'dp_left' => 'float',
+            'tank_liters' => 'float', 'leasing_per_month' => 'float', 'leasing_left' => 'float', 'dp_per_month' => 'float', 'dp_left' => 'float',
         ];
     }
 

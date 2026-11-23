@@ -34,7 +34,7 @@ class SharedPayrollTest extends TestCase
         Carbon::setTestNow('2026-10-20 09:00');
         $this->ws = Company::create(['code' => 'WS', 'name' => 'Bengkel WSTA', 'short' => 'Bengkel']);
         Company::create(['code' => 'HL', 'name' => 'Armada Hauling', 'short' => 'Hauling']);
-        $this->period = Period::create(['company_id' => $this->ws->id, 'code' => 'P', 'name' => 'Okt 1', 'starts_on' => '2026-10-01', 'ends_on' => '2026-10-15']);
+        $this->period = Period::create(['company_id' => $this->ws->id, 'code' => 'P', 'name' => 'Okt', 'starts_on' => '2026-10-01', 'ends_on' => '2026-10-31']);
         $this->sari = Contact::create(['code' => 'K-01', 'name' => 'Sari', 'is_staff' => true]);
         $this->budi = Contact::create(['code' => 'K-02', 'name' => 'Budi', 'is_staff' => true]);
         Contact::create(['code' => 'C-01', 'name' => 'PT Luar', 'is_customer' => true]);
@@ -45,7 +45,7 @@ class SharedPayrollTest extends TestCase
 
     public function test_staff_join_the_list_and_their_pay_is_posted_with_overtime_bonus_and_deductions(): void
     {
-        $this->get('/WS/gaji')->assertInertia(fn (Page $p) => $p->component('shared/payroll')->where('period.name', 'Okt 1')->has('rows', 0)
+        $this->get('/WS/gaji')->assertInertia(fn (Page $p) => $p->component('shared/payroll')->where('period.name', 'Okt')->has('rows', 0)
             ->where('candidates', fn ($c) => collect($c)->pluck('label')->all() === ['[K-01] Sari', '[K-02] Budi'])); // staff only
         $this->post('/WS/gaji/karyawan', ['contact_id' => $this->sari->id, 'base_pay' => 2000000, 'position' => 'Admin'])->assertSessionHas('success');
         $this->post('/WS/gaji/karyawan', ['contact_id' => $this->budi->id, 'base_pay' => 1500000])->assertSessionHas('success');
@@ -54,7 +54,7 @@ class SharedPayrollTest extends TestCase
 
         // Sari: a workshop potong in the period, one after it, and kantin kredit; Budi owes the kantin too but is not ticked
         Deduction::create(['company_id' => $this->ws->id, 'contact_id' => $this->sari->id, 'date' => '2026-10-10', 'amount' => 100000, 'source' => 'work_order']);
-        $later = Deduction::create(['company_id' => $this->ws->id, 'contact_id' => $this->sari->id, 'date' => '2026-10-18', 'amount' => 7000, 'source' => 'work_order']);
+        $later = Deduction::create(['company_id' => $this->ws->id, 'contact_id' => $this->sari->id, 'date' => '2026-11-02', 'amount' => 7000, 'source' => 'work_order']);
         $kt = Company::create(['code' => 'KT', 'name' => 'Kantin', 'short' => 'Kantin']);
         $kredit = fn (Contact $c, float $t) => Sale::withoutGlobalScopes()->create(['company_id' => $kt->id, 'number' => 'KS-'.uniqid(), 'date' => '2026-10-05', 'contact_id' => $c->id, 'payment' => 'credit', 'total' => $t]);
         [$sariSale, $budiSale] = [$kredit($this->sari, 25000), $kredit($this->budi, 30000)];
@@ -64,7 +64,7 @@ class SharedPayrollTest extends TestCase
             ->where('rows.1.kantin', 30000));
 
         $this->post('/WS/gaji/posting', ['period' => $this->period->id, 'kantin' => [$this->sari->id],
-            'lines' => [$this->sari->id => ['overtime' => 150000, 'bonus' => 50000]]])->assertSessionHas('success', '2 slip gaji Okt 1 diposting.');
+            'lines' => [$this->sari->id => ['overtime' => 150000, 'bonus' => 50000]]])->assertSessionHas('success', '2 slip gaji Okt diposting.');
         $sari = PaySlip::where('contact_id', $this->sari->id)->sole();
         $this->assertSame(['GJ-2610-0001', 2000000.0, 150000.0, 50000.0, 125000.0, 2075000.0], [$sari->number, $sari->base_pay, $sari->overtime, $sari->bonus, $sari->deductions, $sari->net]);
         $this->assertSame([0.0, 1500000.0], [PaySlip::where('contact_id', $this->budi->id)->sole()->deductions, PaySlip::where('contact_id', $this->budi->id)->sole()->net]);

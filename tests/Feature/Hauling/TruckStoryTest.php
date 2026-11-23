@@ -24,7 +24,7 @@ class TruckStoryTest extends TestCase
         Carbon::setTestNow('2026-09-20 10:00');
         $this->world();
         URL::defaults(['company' => $this->hl->code]); // the story links its trips and claims, as a request would
-        $this->partnerTruck->update(['leasing_per_period' => 3000000]); // a loss: explained by what cost it most
+        $this->partnerTruck->update(['leasing_per_month' => 3000000]); // a loss: explained by what cost it most
         $this->trip($this->own, '2026-09-02');
         $this->trip($this->own, '2026-09-03');
         $this->trip($this->own, '2026-09-03');
