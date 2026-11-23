@@ -140,7 +140,7 @@ export default function AppLayout({ title, description, facts, actions, active, 
   active?: string
   children: ReactNode
 }) {
-  const { props: { auth, companies, company, role, groupUrl, canManageUsers, devUsers, nav, flash, can }, url } = usePage<SharedProps>()
+  const { props: { auth, companies, company, role, groupUrl, canManageUsers, devUsers, nav, flash, can, overdueClose }, url } = usePage<SharedProps>()
   const sees = can.includes('reports') // no Dasbor for Kasir: it's sales and margin
   const dasbor = company && sees ? route('dashboard') : null
   const here = url.split('?')[0]
@@ -244,6 +244,19 @@ export default function AppLayout({ title, description, facts, actions, active, 
               </div>
             ))}
           </dl>
+        )}
+        {overdueClose && (
+          // closing is optional; this is the nudge (user, 2026-11-23)
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-5 py-3.5 text-sm text-amber-900 print:hidden dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+            <div className="min-w-0 flex-[1_1_20rem]">
+              <div className="font-semibold">{overdueClose.periods.join(', ')} sudah berakhir tetapi belum dikunci</div>
+              <div>Kunci sampai {overdueClose.untilLabel} agar data lama tidak berubah{company?.code === 'HL' ? ' dan leasing truk tercatat' : ''}.
+                {overdueClose.open > 0 ? ` Masih ada ${overdueClose.open} hal yang belum selesai.` : ' Semua dokumen periode sudah dibuat.'}</div>
+            </div>
+            {!url.startsWith(pathOf(route('shared.periods.index'))) && (
+              <Button variant="outline" size="sm" render={<Link href={route('shared.periods.index')} />}>Buka Periode</Button>
+            )}
+          </div>
         )}
         {children}
       </main>
