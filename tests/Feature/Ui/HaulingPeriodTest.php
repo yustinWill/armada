@@ -14,6 +14,7 @@ use App\Models\Hauling\Slip;
 use App\Models\Kantin\Sale;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\Feature\Hauling\HaulingFixture;
 use Tests\TestCase;
@@ -96,5 +97,30 @@ class HaulingPeriodTest extends TestCase
         $this->get("/HL/tagihan/{$invoice->id}")->assertInertia(fn (Page $p) => $p->component('hauling/invoices/show')->has('byRoute', 1)->has('payments', 1));
         $this->delete("/HL/tagihan/{$invoice->id}/bayar/".InvoicePayment::sole()->id)->assertSessionHas('success');
         $this->assertSame(4000000.0, $invoice->fresh()->balance());
+    }
+
+    /** Closing is optional (user, 2026-11-23): 7 days after a period ends, the Dasbor and Periode page say it isn't locked. */
+    public function test_an_unlocked_period_is_flagged_a_week_after_it_ends(): void
+    {
+        $overdue = fn (string $url) => $this->get($url)->viewData('page')['props']['overdueClose'];
+        Carbon::setTestNow('2026-10-06 10:00');                                   // Sep ended 6 days ago
+        $this->assertNull($overdue('/HL'));
+
+        Carbon::setTestNow('2026-10-07 10:00');
+        $flag = $overdue('/HL');
+        $this->assertSame(['Sep'], $flag['periods']);
+        $this->assertSame('2026-09-30', $flag['until']);
+        $this->assertGreaterThan(0, $flag['open'], 'no slip, settlement or tagihan yet');
+        $this->assertSame($flag, $overdue('/HL/periode'));
+        $this->assertNull($overdue('/HL/surat-tugas'), 'only on the Dasbor and Periode page');
+
+        $admin = User::create(['name' => 'Entry', 'email' => 'e@test', 'password' => 'x']);
+        $admin->companies()->attach($this->hl, ['role' => 'admin']);
+        $this->actingAs($admin);
+        $this->assertNull($overdue('/HL'), 'Admin does not handle periods');
+
+        $this->hl->update(['locked_until' => '2026-09-30']);
+        $this->actingAs(User::where('email', 'h@test')->sole());
+        $this->assertNull($overdue('/HL'));
     }
 }

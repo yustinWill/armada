@@ -37,6 +37,8 @@ export type SharedProps = {
   /** while sign-in is off (DEV_LOGIN): every user, for the account menu's toggle */
   devUsers: { id: number; name: string; role: string }[] | null
   nav: NavGroup[]
+  /** ended, unlocked periods past the grace days: only on the Dasbor and Periode page, for who handles periods */
+  overdueClose: { periods: string[]; until: string; untilLabel: string; open: number } | null
   flash: { success: string | null; error: string | null }
 }
 

@@ -13,6 +13,7 @@ use App\Models\Shared\PaySlip;
 use App\Models\Workshop\Commission;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Workshop\Commissions;
+use App\Support\BusinessTime;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -24,6 +25,29 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class PeriodClose
 {
+    /** Days after a period's end before the Dasbor and Periode page remind that it isn't locked yet. */
+    public const GRACE_DAYS = 7;
+
+    /**
+     * Closing is optional (user, 2026-11-23), so remind instead: the periods that ended GRACE_DAYS ago or more and
+     * are still unlocked, the lock date that would close them, and how many checklist items are still open.
+     *
+     * @return ?array{periods: string[], until: string, untilLabel: string, open: int}
+     */
+    public static function overdue(Company $company): ?array
+    {
+        $periods = Period::withoutGlobalScopes()->where('company_id', $company->id)
+            ->where('ends_on', '<=', BusinessTime::today()->subDays(self::GRACE_DAYS)->toDateString())
+            ->when($company->locked_until, fn ($q, $d) => $q->where('ends_on', '>', $d->toDateString()))->orderBy('starts_on')->get();
+        if ($periods->isEmpty()) {
+            return null;
+        }
+        $until = $periods->last()->ends_on;
+
+        return ['periods' => $periods->pluck('name')->all(), 'until' => $until->toDateString(), 'untilLabel' => $until->translatedFormat('j M Y'),
+            'open' => count(self::missing($company, $until->toDateString()))];
+    }
+
     /** @return list<array{period: string, label: string, names: string[], route: string}> */
     public static function missing(Company $company, string $until): array
     {
