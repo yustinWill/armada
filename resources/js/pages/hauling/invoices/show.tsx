@@ -12,13 +12,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
+import { RouteLink } from '../links'
 import { num, rp, today } from '@/lib/format'
 import type { Option } from '@/types'
 import { Figures } from '../period-tools'
+import { printAs } from '@/lib/print'
 
 type Props = {
   invoice: { id: number; number: string; date: string; customer: string; customerLabel: string; period: string | null; amount: number; paid: number; balance: number; due: string; overdue: boolean; status: string }
-  byRoute: { route: string; km: number; trips: number; tonnes: number; rate: number; amount: number }[]
+  byRoute: { route: string; routeId: number; km: number; trips: number; tonnes: number; rate: number; amount: number }[]
   payments: { id: number; date: string; method: string; amount: number; note: string | null }[]
   methods: Option[]
 }
@@ -30,7 +32,7 @@ export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: 
   return (
     <AppLayout title={`Tagihan ${i.customer}`} active="Periode" facts={[['No.', i.number], ['Pelanggan', i.customer], ['Tanggal', i.date], ['Jatuh tempo', <span className={i.overdue ? 'text-red-600' : undefined}>{i.due}</span>], ['Periode', i.period]]}
       actions={<>
-        <Button variant="outline" onClick={() => print()}><Printer /> Cetak</Button>
+        <Button variant="outline" onClick={() => printAs('Tagihan Pelanggan', i.number, i.customer)}><Printer /> Cetak</Button>
         {can('payments') && i.balance > 0 && <Button onClick={() => setPaying(true)}><Plus /> Catat pembayaran</Button>}
       </>}>
       <Figures items={[
@@ -46,7 +48,7 @@ export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: 
             <Table>
               <TableHeader><TableRow><TableHead className="pl-6">Rute</TableHead><TableHead className="text-right">Km</TableHead><TableHead className="text-right">Ritase</TableHead><TableHead className="text-right">Ton ditagih</TableHead><TableHead className="text-right">Rp/ton-km</TableHead><TableHead className="pr-6 text-right">Jumlah</TableHead></TableRow></TableHeader>
               <TableBody>{byRoute.map(r => (
-                <TableRow key={r.route}><TableCell className="pl-6 font-medium">{r.route}</TableCell><TableCell className="text-right">{num(r.km)}</TableCell><TableCell className="text-right">{r.trips}</TableCell>
+                <TableRow key={r.route}><TableCell className="pl-6 font-medium"><RouteLink id={r.routeId} code={r.route} /></TableCell><TableCell className="text-right">{num(r.km)}</TableCell><TableCell className="text-right">{r.trips}</TableCell>
                   <TableCell className="text-right tabular-nums">{num(r.tonnes, 2)}</TableCell><TableCell className="text-right tabular-nums">{rp(r.rate)}</TableCell><TableCell className="pr-6 text-right tabular-nums">{rp(r.amount)}</TableCell></TableRow>
               ))}</TableBody>
               <TableFooter><TableRow><TableCell className="pl-6" colSpan={5}>Total</TableCell><TableCell className="pr-6 text-right">{rp(i.amount)}</TableCell></TableRow></TableFooter>

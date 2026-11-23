@@ -63,12 +63,12 @@ class SlipController extends Controller
         $slip->load('driver', 'period', 'trips.truck', 'trips.route');
 
         return Inertia::render('hauling/slips/show', ['slip' => [
-            'id' => $slip->id, 'number' => $slip->number, 'driver' => $slip->driver->label, 'period' => $slip->period->name,
+            'id' => $slip->id, 'number' => $slip->number, 'driver' => $slip->driver->label, 'driverId' => $slip->driver_id, 'period' => $slip->period->name,
             'wages' => $slip->wages, 'advances' => $slip->advances, 'deductions' => $slip->deductions, 'net' => $slip->net,
             'paid' => BusinessTime::day($slip->paid_at),
             'trips' => $slip->trips->sortBy('date')->values()->map(fn ($t) => [
-                'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M'), 'truck' => $t->truck->code,
-                'route' => $t->route->code, 'wage' => $t->wage, 'advance' => $t->advance,
+                'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M'), 'truck' => $t->truck->code, 'truckId' => $t->truck_id,
+                'route' => $t->route->code, 'routeId' => $t->route_id, 'wage' => $t->wage, 'advance' => $t->advance,
             ]),
             'deductionRows' => $slip->settledDeductions->map(fn ($d) => [
                 'id' => $d->id, 'date' => $d->date->translatedFormat('j M'), 'company' => $d->company->short, 'note' => $d->note, 'amount' => $d->amount,

@@ -8,8 +8,10 @@ import { num, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Figures } from '../period-tools'
 import { MarkPaid } from '@/components/mark-paid'
+import { TruckLink } from '../links'
+import { printAs } from '@/lib/print'
 
-type Line = { truck: string; trips: number; tonnes: number; income: number; wages: number; fuel: number; workshop: number; other: number; leasing: number; profit: number }
+type Line = { truck: string; truck_id: number; trips: number; tonnes: number; income: number; wages: number; fuel: number; workshop: number; other: number; leasing: number; profit: number }
 type Props = { settlement: { id: number; number: string; partner: string; period: string; profit: number; carried: number; dp: number; deductions: number; net: number; paid: string | null; lines: Line[]; gaps: Gap[] } }
 type Gap = { truck: string; field: keyof Line; saved: number; now: number }
 
@@ -21,7 +23,7 @@ export default function SettlementShow({ settlement: s }: Props) {
   return (
     <AppLayout title={`Settlement ${s.partner}`} active="Periode" facts={[['No.', s.number], ['Mitra', s.partner], ['Periode', s.period], ['Dibayar', s.paid ?? <span className="text-amber-600">belum</span>]]}
       actions={<>
-        <Button variant="outline" onClick={() => print()}><Printer /> Cetak</Button>
+        <Button variant="outline" onClick={() => printAs('Settlement Mitra', s.number, s.partner)}><Printer /> Cetak</Button>
         {can('period') && s.net > 0 && <MarkPaid size="default" paid={!!s.paid} pay={route('hauling.settlements.pay', s.id)} unpay={route('hauling.settlements.unpay', s.id)} what={`settlement ${s.number}`} net={s.net} />}
       </>}>
       <Figures items={[
@@ -50,7 +52,7 @@ export default function SettlementShow({ settlement: s }: Props) {
             </TableRow></TableHeader>
             <TableBody>{s.lines.map(l => (
               <TableRow key={l.truck}>
-                <TableCell className="pl-6 font-semibold">{l.truck}</TableCell><TableCell className="text-right">{l.trips}</TableCell><TableCell className="text-right tabular-nums">{num(l.tonnes, 1)}</TableCell>
+                <TableCell className="pl-6"><TruckLink id={l.truck_id} code={l.truck} /></TableCell><TableCell className="text-right">{l.trips}</TableCell><TableCell className="text-right tabular-nums">{num(l.tonnes, 1)}</TableCell>
                 {money.map(([k]) => <TableCell key={k} className={cn('text-right tabular-nums', k === 'profit' && 'pr-6 font-semibold', k === 'profit' && l.profit < 0 && 'text-red-600')}>{rp(l[k] as number)}</TableCell>)}
               </TableRow>
             ))}</TableBody>
