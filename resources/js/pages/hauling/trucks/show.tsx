@@ -27,6 +27,7 @@ import { STATUS, type TruckRow } from '../truck-status'
 import { TRIP_LEGEND, TRIP_STATUS } from '../trips/index'
 import { TruckActions, TruckSpec, type TruckSpecProps } from './spec'
 import { litersOver } from '../claim-variance'
+import { type Story, TruckStory } from './story'
 
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null; claimId: number | null }
@@ -50,6 +51,7 @@ type Props = {
   outside: { number: string; date: string; note: string | null; amount: number }[]
   claims: Claim[]
   tank: { capacity: number | null; opening: number; unclaimed: number; removed: string[]; rows: TankRow[] }
+  story: Story | null
 }
 
 const money = { tickFormatter: (v: number) => `${num(v / 1e6)} jt`, width: 52 }
@@ -117,7 +119,7 @@ const sumCols = (label: string): Col<Named>[] => [
 ]
 
 /** One truck (user, 2026-10-31): status now, the money per period, workshop and work per month, and the logs of the scope picked. */
-export default function TruckShow({ truck: t, status, scope, periods, tolerance, kpis, byPeriod, byMonth, trips, drivers, routes, jobs, outside, claims, tank }: Props) {
+export default function TruckShow({ truck: t, status, scope, periods, tolerance, kpis, byPeriod, byMonth, trips, drivers, routes, jobs, outside, claims, tank, story }: Props) {
   const s = status && STATUS[status.status]
   const fuelChart = claims.map(c => ({ ...c, label: `${c.number} · ${c.date}` }))
   const liters = claims.reduce((n, c) => n + c.liters, 0), standard = claims.reduce((n, c) => n + c.standard, 0)
@@ -170,6 +172,8 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         { label: 'Sopir', value: num(drivers.length), href: '#sopir',
           note: drivers[0] ? `terbanyak ${drivers[0].name} · ${num(drivers[0].trips)} rit` : 'belum ada ritase selesai' },
       ]} />
+
+      {story && <TruckStory story={story} />}
 
       <Chart id="laba" title="Laba dan biaya per periode" note="Semua periode sejak data ada (yang dipilih tebal). Batang = biaya bertumpuk, garis abu putus-putus = pendapatan, garis biru = laba (pendapatan − semua biaya). Arahkan ke periode untuk rinciannya.">
         {/* what the truck still owes, only while it owes it (user, 2026-11-13: not a fact of every truck, so not on the spec card) */}
