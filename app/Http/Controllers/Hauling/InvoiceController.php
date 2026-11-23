@@ -57,7 +57,7 @@ class InvoiceController extends Controller
         return Inertia::render('hauling/invoices/show', [
             'invoice' => $this->row($invoice) + ['customerLabel' => $invoice->customer->label],
             'byRoute' => $invoice->trips->groupBy('route.code')->map(fn ($trips, $route) => [
-                'route' => $route, 'km' => $trips->first()->km, 'trips' => $trips->count(), 'tonnes' => $trips->sum('billed_kg') / 1000,
+                'route' => $route, 'routeId' => $trips->first()->route_id, 'km' => $trips->first()->km, 'trips' => $trips->count(), 'tonnes' => $trips->sum('billed_kg') / 1000,
                 'rate' => $trips->first()->rate_ton_km, 'amount' => $trips->sum('income'),
             ])->values(),
             'payments' => $invoice->payments->sortBy('date')->values()->map(fn (InvoicePayment $p) => [

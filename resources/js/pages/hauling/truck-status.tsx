@@ -1,7 +1,7 @@
 // Not a page: the truck table of Status Truk and the Dasbor's summary of it (App\Services\Hauling\TruckStatus).
 import { Link, router } from '@inertiajs/react'
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Fuel, Search, TrendingDown, Truck as TruckIcon, Wrench } from 'lucide-react'
-import { useState } from 'react'
+import { cloneElement, type ReactNode, useState } from 'react'
 import { StatusChip, type StatusStyle } from '@/components/status-board'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -58,12 +58,26 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
     ...Object.entries(STATUS).map(([key, s]): [string, string, string, number, string] => [key, s.label, s.hint, trucks.filter(t => t.status === key).length, s.dot]),
     ...(['idleLong', 'stuck'] as const).map((key): [string, string, string, number, string] => [key, FLAGS[key][0], FLAGS[key][1], trucks.filter(t => t[key]).length, 'bg-amber-500']),
   ]
-  const head = (k: SortKey, label: string, className?: string) => (
-    <TableHead className={className} aria-sort={sort[0] === k ? (sort[1] === 'asc' ? 'ascending' : 'descending') : undefined}>
-      <button type="button" onClick={() => setSort([k, sort[0] === k && sort[1] === 'asc' ? 'desc' : 'asc'])} className="inline-flex items-center gap-1 hover:text-foreground">
-        {label}{sort[0] === k && (sort[1] === 'asc' ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
-      </button>
-    </TableHead>
+  // help: shown on hover over the header (dotted underline); a click still sorts
+  const head = (k: SortKey, label: string, className?: string, help?: ReactNode) => {
+    const button = <button type="button" onClick={() => setSort([k, sort[0] === k && sort[1] === 'asc' ? 'desc' : 'asc'])}
+      className={cn('inline-flex items-center gap-1 hover:text-foreground', help && 'underline decoration-dotted underline-offset-4')} />
+    const content = <>{label}{sort[0] === k && (sort[1] === 'asc' ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}</>
+    return (
+      <TableHead className={className} aria-sort={sort[0] === k ? (sort[1] === 'asc' ? 'ascending' : 'descending') : undefined}>
+        {help
+          ? <Tooltip><TooltipTrigger render={button}>{content}</TooltipTrigger><TooltipContent className="max-w-xs">{help}</TooltipContent></Tooltip>
+          : cloneElement(button, {}, content)}
+      </TableHead>
+    )
+  }
+  // what each badge means (user, 2026-11-23): the statuses, then the flags that override the badge
+  const legend = (
+    <div className="grid gap-1.5 text-xs">
+      {[...Object.values(STATUS).map(s => [s.label, s.hint, s.dot] as const), ...Object.values(FLAGS).map(([l, h]) => [l, h, 'bg-amber-500'] as const)].map(([l, h, dot]) => (
+        <div key={l} className="flex gap-2"><span className={cn('mt-1 size-2 shrink-0 rounded-full', dot)} /><span><b>{l}</b>: {h}</span></div>
+      ))}
+    </div>
   )
   const badge = (t: TruckRow) => {
     const s = STATUS[t.status]
@@ -110,7 +124,7 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
       <Table>
         <TableHeader className="bg-muted/50"><TableRow>
           {head('code', 'Truk', 'pl-4')}
-          {head('status', 'Status')}
+          {head('status', 'Status', undefined, legend)}
           <TableHead className="hidden md:table-cell">Sedang apa</TableHead>
           {head('trips', `Rit ${scope}`, 'hidden text-right sm:table-cell')}
           {head('profit', `Laba ${scope}`, 'hidden text-right sm:table-cell')}

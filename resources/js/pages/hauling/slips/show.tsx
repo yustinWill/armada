@@ -7,19 +7,21 @@ import { useCan } from '@/lib/can'
 import { rp } from '@/lib/format'
 import { Figures } from '../period-tools'
 import { MarkPaid } from '@/components/mark-paid'
+import { DriverLink, RouteLink, TripLink, TruckLink } from '../links'
+import { printAs } from '@/lib/print'
 
 type Props = { slip: {
-  id: number; number: string; driver: string; period: string; wages: number; advances: number; deductions: number; net: number; paid: string | null
-  trips: { id: number; number: string; date: string; truck: string; route: string; wage: number; advance: number }[]
+  id: number; number: string; driver: string; driverId: number; period: string; wages: number; advances: number; deductions: number; net: number; paid: string | null
+  trips: { id: number; number: string; date: string; truck: string; truckId: number; route: string; routeId: number; wage: number; advance: number }[]
   deductionRows: { id: number; date: string; company: string; note: string | null; amount: number }[]
 } }
 
 export default function SlipShow({ slip: s }: Props) {
   const can = useCan()
   return (
-    <AppLayout title={`Slip ${s.driver}`} active="Periode" facts={[['No.', s.number], ['Sopir', s.driver], ['Periode', s.period], ['Dibayar', s.paid ?? <span className="text-amber-600">belum</span>]]}
+    <AppLayout title={`Slip ${s.driver}`} active="Periode" facts={[['No.', s.number], ['Sopir', <DriverLink id={s.driverId} name={s.driver} />], ['Periode', s.period], ['Dibayar', s.paid ?? <span className="text-amber-600">belum</span>]]}
       actions={<>
-        <Button variant="outline" onClick={() => print()}><Printer /> Cetak</Button>
+        <Button variant="outline" onClick={() => printAs('Slip Sopir', s.number, s.driver)}><Printer /> Cetak</Button>
         {can('period') && s.net > 0 && <MarkPaid size="default" paid={!!s.paid} pay={route('hauling.slips.pay', s.id)} unpay={route('hauling.slips.unpay', s.id)} what={`slip ${s.number}`} net={s.net} />}
       </>}>
       <Figures items={[
@@ -35,7 +37,7 @@ export default function SlipShow({ slip: s }: Props) {
             <Table>
               <TableHeader><TableRow><TableHead className="pl-6">No.</TableHead><TableHead>Tanggal</TableHead><TableHead>Truk</TableHead><TableHead>Rute</TableHead><TableHead className="text-right">Upah</TableHead><TableHead className="pr-6 text-right">Uang jalan</TableHead></TableRow></TableHeader>
               <TableBody>{s.trips.map(t => (
-                <TableRow key={t.id}><TableCell className="pl-6 font-mono text-xs">{t.number}</TableCell><TableCell>{t.date}</TableCell><TableCell>{t.truck}</TableCell><TableCell>{t.route}</TableCell>
+                <TableRow key={t.id}><TableCell className="pl-6"><TripLink id={t.id} number={t.number} /></TableCell><TableCell>{t.date}</TableCell><TableCell><TruckLink id={t.truckId} code={t.truck} /></TableCell><TableCell><RouteLink id={t.routeId} code={t.route} /></TableCell>
                   <TableCell className="text-right tabular-nums">{rp(t.wage)}</TableCell><TableCell className="pr-6 text-right tabular-nums">{rp(t.advance)}</TableCell></TableRow>
               ))}</TableBody>
               <TableFooter><TableRow><TableCell className="pl-6" colSpan={4}>Total</TableCell><TableCell className="text-right">{rp(s.wages)}</TableCell><TableCell className="pr-6 text-right">{rp(s.advances)}</TableCell></TableRow></TableFooter>

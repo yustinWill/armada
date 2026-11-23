@@ -10,3 +10,13 @@ export function DriverLink({ id, name }: { id: number | null; name: string | nul
   if (!id || !name) return <>{name ?? '–'}</>
   return <Link href={route('hauling.drivers.show', id)} className="whitespace-nowrap hover:underline">{name}</Link>
 }
+
+/** A Surat Tugas number that opens the trip. */
+export function TripLink({ id, number }: { id: number; number: string }) {
+  return <Link href={route('hauling.trips.show', id)} className="font-mono text-xs whitespace-nowrap hover:underline">{number}</Link>
+}
+
+/** A route code that opens the route (km, standard litres, wages). */
+export function RouteLink({ id, code }: { id: number; code: string }) {
+  return <Link href={route('hauling.routes.show', id)} className="whitespace-nowrap hover:underline">{code}</Link>
+}

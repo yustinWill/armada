@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react'
 import { Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { num, rp } from '@/lib/format'
+import { printAs } from '@/lib/print'
 
 type Props = {
   trip: {
@@ -26,10 +27,10 @@ export default function Print({ trip: t }: Props) {
 
   return (
     <div className="min-h-svh bg-muted/40 p-6 print:bg-white print:p-0">
-      <Head title={`Cetak ${t.number}`} />
+      <Head title={`Surat Tugas ${t.number}`} />
       <style>{'@page { size: A5 landscape; margin: 10mm; }'}</style>
       <div className="mx-auto mb-4 flex max-w-3xl justify-end gap-2 print:hidden">
-        <Button onClick={() => print()}><Printer /> Cetak</Button>
+        <Button onClick={() => printAs('Surat Tugas', t.number, t.driver)}><Printer /> Cetak</Button>
       </div>
       <div className="mx-auto max-w-3xl rounded-xl border bg-white p-8 text-sm text-zinc-900 shadow-sm print:max-w-none print:border-0 print:p-0 print:shadow-none">
         <div className="flex items-start justify-between">
