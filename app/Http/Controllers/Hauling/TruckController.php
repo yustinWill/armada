@@ -15,6 +15,7 @@ use App\Models\Workshop\WorkOrder;
 use App\Services\Hauling\FuelBalance;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
+use App\Services\Hauling\TruckStory;
 use App\Support\BusinessTime;
 use App\Support\Scope;
 use Carbon\CarbonInterface;
@@ -69,6 +70,7 @@ class TruckController extends Controller
         $twins = FuelClaim::sameDay($claims);
         $tank = $from ? FuelBalance::events($truck, $to) : collect();
         $before = $tank->where('date', '<', $from);
+        $rows = $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to)) : collect();
 
         return Inertia::render('hauling/trucks/show', [
             'truck' => [
@@ -81,7 +83,10 @@ class TruckController extends Controller
             'scope' => Scope::prop($view, $period, $from, $to),
             'periods' => Scope::periods(),
             'tolerance' => (float) Setting::for($company->id)->fuel_tolerance_pct,
-            'kpis' => $sum($done) + ['profit' => $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to))[$truck->id]['profit'] ?? null : null],
+            'kpis' => $sum($done) + ['profit' => $rows[$truck->id]['profit'] ?? null],
+            // why it made or lost money, and what happened day by day (user, 2026-11-24)
+            'story' => $from ? TruckStory::explain($truck, $rows, TruckStory::days($company->id, $from, $to, collect([$truck]))[$truck->id], $from, $to)
+                + ['events' => TruckStory::events($truck, $from, $to)] : null,
             // all time, one entry per started period: what the truck kept and where its money went; `picked` = inside the scope picked
             'byPeriod' => $periods->map(fn (Period $p) => ['name' => $p->name, 'picked' => $from && $p->starts_on->toDateString() <= $to && $p->ends_on->toDateString() >= $from] + collect(TruckProfit::forPeriod($p)[$truck->id] ?? [])
                 ->only('income', 'wages', 'fuel', 'workshop', 'other', 'leasing', 'profit')->all())->values(),
