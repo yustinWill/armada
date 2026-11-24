@@ -75,12 +75,10 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
 
   const columns: Column<Claim>[] = [
     { key: 'number', label: 'No.', sortable: true, render: c => <><Link href={route('hauling.fuel-claims.show', c.id)} className="font-mono text-xs text-primary hover:underline">{c.number}</Link><Twins twins={c.twins} /></> },
-    { key: 'date', label: 'Tanggal', sortable: true, render: c => c.dateLabel },
-    { key: 'truck', label: 'Truk', render: c => <TruckLink id={c.truckId} code={c.truck} /> },
-    { key: 'driver', label: 'Sopir', render: c => <DriverLink id={c.driverId} name={c.driver} /> },
-    { key: 'trips', label: 'Ritase', align: 'right' },
-    { key: 'liters', label: 'Diklaim', align: 'right', render: c => num(c.liters) + ' L' },
-    { key: 'standard', label: 'Standar', align: 'right', render: c => num(c.standard) + ' L' },
+    // pairs share a cell so everything fits beside the buttons on a laptop
+    { key: 'date', label: 'Tanggal', sortable: true, render: c => <>{c.dateLabel}<div className="text-xs text-muted-foreground">{c.trips} rit</div></> },
+    { key: 'truck', label: 'Truk · sopir', render: c => <><TruckLink id={c.truckId} code={c.truck} /><div className="text-xs"><DriverLink id={c.driverId} name={c.driver} /></div></> },
+    { key: 'liters', label: 'Diklaim', align: 'right', render: c => <>{num(c.liters)} L<div className="text-xs text-muted-foreground">standar {num(c.standard)}</div></> },
     { key: 'variance', label: 'Selisih', align: 'right', render: c => <ClaimVariance claimId={c.id} variance={c.variance} over={c.over} liters={c.liters} standard={c.standard} trips={c.trips} /> },
     { key: 'amount', label: 'Nilai', align: 'right', sortable: true, render: c => rp(c.amount) },
     { key: 'status', label: 'Status', legend: CLAIM_LEGEND, render: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },

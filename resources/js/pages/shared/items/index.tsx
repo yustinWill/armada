@@ -31,8 +31,7 @@ export default function Items({ items, stockValue, filters, options }: Props) {
 
   const costs = can('reports')
   const columns: Column<ItemRow>[] = [
-    { key: 'code', label: 'Kode', sortable: true, render: i => <span className="font-mono text-xs text-muted-foreground">{i.code}</span> },
-    { key: 'name', label: 'Nama', sortable: true, render: i => costs ? <Link href={route('shared.items.show', i.id)} className="font-medium underline-offset-2 hover:underline">{i.name}</Link> : <span className="font-medium">{i.name}</span> },
+    { key: 'name', label: 'Barang', sortable: true, className: 'max-w-72 whitespace-normal', render: i => <>{costs ? <Link href={route('shared.items.show', i.id)} className="font-medium underline-offset-2 hover:underline">{i.name}</Link> : <span className="font-medium">{i.name}</span>}<div className="font-mono text-xs break-all text-muted-foreground">{i.code}</div></> },
     { key: 'kind', label: 'Jenis', className: 'text-muted-foreground', render: i => options.kinds[i.kind] ?? i.kind },
     {
       key: 'on_hand', label: 'Stok', align: 'right', sortable: true,
