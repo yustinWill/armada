@@ -8,15 +8,19 @@ use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Invoice;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
+use App\Models\Hauling\Truck;
 use App\Models\Period;
 use App\Services\Hauling\Activity;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
+use App\Services\Hauling\TruckStory;
 use App\Support\BusinessTime;
 use App\Support\Scope;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 
 /**
@@ -60,6 +64,7 @@ class DashboardController extends Controller
             ],
             'chart' => $from ? $this->chart($from, $to) : ['by' => 'day', 'points' => []],
             'compare' => $from ? $this->compare($company, $view, $period, $from, $to) : null,
+            ...$this->fleet($company, $rows, $from, $to),
             'activity' => Activity::latest(6),
             'trucks' => TruckStatus::all($rows),
             'tolerance' => $tolerance,
@@ -109,6 +114,27 @@ class DashboardController extends Controller
         return ['label' => $label, 'trips' => $rows->sum('trips'), 'tonnes' => round($rows->sum('tonnes')), 'income' => round($rows->sum('income')), 'profit' => round($rows->sum('profit'))];
     }
 
+    /**
+     * Every truck's days in the scope with its okupansi and laba (the rows of Laba per Truk), and the fleet's truck-days
+     * per date. A long span keeps the counts only: a cell per day would not fit.
+     */
+    private function fleet(Company $company, Collection $rows, ?string $from, ?string $to): array
+    {
+        if (! $from || $rows->isEmpty()) {
+            return ['fleet' => [], 'fleetDays' => []];
+        }
+        $days = TruckStory::days($company->id, $from, $to, Truck::whereIn('id', $rows->keys())->get());
+        $count = fn ($list) => collect(['trip', 'workshop', 'idle'])->mapWithKeys(fn ($s) => [$s => collect($list)->where('status', $s)->count()])->all();
+        $daily = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1 <= self::DAILY_UP_TO;
+
+        return [
+            'fleet' => $rows->sortByDesc(fn ($r) => [$r['occupancy'], $r['profit']])->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit', 'occupancy'])
+                + ['days' => $count($days[$r['truck_id']] ?? []), 'cells' => $daily ? array_map(fn ($d) => Arr::only($d, ['date', 'status', 'trips', 'job']), $days[$r['truck_id']] ?? []) : []]),
+            'fleetDays' => collect($days)->flatten(1)->where('status', '!=', 'future')->groupBy('date')->sortKeys()
+                ->map(fn ($list, $date) => ['date' => $date, 'label' => Carbon::parse($date)->translatedFormat('j M')] + $count($list))->values(),
+        ];
+    }
+
     /** Tonnes, trips and income per day, or per month for long spans. */
     private function chart(string $from, string $to): array
     {
@@ -119,7 +145,7 @@ class DashboardController extends Controller
         $buckets = [];
         foreach (CarbonPeriod::create($from, $to) as $d) {
             $key = $monthly ? $d->format('Y-m') : $d->toDateString();
-            $buckets[$key] ??= ['label' => $monthly ? $d->translatedFormat('M Y') : $d->format('j/n'), 't' => 0, 'trips' => 0, 'income' => 0];
+            $buckets[$key] ??= ['label' => $monthly ? $d->translatedFormat('M Y') : $d->format('j/n'), 'from' => $d->toDateString(), 'to' => ($monthly ? $d->copy()->endOfMonth() : $d)->toDateString(), 't' => 0, 'trips' => 0, 'income' => 0];
             $r = $days[$d->toDateString()] ?? null;
             $buckets[$key]['t'] += (float) ($r->t ?? 0);
             $buckets[$key]['trips'] += (int) ($r->n ?? 0);

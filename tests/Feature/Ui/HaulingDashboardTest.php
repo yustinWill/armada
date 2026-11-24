@@ -60,4 +60,20 @@ class HaulingDashboardTest extends TestCase
         // "right now" figures are the same whatever the scope
         $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('kpis.openTrips', 0)->where('kpis.receivable', 0));
     }
+
+    /** The grid is Laba per Truk's rows and the charts' own days (user, 2026-11-24). */
+    public function test_the_fleet_grid_ties_to_the_figures(): void
+    {
+        $page = fn (string $q) => $this->get("/HL{$q}")->assertOk()->viewData('page')['props'];
+        $props = $page('?view=range&from=2026-09-01&to=2026-09-30');
+        $fleet = collect($props['fleet']);
+        $this->assertGreaterThan(0, $fleet->sum('trips'));
+        $this->assertEqualsWithDelta($props['kpis']['profit'], $fleet->sum('profit'), 1);
+        $this->assertSame($props['kpis']['trips'], $fleet->sum(fn ($r) => collect($r['cells'])->sum('trips')));
+        $this->assertSame(collect($props['chart']['points'])->sum('trips'), $fleet->sum('trips'));
+        foreach ($fleet as $r) { // okupansi = the jalan cells over every day
+            $this->assertEqualsWithDelta($r['occupancy'], collect($r['cells'])->where('status', 'trip')->count() / count($r['cells']), 1e-9, $r['truck']);
+        }
+        $this->assertSame([], $page('?view=range&from=2026-01-01&to=2026-10-31')['fleet'][0]['cells'], 'a long span keeps the counts only');
+    }
 }

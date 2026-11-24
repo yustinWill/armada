@@ -1,4 +1,6 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
+import { type FleetDay, FleetDays } from '../owner/visuals'
+import { FleetGrid, type GridRow } from './fleet-grid'
 import { Link, router } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
@@ -13,7 +15,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { ago, jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-type Point = { label: string; t: number; trips: number; income: number }
+type Point = { label: string; from: string; to: string; t: number; trips: number; income: number }
 type Props = {
   scope: ScopeValue
   periods: PeriodChoice[]
@@ -26,6 +28,8 @@ type Props = {
   compare: { label: string; trips: number; tonnes: number; income: number; profit: number } | null
   trucks: TruckRow[]
   tolerance: number
+  fleet: GridRow[]
+  fleetDays: FleetDay[]
 }
 
 function Stat({ label, value, note, tone, href, change, sub }: { label: string; value: string; note?: string; tone?: 'good' | 'bad' | 'warn'; href: string; change?: ReactNode; sub?: ReactNode }) {
@@ -46,8 +50,8 @@ function Stat({ label, value, note, tone, href, change, sub }: { label: string; 
 }
 
 const chartConfig = {
-  t: { label: 'Ton', color: '#2563eb' },
-  trips: { label: 'Ritase', color: '#f59e0b' },
+  trips: { label: 'Rit', color: '#93c5fd' },
+  avg: { label: 'Rata-rata 7 hari', color: '#1d4ed8' },
 } satisfies ChartConfig
 
 /**
@@ -64,9 +68,10 @@ function Change({ now, before, money }: { now: number; before: number; money?: b
 }
 
 
-export default function Dashboard({ scope, periods, kpis: k, chart, compare, activity, trucks, tolerance }: Props) {
+export default function Dashboard({ scope, periods, kpis: k, chart, compare, activity, trucks, tolerance, fleet, fleetDays }: Props) {
   const inPeriod = scope.view === 'period' && scope.period ? { period: scope.period } : {} // list pages filter by period only
-  const points = chart.points
+  // the 7 days up to each one, from the 7th on; a month's bar needs no average
+  const points = chart.points.map((d, i, all) => ({ ...d, avg: chart.by === 'day' && i >= 6 ? all.slice(i - 6, i + 1).reduce((s, x) => s + x.trips, 0) / 7 : null }))
   const total = (key: 't' | 'trips') => points.reduce((s, d) => s + d[key], 0)
   const unit = chart.by === 'month' ? 'bulan' : 'hari'
 
@@ -105,30 +110,48 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
           <TruckProblems trucks={trucks} tolerance={tolerance} query={inPeriod} />
           {compare && <span className="text-xs text-muted-foreground">Perubahan dibanding {compare.label}</span>}
         </div>
+      <div className="grid gap-5 xl:grid-cols-5">
+        <Card className="xl:col-span-3">
+          <CardHeader>
+            <CardTitle>Rit per {unit}</CardTitle>
+            <CardDescription>
+              {num(total('trips'))} rit · {num(total('t'))} ton · rata-rata {num(total('t') / Math.max(1, total('trips')), 1)} ton/rit ·
+              {' '}{points.filter(d => d.trips === 0).length} {unit} tanpa rit. Klik {unit} untuk ritasenya.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={chartConfig} className="h-60 w-full">
+              <ComposedChart data={points} className="cursor-pointer" onClick={e => {
+                const d = points.find(x => x.label === e?.activeLabel)
+                if (d) router.visit(route('hauling.trips.index', { tab: 'done', view: 'range', from: d.from, to: d.to }))
+              }}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={12} />
+                <YAxis tickLine={false} axisLine={false} width={28} allowDecimals={false} />
+                <ChartTooltip content={<ChartTooltipContent
+                  labelFormatter={(_, p) => { const d = p?.[0]?.payload; return d ? `${d.label} · ${num(d.t, 1)} ton · ${rp(d.income)}` : '' }}
+                  formatter={(v, name) => <><span className="text-muted-foreground">{chartConfig[name as 'trips' | 'avg']?.label}</span><span className="ml-auto font-medium tabular-nums">{num(Number(v), name === 'avg' ? 1 : 0)}</span></>} />} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar dataKey="trips" fill="var(--color-trips)" radius={4} />
+                {chart.by === 'day' && <Line dataKey="avg" type="monotone" stroke="var(--color-avg)" strokeWidth={2} dot={false} />}
+              </ComposedChart>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+        <Card className="xl:col-span-2">
+          <CardHeader>
+            <CardTitle>Hari truk</CardTitle>
+            <CardDescription>Semua truk × semua hari yang sudah lewat: jalan (ada rit selesai), di bengkel, atau nganggur.</CardDescription>
+          </CardHeader>
+          <CardContent><FleetDays days={fleetDays} /></CardContent>
+        </Card>
+      </div>
       <Card>
         <CardHeader>
-          <CardTitle>Tonase & ritase per {unit}</CardTitle>
-          <CardDescription>
-            {num(total('trips'))} ritase · {num(total('t'))} ton · rata-rata {num(total('t') / Math.max(1, total('trips')), 1)} ton/ritase ·
-            {' '}{points.filter(d => d.trips === 0).length} {unit} tanpa ritase
-          </CardDescription>
+          <CardTitle>Okupansi dan laba per truk</CardTitle>
+          <CardDescription>Okupansi = hari dengan rit selesai ÷ semua hari, seperti Laba per Truk. Klik truk untuk ceritanya.</CardDescription>
         </CardHeader>
-        <CardContent>
-          <ChartContainer config={chartConfig} className="h-52 w-full">
-            <ComposedChart data={points}>
-              <CartesianGrid vertical={false} />
-              <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={12} />
-              <YAxis yAxisId="t" tickLine={false} axisLine={false} width={36} />
-              <YAxis yAxisId="trips" orientation="right" tickLine={false} axisLine={false} width={28} allowDecimals={false} />
-              <ChartTooltip content={<ChartTooltipContent
-                labelFormatter={(_, p) => `${p?.[0]?.payload.label} · ${rp(p?.[0]?.payload.income ?? 0)}`}
-                formatter={(v, name) => <><span className="text-muted-foreground">{chartConfig[name as 'trips' | 't']?.label}</span><span className="ml-auto font-medium tabular-nums">{num(Number(v), name === 't' ? 1 : 0)}</span></>} />} />
-              <ChartLegend content={<ChartLegendContent />} />
-              <Bar yAxisId="t" dataKey="t" fill="var(--color-t)" radius={4} />
-              <Line yAxisId="trips" dataKey="trips" type="monotone" stroke="var(--color-trips)" strokeWidth={2} dot={{ r: 2.5 }} />
-            </ComposedChart>
-          </ChartContainer>
-        </CardContent>
+        <CardContent><FleetGrid rows={fleet} query={inPeriod} /></CardContent>
       </Card>
       </Section>
       <FetchedAt />

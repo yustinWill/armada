@@ -95,16 +95,17 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Umur piutang" href={to('owner.receivables')} badge={sum('overdue') > 0 && <Badge variant="destructive">{jt(sum('overdue'))} lewat</Badge>}
           explain="Yang belum dibayar pelanggan hari ini, per perusahaan dan berapa lama lewat jatuh tempo. Tidak tergantung periode.">
+          <div className="grid gap-x-10 gap-y-5 lg:grid-cols-2">
           <Aging rows={aging} ages={ages} href={to('owner.receivables')} />
-          <h3 className="pt-5 pb-1 font-medium">Lewat jatuh tempo terbesar</h3>
+          <div><h3 className="pb-1 font-medium">Lewat jatuh tempo terbesar</h3>
           <BarRows empty="Tidak ada piutang lewat jatuh tempo." tone="bg-red-500" items={overdue.slice(0, 5).map(r => ({ key: `${r.company}|${r.contact}`, value: r.open, right: rp(r.open), href: to('owner.receivables', { cari: r.contact }),
-            left: <><Co code={r.company} /> {r.contact}<span className="text-xs text-muted-foreground"> · {r.ic && 'antarperusahaan · '}{r.docs} dokumen, s.d. {r.late} hari</span></> }))} />
+            left: <><Co code={r.company} /> {r.contact}<span className="text-xs text-muted-foreground"> · {r.ic && 'antarperusahaan · '}{r.docs} dokumen, s.d. {r.late} hari</span></> }))} /></div>
+          </div>
         </Panel>
         <Panel title="Perlu dibereskan" explain="Data yang membuat angka di sini keliru atau potongan yang tidak akan terpotong sendiri. Klik untuk membukanya.">
-          <ul className="grid gap-2">
+          <ul className="grid gap-3 lg:grid-cols-3">
             {fixes.map(f => (
               <li key={f.title}><Link href={f.href} className={cn('grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/60', f.n ? 'border-amber-300 dark:border-amber-700' : '')}>
                 {f.n ? <TriangleAlert className="size-5 text-amber-600" /> : <CircleCheck className="size-5 text-emerald-600" />}
@@ -114,7 +115,6 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
           </ul>
           {workshop && <p className="pt-3 text-xs text-muted-foreground">{workshop.open} kendaraan masih di bengkel.</p>}
         </Panel>
-      </div>
 
       <Card className="gap-0 pb-0">
         <CardHeader className="pb-3">
