@@ -70,7 +70,8 @@ export default function Trips({ trips, counts, filters, periods, scope, options 
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
 
-  const columns: Column<Trip>[] = [
+  const onRoad = filters.tab === 'open' // no weights or income yet: those columns would only be dashes
+  const columns = ([
     { key: 'number', label: 'No.', sortable: true, render: t => <Link href={route('hauling.trips.show', t.id)} className="font-mono text-xs text-primary hover:underline">{t.number}</Link> },
     { key: 'date', label: 'Tanggal', sortable: true, render: t => t.dateLabel },
     { key: 'truck', label: 'Truk', render: t => <TruckLink id={t.truckId} code={t.truck} /> },
@@ -90,7 +91,7 @@ export default function Trips({ trips, counts, filters, periods, scope, options 
     },
     { key: 'advance', label: 'Uang jalan', align: 'right', render: t => rp(t.advance) },
     { key: 'income', label: 'Pendapatan', align: 'right', sortable: true, render: t => <span className="font-medium">{rp(t.income)}</span> },
-  ]
+  ] as Column<Trip>[]).filter(c => !onRoad || !['destination_kg', 'shrink', 'income'].includes(c.key))
 
   return (
     <AppLayout

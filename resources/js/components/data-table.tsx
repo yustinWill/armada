@@ -92,7 +92,8 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
                 ) : c.legend ? <LegendHead label={c.label} items={c.legend} /> : c.label}
               </TableHead>
             ))}
-            {actions && <TableHead className="pr-4" />}
+            {/* the buttons stay in view when the columns scroll sideways */}
+            {actions && <TableHead className="sticky right-0 bg-muted pr-4" />}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -106,7 +107,7 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
                   {cell(row, c)}
                 </TableCell>
               ))}
-              {actions && <TableCell className="pr-4 text-right whitespace-nowrap"><div className="inline-flex items-center justify-end gap-2">{actions(row)}</div></TableCell>}
+              {actions && <TableCell className="sticky right-0 bg-card pr-4 text-right whitespace-nowrap"><div className="inline-flex items-center justify-end gap-2">{actions(row)}</div></TableCell>}
             </TableRow>
           ))}
         </TableBody>
