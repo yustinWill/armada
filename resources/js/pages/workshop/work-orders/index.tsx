@@ -47,15 +47,13 @@ export default function WorkOrders({ workOrders, counts, filters, payments }: Pr
   const columns: Column<WorkOrder>[] = [
     { key: 'number', label: 'No.', sortable: true, render: w => <Link href={route('workshop.work-orders.show', w.id)} className="font-mono text-xs text-primary hover:underline">{w.number}</Link> },
     { key: 'in_at', label: 'Masuk', sortable: true, render: w => stamp(w.inAt, { year: false }) },
-    { key: 'date', label: 'Keluar', sortable: true, render: w => w.out ?? <span className={WAITING}>Di bengkel</span> },
+    { key: 'date', label: 'Keluar · mekanik', sortable: true, render: w => <>{w.out ?? <span className={WAITING}>Di bengkel</span>}<div className="max-w-40 text-xs whitespace-normal text-muted-foreground">{w.mechanics.length ? w.mechanics.join(', ') : w.out ? '' : <span className="whitespace-nowrap text-amber-700 dark:text-amber-400">menunggu mekanik</span>}</div></> },
     {
       key: 'vehicle', label: 'Kendaraan',
       render: w => <div><div className="font-semibold">{w.vehicle}</div>{w.complaint && <div className="max-w-56 truncate text-xs text-muted-foreground">{w.complaint}</div>}</div>,
     },
-    { key: 'billTo', label: 'Ditagih ke', render: w => <div><div>{w.billTo}</div>{w.billing && <div className="text-xs text-muted-foreground">{w.billing}</div>}</div> },
-    { key: 'mechanics', label: 'Mekanik', render: w => w.mechanics.length ? w.mechanics.join(', ') : w.out ? '–' : <span className={WAITING}>Menunggu</span> },
-    { key: 'payment', label: 'Bayar', legend: PAYMENT_LEGEND, render: w => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE[w.payment])}>{payments[w.payment]}</span> },
-    { key: 'total', label: 'Total', align: 'right', sortable: true, render: w => <span className="font-medium">{rp(w.total)}</span> },
+    { key: 'billTo', label: 'Ditagih ke', className: 'max-w-40 whitespace-normal', render: w => <div><div>{w.billTo}</div>{w.billing && <div className="text-xs text-muted-foreground">{w.billing}</div>}</div> },
+    { key: 'total', label: 'Total', align: 'right', sortable: true, legend: PAYMENT_LEGEND, render: w => <><span className="font-medium">{rp(w.total)}</span><div className="mt-0.5"><span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', PAYMENT_TONE[w.payment])}>{payments[w.payment]}</span></div></> },
   ]
 
   return (

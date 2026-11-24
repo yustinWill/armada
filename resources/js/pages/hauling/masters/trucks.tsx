@@ -37,13 +37,11 @@ export default function Trucks({ trucks, filters, options }: Props) {
   const [editing, setEditing] = useState<Truck | 'new' | null>(() => { const id = takeIntent().edit; return trucks.data.find(t => t.id === id) ?? null })
   const columns: Column<Truck>[] = [
     { key: 'code', label: 'Truk', sortable: true, render: t => <div><Link href={route('hauling.trucks.show', { truck: t.id })} className="font-semibold text-primary hover:underline">{t.code}</Link><div className="text-xs text-muted-foreground">{t.plate}</div></div> },
-    { key: 'model', label: 'Tipe', className: 'text-muted-foreground' },
+    { key: 'model', label: 'Tipe', className: 'text-muted-foreground', render: t => <>{t.model ?? '–'}{t.inServiceLabel && <div className="text-xs" title="Beroperasi sejak">{t.inServiceLabel} · {t.age}</div>}</> },
     { key: 'partner', label: 'Kepemilikan', render: t => t.partner ? <Badge>{t.partner}</Badge> : <Badge variant="secondary">Milik sendiri</Badge> },
-    { key: 'inService', label: 'Beroperasi', render: t => t.inServiceLabel ? <div>{t.inServiceLabel}<div className="text-xs text-muted-foreground">{t.age}</div></div> : '–' },
     { key: 'trips_count', label: 'Ritase seumur', align: 'right', sortable: true, render: t => num(t.trips) },
     { key: 'income', label: 'Pendapatan seumur', align: 'right', render: t => rp(t.income) },
-    { key: 'leasing_left', label: 'Sisa leasing', align: 'right', sortable: true, render: t => rp(t.leasing_left) },
-    { key: 'dp_left', label: 'Sisa DP', align: 'right', render: t => rp(t.dp_left) },
+    { key: 'leasing_left', label: 'Sisa leasing', align: 'right', sortable: true, render: t => <>{rp(t.leasing_left)}{t.dp_left > 0 && <div className="text-xs text-muted-foreground">DP {rp(t.dp_left)}</div>}</> },
     { key: 'active', label: 'Status', legend: LEGEND, render: t => t.active ? 'Aktif' : <span className="text-muted-foreground">Nonaktif</span> },
   ]
   return (

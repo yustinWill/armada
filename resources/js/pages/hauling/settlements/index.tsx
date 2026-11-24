@@ -22,13 +22,10 @@ const LEGEND: LegendItem[] = [
 export default function Settlements({ settlements, filters, periods, scope, choices }: Props) {
   const can = useCan()
   const columns: Column<Row>[] = [
-    { key: 'period', label: 'Periode' },
-    { key: 'partner', label: 'Mitra', render: s => <Link href={route('hauling.settlements.show', s.id)} className="font-medium hover:underline">{s.partner}</Link> },
+    { key: 'partner', label: 'Mitra · periode', render: s => <><Link href={route('hauling.settlements.show', s.id)} className="font-medium hover:underline">{s.partner}</Link><div className="text-xs text-muted-foreground">{s.period}</div></> },
     { key: 'trucks', label: 'Truk', className: 'text-muted-foreground' },
-    { key: 'profit', label: 'Laba truk', align: 'right', render: s => rp(s.profit) },
-    { key: 'carried', label: 'Rugi lalu', align: 'right', render: s => s.carried ? <span className="text-red-600">{rp(s.carried)}</span> : '–' },
-    { key: 'dp', label: '− DP', align: 'right', render: s => rp(s.dp) },
-    { key: 'deductions', label: '− Potongan', align: 'right', render: s => rp(s.deductions) },
+    { key: 'profit', label: 'Laba truk', align: 'right', render: s => <>{rp(s.profit)}{s.carried !== 0 && <div className="text-xs text-red-600">rugi lalu {rp(s.carried)}</div>}</> },
+    { key: 'dp', label: '− DP, potongan', align: 'right', render: s => <>{rp(s.dp)}{s.deductions > 0 && <div className="text-xs text-muted-foreground">potongan {rp(s.deductions)}</div>}</> },
     { key: 'net', label: 'Hasil', align: 'right', sortable: true, render: s => <span className={s.net < 0 ? 'font-semibold text-red-600' : 'font-semibold text-emerald-600'}>{rp(s.net)}</span> },
     { key: 'paid', label: 'Status', legend: LEGEND, render: s => s.paid ? <Badge variant="secondary">Dibayar</Badge> : s.net < 0 ? <Badge variant="destructive">Dibawa ke periode berikut</Badge> : <Badge variant="outline">Belum dibayar</Badge> },
   ]
