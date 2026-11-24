@@ -4,7 +4,8 @@ const nf = new Intl.NumberFormat('id-ID')
 export const num = (n: number | null | undefined, digits = 0) =>
   n === null || n === undefined ? '–' : new Intl.NumberFormat('id-ID', { maximumFractionDigits: digits }).format(n)
 export const rp = (n: number | null | undefined) => (n === null || n === undefined ? '–' : (n < 0 ? '−' : '') + 'Rp ' + nf.format(Math.round(Math.abs(n))))
-export const jt = (n: number) => (n < 0 ? '−' : '') + 'Rp ' + num(Math.abs(n) / 1e6, 1) + ' jt'
+/** Short rupiah in juta; under 100.000 it would round to "0 jt", so it stays exact. */
+export const jt = (n: number) => (Math.abs(n) < 1e5 ? rp(n) : (n < 0 ? '−' : '') + 'Rp ' + num(Math.abs(n) / 1e6, 1) + ' jt')
 export const pct = (n: number, digits = 0, signed = true) => (signed && n > 0 ? '+' : '') + num(n * 100, digits) + '%'
 
 let businessTz: string | undefined

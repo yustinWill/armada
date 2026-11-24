@@ -27,13 +27,14 @@ import { STATUS, type TruckRow } from '../truck-status'
 import { TRIP_LEGEND, TRIP_STATUS } from '../trips/index'
 import { TruckActions, TruckSpec, type TruckSpecProps } from './spec'
 import { litersOver } from '../claim-variance'
-import { type Story, TruckStory } from './story'
+import { type Panel, type Story, TruckStory } from './story'
+import { DriverLink, RouteLink } from '../links'
 
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
-type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; driver: string; tonnes: number; income: number; wage: number; claim: string | null; claimId: number | null }
+type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; routeId: number; driver: string; driverId: number; tonnes: number; income: number; wage: number; claim: string | null; claimId: number | null }
 type Job = { id: number; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
-type TankRow = { date: string; kind: 'fill' | 'trip' | 'arrival' | 'check'; id: number; number: string; driver: string | null; liters: number; balance: number; note?: string }
-type Claim = { id: number; twins: Twin[]; number: string; date: string; driver: string | null; liters: number; standard: number; variance: number; over: boolean; amount: number; status: keyof typeof CLAIM_STATUS }
+type TankRow = { date: string; kind: 'fill' | 'trip' | 'arrival' | 'check'; id: number; number: string; driver: string | null; driverId?: number; liters: number; balance: number; note?: string }
+type Claim = { id: number; twins: Twin[]; number: string; date: string; driver: string | null; driverId: number; liters: number; standard: number; variance: number; over: boolean; amount: number; status: keyof typeof CLAIM_STATUS }
 
 type Props = {
   truck: TruckSpecProps
@@ -42,8 +43,8 @@ type Props = {
   periods: PeriodChoice[]
   tolerance: number
   kpis: Sum & { profit: number | null }
-  byPeriod: { name: string; picked: boolean; income?: number; wages?: number; fuel?: number; workshop?: number; other?: number; leasing?: number; profit?: number }[]
-  byMonth: { month: string; picked: boolean; trips: number; tonnes: number; wsta: number; outside: number }[]
+  byPeriod: { id: number; name: string; picked: boolean; income?: number; wages?: number; fuel?: number; workshop?: number; other?: number; leasing?: number; profit?: number }[]
+  byMonth: { month: string; from: string; to: string; picked: boolean; trips: number; tonnes: number; wsta: number; outside: number }[]
   trips: Trip[]
   drivers: Named[]
   routes: Named[]
@@ -109,9 +110,9 @@ const Only = ({ on, onChange, label, n }: { on: boolean; onChange: (v: boolean) 
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="py-10 text-center text-sm text-muted-foreground">{children}</p>
 
-type Named = Sum & { name: string }
-const sumCols = (label: string): Col<Named>[] => [
-  { key: 'name', label, cell: r => <span className="font-medium">{r.name}</span> },
+type Named = Sum & { id: number; name: string }
+const sumCols = (label: 'Sopir' | 'Rute'): Col<Named>[] => [
+  { key: 'name', label, cell: r => <span className="font-medium">{label === 'Sopir' ? <DriverLink id={r.id} name={r.name} /> : <RouteLink id={r.id} code={r.name} />}</span> },
   { key: 'trips', label: 'Rit', num: true, total: n => num(n) },
   { key: 'tonnes', label: 'Ton', num: true, total: n => num(n, 1), cell: r => num(r.tonnes, 1) },
   { key: 'income', label: 'Pendapatan', num: true, total: true, cell: r => rp(r.income) },
@@ -128,6 +129,11 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
   const billed = jobs.reduce((n, j) => n + (j.out ? j.total : 0), 0) + outside.reduce((n, o) => n + o.amount, 0)
   const inWorkshop = jobs.filter(j => !j.out).length
   const can = useCan()
+  const [panel, setPanel] = useState<Panel | null>(null)
+  // a figure opens its breakdown; without a story (nothing in the scope) it jumps to its section as before
+  const opens = (p: Panel) => (story?.profit != null ? { onClick: () => setPanel(p) } : {})
+  const go = (q: Record<string, string>) => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })
+  const month = (m?: string | number) => { const at = byMonth.find(x => x.month === m); if (at) go({ view: 'range', from: at.from, to: at.to }) }
   const [checking, setChecking] = useState(false)
   const [removing, setRemoving] = useState<TankRow | null>(null)
   const [kind, setKind] = useState<'fill' | 'trip' | 'check' | 'all'>('all')
@@ -161,21 +167,21 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       </>} />
 
       <Figures items={[
-        { label: 'Rit', value: num(kpis.trips), note: `${num(kpis.tonnes, 1)} ton`, href: '#ritase' },
-        { label: 'Pendapatan', value: jt(kpis.income), note: `upah sopir ${jt(kpis.wages)}`, href: '#ritase' },
-        { label: 'Laba', value: kpis.profit === null ? '–' : jt(kpis.profit), strong: true, tone: kpis.profit === null ? undefined : kpis.profit < 0 ? 'bad' : 'good', href: '#laba',
+        { ...opens('trips'), label: 'Rit', value: num(kpis.trips), note: `${num(kpis.tonnes, 1)} ton`, href: '#ritase' },
+        { ...opens('income'), label: 'Pendapatan', value: jt(kpis.income), note: `upah sopir ${jt(kpis.wages)}`, href: '#ritase' },
+        { ...opens('net'), label: 'Laba', value: kpis.profit === null ? '–' : jt(kpis.profit), strong: true, tone: kpis.profit === null ? undefined : kpis.profit < 0 ? 'bad' : 'good', href: '#laba',
           note: <>{kpis.profit !== null && kpis.trips > 0 && `${rp(Math.round(kpis.profit / kpis.trips))} per rit · `}{t.own ? 'setelah semua biaya' : 'milik mitra lewat settlement'}</> },
-        { label: 'Solar vs standar', value: fuel === null ? '–' : pct(fuel, 1), tone: fuel !== null && fuel > tolerance ? 'bad' : undefined, href: '#solar',
+        { ...opens('fuel'), label: 'Solar vs standar', value: fuel === null ? '–' : pct(fuel, 1), tone: fuel !== null && fuel > tolerance ? 'bad' : undefined, href: '#solar',
           note: claims.length ? `${num(claims.length)} klaim · ${num(liters)} L, standar ${num(standard)} L` : 'belum ada klaim' },
-        { label: 'Servis', value: num(jobs.length + outside.length), href: '#servis',
+        { ...opens('workshop'), label: 'Servis', value: num(jobs.length + outside.length), href: '#servis',
           note: `${rp(billed)} ditagih${inWorkshop ? ` · ${inWorkshop} masih di bengkel` : ''}` },
         { label: 'Sopir', value: num(drivers.length), href: '#sopir',
           note: drivers[0] ? `terbanyak ${drivers[0].name} · ${num(drivers[0].trips)} rit` : 'belum ada ritase selesai' },
       ]} />
 
-      {story && <TruckStory story={story} />}
+      {story && <TruckStory story={story} panel={panel} onPanel={setPanel} />}
 
-      <Chart id="laba" title="Laba dan biaya per periode" note="Semua periode sejak data ada (yang dipilih tebal). Batang = biaya bertumpuk, garis abu putus-putus = pendapatan, garis biru = laba (pendapatan − semua biaya). Arahkan ke periode untuk rinciannya.">
+      <Chart id="laba" title="Laba dan biaya per periode" note="Semua periode sejak data ada (yang dipilih tebal). Batang = biaya bertumpuk, garis abu putus-putus = pendapatan, garis biru = laba (pendapatan − semua biaya). Arahkan ke periode untuk rinciannya, klik untuk membukanya.">
         {/* what the truck still owes, only while it owes it (user, 2026-11-13: not a fact of every truck, so not on the spec card) */}
         {(t.leasingLeft > 0 || t.dpLeft > 0) && (
           <p className="mb-4 rounded-lg bg-muted/50 px-3 py-2 text-sm">
@@ -185,7 +191,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         )}
         {byPeriod.length ? (
           <ChartContainer config={periodConfig} className="h-72 w-full">
-            <ComposedChart data={byPeriod}>
+            <ComposedChart data={byPeriod} className="cursor-pointer" onClick={e => { const p = byPeriod.find(x => x.name === e?.activeLabel); if (p) go({ period: String(p.id) }) }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={11} />
               <YAxis tickLine={false} axisLine={false} {...money} />
@@ -201,10 +207,10 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       </Chart>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua.">
+        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua. Klik bulan untuk membukanya.">
           {byMonth.some(m => m.wsta || m.outside) ? (
             <ChartContainer config={workshopConfig} className="h-60 w-full">
-              <BarChart data={byMonth}>
+              <BarChart data={byMonth} className="cursor-pointer" onClick={e => month(e?.activeLabel)}>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} />
                 <YAxis tickLine={false} axisLine={false} {...money} />
@@ -216,10 +222,10 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
             </ChartContainer>
           ) : <Empty>Belum ada biaya bengkel.</Empty>}
         </Chart>
-        <Chart title="Rit dan ton per bulan" note="Semua waktu (bulan yang dipilih tebal): seberapa sering truk ini jalan">
+        <Chart title="Rit dan ton per bulan" note="Semua waktu (bulan yang dipilih tebal): seberapa sering truk ini jalan. Klik bulan untuk membukanya.">
           {byMonth.some(m => m.trips) ? (
             <ChartContainer config={workConfig} className="h-60 w-full">
-              <ComposedChart data={byMonth}>
+              <ComposedChart data={byMonth} className="cursor-pointer" onClick={e => month(e?.activeLabel)}>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} />
                 <YAxis yAxisId="t" tickLine={false} axisLine={false} width={44} />
@@ -238,7 +244,10 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         action={can('approve') && <Button variant="outline" size="sm" onClick={() => setChecking(true)}><Gauge /> Catat cek tangki</Button>}>
         {tank.rows.length ? <>
           <ChartContainer config={tankConfig} className="h-60 w-full">
-            <ComposedChart data={[{ date: 'awal', balance: tank.opening }, ...tank.rows]}>
+            <ComposedChart data={[{ date: 'awal', balance: tank.opening }, ...tank.rows]} className="cursor-pointer" onClick={e => {
+              const r = tank.rows[Number(e?.activeTooltipIndex) - 1] // the first point is the opening; a cek tangki has no page
+              if (r && r.kind !== 'check') router.visit(route(r.kind === 'fill' ? 'hauling.fuel-claims.show' : 'hauling.trips.show', r.id))
+            }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="date" tickLine={false} axisLine={false} fontSize={11} minTickGap={24} />
               <YAxis tickLine={false} axisLine={false} width={44} />
@@ -266,7 +275,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
             { key: 'number', label: 'Kejadian', cell: r => r.kind === 'check'
               ? <div><span className="inline-flex items-center gap-1 font-medium text-violet-700 dark:text-violet-400"><Gauge className="size-3.5" /> Cek tangki</span><div className="text-xs text-muted-foreground">{r.note}</div></div>
               : <span className="whitespace-nowrap">{EVENT[r.kind]} <Link href={route(r.kind === 'fill' ? 'hauling.fuel-claims.show' : 'hauling.trips.show', r.id)} className="font-medium text-primary hover:underline">{r.number}</Link></span> },
-            { key: 'driver', label: 'Sopir / dicatat', cell: r => r.driver ?? '–' },
+            { key: 'driver', label: 'Sopir / dicatat', cell: r => <DriverLink id={r.driverId ?? null} name={r.driver} /> },
             { key: 'liters', label: 'Liter', num: true, cell: r => <span className={cn(r.kind === 'check' ? 'text-violet-700 dark:text-violet-400' : r.liters > 0 && 'text-sky-700 dark:text-sky-400')}>{r.kind === 'check' && 'koreksi '}{r.liters > 0 ? '+' : '−'}{num(Math.abs(r.liters))}</span> },
             { key: 'balance', label: 'Estimasi di tangki', num: true, cell: r => <span className="inline-flex items-center gap-1">
               <span className={r.kind === 'check' ? 'font-medium' : tone(r.balance)}>{num(r.balance)} L</span>
@@ -280,7 +289,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       <Chart title="Solar vs standar per klaim" note={`${scope.label}: liter diklaim dibanding standar rutenya; toleransi ${pct(tolerance, 0, false)}`}>
         {claims.length ? <>
           <ChartContainer config={fuelConfig} className="h-56 w-full">
-            <BarChart data={fuelChart}>
+            <BarChart data={fuelChart} className="cursor-pointer" onClick={e => { const c = fuelChart.find(x => x.label === e?.activeLabel); if (c) router.visit(route('hauling.fuel-claims.show', c.id)) }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
               <YAxis tickLine={false} axisLine={false} width={44} />
@@ -301,7 +310,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
             </>}
             cols={[
             { key: 'number', label: 'Klaim', cell: c => <><Link href={route('hauling.fuel-claims.show', c.id)} className="font-medium text-primary hover:underline">{c.number}</Link><Twins twins={c.twins} /></> },
-            { key: 'date', label: 'Tanggal' }, { key: 'driver', label: 'Sopir' },
+            { key: 'date', label: 'Tanggal' }, { key: 'driver', label: 'Sopir', cell: c => <DriverLink id={c.driverId} name={c.driver} /> },
             { key: 'liters', label: 'Diklaim (L)', num: true, total: n => num(n), cell: c => num(c.liters) },
             { key: 'standard', label: 'Standar rute (L)', num: true, total: n => num(n), cell: c => num(c.standard) },
             { key: 'variance', label: 'Selisih', num: true, cell: c => <span className={cn('whitespace-nowrap tabular-nums', c.over && 'font-medium text-amber-600')}>{litersOver(c.liters, c.standard)} <span className="text-xs text-muted-foreground">{pct(c.variance, 1)}</span></span> },
@@ -333,7 +342,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         cols={[
         { key: 'number', label: 'Surat tugas', cell: r => <Link href={route('hauling.trips.show', r.id)} className="font-medium whitespace-nowrap text-primary hover:underline">{r.number}</Link> },
         { key: 'date', label: 'Tanggal', cell: r => <span className="whitespace-nowrap">{r.date}</span> },
-        { key: 'route', label: 'Rute' }, { key: 'driver', label: 'Sopir' },
+        { key: 'route', label: 'Rute', cell: t => <RouteLink id={t.routeId} code={t.route} /> }, { key: 'driver', label: 'Sopir', cell: t => <DriverLink id={t.driverId} name={t.driver} /> },
         { key: 'tonnes', label: 'Ton', num: true, total: n => num(n, 1), cell: r => num(r.tonnes, 1) },
         { key: 'income', label: 'Pendapatan', num: true, total: true, cell: r => rp(r.income) },
         { key: 'wage', label: 'Upah', num: true, total: true, cell: r => rp(r.wage) },

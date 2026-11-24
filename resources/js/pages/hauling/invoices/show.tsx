@@ -12,14 +12,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
-import { RouteLink } from '../links'
+import { CustomerLink, RouteLink } from '../links'
 import { num, rp, today } from '@/lib/format'
 import type { Option } from '@/types'
 import { Figures } from '../period-tools'
 import { printAs } from '@/lib/print'
 
 type Props = {
-  invoice: { id: number; number: string; date: string; customer: string; customerLabel: string; period: string | null; amount: number; paid: number; balance: number; due: string; overdue: boolean; status: string }
+  invoice: { id: number; number: string; date: string; customer: string; customerId: number; customerLabel: string; period: string | null; amount: number; paid: number; balance: number; due: string; overdue: boolean; status: string }
   byRoute: { route: string; routeId: number; km: number; trips: number; tonnes: number; rate: number; amount: number }[]
   payments: { id: number; date: string; method: string; amount: number; note: string | null }[]
   methods: Option[]
@@ -30,7 +30,7 @@ export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: 
   const [paying, setPaying] = useState(false)
   const [removing, setRemoving] = useState<Props['payments'][number] | null>(null)
   return (
-    <AppLayout title={`Tagihan ${i.customer}`} active="Periode" facts={[['No.', i.number], ['Pelanggan', i.customer], ['Tanggal', i.date], ['Jatuh tempo', <span className={i.overdue ? 'text-red-600' : undefined}>{i.due}</span>], ['Periode', i.period]]}
+    <AppLayout title={`Tagihan ${i.customer}`} active="Periode" facts={[['No.', i.number], ['Pelanggan', <CustomerLink id={i.customerId} name={i.customer} />], ['Tanggal', i.date], ['Jatuh tempo', <span className={i.overdue ? 'text-red-600' : undefined}>{i.due}</span>], ['Periode', i.period]]}
       actions={<>
         <Button variant="outline" onClick={() => printAs('Tagihan Pelanggan', i.number, i.customer)}><Printer /> Cetak</Button>
         {can('payments') && i.balance > 0 && <Button onClick={() => setPaying(true)}><Plus /> Catat pembayaran</Button>}
