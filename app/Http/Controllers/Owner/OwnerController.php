@@ -7,7 +7,9 @@ use App\Models\ChangeLog;
 use App\Models\Company;
 use App\Models\Hauling\Setting;
 use App\Models\Hauling\Trip;
+use App\Models\Hauling\Truck;
 use App\Services\Hauling\Productivity;
+use App\Services\Hauling\TruckStory;
 use App\Services\Kantin\Report;
 use App\Services\Owner\Figures;
 use App\Services\Workshop\Commissions;
@@ -17,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -68,8 +71,21 @@ class OwnerController extends Controller implements HasMiddleware
         $hl = $this->figures->company(Company::HAULING);
         $tolerance = (float) Setting::for($hl->id)->fuel_tolerance_pct;
         $open = fn (string $co) => $receivables->where('company', $co);
+        $period = $this->figures->period(Company::HAULING, $code);
+        $days = $period ? collect(TruckStory::days($hl->id, $period->starts_on->toDateString(), $period->ends_on->toDateString(),
+            Truck::withoutGlobalScopes()->whereIn('id', $trucks->keys())->get())) : collect();
+        $count = fn ($rows) => collect(['trip', 'workshop', 'idle'])->mapWithKeys(fn ($st) => [$st => collect($rows)->where('status', $st)->count()])->all();
 
         return $this->render('index', $request, [
+            'trend' => $this->figures->trend($code),
+            // one row per truck: its laba and what it did with the period's days (user, 2026-11-24)
+            'fleet' => $trucks->sortByDesc('profit')->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit']) + ['days' => $count($days[$r['truck_id']] ?? [])]),
+            'fleetDays' => $days->flatten(1)->where('status', '!=', 'future')->groupBy('date')->sortKeys()
+                ->map(fn ($rows, $date) => ['date' => $date, 'label' => Carbon::parse($date)->translatedFormat('j M')] + $count($rows))->values(),
+            'periodId' => $period?->id,
+            'aging' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->map(fn ($co) => ['code' => $co]
+                + collect(array_keys(Figures::AGES))->mapWithKeys(fn ($age) => [$age => (float) $open($co)->where('age', $age)->sum('open')])->all()),
+            'ages' => Figures::AGES,
             // not 'companies': that name is the shared list the top bar's switch reads
             'perCompany' => collect([
                 [Company::HAULING, $trucks->sum('income'), $trucks->sum('profit'), 'laba truk'],

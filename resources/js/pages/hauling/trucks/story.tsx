@@ -221,7 +221,7 @@ function StoryPanel({ story: s, net, panel, onPanel }: { story: Story; net: numb
   const day = panel?.startsWith('day:') ? s.days.find(d => `day:${d.date}` === panel) : undefined
   const step = s.steps.find(st => st.key === panel)
   const count = (status: Day['status']) => s.days.filter(d => d.status === status).length
-  const title = day ? day.label : panel === 'net' ? 'Laba' : panel === 'trips' ? `${s.trips} rit` : panel === 'days' ? `${count('workshop')} hari di bengkel` : panel ? STEP[panel as Step['key']] : ''
+  const title = day ? day.label : panel === 'net' ? 'Laba' : panel === 'trips' ? `${s.trips} rit` : panel === 'days' ? 'Servis' : panel ? STEP[panel as Step['key']] : ''
   return (
     <Sheet open={panel !== null} onOpenChange={o => !o && onPanel(null)}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
@@ -259,7 +259,10 @@ function StoryPanel({ story: s, net, panel, onPanel }: { story: Story; net: numb
             )}
             <Parts rows={s.parts.income} total={s.parts.income.reduce((n, r) => n + r.amount, 0)} />
           </>}
-          {panel === 'days' && <Events events={s.events.filter(e => ['masuk', 'keluar', 'bengkel'].includes(e.kind))} />}
+          {panel === 'days' && <>
+            <Events events={s.events.filter(e => ['masuk', 'keluar', 'bengkel'].includes(e.kind))} />
+            {s.parts.workshop.length > 0 && <><h3 className="font-semibold">Tagihan bengkel di rentang ini</h3><Parts rows={s.parts.workshop} total={s.parts.workshop.reduce((n, r) => n + r.amount, 0)} /></>}
+          </>}
           {day && <>
             {day.job && day.since && <p className="rounded-lg border p-2.5">{day.job} · hari ke-{daysBetween(day.since, day.date) + 1} di bengkel</p>}
             <Events events={s.events.filter(e => e.date === day.date)} />
