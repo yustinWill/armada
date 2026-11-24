@@ -59,7 +59,7 @@ export function TrendChart({ data, pick }: { data: TrendPoint[]; pick: 'sales' |
   )
 }
 
-const DayBar = ({ days, className }: { days: DayCount; className?: string }) => {
+export const DayBar = ({ days, className }: { days: DayCount; className?: string }) => {
   const n = total(days)
   return (
     <span className={cn('flex h-2.5 overflow-hidden rounded-full bg-muted', className)} title={(Object.keys(DAY) as (keyof DayCount)[]).map(k => `${DAY[k][0]} ${days[k]} hari`).join(' · ')}>
@@ -150,7 +150,7 @@ export function BarRows({ items, empty, tone }: { items: { key: string; left: Re
     <ul className="grid gap-1 text-sm">
       {items.map(i => (
         <li key={i.key}><Link href={i.href} className="-mx-2 block rounded-md px-2 py-1 hover:bg-muted/60">
-          <span className="flex justify-between gap-3"><span className="min-w-0">{i.left}</span><span className="tabular-nums">{i.right}</span></span>
+          <span className="flex justify-between gap-3"><span className="min-w-0">{i.left}</span><span className="whitespace-nowrap tabular-nums">{i.right}</span></span>
           <span className="mt-1 block h-1.5 rounded-full bg-muted"><span className={cn('block h-full min-w-1 rounded-full', tone)} style={{ width: `${(Math.abs(i.value) / most) * 100}%` }} /></span>
         </Link></li>
       ))}
