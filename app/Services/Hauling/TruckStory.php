@@ -49,9 +49,15 @@ class TruckStory
         return $out;
     }
 
+    /** Fewer trucks than this that ran are no fleet to compare with. */
+    private const PEERS = 3;
+
+    /** Days in the workshop from which they are a cause of their own. */
+    private const LONG_JOB = 3;
+
     /**
      * The truck's waterfall and its causes, against the fleet: the median per rit of every truck that ran in the scope,
-     * scaled to this truck's rit (leasing is fixed, so it is compared with the fleet's median leasing).
+     * scaled to this truck's rit. Leasing is never compared: few trucks have one, and it runs whether or not they do.
      *
      * @param  Collection<int, array>  $rows  TruckProfit rows of the scope, keyed by truck id
      * @param  list<array{status: string}>  $days  this truck's days()
@@ -63,27 +69,32 @@ class TruckStory
             return ['steps' => [], 'causes' => [], 'profit' => null, 'estimate' => 0, 'days' => []];
         }
         $ran = $rows->filter(fn ($r) => $r['trips'] > 0);
-        $perRit = fn (string $k) => $ran->isEmpty() ? 0.0 : (float) $ran->map(fn ($r) => $r[$k] / $r['trips'])->median();
+        $fleet = $ran->count() >= self::PEERS;
+        $perRit = fn (string $k) => (float) $ran->map(fn ($r) => $r[$k] / $r['trips'])->median();
         $trips = $row['trips'];
-        $bench = fn (string $k) => $k === 'leasing' ? (float) $rows->pluck('leasing')->median() : $perRit($k) * $trips;
-        $open = self::jobs(collect([$truck]), $from, $to)->whereNull('out_at');
+        $bench = fn (string $k) => $perRit($k) * $trips;
+        // the bill lands on the day the truck goes out, today at the earliest: a past scope has nothing to estimate
+        $open = $to >= BusinessTime::today()->toDateString() ? self::jobs(collect([$truck]), $from, $to)->whereNull('out_at') : collect();
         $estimate = (float) $open->sum('total');
 
         $steps = collect(['income', 'wages', 'fuel', 'workshop', 'other', 'leasing'])
-            ->map(fn ($k) => ['key' => $k, 'amount' => (float) $row[$k], 'fleet' => round($bench($k), 2)])->all();
+            ->map(fn ($k) => ['key' => $k, 'amount' => (float) $row[$k], 'fleet' => $fleet && $k !== 'leasing' ? round($bench($k), 2) : null])->all();
         if ($estimate > 0) {
             $steps[] = ['key' => 'estimate', 'amount' => $estimate, 'fleet' => null];
         }
 
         $count = fn (string $status) => count(array_filter($days, fn ($d) => $d['status'] === $status));
+        $workshop = $count('workshop');
+        $past = count(array_filter($days, fn ($d) => $d['status'] !== 'future'));
         $medianTrips = (float) $ran->pluck('trips')->median();
         $margin = $perRit('income') - $perRit('wages') - $perRit('fuel') - $perRit('workshop') - $perRit('other');
         $rp = fn (float $v) => 'Rp '.number_format(abs($v), 0, ',', '.');
         $why = array_filter([
-            $count('workshop') ? "{$count('workshop')} hari di bengkel" : null,
+            $workshop && $workshop < self::LONG_JOB ? "{$workshop} hari di bengkel" : null,
             $count('idle') >= 3 ? "{$count('idle')} hari nganggur" : null,
         ]);
-        $causes = collect([
+        // `fleet`: the impact is the difference with the fleet's median, else the amount itself
+        $compared = ! $fleet ? collect() : collect([
             ['title' => "{$trips} rit", 'note' => 'median armada '.number_format($medianTrips, 0, ',', '.').' rit'.($why ? ' · '.implode(', ', $why) : ''),
                 'impact' => ($trips - $medianTrips) * $margin],
             ['title' => 'Pendapatan '.$rp($row['income']), 'note' => 'armada '.$rp($bench('income')).' untuk '.$trips.' rit', 'impact' => $row['income'] - $bench('income')],
@@ -91,17 +102,24 @@ class TruckStory
                 'note' => $rp($row['fuel']).' · armada '.$rp($bench('fuel')), 'impact' => $bench('fuel') - $row['fuel']],
             ['title' => 'Bengkel '.$rp($row['workshop']), 'note' => 'armada '.$rp($bench('workshop')).' untuk '.$trips.' rit', 'impact' => $bench('workshop') - $row['workshop']],
             ['title' => 'Biaya lain '.$rp($row['other']), 'note' => 'armada '.$rp($bench('other')), 'impact' => $bench('other') - $row['other']],
-            ['title' => 'Leasing '.$rp($row['leasing']), 'note' => 'tetap jalan walau tidak jalan · median armada '.$rp($bench('leasing')), 'impact' => $bench('leasing') - $row['leasing']],
-            $estimate > 0 ? ['title' => 'Bengkel belum ditagih ± '.$rp($estimate), 'note' => $open->pluck('number')->join(', ').' masih di bengkel', 'impact' => -$estimate] : null,
-        ])->filter()->map(fn ($c) => ['impact' => round($c['impact'], 2)] + $c);
+        ])->map(fn ($c) => $c + ['fleet' => true]);
+        $causes = $compared->concat(array_filter([
+            $row['leasing'] > 0 ? ['title' => 'Leasing '.$rp($row['leasing']), 'note' => 'dihitung jalan atau tidak', 'impact' => -$row['leasing'], 'fleet' => false] : null,
+            $estimate > 0 ? ['title' => 'Bengkel belum ditagih ± '.$rp($estimate), 'note' => $open->pluck('number')->join(', ').' masih di bengkel', 'impact' => -$estimate, 'fleet' => false] : null,
+        ]))->map(fn ($c) => ['impact' => round($c['impact'], 2)] + $c);
 
         // a loss is explained by what cost it most, a profit by what earned it most
         $loss = $row['profit'] - $estimate < 0;
-        $causes = $causes->filter(fn ($c) => $loss ? $c['impact'] < 0 : $c['impact'] > 0)->sortBy(fn ($c) => $loss ? $c['impact'] : -$c['impact'])->take(3)->values();
+        $causes = $causes->filter(fn ($c) => $loss ? $c['impact'] < 0 : $c['impact'] > 0)->sortBy(fn ($c) => $loss ? $c['impact'] : -$c['impact'])->values();
+        // a long stay in the workshop comes first in a loss: what it cost isn't a figure in Laba per Truk, so it claims none
+        if ($loss && $workshop >= self::LONG_JOB) {
+            $causes->prepend(['title' => "{$workshop} hari di bengkel", 'note' => "dari {$past} hari yang sudah lewat · ".collect($days)->pluck('job')->filter()->unique()->join(', '), 'impact' => null, 'fleet' => false]);
+        }
+        $causes = $causes->take(3)->values();
 
         return [
             'steps' => $steps, 'causes' => $causes->all(), 'profit' => (float) $row['profit'], 'estimate' => $estimate,
-            'fleetProfit' => (float) $ran->pluck('profit')->median(), 'occupancy' => (float) $row['occupancy'],
+            'fleetProfit' => $fleet ? (float) $ran->pluck('profit')->median() : null, 'occupancy' => (float) $row['occupancy'],
             'days' => array_map(fn ($d) => $d + ['label' => Carbon::parse($d['date'])->translatedFormat('j M')], $days),
         ];
     }
@@ -109,12 +127,13 @@ class TruckStory
     /**
      * What happened, oldest first: trips, jobs in and out of the Bengkel (with the days spent), fuel claims and costs.
      *
-     * @return list<array{date: string, at: string, kind: string, title: string, note: string, href: ?string}>
+     * @return list<array{date: string, at: string, kind: string, title: string, note: string, href: ?string, tonnes?: float, income?: float}>
      */
     public static function events(Truck $truck, string $from, string $to): array
     {
         $rp = fn (float $v) => 'Rp '.number_format($v, 0, ',', '.');
         $day = fn ($d) => Carbon::parse($d)->translatedFormat('j M');
+        $today = BusinessTime::today()->toDateString();
         $out = collect();
 
         Trip::with('route.origin', 'route.destination', 'driver')->where('truck_id', $truck->id)->whereBetween('date', [$from, $to])->orderBy('date')->orderBy('number')->get()
@@ -124,18 +143,24 @@ class TruckStory
                     'done' => number_format($t->billed_kg / 1000, 1, ',', '.')." t · pendapatan {$rp($t->income)} · sopir {$t->driver->name}",
                     'cancelled' => "batal · uang jalan {$rp($t->advance)} kembali",
                     default => "berangkat, belum tiba · sopir {$t->driver->name}",
-                }, 'href' => route('hauling.trips.show', ['trip' => $t->id])]));
+                }, 'href' => route('hauling.trips.show', ['trip' => $t->id])] + ($t->status === 'done' ? ['tonnes' => $t->billed_kg / 1000, 'income' => $t->income] : [])));
 
         foreach (self::jobs(collect([$truck]), $from, $to) as $wo) {
             $in = BusinessTime::date($wo->in_at);
-            $until = $wo->out_at ? BusinessTime::date($wo->out_at) : BusinessTime::today()->toDateString();
+            $left = $wo->out_at && BusinessTime::date($wo->out_at) <= $to;
+            $until = $left ? BusinessTime::date($wo->out_at) : min($to, $today); // the scope's end when it stayed longer
             $n = (int) Carbon::parse($in)->diffInDays(Carbon::parse($until)) + 1;
             if ($in >= $from) {
                 $out->push(['date' => $in, 'kind' => 'masuk', 'title' => "Masuk bengkel · {$wo->number}", 'note' => $wo->complaint ?: 'tanpa keluhan tercatat', 'href' => null]);
             }
-            $out->push($wo->out_at
+            $out->push($left
                 ? ['date' => $until, 'kind' => 'keluar', 'title' => "Keluar bengkel · {$wo->number}", 'note' => "{$n} hari di bengkel · tagihan {$rp($wo->total)}", 'href' => null]
-                : ['date' => $until, 'kind' => 'bengkel', 'title' => "Masih di bengkel · {$wo->number}", 'note' => "{$n} hari sejak {$day($in)} · perkiraan {$rp($wo->total)} belum ditagih", 'href' => null]);
+                : ['date' => $until, 'kind' => 'bengkel', 'title' => "Masih di bengkel · {$wo->number}", 'note' => "{$n} hari sejak {$day($in)} · ".match (true) {
+                    $wo->out_at !== null => "keluar {$day(BusinessTime::date($wo->out_at))}",
+                    $to < $today => 'belum keluar sampai hari ini',
+                    $wo->total > 0 => "perkiraan {$rp($wo->total)} belum ditagih",
+                    default => 'belum ada barang atau jasa dicatat',
+                }, 'href' => null]);
         }
 
         FuelClaim::withCount('trips')->where('truck_id', $truck->id)->whereBetween('date', [$from, $to])->get()
@@ -158,7 +183,7 @@ class TruckStory
         return WorkOrder::withoutGlobalScopes()->with(['vehicle' => fn ($q) => $q->withoutGlobalScopes()])
             ->whereHas('company', fn ($q) => $q->where('code', Company::WORKSHOP))
             ->whereHas('vehicle', fn ($q) => $q->withoutGlobalScopes()->where('type', 'internal')->whereIn('code', $trucks->pluck('code')))
-            ->whereNull('source')->where('in_at', '<=', Carbon::parse($to)->endOfDay())
-            ->where(fn ($q) => $q->whereNull('out_at')->orWhere('out_at', '>=', $from))->orderBy('in_at')->get();
+            ->whereNull('source')->where('in_at', '<=', BusinessTime::at("{$to} 23:59:59"))
+            ->where(fn ($q) => $q->whereNull('out_at')->orWhere('out_at', '>=', BusinessTime::at("{$from} 00:00:00")))->orderBy('in_at')->get();
     }
 }

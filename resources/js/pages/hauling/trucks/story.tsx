@@ -3,15 +3,15 @@ import { Ban, Flag, Fuel, Hourglass, type LucideIcon, LogIn, LogOut, Receipt, Tr
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { jt, pct, rp } from '@/lib/format'
+import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type Step = { key: 'income' | 'wages' | 'fuel' | 'workshop' | 'other' | 'leasing' | 'estimate'; amount: number; fleet: number | null }
 type Day = { date: string; label: string; status: 'trip' | 'workshop' | 'idle' | 'future'; trips: number; job: string | null }
-type Event = { date: string; at: string; kind: keyof typeof EVENT; title: string; note: string; href: string | null }
+type Event = { date: string; at: string; kind: keyof typeof EVENT; title: string; note: string; href: string | null; tonnes?: number; income?: number }
 export type Story = {
-  steps: Step[]; causes: { title: string; note: string; impact: number }[]; profit: number | null; estimate: number
-  fleetProfit: number; occupancy: number; days: Day[]; events: Event[]
+  steps: Step[]; causes: { title: string; note: string; impact: number | null; fleet: boolean }[]; profit: number | null; estimate: number
+  fleetProfit: number | null; occupancy: number; days: Day[]; events: Event[]
 }
 
 const STEP: Record<Step['key'], string> = { income: 'Pendapatan', wages: 'Upah', fuel: 'Solar', workshop: 'Bengkel', other: 'Lain', leasing: 'Leasing', estimate: 'Belum ditagih' }
@@ -25,7 +25,7 @@ const EVENT: Record<string, [LucideIcon, string]> = {
   solar: [Fuel, 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'],
   biaya: [Receipt, 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'],
 }
-const signed = (v: number) => `${v < 0 ? '−' : '+'}${jt(Math.abs(v))}`
+const signed = (v: number) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${jt(Math.abs(v))}`
 
 /** Kenapa untung / rugi, the waterfall, the days and the chronology of one truck in the scope (user, 2026-11-24). */
 export function TruckStory({ story: s }: { story: Story }) {
@@ -41,7 +41,7 @@ export function TruckStory({ story: s }: { story: Story }) {
             <span className={cn('text-3xl', loss ? 'text-red-600' : 'text-emerald-600')}>{signed(net)}</span>
             <span className="text-sm font-normal text-muted-foreground">
               {s.estimate > 0 ? `perkiraan, termasuk bengkel belum ditagih ${jt(s.estimate)} · Laba per Truk ${signed(s.profit)}` : 'laba di Laba per Truk'}
-              {' · '}median armada {signed(s.fleetProfit)}
+              {' · '}{s.fleetProfit === null ? 'belum cukup truk jalan untuk dibandingkan' : `median armada ${signed(s.fleetProfit)}`}
             </span>
           </CardTitle>
         </CardHeader>
@@ -51,7 +51,7 @@ export function TruckStory({ story: s }: { story: Story }) {
               <div key={c.title} className="rounded-lg bg-muted/60 px-3 py-2">
                 <div className="font-medium">{c.title}</div>
                 <div className="text-sm text-muted-foreground">{c.note}</div>
-                <div className={cn('mt-1 text-xs font-medium tabular-nums', c.impact < 0 ? 'text-red-600' : 'text-emerald-600')}>{signed(c.impact)} dibanding armada</div>
+                {c.impact !== null && <div className={cn('mt-1 text-xs font-medium tabular-nums', c.impact < 0 ? 'text-red-600' : 'text-emerald-600')}>{signed(c.impact)}{c.fleet && ' dibanding armada'}</div>}
               </div>
             ))}
           </CardContent>
@@ -62,7 +62,7 @@ export function TruckStory({ story: s }: { story: Story }) {
         <Card>
           <CardHeader>
             <CardTitle>Dari pendapatan ke laba</CardTitle>
-            <CardDescription>Angka abu di bawah = median armada untuk rit yang sama (leasing: median leasing).</CardDescription>
+            <CardDescription>{s.fleetProfit === null ? 'Belum cukup truk jalan di rentang ini untuk dibandingkan.' : 'Angka abu = median armada untuk rit yang sama.'}</CardDescription>
           </CardHeader>
           <CardContent><Waterfall steps={s.steps} net={net} /></CardContent>
         </Card>
@@ -80,41 +80,40 @@ export function TruckStory({ story: s }: { story: Story }) {
   )
 }
 
-/** Income up, each cost down, the profit last; an open job's estimate hatched. Drawn to one scale. */
+/** Income, then each cost starting where the last ended, the profit last; an open job's estimate hatched. One scale. */
 function Waterfall({ steps, net }: { steps: Step[]; net: number }) {
   let run = 0
   const bars = steps.map(st => {
     const from = run
     run = st.key === 'income' ? st.amount : run - st.amount
-    return { ...st, from, to: run }
+    return { key: st.key as string, label: STEP[st.key], from, to: run, amount: st.amount, fleet: st.fleet }
   })
+  bars.push({ key: 'net', label: 'Laba', from: 0, to: net, amount: net, fleet: null })
   const all = [0, ...bars.flatMap(b => [b.from, b.to])]
-  const hi = Math.max(...all), lo = Math.min(...all), span = hi - lo || 1
-  const H = 170, W = 52, G = 10, top = 16
-  const y = (v: number) => top + ((hi - v) / span) * H
-  const width = (bars.length + 1) * (W + G)
+  const lo = Math.min(...all), span = Math.max(...all) - lo || 1
+  const at = (v: number) => ((v - lo) / span) * 100
   return (
-    <div className="overflow-x-auto">
-      <svg viewBox={`0 0 ${width} ${H + top + 44}`} className="h-auto w-full min-w-[420px]" role="img" aria-label={`Pendapatan dikurangi biaya, laba ${signed(net)}`}>
-        <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" className="fill-orange-400" /></pattern></defs>
-        <line x1={0} x2={width} y1={y(0)} y2={y(0)} className="stroke-border" />
-        {[...bars, { key: 'net' as const, amount: net, fleet: null, from: 0, to: net }].map((b, i) => {
-          const x = i * (W + G) + G / 2, y1 = y(Math.max(b.from, b.to)), h = Math.max(2, Math.abs(y(b.from) - y(b.to)))
-          const fill = b.key === 'income' ? 'fill-sky-600' : b.key === 'net' ? (net < 0 ? 'fill-red-500' : 'fill-emerald-500') : 'fill-orange-500'
-          const value = b.key === 'income' || b.key === 'net' ? signed(b.amount) : `−${jt(b.amount)}`
-          return (
-            <g key={b.key}>
-              <rect x={x} y={y1} width={W} height={h} rx={3} className={b.key === 'estimate' ? undefined : fill} fill={b.key === 'estimate' ? 'url(#hatch)' : undefined}>
-                <title>{`${b.key === 'net' ? 'Laba' : STEP[b.key]}: ${rp(b.amount)}${b.fleet !== null ? ` · armada ${rp(b.fleet)}` : ''}`}</title>
-              </rect>
-              <text x={x + W / 2} y={y1 - 4} textAnchor="middle" className="fill-foreground text-[11px] tabular-nums">{value}</text>
-              <text x={x + W / 2} y={H + top + 18} textAnchor="middle" className="fill-muted-foreground text-[11px]">{b.key === 'net' ? 'Laba' : STEP[b.key]}</text>
-              {b.fleet !== null && <text x={x + W / 2} y={H + top + 34} textAnchor="middle" className="fill-muted-foreground text-[11px] tabular-nums">{jt(b.fleet)}</text>}
-            </g>
-          )
-        })}
-      </svg>
-    </div>
+    <ol className="grid gap-2">
+      {bars.map(b => {
+        const total = b.key === 'income' || b.key === 'net'
+        const tone = b.key === 'income' ? 'bg-sky-600' : b.key === 'net' ? (net < 0 ? 'bg-red-500' : 'bg-emerald-500') : 'bg-orange-500'
+        return (
+          <li key={b.key} title={`${b.label}: ${rp(b.amount)}${b.fleet !== null ? ` · armada ${rp(b.fleet)}` : ''}`}
+            className={cn('grid grid-cols-[6rem_minmax(0,1fr)_6.5rem] items-center gap-3 text-sm', b.key === 'net' && 'border-t pt-2 font-semibold')}>
+            <span>{b.label}</span>
+            <span className="relative h-5">
+              <span className="absolute inset-y-0 w-px bg-border" style={{ left: `${at(0)}%` }} />
+              <span className={cn('absolute inset-y-0 min-w-0.5 rounded-sm', tone)}
+                style={{ left: `${at(Math.min(b.from, b.to))}%`, width: `${Math.abs(at(b.to) - at(b.from))}%`,
+                  ...(b.key === 'estimate' && { backgroundImage: 'repeating-linear-gradient(45deg, transparent 0 4px, rgb(255 255 255 / 0.55) 4px 8px)' }) }} />
+            </span>
+            <span className="text-right tabular-nums">{total ? signed(b.amount) : b.amount ? `−${jt(b.amount)}` : jt(0)}
+              {b.fleet !== null && <span className="block text-xs font-normal text-muted-foreground">{jt(b.fleet)}</span>}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -150,28 +149,43 @@ function Days({ days }: { days: Day[] }) {
   )
 }
 
-/** Oldest first; a long scope shows its latest 30 until asked. */
+/** A day's finished trips as one line that opens; everything else as it is. */
+type Row = { event: Event; trips: Event[] }
+const byDay = (events: Event[]) => events.reduce<Row[]>((rows, e) => {
+  const last = rows.at(-1)
+  if (e.kind === 'trip' && last?.event.kind === 'trip' && last.event.date === e.date) last.trips.push(e)
+  else rows.push({ event: e, trips: [e] })
+  return rows
+}, [])
+
+/** Oldest first; a long scope shows its latest 30 lines until asked. */
 function Chronology({ events }: { events: Event[] }) {
   const [all, setAll] = useState(false)
-  const shown = all ? events : events.slice(-30)
+  const rows = byDay(events)
+  const name = (e: Event) => (e.href ? <Link href={e.href} className="hover:underline">{e.title}</Link> : e.title)
+  const sum = (trips: Event[], k: 'tonnes' | 'income') => trips.reduce((n, t) => n + (t[k] ?? 0), 0)
   return (
     <Card>
       <CardHeader>
         <CardTitle>Kronologi</CardTitle>
-        <CardDescription>Ritase, keluar-masuk bengkel, klaim solar dan biaya, urut tanggal.</CardDescription>
-        {events.length > 30 && <CardAction><Button variant="ghost" size="sm" onClick={() => setAll(!all)}>{all ? '30 terakhir' : `Semua ${events.length}`}</Button></CardAction>}
+        <CardDescription>Ritase, keluar-masuk bengkel, klaim solar dan biaya, urut tanggal. Ritase sehari digabung; klik untuk rinciannya.</CardDescription>
+        {rows.length > 30 && <CardAction><Button variant="ghost" size="sm" onClick={() => setAll(!all)}>{all ? '30 terakhir' : `Semua ${rows.length}`}</Button></CardAction>}
       </CardHeader>
       <CardContent>
-        {events.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada kejadian di rentang ini.</p> : (
-          <ol className="relative grid gap-0 before:absolute before:top-2 before:bottom-2 before:left-[5.25rem] before:w-px before:bg-border">
-            {shown.map((e, i) => {
+        {rows.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada kejadian di rentang ini.</p> : (
+          <ol className="relative grid before:absolute before:top-2 before:bottom-2 before:left-[5.75rem] before:w-px before:bg-border">
+            {(all ? rows : rows.slice(-30)).map(({ event: e, trips }, i) => {
               const [Icon, tone] = EVENT[e.kind]
-              const title = e.href ? <Link href={e.href} className="hover:underline">{e.title}</Link> : e.title
               return (
-                <li key={`${e.date}-${i}`} className="grid grid-cols-[4.5rem_1.5rem_1fr] items-start gap-2 py-1.5">
+                <li key={`${e.date}-${i}`} className="grid grid-cols-[4.5rem_1.5rem_minmax(0,1fr)] items-start gap-2 py-1.5">
                   <span className="pt-0.5 text-right text-xs text-muted-foreground tabular-nums">{e.at}</span>
                   <span className={cn('relative z-10 flex size-6 items-center justify-center rounded-full', tone)}><Icon className="size-3.5" /></span>
-                  <span className="min-w-0"><span className="text-sm font-medium">{title}</span><span className="block text-sm text-muted-foreground">{e.note}</span></span>
+                  {trips.length > 1 ? (
+                    <details className="min-w-0 text-sm">
+                      <summary className="cursor-pointer font-medium">{trips.length} rit <span className="font-normal text-muted-foreground">· {num(sum(trips, 'tonnes'), 1)} t · pendapatan {jt(sum(trips, 'income'))}</span></summary>
+                      <ul className="mt-1 grid gap-1">{trips.map(t => <li key={t.title}><span className="font-medium">{name(t)}</span><span className="block text-muted-foreground">{t.note}</span></li>)}</ul>
+                    </details>
+                  ) : <span className="min-w-0 text-sm"><span className="font-medium">{name(e)}</span><span className="block text-muted-foreground">{e.note}</span></span>}
                 </li>
               )
             })}
