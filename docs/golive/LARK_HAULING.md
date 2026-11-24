@@ -77,5 +77,5 @@ Every active truck gets a Cek tangki of 0 L on `--start`. The running estimate c
   - The "Oktober Periode 1" base holds the whole of October, 1–31.
   - Its Master Mobil writes "HRN12" while its trips and Master Upah write "HRN 12". Codes are matched without spaces or case and keep armada's or the trips' spelling.
   - Its WSTA fills (67 rows, 3.660 L) come in as WSTA litres.
-- **Period edges differ.** Lark labels periode 2 as "15–31", but armada counts it as 16–end. Trips are placed by their date, so the 19 trips dated 15 Sep fall in armada's periode 1. The totals per base still match Lark.
+- **Period edges match (since 2026-11-24).** armada's periods are 1–14 and 15–end, as Lark's "15–31". Trips are placed by their date. Lark's leasing and DP amounts are per half-month (one base per half): Master Truk keeps the monthly figure, double them.
 - **Not imported yet:** truck owners' outstanding balances (Sisa Potongan houling: leasing, DP, spare parts, loans) and the driver pay history (Rincian Pendapatan Driver).
