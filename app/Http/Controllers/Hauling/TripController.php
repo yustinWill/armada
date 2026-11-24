@@ -156,6 +156,7 @@ class TripController extends Controller
         return Inertia::render('hauling/trips/show', ['portPrice' => Setting::for($company->id)->fuel_price_port, 'trip' => [
             'id' => $trip->id, 'number' => $trip->number, 'date' => $trip->date->translatedFormat('j M Y'), 'status' => $trip->status,
             'truck' => ['id' => $trip->truck_id, 'code' => $trip->truck->code, 'plate' => $trip->truck->plate, 'owner' => $trip->truck->partner?->name ?? 'milik sendiri'],
+            'driverId' => $trip->driver_id, 'customerId' => $trip->customer_id, 'routeId' => $trip->route_id,
             'driver' => $trip->driver->name, 'customer' => $trip->customer->name, 'doNumber' => $trip->do_number,
             'route' => "{$trip->route->code} · {$trip->route->origin->name} → {$trip->route->destination->name}", 'km' => $trip->km, 'standard' => $trip->standard_liters,
             'pitKg' => $trip->pit_kg, 'destinationKg' => $trip->destination_kg, 'billedKg' => $trip->billed_kg, 'basis' => Rate::BASES[$trip->weight_basis] ?? $trip->weight_basis,

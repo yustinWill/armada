@@ -27,12 +27,12 @@ class FuelBalance
         $upTo = fn ($q) => $to ? $q->where('date', '<=', $to) : $q;
         // a claim adds what its trips' Tiba did not already count (its WSTA litres, or port litres typed on the claim)
         $fills = $upTo(FuelClaim::withoutGlobalScopes()->with('driver', 'trips:id,fuel_claim_id,port_liters')->where('truck_id', $truck->id))->get()
-            ->map(fn (FuelClaim $c) => ['date' => $c->date->toDateString(), 'kind' => 'fill', 'id' => $c->id, 'number' => $c->number, 'driver' => $c->driver?->name,
+            ->map(fn (FuelClaim $c) => ['date' => $c->date->toDateString(), 'kind' => 'fill', 'id' => $c->id, 'number' => $c->number, 'driver' => $c->driver?->name, 'driverId' => $c->driver_id,
                 'liters' => max(0, $c->liters() - $c->trips->sum('port_liters'))]);
         $trips = $upTo(Trip::withoutGlobalScopes()->with('driver')->where('truck_id', $truck->id)->where('status', '!=', 'cancelled'))->get();
         $arrivals = $trips->filter(fn (Trip $t) => $t->port_liters > 0)
-            ->map(fn (Trip $t) => ['date' => $t->date->toDateString(), 'kind' => 'arrival', 'id' => $t->id, 'number' => $t->number, 'driver' => $t->driver?->name, 'liters' => $t->port_liters]);
-        $trips = $trips->map(fn (Trip $t) => ['date' => $t->date->toDateString(), 'kind' => 'trip', 'id' => $t->id, 'number' => $t->number, 'driver' => $t->driver?->name, 'liters' => -$t->standard_liters]);
+            ->map(fn (Trip $t) => ['date' => $t->date->toDateString(), 'kind' => 'arrival', 'id' => $t->id, 'number' => $t->number, 'driver' => $t->driver?->name, 'driverId' => $t->driver_id, 'liters' => $t->port_liters]);
+        $trips = $trips->map(fn (Trip $t) => ['date' => $t->date->toDateString(), 'kind' => 'trip', 'id' => $t->id, 'number' => $t->number, 'driver' => $t->driver?->name, 'driverId' => $t->driver_id, 'liters' => -$t->standard_liters]);
 
         $checks = $upTo(TankCheck::withoutGlobalScopes()->whereNull('deleted_at')->with('creator')->where('truck_id', $truck->id))->get()
             ->map(fn (TankCheck $c) => ['date' => $c->date->toDateString(), 'kind' => 'check', 'id' => $c->id, 'number' => 'Cek tangki', 'driver' => $c->creator?->name, 'level' => $c->liters, 'note' => $c->note]);

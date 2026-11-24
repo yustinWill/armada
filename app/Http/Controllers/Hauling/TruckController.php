@@ -88,15 +88,15 @@ class TruckController extends Controller
             'story' => $from ? TruckStory::explain($truck, $rows, TruckStory::days($company->id, $from, $to, collect([$truck]))[$truck->id], $from, $to)
                 + ['events' => TruckStory::events($truck, $from, $to)] : null,
             // all time, one entry per started period: what the truck kept and where its money went; `picked` = inside the scope picked
-            'byPeriod' => $periods->map(fn (Period $p) => ['name' => $p->name, 'picked' => $from && $p->starts_on->toDateString() <= $to && $p->ends_on->toDateString() >= $from] + collect(TruckProfit::forPeriod($p)[$truck->id] ?? [])
+            'byPeriod' => $periods->map(fn (Period $p) => ['id' => $p->id, 'name' => $p->name, 'picked' => $from && $p->starts_on->toDateString() <= $to && $p->ends_on->toDateString() >= $from] + collect(TruckProfit::forPeriod($p)[$truck->id] ?? [])
                 ->only('income', 'wages', 'fuel', 'workshop', 'other', 'leasing', 'profit')->all())->values(),
             'byMonth' => $this->byMonth($truck, $from, $to),
             'trips' => $trips->map(fn (Trip $t) => [
-                'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M Y'), 'status' => $t->status, 'route' => $routeName($t),
-                'driver' => $t->driver->name, 'tonnes' => $t->billed_kg / 1000, 'income' => $t->income, 'wage' => $t->wage, 'claim' => $t->fuelClaim?->number, 'claimId' => $t->fuel_claim_id,
+                'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M Y'), 'status' => $t->status, 'route' => $routeName($t), 'routeId' => $t->route_id,
+                'driver' => $t->driver->name, 'driverId' => $t->driver_id, 'tonnes' => $t->billed_kg / 1000, 'income' => $t->income, 'wage' => $t->wage, 'claim' => $t->fuelClaim?->number, 'claimId' => $t->fuel_claim_id,
             ])->values(),
-            'drivers' => $done->groupBy('driver_id')->map(fn ($rows) => ['name' => $rows->first()->driver->name] + $sum($rows))->sortByDesc('trips')->values(),
-            'routes' => $done->groupBy('route_id')->map(fn ($rows) => ['name' => $routeName($rows->first())] + $sum($rows))->sortByDesc('trips')->values(),
+            'drivers' => $done->groupBy('driver_id')->map(fn ($rows) => ['id' => $rows->first()->driver_id, 'name' => $rows->first()->driver->name] + $sum($rows))->sortByDesc('trips')->values(),
+            'routes' => $done->groupBy('route_id')->map(fn ($rows) => ['id' => $rows->first()->route_id, 'name' => $routeName($rows->first())] + $sum($rows))->sortByDesc('trips')->values(),
             'jobs' => $jobs->map(fn (WorkOrder $wo) => [
                 'id' => $wo->id, 'number' => $wo->number, 'in' => BusinessTime::iso($wo->in_at), 'out' => $wo->date?->translatedFormat('j M Y'),
                 'complaint' => $wo->complaint, 'mechanics' => $wo->mechanics->pluck('name')->join(', '), 'total' => $wo->total,
@@ -113,7 +113,7 @@ class TruckController extends Controller
                 'rows' => $tank->slice($before->count())->map(fn ($e) => ['date' => Carbon::parse($e['date'])->translatedFormat('j M')] + $e)->values(),
             ],
             'claims' => $claims->map(fn (FuelClaim $c) => ['twins' => $twins[$c->id] ?? []] + [
-                'id' => $c->id, 'number' => $c->number, 'date' => $c->date->translatedFormat('j M'), 'driver' => $c->driver?->name, 'liters' => $c->liters(),
+                'id' => $c->id, 'number' => $c->number, 'date' => $c->date->translatedFormat('j M'), 'driver' => $c->driver?->name, 'driverId' => $c->driver_id, 'liters' => $c->liters(),
                 'standard' => $c->standard_liters, 'variance' => $c->variance(), 'over' => $c->isOver($setting), 'amount' => $c->amount, 'status' => $c->status,
             ])->values(),
         ]);
@@ -160,7 +160,7 @@ class TruckController extends Controller
         }
 
         return $months->map(fn ($key) => [
-            'month' => Carbon::parse("{$key}-01")->translatedFormat('M y'),
+            'month' => Carbon::parse("{$key}-01")->translatedFormat('M y'), 'from' => "{$key}-01", 'to' => Carbon::parse("{$key}-01")->endOfMonth()->toDateString(),
             'picked' => $from && $key >= substr($from, 0, 7) && $key <= substr($to, 0, 7),
             'trips' => isset($trips[$key]) ? $trips[$key]->count() : 0,
             'tonnes' => isset($trips[$key]) ? round($trips[$key]->sum('billed_kg') / 1000, 1) : 0,

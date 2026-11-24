@@ -59,12 +59,13 @@ export function GenerateButton({ label, noun, routeName, periods, defaultPeriod,
 }
 
 /** A row of labelled figures at the top of a document; `href` (e.g. "#servis") makes one jump to the section it sums. */
-export function Figures({ items }: { items: { label: string; value: ReactNode; tone?: 'good' | 'bad'; strong?: boolean; note?: ReactNode; href?: string }[] }) {
+export function Figures({ items }: { items: { label: string; value: ReactNode; tone?: 'good' | 'bad'; strong?: boolean; note?: ReactNode; href?: string; onClick?: () => void }[] }) {
   return (
     <div className={cn('grid gap-3 sm:grid-cols-2', items.length > 4 ? 'lg:grid-cols-3 xl:grid-cols-6' : 'lg:grid-cols-4')}>
       {items.map(i => {
-        const Box = i.href ? 'a' : 'div'
-        return <Box key={i.label} href={i.href} className={cn('rounded-xl', i.href && 'transition-shadow hover:shadow-md')}>
+        const Box = i.onClick ? 'button' : i.href ? 'a' : 'div'
+        const link = i.onClick ? { type: 'button' as const, onClick: i.onClick } : { href: i.href }
+        return <Box key={i.label} {...link} className={cn('rounded-xl text-left', (i.href || i.onClick) && 'cursor-pointer transition-shadow hover:shadow-md')}>
           <Card size="sm" className="h-full">
             <CardHeader>
               <CardDescription className="text-xs font-medium tracking-wide uppercase">{i.label}</CardDescription>

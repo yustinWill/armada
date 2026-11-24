@@ -11,13 +11,14 @@ import { num, pct, rp, stamp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Figures } from '../period-tools'
 import { TRIP_STATUS, WeighForm } from './index'
+import { CustomerLink, DriverLink, RouteLink } from '../links'
 
 type Doc = { id: number; number: string; href: string } | null
 type File = { id: number; name: string; image: boolean; size: number; url: string; by: string | null; at: string }
 type Side = { by: string | null; at: string | null; files: File[] }
 type Trip = {
   id: number; number: string; date: string; status: keyof typeof TRIP_STATUS
-  truck: { id: number; code: string; plate: string | null; owner: string }; driver: string; customer: string; doNumber: string | null
+  truck: { id: number; code: string; plate: string | null; owner: string }; driverId: number; routeId: number; customerId: number; driver: string; customer: string; doNumber: string | null
   route: string; km: number; standard: number
   pitKg: number | null; destinationKg: number | null; billedKg: number | null; basis: string; shrink: number | null; shrinkTolerance: number; shrinkOver: boolean
   rate: number; income: number; wage: number; advance: number
@@ -68,9 +69,9 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
       facts={[
         ['Tanggal', t.date],
         ['Truk', <><Link href={route('hauling.trucks.show', t.truck.id)} className="text-primary hover:underline">{t.truck.code}</Link> <span className="text-sm font-normal text-muted-foreground">{t.truck.plate ?? ''} · {t.truck.owner}</span></>],
-        ['Sopir', t.driver],
-        ['Rute', <>{t.route.split(' · ').pop()} <span className="text-sm font-normal text-muted-foreground">{num(t.km)} km</span></>],
-        ['Pelanggan', t.customer],
+        ['Sopir', <DriverLink id={t.driverId} name={t.driver} />],
+        ['Rute', <><RouteLink id={t.routeId} code={t.route.split(' · ').pop()!} /> <span className="text-sm font-normal text-muted-foreground">{num(t.km)} km</span></>],
+        ['Pelanggan', <CustomerLink id={t.customerId} name={t.customer} />],
         ['No. DO', t.doNumber ?? '–'],
       ]}
       actions={<>

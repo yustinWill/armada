@@ -17,7 +17,7 @@ import { useCan } from '@/lib/can'
 import { rp, today } from '@/lib/format'
 import type { Option, Paginated } from '@/types'
 import { takeIntent } from '@/lib/intent'
-import { TruckLink } from '../links'
+import { TripLink, TruckLink } from '../links'
 
 type Expense = {
   id: number; number: string; date: string; dateLabel: string; truckId: number; truck: string; kind: string; kindLabel: string
@@ -56,7 +56,7 @@ export default function Expenses({ expenses, total, filters, periods, scope, kin
     { key: 'date', label: 'Tanggal', sortable: true, render: e => e.dateLabel },
     { key: 'truck', label: 'Truk', render: e => <TruckLink id={e.truckId} code={e.truck} /> },
     { key: 'kind', label: 'Jenis', render: e => <Badge variant={e.fromWorkshop ? 'default' : 'secondary'}>{e.fromWorkshop && <Wrench />}{e.kindLabel}</Badge> },
-    { key: 'trip', label: 'Ritase', render: e => e.trip ?? '–' },
+    { key: 'trip', label: 'Ritase', render: e => (e.tripId && e.trip ? <TripLink id={e.tripId} number={e.trip} /> : '–') },
     { key: 'note', label: 'Keterangan', className: 'max-w-80 truncate text-muted-foreground' },
     { key: 'amount', label: 'Jumlah', align: 'right', sortable: true, render: e => rp(e.amount) },
   ]

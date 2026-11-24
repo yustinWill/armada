@@ -3,6 +3,8 @@
 namespace Tests\Feature\Hauling;
 
 use App\Models\Company;
+use App\Models\Hauling\Expense;
+use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Workshop\Vehicle;
@@ -30,6 +32,9 @@ class TruckStoryTest extends TestCase
         $this->trip($this->own, '2026-09-03');
         $this->trip($this->own, '2026-09-03');
         $this->trip($this->partnerTruck, '2026-09-01');
+        FuelClaim::create(['company_id' => $this->hl->id, 'number' => 'KS-1', 'date' => '2026-09-03', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id, 'port_liters' => 100, 'port_price' => 10000]);
+        Expense::record(['truck_id' => $this->own->id, 'date' => '2026-09-03', 'kind' => 'toll', 'amount' => 50000], $this->hl->id);
+        Expense::record(['truck_id' => $this->own->id, 'date' => '2026-09-06', 'kind' => 'workshop', 'amount' => 200000, 'note' => 'Bengkel luar'], $this->hl->id);
         Trip::issue(['date' => '2026-09-04', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id, 'route_id' => $this->route->id, 'customer_id' => $this->customer->id])
             ->update(['status' => 'cancelled']);
         $ws = Company::create(['code' => 'WS', 'name' => 'Bengkel', 'short' => 'Bengkel']);
@@ -52,22 +57,35 @@ class TruckStoryTest extends TestCase
             $steps = collect($story['steps'])->keyBy('key');
             $this->assertEqualsWithDelta($rows[$truck->id]['profit'], $steps['income']['amount'] - $steps->except(['income', 'estimate'])->sum('amount'), 0.01);
             $this->assertSame($rows[$truck->id]['profit'], $story['profit']);
+            foreach ($steps as $key => $step) { // the panel's records add up to the bar
+                $this->assertEqualsWithDelta($step['amount'], collect($story['parts'][$key])->sum('amount'), 0.01, "{$truck->code} {$key}");
+            }
         }
         $partner = TruckStory::explain($this->partnerTruck, $rows, $days[$this->partnerTruck->id], '2026-09-01', '2026-09-30');
         $this->assertSame(750000.0, $partner['estimate']);
-        // two trucks ran: no fleet to compare with. A long stay is the first cause and claims no rupiah; leasing is never compared
+        // one other truck ran: nothing to compare with. A long stay is the first cause and claims no rupiah; leasing is never compared
         $this->assertNull($partner['fleetProfit']);
         $this->assertSame([['16 hari di bengkel', null], ['Leasing Rp 3.000.000', -3000000.0], ['Bengkel belum ditagih ± Rp 750.000', -750000.0]],
             collect($partner['causes'])->map(fn ($c) => [$c['title'], $c['impact']])->all());
 
-        // a third truck makes a fleet
-        $third = Truck::create(['company_id' => $this->hl->id, 'code' => 'T3']);
-        $this->trip($third, '2026-09-02');
+        // three other trucks that ran are a comparison, this one left out of it
+        foreach (['T3', 'T4'] as $code) {
+            $this->trip(Truck::create(['company_id' => $this->hl->id, 'code' => $code]), '2026-09-02');
+        }
         $rows = TruckProfit::forPeriod($this->sep);
         $compared = TruckStory::explain($this->own, $rows, $days[$this->own->id], '2026-09-01', '2026-09-30');
         $this->assertNotNull($compared['fleetProfit']);
         $this->assertSame('3 rit', $compared['causes'][0]['title'], 'it ran more than the median');
+        $this->assertSame(['T2', 'T3', 'T4'], collect($compared['peers'])->pluck('truck')->sort()->values()->all());
+        $this->assertSame(1.0, $compared['medianTrips']);
         $this->assertNull(collect($compared['steps'])->firstWhere('key', 'leasing')['fleet']);
+
+        // leasing over two open periods, capped at the sisa: still the sum of its rows
+        $this->own->update(['leasing_left' => 1500000]);
+        $both = TruckProfit::forRange($this->hl->id, '2026-09-01', '2026-10-31');
+        $capped = TruckStory::explain($this->own->fresh(), $both, $days[$this->own->id], '2026-09-01', '2026-10-31');
+        $this->assertSame([1000000.0, 500000.0], collect($capped['parts']['leasing'])->pluck('amount')->all());
+        $this->assertSame(1500000.0, $both[$this->own->id]['leasing']);
 
         // the open job's bill lands when the truck goes out: only the scope holding today estimates it
         Carbon::setTestNow('2026-10-05 10:00');

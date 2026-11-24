@@ -20,3 +20,8 @@ export function TripLink({ id, number }: { id: number; number: string }) {
 export function RouteLink({ id, code }: { id: number; code: string }) {
   return <Link href={route('hauling.routes.show', id)} className="whitespace-nowrap hover:underline">{code}</Link>
 }
+
+/** A customer's name that opens their page (trips, tarif, tagihan). */
+export function CustomerLink({ id, name }: { id: number; name: string }) {
+  return <Link href={route('hauling.customers.show', id)} className="whitespace-nowrap hover:underline">{name}</Link>
+}
