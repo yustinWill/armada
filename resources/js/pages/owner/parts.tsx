@@ -47,7 +47,7 @@ export const Co = ({ code }: { code: string }) => <span className={cn('rounded p
 export const Signed = ({ v }: { v: number }) => <span className={cn('tabular-nums', v < 0 && 'text-red-600 dark:text-red-400')}>{rp(v)}</span>
 
 /** A KPI tile; with `href` the whole tile opens where its number comes from. */
-export function Stat({ label, value, note, tone, href }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'bad' | 'warn' | 'good'; href?: string }) {
+export function Stat({ label, value, note, tone, href, chart }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'bad' | 'warn' | 'good'; href?: string; chart?: ReactNode }) {
   const tile = (
     <Card size="sm" className={cn('h-full', href && 'transition-colors group-hover:bg-muted/50')}>
       <CardHeader>
@@ -56,6 +56,7 @@ export function Stat({ label, value, note, tone, href }: { label: string; value:
         </CardDescription>
         <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
         {note && <p className={cn('text-xs', tone ? { good: 'text-emerald-600', bad: 'text-red-600', warn: 'text-amber-600' }[tone] : 'text-muted-foreground')}>{note}</p>}
+        {chart}
       </CardHeader>
     </Card>
   )

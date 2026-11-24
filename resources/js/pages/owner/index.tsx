@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { InfoTip } from '@/components/info-tip'
 import { Badge } from '@/components/ui/badge'
@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { jt, num, pct, rp } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { Co, OwnerLayout, Signed, Stat, useOwnerRoute } from './parts'
+import { Aging, type AgingRow, BarRows, type FleetDay, FleetDays, type FleetRow, Spark, TrendChart, type TrendPoint, TruckBoard } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
@@ -22,101 +24,96 @@ type Props = {
   workshop: { zeroLines: number; zeroSales: number; open: number } | null
   overpriced: { label: string; buy: number; sell: number }[]
   unslipped: number
+  trend: TrendPoint[]
+  fleet: FleetRow[]
+  fleetDays: FleetDay[]
+  periodId: number | null
+  aging: AgingRow[]
+  ages: Record<string, string>
 }
 
 const PAGE: Record<string, string> = { HL: 'owner.trucks', WS: 'owner.workshop', KT: 'owner.kantin' }
 
-/** Something to look at: what it means (ⓘ), the worst rows (each opens its own detail), and "Detail" for all. */
-function Attention({ title, count, tone, href, explain, children }: { title: string; count: ReactNode; tone: 'bad' | 'warn'; href: string; explain: ReactNode; children: ReactNode }) {
+/** A chart's card: what it means (ⓘ), and "Detail" for all of it. */
+function Panel({ title, explain, href, badge, className, children }: { title: string; explain: ReactNode; href?: string; badge?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">{title} <InfoTip>{explain}</InfoTip> <Badge variant={tone === 'bad' ? 'destructive' : 'secondary'}>{count}</Badge></CardTitle>
-        <CardAction><Button variant="ghost" size="sm" render={<Link href={href} />}>Detail <ArrowRight /></Button></CardAction>
+        <CardTitle className="flex items-center gap-2">{title} <InfoTip>{explain}</InfoTip> {badge}</CardTitle>
+        {href && <CardAction><Button variant="ghost" size="sm" render={<Link href={href} />}>Detail <ArrowRight /></Button></CardAction>}
       </CardHeader>
       <CardContent className="text-sm">{children}</CardContent>
     </Card>
   )
 }
 
-/** Rows of [left, right, href]; `head` captions the two columns, so a bare number says what it is. */
-function Lines({ items, empty, head }: { items: [ReactNode, ReactNode, string][]; empty: string; head: [string, string] }) {
-  if (!items.length) return <p className="text-muted-foreground">{empty}</p>
-  return (
-    <ul className="divide-y">
-      <li className="flex justify-between gap-3 pb-1 text-xs text-muted-foreground"><span>{head[0]}</span><span>{head[1]}</span></li>
-      {items.map(([left, right, href], i) => (
-        <li key={i}>
-          <Link href={href} className="-mx-2 flex justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-muted/60">
-            <span>{left}</span><span className="text-right tabular-nums">{right}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-export default function OwnerIndex({ perCompany, intercompany, hauling, lossTrucks, fuelOver, tolerance, overdue, workshop, overpriced, unslipped }: Props) {
+export default function OwnerIndex({ perCompany, intercompany, hauling, lossTrucks, fuelOver, tolerance, overdue, workshop, overpriced, unslipped, trend, fleet, fleetDays, periodId, aging, ages }: Props) {
   const sum = (k: keyof Company) => perCompany.reduce((s, c) => s + (c[k] as number), 0)
   const [hl, ws, kt] = perCompany
   const to = useOwnerRoute()
+  const picked = trend.findIndex(t => t.picked)
+  const spark = (of: (t: TrendPoint) => number) => <Spark values={trend.map(t => ({ name: t.name, v: of(t) }))} picked={picked} />
+  // data to put right: each count opens what has to be fixed
+  const fixes = [
+    ...(workshop ? [{ n: workshop.zeroLines, title: 'Sparepart terjual tanpa HPP', note: workshop.zeroLines ? `${rp(workshop.zeroSales)} terjual tanpa harga beli: margin bengkel terlalu tinggi.` : 'Semua sparepart yang terjual sudah ber-HPP.', href: to('owner.workshop') }] : []),
+    { n: overpriced.length, title: 'Barang kantin: beli lebih mahal dari jual', note: overpriced.length ? overpriced.slice(0, 3).map(i => i.label).join(', ') + (overpriced.length > 3 ? `, +${overpriced.length - 3}` : '') : 'Tidak ada.', href: to('owner.kantin') },
+    { n: unslipped ? rp(unslipped) : 0, title: 'Potongan tanpa slip', note: unslipped ? 'Orangnya tidak punya slip, settlement, komisi atau gaji di sini: perlu ditagih manual.' : 'Tidak ada.', href: to('owner.deductions') },
+  ]
 
   return (
     <OwnerLayout title="Ringkasan" description="Tiga perusahaan dalam satu periode" active="Ikhtisar">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Pendapatan 3 perusahaan" value={jt(sum('sales'))} href={to('owner.profit')}
+        <Stat label="Pendapatan 3 perusahaan" value={jt(sum('sales'))} href={to('owner.profit')} chart={spark(t => t.sales.HL + t.sales.WS + t.sales.KT)}
           note={intercompany ? `termasuk ${jt(intercompany)} bengkel ke Hauling (antarperusahaan)` : 'tanpa transaksi antarperusahaan'} />
-        <Stat label="Laba truk hauling" value={jt(hl.margin)} href={to('owner.trucks')} tone={hl.margin < 0 ? 'bad' : lossTrucks.length ? 'warn' : 'good'}
+        <Stat label="Laba truk hauling" value={jt(hl.margin)} href={to('owner.trucks')} tone={hl.margin < 0 ? 'bad' : lossTrucks.length ? 'warn' : 'good'} chart={spark(t => t.margin.HL)}
           note={<>{num(hauling.trips)} rit · {num(hauling.tonnes)} ton · {lossTrucks.length} truk rugi
             {hauling.partner !== 0 && <span className="block text-muted-foreground">termasuk truk mitra {jt(hauling.partner)}; di Laba Rugi itu bagian mitra</span>}</>} />
-        <Stat label="Margin bengkel + kantin" value={jt(ws.margin + kt.margin)} href={to('owner.profit')} note={ws.sales + kt.sales ? 'penjualan − HPP' : 'belum ada penjualan di periode ini'} />
+        <Stat label="Margin bengkel + kantin" value={jt(ws.margin + kt.margin)} href={to('owner.profit')} note={ws.sales + kt.sales ? 'penjualan − HPP' : 'belum ada penjualan di periode ini'} chart={spark(t => t.margin.WS + t.margin.KT)} />
         <Stat label="Piutang terbuka" value={jt(sum('receivable'))} href={to('owner.receivables')} tone={sum('overdue') ? 'bad' : 'good'}
           note={sum('overdue') ? `${jt(sum('overdue'))} lewat jatuh tempo` : 'belum ada yang lewat jatuh tempo'} />
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        <Attention title="Truk rugi" count={lossTrucks.length} tone="bad" href={to('owner.trucks')}
-          explain="Truk yang pendapatan ritasenya di periode ini kurang dari upah sopir, solar, bengkel, biaya lain dan leasingnya.">
-          <Lines empty="Tidak ada truk rugi." head={['Truk · pemilik', 'Laba periode ini']} items={lossTrucks.slice(0, 8).map(t => [
-            <>{t.truck} {t.partner && <span className="text-xs text-muted-foreground">· {t.partner}</span>}</>, <Signed v={t.profit} />,
-            to('owner.trucks', { cari: t.truck }),
-          ])} />
-          {lossTrucks.length > 8 && <p className="pt-1 text-xs text-muted-foreground">+{lossTrucks.length - 8} truk lagi</p>}
-        </Attention>
-        <Attention title={`Solar di atas toleransi ${pct(tolerance, 0, false)}`} count={fuelOver.length} tone="warn" href={to('owner.trucks')}
-          explain={`Truk yang solarnya di periode ini lebih dari ${pct(tolerance, 0, false)} di atas standar liter rutenya. Buka truk untuk melihat klaim solarnya.`}>
-          <Lines empty="Semua truk dalam toleransi." head={['Truk', 'Di atas standar · kelebihan']} items={fuelOver.slice(0, 8).map(t => [
-            t.truck, `${pct(t.variance, 1)} · ${num(t.liters)} L`, route('hauling.fuel-claims.index', { company: 'HL', tab: 'all', q: t.truck }),
-          ])} />
-          {fuelOver.length > 8 && <p className="pt-1 text-xs text-muted-foreground">+{fuelOver.length - 8} truk lagi</p>}
-        </Attention>
-        <Attention title="Piutang lewat jatuh tempo" count={rp(overdue.reduce((s, r) => s + r.open, 0))} tone="bad" href={to('owner.receivables')}
-          explain="Tagihan yang belum dibayar padahal jatuh temponya sudah lewat, per pelanggan dan perusahaan yang menagih. Buka untuk melihat dokumennya.">
-          <Lines empty="Tidak ada piutang lewat jatuh tempo." head={['Perusahaan · pelanggan', 'Belum dibayar']} items={overdue.slice(0, 8).map(r => [
-            <><Co code={r.company} /> {r.contact}{r.ic && <span className="text-xs text-muted-foreground"> · antarperusahaan</span>}
-              <div className="text-xs text-muted-foreground">{r.docs} dokumen · terlambat s.d. {r.late} hari</div></>,
-            rp(r.open), to('owner.receivables', { cari: r.contact }),
-          ])} />
-        </Attention>
-        {workshop && (
-          <Attention title="Bengkel: sparepart tanpa HPP" count={workshop.zeroLines} tone="warn" href={to('owner.workshop')}
-            explain="Sparepart yang terjual tanpa harga beli: HPP-nya nol, jadi margin bengkel tampak lebih tinggi dari sebenarnya.">
-            <p>{workshop.zeroLines
-              ? `${workshop.zeroLines} baris sparepart (${rp(workshop.zeroSales)}) terjual dengan HPP nol karena barangnya belum punya harga beli, jadi margin bengkel terlalu tinggi.`
-              : 'Semua sparepart yang terjual di periode ini sudah ber-HPP.'}</p>
-            <p className="pt-2 text-muted-foreground">{workshop.open} kendaraan masih di bengkel.</p>
-          </Attention>
-        )}
-        <Attention title="Kantin: harga beli > harga jual" count={overpriced.length} tone="warn" href={to('owner.kantin')}
-          explain="Barang yang tercatat dibeli lebih mahal dari harga jualnya, biasanya harga beli per pak/dus dicatat per pcs. Buka barang untuk memperbaiki.">
-          <Lines empty="Tidak ada." head={['Barang', 'Beli / jual']} items={overpriced.slice(0, 6).map(i => [
-            i.label, `${rp(i.buy)} / ${rp(i.sell)}`, route('shared.items.index', { company: 'KT', q: i.label.match(/^\[([^\]]+)\]/)?.[1] ?? i.label }),
-          ])} />
-        </Attention>
-        <Attention title="Potongan tanpa slip" count={rp(unslipped)} tone="warn" href={to('owner.deductions')}
-          explain="Potongan terbuka atas orang yang tidak punya slip sopir, settlement mitra, komisi atau gaji di sini: tidak akan terpotong otomatis.">
-          <p className="text-muted-foreground">{unslipped ? 'Perlu ditagih manual; Detail berisi daftar orangnya.' : 'Tidak ada.'}</p>
-        </Attention>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel title="Pendapatan per periode" href={to('owner.profit')} explain="Penjualan tiap perusahaan, termasuk bengkel ke Hauling. Periode yang dipilih tebal; klik periode untuk membukanya."><TrendChart data={trend} pick="sales" /></Panel>
+        <Panel title="Laba / margin per periode" href={to('owner.profit')} explain="Hauling: laba truk setelah upah, solar, bengkel, biaya lain dan leasing. Bengkel dan kantin: penjualan − HPP. Klik periode untuk membukanya."><TrendChart data={trend} pick="margin" /></Panel>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-5">
+        <Panel className="xl:col-span-3" title="Truk: hari dan laba" href={to('owner.trucks')} badge={lossTrucks.length > 0 && <Badge variant="destructive">{lossTrucks.length} rugi</Badge>}
+          explain="Tiap truk: hari jalan, di bengkel dan nganggur di periode ini, lalu labanya setelah upah, solar, bengkel, biaya lain dan leasing. Klik truk untuk ceritanya.">
+          <TruckBoard rows={fleet} periodId={periodId} />
+        </Panel>
+        <div className="grid content-start gap-5 xl:col-span-2">
+          <Panel title="Hari truk" href={route('hauling.trucks.status', { company: 'HL', ...(periodId && { period: periodId }) })}
+            explain="Semua truk × semua hari yang sudah lewat di periode ini. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka."><FleetDays days={fleetDays} /></Panel>
+          <Panel title={`Solar di atas toleransi ${pct(tolerance, 0, false)}`} href={to('owner.trucks')} badge={<Badge variant="secondary">{fuelOver.length}</Badge>}
+            explain={`Truk yang solarnya di periode ini lebih dari ${pct(tolerance, 0, false)} di atas standar liter rutenya. Buka truk untuk melihat klaim solarnya.`}>
+            <BarRows empty="Semua truk dalam toleransi." tone="bg-amber-500" items={fuelOver.slice(0, 8).map(t => ({ key: t.truck, left: t.truck, value: t.variance, right: `${pct(t.variance, 1)} · ${num(t.liters)} L`,
+              href: route('hauling.fuel-claims.index', { company: 'HL', tab: 'all', q: t.truck }) }))} />
+            {fuelOver.length > 8 && <p className="pt-1 text-xs text-muted-foreground">+{fuelOver.length - 8} truk lagi</p>}
+          </Panel>
+        </div>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel title="Umur piutang" href={to('owner.receivables')} badge={sum('overdue') > 0 && <Badge variant="destructive">{jt(sum('overdue'))} lewat</Badge>}
+          explain="Yang belum dibayar pelanggan hari ini, per perusahaan dan berapa lama lewat jatuh tempo. Tidak tergantung periode.">
+          <Aging rows={aging} ages={ages} href={to('owner.receivables')} />
+          <h3 className="pt-5 pb-1 font-medium">Lewat jatuh tempo terbesar</h3>
+          <BarRows empty="Tidak ada piutang lewat jatuh tempo." tone="bg-red-500" items={overdue.slice(0, 5).map(r => ({ key: `${r.company}|${r.contact}`, value: r.open, right: rp(r.open), href: to('owner.receivables', { cari: r.contact }),
+            left: <><Co code={r.company} /> {r.contact}<span className="text-xs text-muted-foreground"> · {r.ic && 'antarperusahaan · '}{r.docs} dokumen, s.d. {r.late} hari</span></> }))} />
+        </Panel>
+        <Panel title="Perlu dibereskan" explain="Data yang membuat angka di sini keliru atau potongan yang tidak akan terpotong sendiri. Klik untuk membukanya.">
+          <ul className="grid gap-2">
+            {fixes.map(f => (
+              <li key={f.title}><Link href={f.href} className={cn('grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/60', f.n ? 'border-amber-300 dark:border-amber-700' : '')}>
+                {f.n ? <TriangleAlert className="size-5 text-amber-600" /> : <CircleCheck className="size-5 text-emerald-600" />}
+                <span><span className="flex justify-between gap-3 font-medium"><span>{f.title}</span><span className="tabular-nums">{f.n}</span></span><span className="block text-xs text-muted-foreground">{f.note}</span></span>
+              </Link></li>
+            ))}
+          </ul>
+          {workshop && <p className="pt-3 text-xs text-muted-foreground">{workshop.open} kendaraan masih di bengkel.</p>}
+        </Panel>
       </div>
 
       <Card className="gap-0 pb-0">

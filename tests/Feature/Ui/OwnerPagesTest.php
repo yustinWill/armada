@@ -67,6 +67,28 @@ class OwnerPagesTest extends TestCase
         }
     }
 
+    /** The visuals of Ringkasan show the page's own figures (user, 2026-11-24). */
+    public function test_ringkasans_charts_tie_to_its_figures(): void
+    {
+        $props = $this->asOwner()->get('/pemilik?periode=2026-09-P2')->assertOk()->viewData('page')['props'];
+        $co = collect($props['perCompany'])->keyBy('code');
+        $point = collect($props['trend'])->where('picked', true)->sole();
+        foreach (['HL', 'WS', 'KT'] as $code) {
+            $this->assertEqualsWithDelta($co[$code]['sales'], $point['sales'][$code], 0.01, "{$code} sales");
+            $this->assertEqualsWithDelta($co[$code]['margin'], $point['margin'][$code], 0.01, "{$code} margin");
+            $this->assertEqualsWithDelta($co[$code]['receivable'], collect($props['aging'])->firstWhere('code', $code)['current']
+                + collect($props['aging'])->where('code', $code)->sum(fn ($r) => $r['d30'] + $r['d60'] + $r['d90'] + $r['older']), 0.01, "{$code} aging");
+        }
+        $this->assertSame('2026-09-P2', collect($props['trend'])->last()['code'], 'the trend ends on the period picked');
+        $this->assertEqualsWithDelta($co['HL']['margin'], collect($props['fleet'])->sum('profit'), 0.01);
+        // the truck rows' days are the fleet's days, and a jalan day is one of Laba per Truk's active days
+        foreach (['trip', 'workshop', 'idle'] as $day) {
+            $this->assertSame(collect($props['fleet'])->sum("days.{$day}"), collect($props['fleetDays'])->sum($day), $day);
+        }
+        $profit = TruckProfit::forPeriod($this->period(Company::HAULING, '2026-09-P2'));
+        $this->assertSame($profit->sum('active_days'), collect($props['fleetDays'])->sum('trip'));
+    }
+
     public function test_hauling_figures_come_from_truck_profit_and_productivity(): void
     {
         $period = $this->period(Company::HAULING, '2026-09-P2');

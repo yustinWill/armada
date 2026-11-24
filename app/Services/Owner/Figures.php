@@ -129,6 +129,28 @@ class Figures
             ->mapWithKeys(fn (WorkOrder $wo) => [$wo->vehicle->code => ['number' => $wo->number, 'since' => BusinessTime::day($wo->in_at, 'j M'), 'total' => (float) $wo->total]])->all();
     }
 
+    /**
+     * Sales and laba/margin per company over the periods up to the one picked, oldest first: the same figures Ringkasan
+     * shows for one period. ponytail: each period is its own few queries; cache closed periods if the list grows past 6.
+     *
+     * @return Collection<int, array{code: string, name: string, picked: bool, trips: int, sales: array<string, float>, margin: array<string, float>}>
+     */
+    public function trend(?string $code, int $n = 6): Collection
+    {
+        $upTo = Period::withoutGlobalScopes()->where('code', $code)->max('ends_on');
+
+        return Period::withoutGlobalScopes()->where('starts_on', '<=', BusinessTime::today()->toDateString())->when($upTo, fn ($q) => $q->where('ends_on', '<=', $upTo))
+            ->orderByDesc('starts_on')->get()->unique('code')->take($n)->reverse()->values()->map(function (Period $p) use ($code) {
+                $trucks = $this->trucks($p->code);
+                $ws = $this->workshop($p->code);
+                $kt = $this->kantin($p->code);
+
+                return ['code' => $p->code, 'name' => $p->name, 'picked' => $p->code === $code, 'trips' => $trucks->sum('trips'),
+                    'sales' => [Company::HAULING => (float) $trucks->sum('income'), Company::WORKSHOP => (float) ($ws['sales'] ?? 0), Company::KANTIN => (float) ($kt['amount'] ?? 0)],
+                    'margin' => [Company::HAULING => (float) $trucks->sum('profit'), Company::WORKSHOP => (float) ($ws['margin'] ?? 0), Company::KANTIN => (float) ($kt['margin'] ?? 0)]];
+            });
+    }
+
     /** Bengkel WSTA in its period of this code: finished work orders, part HPP, commission, what went to hauling. */
     public function workshop(?string $code): ?array
     {
