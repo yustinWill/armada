@@ -74,24 +74,22 @@ export default function Trips({ trips, counts, filters, periods, scope, options 
   const columns = ([
     { key: 'number', label: 'No.', sortable: true, render: t => <Link href={route('hauling.trips.show', t.id)} className="font-mono text-xs text-primary hover:underline">{t.number}</Link> },
     { key: 'date', label: 'Tanggal', sortable: true, render: t => t.dateLabel },
-    { key: 'truck', label: 'Truk', render: t => <TruckLink id={t.truckId} code={t.truck} /> },
-    { key: 'driver', label: 'Sopir', render: t => <DriverLink id={t.driverId} name={t.driver} /> },
-    { key: 'route', label: 'Rute', render: t => <RouteLink id={t.routeId} code={t.route} /> },
-    { key: 'customer', label: 'Pelanggan', className: 'text-muted-foreground', render: t => <CustomerLink id={t.customerId} name={t.customer} /> },
+    // pairs share a cell so the money and the buttons fit beside each other on a laptop
+    { key: 'truck', label: 'Truk · sopir', render: t => <><TruckLink id={t.truckId} code={t.truck} /><div className="text-xs"><DriverLink id={t.driverId} name={t.driver} /></div></> },
+    { key: 'route', label: 'Rute · pelanggan', render: t => <><RouteLink id={t.routeId} code={t.route} /><div className="text-xs text-muted-foreground"><CustomerLink id={t.customerId} name={t.customer} /></div></> },
     { key: 'status', label: 'Status', legend: TRIP_LEGEND, render: t => <StatusPill style={TRIP_STATUS[t.status]} /> },
-    { key: 'destination_kg', label: 'Netto tujuan', align: 'right', sortable: true, render: t => (t.destinationKg ? num(t.destinationKg) + ' kg' : '–') },
     {
-      key: 'shrink', label: 'Susut', align: 'right',
-      render: t => t.shrinkOver ? (
+      key: 'destination_kg', label: 'Netto · susut', align: 'right', sortable: true,
+      render: t => <>{t.destinationKg ? num(t.destinationKg) + ' kg' : '–'}<div className="text-xs text-muted-foreground">{t.shrinkOver ? (
         <Tooltip>
           <TooltipTrigger render={<span className="inline-flex items-center gap-1 font-semibold text-red-600" />}><AlertTriangle className="size-3.5" />{shrinkLabel(t.shrink)}</TooltipTrigger>
           <TooltipContent>Melewati batas {num(t.shrinkTolerance * 100, 1)}% di kontrak pelanggan</TooltipContent>
         </Tooltip>
-      ) : shrinkLabel(t.shrink),
+      ) : t.destinationKg ? shrinkLabel(t.shrink) : ''}</div></>,
     },
     { key: 'advance', label: 'Uang jalan', align: 'right', render: t => rp(t.advance) },
-    { key: 'income', label: 'Pendapatan', align: 'right', sortable: true, render: t => <span className="font-medium">{rp(t.income)}</span> },
-  ] as Column<Trip>[]).filter(c => !onRoad || !['destination_kg', 'shrink', 'income'].includes(c.key))
+    { key: 'income', label: 'Pendapatan', align: 'right', sortable: true, render: t => <><span className="font-medium">{rp(t.income)}</span><div className="text-xs text-muted-foreground">uang jalan {rp(t.advance)}</div></> },
+  ] as Column<Trip>[]).filter(c => !(onRoad ? ['destination_kg', 'income'] : ['advance']).includes(c.key))
 
   return (
     <AppLayout
@@ -117,7 +115,9 @@ export default function Trips({ trips, counts, filters, periods, scope, options 
         </>}
         empty={filters.tab === 'open' ? 'Tidak ada surat tugas yang menunggu tiba.' : undefined}
         actions={t => <>
-          {t.status === 'open' && can('entry') && <Button size="sm" variant="outline" onClick={() => setWeighing(t)}><Scale /> Catat tiba</Button>}
+          {t.status === 'open' && can('entry') && (onRoad
+            ? <Button size="sm" variant="outline" onClick={() => setWeighing(t)}><Scale /> Catat tiba</Button>
+            : <Button size="icon-sm" variant="outline" aria-label="Catat tiba" title="Catat tiba" onClick={() => setWeighing(t)}><Scale /></Button>)}
           <Button size="icon-sm" variant="ghost" aria-label="Cetak" render={<a href={route('hauling.trips.print', t.id)} target="_blank" />}><Printer /></Button>
           {t.status === 'open' && <>
             {can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(t)}><Pencil /></Button>}
