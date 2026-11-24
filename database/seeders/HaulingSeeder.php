@@ -78,8 +78,9 @@ class HaulingSeeder extends Seeder
                 'code' => $t['code'], 'plate' => sprintf('KT %d %s%s', 8000 + $h % 1900, chr(65 + $h % 26), chr(65 + ($h >> 5) % 26)),
                 'model' => self::MODELS[$h % 4], 'tank_liters' => 200, 'partner_id' => $t['own'] ? null : $partners[$t['partner']],
                 'in_service_on' => '2024-0'.(1 + $h % 9).'-01',
-                'leasing_per_month' => $t['leasingPerPeriod'], 'leasing_left' => $t['leasingLeft'],
-                'dp_per_month' => $t['dpLeft'] ? 1500000 : 0, 'dp_left' => $t['dpLeft'],
+                // Lark's amounts are per half-month (one base per half; user, 2026-11-24): the master keeps the month
+                'leasing_per_month' => $t['leasingPerPeriod'] * 2, 'leasing_left' => $t['leasingLeft'],
+                'dp_per_month' => $t['dpLeft'] ? 1500000 * 2 : 0, 'dp_left' => $t['dpLeft'],
             ]);
         }
         $trucks = Truck::where('company_id', $this->hl->id)->get()->keyBy('code');

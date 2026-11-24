@@ -11,12 +11,12 @@ menemukan yang membingungkan sebelum data asli masuk.
 
 ## 0. Persiapan — Pemilik, sekali sebelum yang lain mulai
 
-Okt periode 2 sudah ditambahkan di ketiga perusahaan (10 Nov 2026). Cukup periksa.
+Periode dibagi dua tiap bulan (1–14 dan 15–akhir bulan). Di staging sudah ada Sep periode 1 sampai Nov periode 2 di ketiga perusahaan (24 Nov 2026). Cukup periksa.
 
 | No | Langkah | Yang harus terlihat | OK | Catatan |
 |---|---|---|---|---|
-| 1 | Di tab **Hauling**: **Pengaturan → Periode**. | Ada `2026-10-P2` Okt periode 2, 28 Okt 2026 – 27 Nov 2026, Terbuka. | ☐ | |
-| 2 | Ulangi di tab **Bengkel** dan **Kantin**. | Tiga perusahaan punya Okt periode 2. | ☐ | |
+| 1 | Di tab **Hauling**: **Pengaturan → Periode**. | Enam periode, `2026-09-P1` s.d. `2026-11-P2`; yang terakhir Nov periode 2, 15 Nov 2026 – 30 Nov 2026, Terbuka. | ☐ | |
+| 2 | Ulangi di tab **Bengkel** dan **Kantin**. | Tiga perusahaan punya Nov periode 2. | ☐ | |
 
 **Sopir uji:** **D-01 Budi Kurniawan**. Pakai sopir ini di bagian 1 dan 2.
 
@@ -45,7 +45,7 @@ Okt periode 2 sudah ditambahkan di ketiga perusahaan (10 Nov 2026). Cukup periks
 | No | Langkah | Yang harus terlihat | OK | Catatan |
 |---|---|---|---|---|
 | 1 | **Klaim Solar**: **Setujui** klaim dari Admin. | Status klaim berubah jadi disetujui. | ☐ | |
-| 2 | **Slip Sopir** → **Buat slip periode**, pilih **Okt periode 2**. Di **Potong utang kantin?**, centang sopir uji (belum tercentang sendiri). **Buat**. | Slip sopir uji memuat potongan kantin. | ☐ | |
+| 2 | **Slip Sopir** → **Buat slip periode**, pilih **Nov periode 2** (periode berjalan). Di **Potong utang kantin?**, centang sopir uji (belum tercentang sendiri). **Buat**. | Slip sopir uji memuat potongan kantin. | ☐ | |
 | 3 | Masuk sebagai **Kasir Kantin** → **Siapa Berutang**. | Sopir uji tidak berutang lagi. | ☐ | |
 | 4 | **Tagihan Pelanggan** → **Buat tagihan periode**. | Tagihan per pelanggan berisi ritase periode itu. | ☐ | |
 | 5 | **Laporan → Laba per Truk**. | Truk dari Admin langkah 1 ada; pendapatan, upah, solar dan biaya masuk akal. | ☐ | |
@@ -89,23 +89,23 @@ Okt periode 2 sudah ditambahkan di ketiga perusahaan (10 Nov 2026). Cukup periks
 
 Menutup periode mengunci datanya dan mencatat leasing truk dari sisa leasing. Kerjakan berurutan, dengan peran yang
 disebut. Staging sengaja punya yang belum selesai: komisi Sep periode 2 di Bengkel, 3 surat tugas yang belum tiba
-sejak 27 Okt, dan settlement mitra Okt periode 1.
+sejak 27 Okt, dan settlement mitra Okt periode 1 dan 2.
 
 | No | Peran | Langkah | Yang harus terlihat | OK | Catatan |
 |---|---|---|---|---|---|
-| 1 | Akuntan Grup | Hauling → **Pengaturan → Periode** → **Ubah penguncian**, isi `27/10/2026`. **Jangan Simpan** dulu, klik **Batal**. | Kotak kuning **Belum selesai di periode yang akan dikunci**: Surat Tugas belum selesai (3), Settlement mitra (Mitra A, B, C). Di bawahnya tabel leasing Sep periode 2 dan Okt periode 1. | ☐ | |
+| 1 | Akuntan Grup | Hauling → **Pengaturan → Periode** → **Ubah penguncian**, isi `31/10/2026`. **Jangan Simpan** dulu, klik **Batal**. | Kotak kuning **Belum selesai di periode yang akan dikunci**: Okt periode 1 (Settlement mitra: Mitra A, B, C) dan Okt periode 2 (Surat Tugas belum selesai: 3; Settlement mitra: Mitra A, B, C). Di bawahnya tabel leasing Sep periode 1, Sep periode 2, Okt periode 1 dan Okt periode 2, masing-masing Rp 22.650.000. | ☐ | |
 | 2 | Akuntan Grup | **Master → Truk**: catat **Sisa leasing** truk AK 1. | Rp 31.900.000. | ☐ | |
 | 3 | Kepala Bengkel | Bengkel → **Komisi Mekanik**, periode **Sep periode 2** → **Posting komisi periode**. | Komisi 5 mekanik tercatat. | ☐ | |
 | 4 | Kepala Hauling | **Status Truk**. | Chip **Belum ditutup ≥2 hari** berisi AL 08, AL 10, BR 02. | ☐ | |
 | 5 | Kepala Hauling | **Surat Tugas & Ritase**: pada surat tugas AL 08, AL 10 dan BR 02 (27 Okt), klik ikon **Batalkan** (⊘) → konfirmasi. | Ketiganya batal; chip **Belum ditutup** hilang dari Status Truk. | ☐ | |
-| 6 | Kepala Hauling | **Settlement Mitra** → **Buat settlement periode**, pilih **Okt periode 1** → **Buat**. | 3 settlement dibuat (Mitra A, B, C). | ☐ | |
-| 7 | Akuntan Grup | Hauling → **Periode** → **Ubah penguncian**, isi `27/10/2026`. | Tidak ada kotak kuning lagi. Leasing Sep periode 2 dan Okt periode 1 masing-masing Rp 22.650.000; AK 1 sisa sesudahnya Rp 26.100.000. | ☐ | |
-| 8 | Akuntan Grup | **Simpan**. | Pesan: dikunci sampai 27 Okt 2026, leasing 2 periode dicatat. Kedua periode jadi **Terkunci**. | ☐ | |
-| 9 | Akuntan Grup | **Master → Truk**: lihat **Sisa leasing** AK 1. | Rp 26.100.000: turun Rp 5.800.000, sama dengan dialog. | ☐ | |
-| 10 | Kepala Hauling | **Laporan → Laba per Truk**, periode Okt periode 1. | Leasing tiap truk sama dengan tabel di dialog langkah 7. | ☐ | |
-| 11 | Admin Hauling | **Buat surat tugas** dengan tanggal `20/10/2026`. | Ditolak: pesan "… dikunci sampai 27 Okt 2026 …". | ☐ | |
-| 12 | Akuntan Grup | Hauling → **Periode** → **Ubah penguncian**, isi `15/10/2026`. **Jangan Simpan**, klik **Batal**. | Kotak **Dokumen yang sudah dibuat tidak ikut berubah** menyebut slip sopir, settlement dan tagihan Okt periode 1. | ☐ | |
-| 13 | Akuntan Grup | Bengkel → **Periode** → **Ubah penguncian**, isi `27/10/2026`, lalu **Batal**. | Tidak ada kotak kuning (komisi sudah diposting di langkah 3). | ☐ | |
+| 6 | Kepala Hauling | **Settlement Mitra** → **Buat settlement periode**, pilih **Okt periode 1** → **Buat**, lalu ulangi untuk **Okt periode 2**. | 3 settlement dibuat tiap periode (Mitra A, B, C). | ☐ | |
+| 7 | Akuntan Grup | Hauling → **Periode** → **Ubah penguncian**, isi `31/10/2026`. | Tidak ada kotak kuning lagi. Leasing Sep periode 1 s.d. Okt periode 2 masing-masing Rp 22.650.000; AK 1 sisa sesudahnya Rp 20.300.000. | ☐ | |
+| 8 | Akuntan Grup | **Simpan**. | Pesan: dikunci sampai 31 Okt 2026, leasing 4 periode dicatat. Keempat periode jadi **Terkunci**. | ☐ | |
+| 9 | Akuntan Grup | **Master → Truk**: lihat **Sisa leasing** AK 1. | Rp 20.300.000: turun Rp 11.600.000, sama dengan dialog (2.900.000 tiap periode). | ☐ | |
+| 10 | Kepala Hauling | **Laporan → Laba per Truk**, periode Okt periode 2. | Leasing tiap truk sama dengan tabel di dialog langkah 7. | ☐ | |
+| 11 | Admin Hauling | **Buat surat tugas** dengan tanggal `20/10/2026`. | Ditolak: pesan "… dikunci sampai 31 Okt 2026 …". | ☐ | |
+| 12 | Akuntan Grup | Hauling → **Periode** → **Ubah penguncian**, isi `14/10/2026`. **Jangan Simpan**, klik **Batal**. | Kotak **Dokumen yang sudah dibuat tidak ikut berubah** menyebut slip sopir, settlement dan tagihan Okt periode 2. | ☐ | |
+| 13 | Akuntan Grup | Bengkel → **Periode** → **Ubah penguncian**, isi `31/10/2026`, lalu **Batal**. | Tidak ada kotak kuning (komisi sudah diposting di langkah 3). | ☐ | |
 
 ## Setelah selesai
 
