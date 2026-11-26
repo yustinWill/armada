@@ -47,7 +47,8 @@ class DriverController extends Controller
                 'id' => $c->id, 'number' => $c->number, 'day' => $c->date->toDateString(), 'date' => $c->date->translatedFormat('j M Y'), 'truck' => $c->truck->code, 'truckId' => $c->truck_id, 'trips' => $c->trips_count,
                 'liters' => $c->liters(), 'standard' => $c->standard_liters, 'variance' => $c->variance(), 'over' => $c->isOver($setting), 'amount' => $c->amount, 'status' => $c->status,
             ])->values(),
-            'slips' => Slip::with('period')->where('driver_id', $contact->id)->orderByDesc('id')->limit(12)->get()->map(fn (Slip $s) => [
+            'slips' => Slip::with('period')->where('driver_id', $contact->id)->orderByDesc('id')
+                ->when($from, fn ($q) => $q->whereHas('period', fn ($p) => $p->where('starts_on', '<=', $to)->where('ends_on', '>=', $from)))->limit(12)->get()->map(fn (Slip $s) => [
                 'id' => $s->id, 'number' => $s->number, 'period' => $s->period?->name, 'wages' => $s->wages, 'advances' => $s->advances,
                 'deductions' => $s->deductions, 'net' => $s->net, 'paid' => (bool) $s->paid_at,
             ])->values(),

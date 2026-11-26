@@ -164,12 +164,13 @@ export function TruckStatusSummary({ trucks, query }: { trucks: TruckRow[]; quer
     ...(['idleLong', 'stuck'] as const).map((key): [string, string, number, string] => [key, FLAGS[key][0], trucks.filter(t => t[key]).length, 'bg-amber-500']),
   ]
   return (
-    <Card size="sm" className="h-full gap-2">
-      <CardHeader>
+    <Card size="sm" className="relative h-full gap-2 overflow-hidden bg-gradient-to-br from-sky-50/70 to-card shadow-xs dark:from-sky-500/5">
+      <span className="absolute inset-y-0 left-0 w-1 bg-sky-400" />
+      <CardHeader className="pl-5">
         <CardDescription className="text-xs font-medium tracking-wide uppercase">Truk sekarang</CardDescription>
         <CardAction><Link href={page()} className="text-xs text-muted-foreground hover:text-foreground">Status truk <ArrowRight className="inline size-3" /></Link></CardAction>
       </CardHeader>
-      <CardContent className="flex flex-wrap gap-1.5">
+      <CardContent className="flex flex-wrap gap-1.5 pl-5">
         {chips.filter(([key, , n]) => n > 0 || !['idleLong', 'stuck', 'inactive'].includes(key)).map(([key, label, n, dot]) => (
           <Link key={key} href={page({ status: key })} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition-colors hover:bg-muted">
             <span className={cn('size-2 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>

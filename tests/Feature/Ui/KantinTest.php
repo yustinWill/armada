@@ -185,7 +185,7 @@ class KantinTest extends TestCase
         $this->get("/KT/laba-rugi?period={$period->id}")->assertInertia(fn (Page $page) => $page
             ->where('total.salaries', 1000000)->where('total.estimate', 1000000)
             ->where('total', fn ($t) => abs($t['net'] - ($t['margin'] - 1000000)) < 0.01)
-            ->where('byPeriod', fn ($rows) => collect($rows)->firstWhere('id', $period->id)['salaries'] == 1000000));
+            ->missing('byPeriod')); // the page shows the picked period only
 
         // posted with a bonus: the slip's gross, no estimate (its kantin deduction is not a lower cost)
         $this->post('/KT/gaji/posting', ['period' => $period->id, 'kantin' => [$staff->id], 'lines' => [$staff->id => ['bonus' => 200000]]])->assertSessionHas('success');

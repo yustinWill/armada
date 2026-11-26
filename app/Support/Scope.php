@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Period;
 use App\Services\Hauling\Periods;
 use Illuminate\Http\Request;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
 /**
@@ -23,9 +24,7 @@ class Scope
     {
         $date = fn (string $key) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query($key)) ? $request->query($key) : null;
         if ($default === 'month' && ! $request->filled('view') && ! $request->filled('period')) {
-            $day = Periods::current()?->starts_on ?? BusinessTime::today();
-
-            return ['range', null, $day->copy()->startOfMonth()->toDateString(), min($day->copy()->endOfMonth()->toDateString(), BusinessTime::today()->toDateString())];
+            return self::monthOf(Periods::current()?->starts_on ?? BusinessTime::today());
         }
         $view = in_array($request->query('view'), ['period', 'all', 'range'], true) ? $request->query('view')
             : ($request->filled('period') ? 'period' : $default);
@@ -40,6 +39,12 @@ class Scope
         $period = Periods::find($request->query('period')) ?? Periods::current();
 
         return ['period', $period, $period?->starts_on->toDateString(), $period?->ends_on->toDateString()];
+    }
+
+    /** The calendar month of a day as a range view (capped at today): what a page opens on (see read()'s 'month'). */
+    public static function monthOf(CarbonInterface $day): array
+    {
+        return ['range', null, $day->copy()->startOfMonth()->toDateString(), min($day->copy()->endOfMonth()->toDateString(), BusinessTime::today()->toDateString())];
     }
 
     /** What PeriodPicker shows as its value. */

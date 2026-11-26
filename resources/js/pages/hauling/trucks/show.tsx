@@ -133,7 +133,16 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
   // a figure opens its breakdown; without a story (nothing in the scope) it jumps to its section as before
   const opens = (p: Panel) => (story?.profit != null ? { onClick: () => setPanel(p) } : {})
   const go = (q: Record<string, string>) => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })
-  const month = (m?: string | number) => { const at = byMonth.find(x => x.month === m); if (at) go({ view: 'range', from: at.from, to: at.to }) }
+  // two questions, two views: the period picked, and every period since the data began (that one ignores the picker)
+  const [tab, setTab] = useState<'period' | 'riwayat'>(() => (new URLSearchParams(window.location.search).get('tampil') === 'riwayat' ? 'riwayat' : 'period'))
+  const pick = (v: 'period' | 'riwayat') => {
+    setTab(v)
+    const url = new URL(window.location.href)
+    v === 'riwayat' ? url.searchParams.set('tampil', 'riwayat') : url.searchParams.delete('tampil')
+    window.history.replaceState(window.history.state, '', url)
+  }
+  const open = (q: Record<string, string>) => { pick('period'); go(q) }
+  const month = (m?: string | number) => { const at = byMonth.find(x => x.month === m); if (at) open({ view: 'range', from: at.from, to: at.to }) }
   const [checking, setChecking] = useState(false)
   const [removing, setRemoving] = useState<TankRow | null>(null)
   const [kind, setKind] = useState<'fill' | 'trip' | 'check' | 'all'>('all')
@@ -157,7 +166,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
     <AppLayout title={`Truk ${t.code}`} active="Master"
       actions={<>
         <TruckActions t={t} onTankCheck={() => setChecking(true)} />
-        <PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />
+        {tab === 'period' && <PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}
       </>}>
 
       <TruckSpec t={t} now={status && s && <>
@@ -166,10 +175,15 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         {status.since && <span className="text-muted-foreground">sejak {when(status.since, { year: false })}</span>}
       </>} />
 
+      <Tabs value={tab} onValueChange={v => pick(v as 'period' | 'riwayat')}>
+        <TabsList><TabsTrigger value="period">Periode terpilih</TabsTrigger><TabsTrigger value="riwayat">Riwayat</TabsTrigger></TabsList>
+      </Tabs>
+
+      {tab === 'period' ? <>
       <Figures items={[
         { ...opens('trips'), label: 'Rit', value: num(kpis.trips), note: `${num(kpis.tonnes, 1)} ton`, href: '#ritase' },
         { ...opens('income'), label: 'Pendapatan', value: jt(kpis.income), note: `upah sopir ${jt(kpis.wages)}`, href: '#ritase' },
-        { ...opens('net'), label: 'Laba', value: kpis.profit === null ? '–' : jt(kpis.profit), strong: true, tone: kpis.profit === null ? undefined : kpis.profit < 0 ? 'bad' : 'good', href: '#laba',
+        { ...opens('net'), label: 'Laba', value: kpis.profit === null ? '–' : jt(kpis.profit), strong: true, tone: kpis.profit === null ? undefined : kpis.profit < 0 ? 'bad' : 'good',
           note: <>{kpis.profit !== null && kpis.trips > 0 && `${rp(Math.round(kpis.profit / kpis.trips))} per rit · `}{t.own ? 'setelah semua biaya' : 'milik mitra lewat settlement'}</> },
         { ...opens('fuel'), label: 'Solar vs standar', value: fuel === null ? '–' : pct(fuel, 1), tone: fuel !== null && fuel > tolerance ? 'bad' : undefined, href: '#solar',
           note: claims.length ? `${num(claims.length)} klaim · ${num(liters)} L, standar ${num(standard)} L` : 'belum ada klaim' },
@@ -180,65 +194,6 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       ]} />
 
       {story && <TruckStory story={story} panel={panel} onPanel={setPanel} />}
-
-      <Chart id="laba" title="Laba dan biaya per periode" note="Semua periode sejak data ada (yang dipilih tebal). Batang = biaya bertumpuk, garis abu putus-putus = pendapatan, garis biru = laba (pendapatan − semua biaya). Arahkan ke periode untuk rinciannya, klik untuk membukanya.">
-        {/* what the truck still owes, only while it owes it (user, 2026-11-13: not a fact of every truck, so not on the spec card) */}
-        {(t.leasingLeft > 0 || t.dpLeft > 0) && (
-          <p className="mb-4 rounded-lg bg-muted/50 px-3 py-2 text-sm">
-            <span className="text-muted-foreground">Cicilan truk: </span>
-            {[t.leasingLeft > 0 && `leasing ${jt(t.leasing)}/bulan, sisa ${jt(t.leasingLeft)}`, t.dpLeft > 0 && `DP ${jt(t.dp)}/bulan, sisa ${jt(t.dpLeft)}`].filter(Boolean).join(' · ')}
-          </p>
-        )}
-        {byPeriod.length ? (
-          <ChartContainer config={periodConfig} className="h-72 w-full">
-            <ComposedChart data={byPeriod} className="cursor-pointer" onClick={e => { const p = byPeriod.find(x => x.name === e?.activeLabel); if (p) go({ period: String(p.id) }) }}>
-              <CartesianGrid vertical={false} />
-              <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={11} />
-              <YAxis tickLine={false} axisLine={false} {...money} />
-              <ReferenceLine y={0} stroke="var(--border)" />
-              <ChartTooltip content={<PnlTooltip />} />
-              <ChartLegend content={<ChartLegendContent />} />
-              {(['wages', 'fuel', 'workshop', 'other', 'leasing'] as const).map(k => <Bar key={k} dataKey={k} stackId="cost" fill={`var(--color-${k})`} maxBarSize={64}>{fade(byPeriod, `var(--color-${k})`)}</Bar>)}
-              <Line dataKey="income" type="monotone" stroke="var(--color-income)" strokeWidth={1.5} strokeDasharray="5 4" dot={{ r: 2.5 }} />
-              <Line dataKey="profit" type="monotone" stroke="var(--color-profit)" strokeWidth={2.5} dot={{ r: 3 }} />
-            </ComposedChart>
-          </ChartContainer>
-        ) : <Empty>Belum ada periode.</Empty>}
-      </Chart>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua. Klik bulan untuk membukanya.">
-          {byMonth.some(m => m.wsta || m.outside) ? (
-            <ChartContainer config={workshopConfig} className="h-60 w-full">
-              <BarChart data={byMonth} className="cursor-pointer" onClick={e => month(e?.activeLabel)}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} />
-                <YAxis tickLine={false} axisLine={false} {...money} />
-                <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => <span className="flex w-full justify-between gap-4"><span>{workshopConfig[n as keyof typeof workshopConfig]?.label}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Bar dataKey="wsta" stackId="w" fill="var(--color-wsta)" maxBarSize={40}>{fade(byMonth, 'var(--color-wsta)')}</Bar>
-                <Bar dataKey="outside" stackId="w" fill="var(--color-outside)" radius={[3, 3, 0, 0]} maxBarSize={40}>{fade(byMonth, 'var(--color-outside)')}</Bar>
-              </BarChart>
-            </ChartContainer>
-          ) : <Empty>Belum ada biaya bengkel.</Empty>}
-        </Chart>
-        <Chart title="Rit dan ton per bulan" note="Semua waktu (bulan yang dipilih tebal): seberapa sering truk ini jalan. Klik bulan untuk membukanya.">
-          {byMonth.some(m => m.trips) ? (
-            <ChartContainer config={workConfig} className="h-60 w-full">
-              <ComposedChart data={byMonth} className="cursor-pointer" onClick={e => month(e?.activeLabel)}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} />
-                <YAxis yAxisId="t" tickLine={false} axisLine={false} width={44} />
-                <YAxis yAxisId="r" orientation="right" tickLine={false} axisLine={false} width={32} allowDecimals={false} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Bar yAxisId="t" dataKey="tonnes" fill="var(--color-tonnes)" radius={3} maxBarSize={40}>{fade(byMonth, 'var(--color-tonnes)')}</Bar>
-                <Line yAxisId="r" dataKey="trips" type="monotone" stroke="var(--color-trips)" strokeWidth={2} dot={{ r: 2.5 }} />
-              </ComposedChart>
-            </ChartContainer>
-          ) : <Empty>Belum ada ritase.</Empty>}
-        </Chart>
-      </div>
 
       <Chart id="solar" title="Estimasi solar di tangki" note={`${scope.label}, diteruskan dari sebelumnya: + liter tiap klaim, − standar rute tiap ritase. Sisa solar terbawa ke pengisian berikutnya, jadi isi ulang tidak terbaca boros. Cek tangki menyetel estimasi ke isi yang terbaca.`}
         action={can('approve') && <Button variant="outline" size="sm" onClick={() => setChecking(true)}><Gauge /> Catat cek tangki</Button>}>
@@ -382,6 +337,67 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       <Confirm open={!!removing} title="Hapus cek tangki ini?" destructive confirmLabel="Hapus" onCancel={() => setRemoving(null)}
         description={`${removing?.date}: ${num(removing?.balance ?? 0)} L (${removing?.note}). Estimasi kembali dihitung tanpa cek ini; catatannya tetap tersimpan dengan nama yang menghapus.`}
         onConfirm={() => router.delete(route('hauling.trucks.tank-checks.destroy', { truck: t.id, check: removing!.id }), { preserveScroll: true, onSuccess: () => setRemoving(null) })} />
+      </> : <>
+        {/* every period since the data began, the picker is hidden (user, 2026-11-26); a bar opens that period */}
+      <Chart id="laba" title="Laba dan biaya per periode" note="Semua periode sejak data ada (yang dipilih tebal). Batang = biaya bertumpuk, garis abu putus-putus = pendapatan, garis biru = laba (pendapatan − semua biaya). Arahkan ke periode untuk rinciannya, klik untuk membukanya.">
+        {/* what the truck still owes, only while it owes it (user, 2026-11-13: not a fact of every truck, so not on the spec card) */}
+        {(t.leasingLeft > 0 || t.dpLeft > 0) && (
+          <p className="mb-4 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+            <span className="text-muted-foreground">Cicilan truk: </span>
+            {[t.leasingLeft > 0 && `leasing ${jt(t.leasing)}/bulan, sisa ${jt(t.leasingLeft)}`, t.dpLeft > 0 && `DP ${jt(t.dp)}/bulan, sisa ${jt(t.dpLeft)}`].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        {byPeriod.length ? (
+          <ChartContainer config={periodConfig} className="h-72 w-full">
+            <ComposedChart data={byPeriod} className="cursor-pointer" onClick={e => { const p = byPeriod.find(x => x.name === e?.activeLabel); if (p) open({ period: String(p.id) }) }}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={11} />
+              <YAxis tickLine={false} axisLine={false} {...money} />
+              <ReferenceLine y={0} stroke="var(--border)" />
+              <ChartTooltip content={<PnlTooltip />} />
+              <ChartLegend content={<ChartLegendContent />} />
+              {(['wages', 'fuel', 'workshop', 'other', 'leasing'] as const).map(k => <Bar key={k} dataKey={k} stackId="cost" fill={`var(--color-${k})`} maxBarSize={64}>{fade(byPeriod, `var(--color-${k})`)}</Bar>)}
+              <Line dataKey="income" type="monotone" stroke="var(--color-income)" strokeWidth={1.5} strokeDasharray="5 4" dot={{ r: 2.5 }} />
+              <Line dataKey="profit" type="monotone" stroke="var(--color-profit)" strokeWidth={2.5} dot={{ r: 3 }} />
+            </ComposedChart>
+          </ChartContainer>
+        ) : <Empty>Belum ada periode.</Empty>}
+      </Chart>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua. Klik bulan untuk membukanya.">
+          {byMonth.some(m => m.wsta || m.outside) ? (
+            <ChartContainer config={workshopConfig} className="h-60 w-full">
+              <BarChart data={byMonth} className="cursor-pointer" onClick={e => month(e?.activeLabel)}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} />
+                <YAxis tickLine={false} axisLine={false} {...money} />
+                <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => <span className="flex w-full justify-between gap-4"><span>{workshopConfig[n as keyof typeof workshopConfig]?.label}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar dataKey="wsta" stackId="w" fill="var(--color-wsta)" maxBarSize={40}>{fade(byMonth, 'var(--color-wsta)')}</Bar>
+                <Bar dataKey="outside" stackId="w" fill="var(--color-outside)" radius={[3, 3, 0, 0]} maxBarSize={40}>{fade(byMonth, 'var(--color-outside)')}</Bar>
+              </BarChart>
+            </ChartContainer>
+          ) : <Empty>Belum ada biaya bengkel.</Empty>}
+        </Chart>
+        <Chart title="Rit dan ton per bulan" note="Semua waktu (bulan yang dipilih tebal): seberapa sering truk ini jalan. Klik bulan untuk membukanya.">
+          {byMonth.some(m => m.trips) ? (
+            <ChartContainer config={workConfig} className="h-60 w-full">
+              <ComposedChart data={byMonth} className="cursor-pointer" onClick={e => month(e?.activeLabel)}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} />
+                <YAxis yAxisId="t" tickLine={false} axisLine={false} width={44} />
+                <YAxis yAxisId="r" orientation="right" tickLine={false} axisLine={false} width={32} allowDecimals={false} />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar yAxisId="t" dataKey="tonnes" fill="var(--color-tonnes)" radius={3} maxBarSize={40}>{fade(byMonth, 'var(--color-tonnes)')}</Bar>
+                <Line yAxisId="r" dataKey="trips" type="monotone" stroke="var(--color-trips)" strokeWidth={2} dot={{ r: 2.5 }} />
+              </ComposedChart>
+            </ChartContainer>
+          ) : <Empty>Belum ada ritase.</Empty>}
+        </Chart>
+      </div>
+      </>}
     </AppLayout>
   )
 }

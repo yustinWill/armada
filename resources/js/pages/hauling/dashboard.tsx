@@ -3,7 +3,8 @@ import { type FleetDay, FleetDays } from '../owner/visuals'
 import { FleetGrid, type GridRow } from './fleet-grid'
 import { Link, router } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { Banknote, FileText, Fuel, Receipt, TrendingUp, Truck } from 'lucide-react'
+import { Kpi } from '@/components/kpi'
 import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
 import { Section } from '@/components/dash-section'
@@ -32,22 +33,7 @@ type Props = {
   fleetDays: FleetDay[]
 }
 
-function Stat({ label, value, note, tone, href, change, sub }: { label: string; value: string; note?: string; tone?: 'good' | 'bad' | 'warn'; href: string; change?: ReactNode; sub?: ReactNode }) {
-  return (
-    <Link href={href} className="group">
-      <Card size="sm" className="h-full transition-colors group-hover:bg-muted/50">
-        <CardHeader>
-          <CardDescription className="flex items-center justify-between text-xs font-medium tracking-wide uppercase">
-            {label} <ArrowRight className="size-3.5 opacity-40 transition-opacity group-hover:opacity-80" />
-          </CardDescription>
-          <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-2xl font-semibold tracking-tight tabular-nums">{value}</span>{change}</div>
-          {note && <p className={cn('text-xs', { good: 'text-emerald-600', bad: 'text-red-600', warn: 'text-amber-600' }[tone ?? 'good'] ?? '', !tone && 'text-muted-foreground')}>{note}</p>}
-          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
-        </CardHeader>
-      </Card>
-    </Link>
-  )
-}
+const Stat = Kpi
 
 const chartConfig = {
   trips: { label: 'Rit', color: '#93c5fd' },
@@ -81,13 +67,13 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
         {/* the four counts 2×2, stretched to the feed's height: no blank on either side (user, 2026-11-03) */}
         <div className="grid gap-5 lg:grid-cols-5">
           <div className="grid grid-cols-2 gap-3 lg:col-span-2 lg:grid-rows-2">
-            <Stat label="Surat tugas berjalan" value={num(k.openTrips)} href={route('hauling.trips.index', { tab: 'open' })}
+            <Stat icon={FileText} label="Surat tugas berjalan" value={num(k.openTrips)} href={route('hauling.trips.index', { tab: 'open' })}
               note={k.openLate ? `${k.openLate} lewat 24 jam belum tiba` : 'menunggu tiba'} tone={k.openLate ? 'bad' : k.openTrips ? 'warn' : undefined}
               sub={k.openOldest && `terlama berangkat ${ago(k.openOldest)}`} />
-            <Stat label="Klaim solar menunggu" value={num(k.pendingClaims)} href={route('hauling.fuel-claims.index', { tab: 'pending' })}
+            <Stat icon={Fuel} label="Klaim solar menunggu" value={num(k.pendingClaims)} href={route('hauling.fuel-claims.index', { tab: 'pending' })}
               note={k.pendingOver ? `${k.pendingOver} di atas toleransi` : 'belum disetujui / dipotong'} tone={k.pendingOver ? 'bad' : k.pendingClaims ? 'warn' : undefined}
               sub={k.pendingClaims > 0 && `nilai ${jt(k.pendingAmount)} · terlama ${k.pendingOldest}`} />
-            <Stat label="Piutang pelanggan" value={jt(k.receivable)} href={route('hauling.invoices.index', { status: 'open' })}
+            <Stat icon={Receipt} label="Piutang pelanggan" value={jt(k.receivable)} href={route('hauling.invoices.index', { status: 'open' })}
               note={k.overdue ? `${jt(k.overdue)} lewat jatuh tempo (${k.overdueInvoices} tagihan)` : 'belum ada yang lewat jatuh tempo'} tone={k.overdue ? 'bad' : 'good'}
               sub={`${k.receivableCustomers} pelanggan belum lunas`} />
             <TruckStatusSummary trucks={trucks} query={inPeriod} />
@@ -98,13 +84,13 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
 
       <Section title="Periode" action={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Ritase" value={num(k.trips)} note={`${num(k.tonnes)} ton · ${k.trucks} truk`} href={route('hauling.trips.index', { tab: 'done', ...inPeriod })}
+          <Stat icon={Truck} label="Ritase" value={num(k.trips)} note={`${num(k.tonnes)} ton · ${k.trucks} truk`} href={route('hauling.trips.index', { tab: 'done', ...inPeriod })}
             change={compare && <Change now={k.trips} before={compare.trips} />} />
-          <Stat label="Pendapatan" value={jt(k.income)} note="per truk di Laba per Truk" href={route('hauling.reports.show', { report: 'laba-truk', ...inPeriod })}
+          <Stat icon={Banknote} label="Pendapatan" value={jt(k.income)} note="per truk di Laba per Truk" href={route('hauling.reports.show', { report: 'laba-truk', ...inPeriod })}
             change={compare && <Change now={k.income} before={compare.income} />} />
-          <Stat label="Laba truk" value={jt(k.profit)} note={`${k.lossTrucks} truk rugi`} tone={k.profit < 0 ? 'bad' : 'good'} href={route('hauling.reports.show', { report: 'laba-truk', ...inPeriod })}
+          <Stat icon={TrendingUp} label="Laba truk" value={jt(k.profit)} note={`${k.lossTrucks} truk rugi`} tone={k.profit < 0 ? 'bad' : 'good'} href={route('hauling.reports.show', { report: 'laba-truk', ...inPeriod })}
             change={compare && <Change now={k.profit} before={compare.profit} money />} />
-          <Stat label="Solar vs standar" value={pct(k.fuelVariance)} note={`${num(k.fuelLiters)} L diklaim`} tone={k.fuelVariance > tolerance ? 'bad' : 'good'} href={route('hauling.fuel-claims.index', { tab: 'all', ...inPeriod })} />
+          <Stat icon={Fuel} label="Solar vs standar" value={pct(k.fuelVariance)} note={`${num(k.fuelLiters)} L diklaim`} tone={k.fuelVariance > tolerance ? 'bad' : 'good'} href={route('hauling.fuel-claims.index', { tab: 'all', ...inPeriod })} />
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <TruckProblems trucks={trucks} tolerance={tolerance} query={inPeriod} />

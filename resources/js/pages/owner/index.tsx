@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react'
-import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react'
+import { ArrowRight, Banknote, CircleCheck, Receipt, TrendingUp, TriangleAlert, Wrench } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { InfoTip } from '@/components/info-tip'
 import { Badge } from '@/components/ui/badge'
@@ -62,13 +62,13 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
   return (
     <OwnerLayout title="Ringkasan" description="Tiga perusahaan dalam satu periode" active="Ikhtisar">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Pendapatan 3 perusahaan" value={jt(sum('sales'))} href={to('owner.profit')}
+        <Stat icon={Banknote} label="Pendapatan 3 perusahaan" value={jt(sum('sales'))} href={to('owner.profit')}
           note={intercompany ? `termasuk ${jt(intercompany)} bengkel ke Hauling (antarperusahaan)` : 'tanpa transaksi antarperusahaan'} />
-        <Stat label="Laba truk hauling" value={jt(hl.margin)} href={to('owner.trucks')} tone={hl.margin < 0 ? 'bad' : lossTrucks.length ? 'warn' : 'good'}
+        <Stat icon={TrendingUp} label="Laba truk hauling" value={jt(hl.margin)} href={to('owner.trucks')} tone={hl.margin < 0 ? 'bad' : lossTrucks.length ? 'warn' : 'good'}
           note={<>{num(hauling.trips)} rit · {num(hauling.tonnes)} ton · {lossTrucks.length} truk rugi
             {hauling.partner !== 0 && <span className="block text-muted-foreground">termasuk truk mitra {jt(hauling.partner)}; di Laba Rugi itu bagian mitra</span>}</>} />
-        <Stat label="Margin bengkel + kantin" value={jt(ws.margin + kt.margin)} href={to('owner.profit')} note={ws.sales + kt.sales ? 'penjualan − HPP' : 'belum ada penjualan di periode ini'} />
-        <Stat label="Piutang terbuka · hari ini" value={jt(sum('receivable'))} href={to('owner.receivables')} tone={sum('overdue') ? 'bad' : 'good'}
+        <Stat icon={Wrench} label="Margin bengkel + kantin" value={jt(ws.margin + kt.margin)} href={to('owner.profit')} note={ws.sales + kt.sales ? 'penjualan − HPP' : 'belum ada penjualan di periode ini'} />
+        <Stat icon={Receipt} label="Piutang terbuka · hari ini" value={jt(sum('receivable'))} href={to('owner.receivables')} tone={sum('overdue') ? 'bad' : 'good'}
           note={sum('overdue') ? `${jt(sum('overdue'))} lewat jatuh tempo` : 'belum ada yang lewat jatuh tempo'} />
       </div>
 

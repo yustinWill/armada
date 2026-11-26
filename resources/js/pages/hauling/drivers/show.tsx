@@ -92,7 +92,7 @@ export default function DriverShow({ driver: d, scope, periods, days, trips, cla
         { label: 'Upah', value: rp(sum(t => t.wage)), note: `uang jalan ${rp(sum(t => t.advance))}` },
         { label: 'Hari jalan', value: `${num(worked)} hari`, note: `okupansi ${days.length ? pct(worked / days.length, 0, false) : '–'}` },
         { label: 'Solar vs standar', value: standard ? litersOver(liters, standard) : '–', tone: claims.some(c => c.over) ? 'bad' : undefined, note: standard ? `${pct((liters - standard) / standard, 1)} · toleransi ${tolerance}` : 'belum ada klaim' },
-        { label: 'Masih berutang', value: rp(owes.potong + owes.kantin), tone: owes.potong + owes.kantin > 0 ? 'bad' : undefined, note: `potongan ${rp(owes.potong)} · kantin ${rp(owes.kantin)}` },
+        { label: 'Masih berutang · hari ini', value: rp(owes.potong + owes.kantin), tone: owes.potong + owes.kantin > 0 ? 'bad' : undefined, note: `potongan ${rp(owes.potong)} · kantin ${rp(owes.kantin)}` },
       ]} />
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -149,8 +149,8 @@ export default function DriverShow({ driver: d, scope, periods, days, trips, cla
       </section>
       <section className="grid gap-2">
         <h2 className="text-lg font-semibold">Slip sopir</h2>
-        <p className="-mt-1 text-sm text-muted-foreground">12 terakhir, semua periode.</p>
-        <ReportTable rows={slips} cols={slipCols} search="Cari slip, periode…" empty="Belum ada slip." />
+        <p className="-mt-1 text-sm text-muted-foreground">Slip periode yang tercakup rentang ini.</p>
+        <ReportTable rows={slips} cols={slipCols} search="Cari slip, periode…" empty="Tidak ada slip di rentang ini." />
       </section>
     </AppLayout>
   )

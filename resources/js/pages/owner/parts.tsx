@@ -1,3 +1,4 @@
+import { Kpi } from '@/components/kpi'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 // Shared parts of the owner pages (not a page): the layout wrapper, KPI tiles, money cells and the report table.
 import { Link, router, usePage } from '@inertiajs/react'
@@ -47,22 +48,8 @@ export const Co = ({ code }: { code: string }) => <span className={cn('rounded p
 export const Signed = ({ v }: { v: number }) => <span className={cn('tabular-nums', v < 0 && 'text-red-600 dark:text-red-400')}>{rp(v)}</span>
 
 /** A KPI tile; with `href` the whole tile opens where its number comes from. */
-export function Stat({ label, value, note, tone, href }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'bad' | 'warn' | 'good'; href?: string }) {
-  const tile = (
-    <Card size="sm" className={cn('h-full', href && 'transition-colors group-hover:bg-muted/50')}>
-      <CardHeader>
-        <CardDescription className="flex items-center justify-between text-xs font-medium tracking-wide uppercase">
-          {label} {href && <ArrowRight className="size-3.5 opacity-40 transition-opacity group-hover:opacity-80" />}
-        </CardDescription>
-        <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
-        {note && <p className={cn('text-xs', tone ? { good: 'text-emerald-600', bad: 'text-red-600', warn: 'text-amber-600' }[tone] : 'text-muted-foreground')}>{note}</p>}
-      </CardHeader>
-    </Card>
-  )
-  return href ? <Link href={href} className="group">{tile}</Link> : tile
-}
+export const Stat = Kpi
 
-/** An owner page's URL keeping the period picked at the top (?periode=). */
 export function useOwnerRoute() {
   const { period } = usePage<OwnerProps>().props
   return (name: string, extra: Record<string, string> = {}) => route(name, { ...(period ? { periode: period } : {}), ...extra })

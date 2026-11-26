@@ -66,7 +66,8 @@ class OwnerReconcileTest extends TestCase
     public function test_bengkel_dashboard_and_ringkasan_agree(): void
     {
         $dashboard = $this->props('/WS');
-        $ws = $this->ringkasan(Company::WORKSHOP, $this->code(Company::WORKSHOP, $dashboard['scope']['period']));
+        $this->assertSame('range', $dashboard['scope']['view'], 'it opens on a month (user, 2026-11-26)');
+        $ws = $this->ringkasan(Company::WORKSHOP, '2026-09-P2'); // the sample's workshop work is all in Sep periode 2, the month it opens on
         $k = $dashboard['kpis'];
 
         $this->assertGreaterThan(0, $k['sales']);
@@ -89,7 +90,8 @@ class OwnerReconcileTest extends TestCase
         $this->assertEqualsWithDelta($profit['total']['margin'], $kt['margin'], 0.01, 'laba kotor kantin');
 
         $dashboard = $this->props('/KT');
-        $this->assertSame($code, $this->code(Company::KANTIN, $dashboard['scope']['period']), 'Dasbor and Laba Rugi open on the same period');
+        $this->assertSame('range', $dashboard['scope']['view'], 'Dasbor opens on a month: the month of the last sale');
+        $this->assertSame('2026-09-01', $dashboard['scope']['from']);
         $this->assertEqualsWithDelta($dashboard['sum']['amount'], $kt['sales'], 0.01, 'Dasbor kantin');
         $this->assertEqualsWithDelta($dashboard['owing']['credit'], $kt['receivable'], 0.01, 'kredit kantin = piutang di Ringkasan');
     }

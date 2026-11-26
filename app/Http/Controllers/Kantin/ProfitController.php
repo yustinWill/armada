@@ -12,7 +12,7 @@ use App\Support\Scope;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
-/** Laba Rugi kantin: laba kotor (sales − moving-average HPP) per day of a period, and per period with staff salaries and laba bersih. */
+/** Laba Rugi kantin: laba kotor (sales − moving-average HPP) per day of the picked period, with its staff salaries and laba bersih. */
 class ProfitController extends Controller
 {
     public function index(Request $request, Company $company)
@@ -29,8 +29,6 @@ class ProfitController extends Controller
             ...Scope::forPeriod($current),
             'days' => $days->values()->map(fn ($d) => $d + ['label' => now()->parse($d['date'])->translatedFormat('D, j M Y')]),
             'total' => $current ? self::withPay(Report::total($days), $current) : Report::total($days),
-            'byPeriod' => $periods->map(fn (Period $p) => ['id' => $p->id, 'name' => $p->name, 'range' => str($label($p))->after(' · ')->toString()]
-                + self::withPay(Report::total(Report::days($company, $p->starts_on, $p->ends_on)), $p)),
             'overpriced' => self::overpriced($company),
         ]);
     }

@@ -24,11 +24,10 @@ class DashboardController extends Controller
     {
         $last = Report::lastDay($company) ?? BusinessTime::today()->toDateString();
         $day = Report::total(Report::days($company, $last, $last));
-        // the Periode section follows the picker; with nothing picked, the period of the last sale
-        $default = $company->periodOn($last);
+        // the Periode section follows the picker; with nothing picked, the month of the last sale
         [$view, $period, $from, $to] = $request->hasAny(['view', 'period'])
             ? Scope::read($request, 'month', first: fn () => collect([Sale::whereNull('source')->min('date'), DayTotal::min('date')])->filter()->min())
-            : ['period', $default, $default?->starts_on->toDateString(), $default?->ends_on->toDateString()];
+            : Scope::monthOf(Carbon::parse($last));
         $days = $from ? Report::days($company, $from, $to) : collect();
         $owing = Report::owing($company->id)->orderByDesc('credit')->get();
 

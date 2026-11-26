@@ -1,3 +1,4 @@
+import { Kpi } from '@/components/kpi'
 import { Link, router } from '@inertiajs/react'
 import { ArrowRight, Calculator, Clock } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
@@ -79,19 +80,7 @@ function Shift({ shift: s }: { shift: Props['shift'] }) {
   )
 }
 
-function Stat({ label, value, note, bad, href }: { label: string; value: string; note: string; bad?: boolean; href: string }) {
-  return (
-    <Link href={href} className="group">
-      <Card size="sm" className="h-full transition-colors group-hover:bg-muted/50">
-        <CardHeader>
-          <CardDescription className="flex items-center justify-between text-xs font-medium tracking-wide uppercase">{label} <ArrowRight className="size-3.5 opacity-40 transition-opacity group-hover:opacity-80" /></CardDescription>
-          <div className={cn('text-2xl font-semibold tracking-tight tabular-nums', bad && 'text-destructive')}>{value}</div>
-          <p className="text-xs text-muted-foreground">{note}</p>
-        </CardHeader>
-      </Card>
-    </Link>
-  )
-}
+const Stat = ({ bad, ...p }: { label: string; value: string; note: string; bad?: boolean; href: string }) => <Kpi {...p} tone={bad ? 'bad' : undefined} />
 
 const chartConfig = { amount: { label: 'Penjualan', color: '#38bdf8' }, margin: { label: 'Laba kotor', color: '#34d399' } } satisfies ChartConfig
 
