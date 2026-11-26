@@ -24,7 +24,7 @@ class DriverController extends Controller
 {
     public function show(Request $request, Company $company, Contact $contact)
     {
-        [$view, $period, $from, $to] = Scope::read($request, first: fn () => Trip::where('driver_id', $contact->id)->where('status', 'done')->min('date'));
+        [$view, $period, $from, $to] = Scope::read($request, 'month', first: fn () => Trip::where('driver_id', $contact->id)->where('status', 'done')->min('date'));
         $in = fn ($q) => $from ? $q->whereBetween('date', [$from, $to]) : $q->whereRaw('1 = 0');
         $trips = $in(Trip::with('truck', 'route')->where('driver_id', $contact->id)->where('status', '!=', 'cancelled'))->orderBy('date')->orderBy('number')->get();
         $done = $trips->where('status', 'done');

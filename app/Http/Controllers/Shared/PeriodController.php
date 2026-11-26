@@ -10,6 +10,8 @@ use App\Services\PeriodClose;
 use App\Support\BusinessTime;
 use App\Support\TableQuery;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -35,12 +37,24 @@ class PeriodController extends Controller
 
     private function validated(Request $request, Company $company, ?Period $period = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'code' => ['required', 'string', 'max:20', Rule::unique('periods', 'code')->where('company_id', $company->id)->ignore($period)],
             'name' => ['required', 'string', 'max:100'],
             'starts_on' => ['required', 'date'],
             'ends_on' => ['required', 'date', 'after_or_equal:starts_on'],
         ], [], ['code' => 'kode', 'name' => 'nama', 'starts_on' => 'mulai', 'ends_on' => 'sampai']);
+        // a period is always half a month (user, 2026-11-26): 1–14 or 15–end of the same month
+        if ($period && $period->starts_on->toDateString() === Carbon::parse($data['starts_on'])->toDateString() && $period->ends_on->toDateString() === Carbon::parse($data['ends_on'])->toDateString()) {
+            return $data; // dates untouched (a rename, or an older period cut otherwise): leave as it is
+        }
+        $start = Carbon::parse($data['starts_on']);
+        $end = Carbon::parse($data['ends_on']);
+        $half = $start->day === 1 ? $start->copy()->day(14) : ($start->day === 15 ? $start->copy()->endOfMonth() : null);
+        if (! $half || ! $half->isSameDay($end)) {
+            throw ValidationException::withMessages(['starts_on' => 'Periode selalu setengah bulan: tanggal 1–14 atau 15–akhir bulan.']);
+        }
+
+        return $data;
     }
 
     public function store(Request $request, Company $company)

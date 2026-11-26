@@ -46,7 +46,11 @@ class HaulingTruckDetailTest extends TestCase
         $periods = Period::where('starts_on', '<=', today())->orderBy('starts_on')->get();
         $lifetime = $periods->sum(fn ($p) => TruckProfit::forPeriod($p)[$this->truck->id]['profit'] ?? 0);
 
-        $this->get("/HL/truk/{$this->truck->id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/trucks/show')
+        // it opens on the month of the current period (user, 2026-11-26)
+        $this->get("/HL/truk/{$this->truck->id}")->assertOk()->assertInertia(fn (Page $p) => $p->where('scope.view', 'range')
+            ->where('scope.from', $current->starts_on->copy()->startOfMonth()->toDateString()));
+
+        $this->get("/HL/truk/{$this->truck->id}?period={$current->id}")->assertOk()->assertInertia(fn (Page $p) => $p->component('hauling/trucks/show')
             ->where('truck.code', $this->truck->code)->where('status.status', 'workshop')
             ->where('scope.period', (string) $current->id)
             ->where('kpis.profit', fn ($v) => abs($v - $profit) < 0.01)
@@ -102,7 +106,7 @@ class HaulingTruckDetailTest extends TestCase
         $net = fn (string $op, string $date) => FuelClaim::where('truck_id', $this->truck->id)->where('date', $op, $date)->get()->sum(fn ($c) => $c->liters())
             - Trip::where('truck_id', $this->truck->id)->where('status', '!=', 'cancelled')->where('date', $op, $date)->sum('standard_liters');
 
-        $tank = $this->get("/HL/truk/{$this->truck->id}")->assertOk()->viewData('page')['props']['tank'];
+        $tank = $this->get("/HL/truk/{$this->truck->id}?period={$current->id}")->assertOk()->viewData('page')['props']['tank'];
         $this->assertEqualsWithDelta($net('<', $from), $tank['opening'], 0.01, 'carried in from before the period');
         $this->assertEqualsWithDelta($net('<=', $to), collect($tank['rows'])->last()['balance'], 0.01, 'at the end of the period');
         // on one day the fills come before the trips

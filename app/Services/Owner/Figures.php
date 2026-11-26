@@ -298,9 +298,9 @@ class Figures
     }
 
     /**
-     * What adds up to each pnl() line (user, 2026-11-26): [line name (label before " (") => [[who, amount, note]]], from the
+     * What adds up to each pnl() line (user, 2026-11-26): [line name (label before " (") => [[who, amount, note, href]]], from the
      * same queries as pnl(), so a line's records sum to it. Trucks for Hauling, work orders and mechanics for the workshop,
-     * days for the kantin, each Biaya Operasional entry and each salary.
+     * days for the kantin, each Biaya Operasional entry and each salary; href opens the record (or its list, where there is no page).
      */
     public function sources(string $company, ?string $code): array
     {
@@ -309,11 +309,12 @@ class Figures
         }
         $day = fn ($d) => Carbon::parse($d)->translatedFormat('j M');
         $keep = fn (Collection $rows) => $rows->filter(fn ($r) => abs($r[1]) >= 0.005)->values()->all();
+        $link = fn (string $name, array $params) => route($name, ['company' => $company] + $params, false);
         $src = [];
 
         if ($company === Company::HAULING) {
             $rows = $this->trucks($code);
-            $by = fn (callable $v, ?callable $note = null) => $keep($rows->map(fn ($r) => [$r['label'], $v($r), $note ? $note($r) : null]));
+            $by = fn (callable $v, ?callable $note = null) => $keep($rows->map(fn ($r) => [$r['label'], $v($r), $note ? $note($r) : null, $link('hauling.trucks.show', ['truck' => $r['truck_id'], 'period' => $period->id])]));
             $src = [
                 'Pendapatan angkutan' => $by(fn ($r) => $r['income'], fn ($r) => number_format($r['trips']).' rit · '.number_format($r['tonnes'], 1, ',', '.').' ton'),
                 'Upah sopir' => $by(fn ($r) => $r['wages'], fn ($r) => number_format($r['trips']).' rit'),
@@ -326,14 +327,14 @@ class Figures
             ];
         } elseif ($company === Company::WORKSHOP) {
             $orders = $this->doneOrders($period)->with('vehicle.owner', 'contact')->orderBy('date')->orderBy('number')->get();
-            $by = fn (string $col) => $keep($orders->map(fn ($o) => [$o->number, (float) $o->$col, $day($o->date).' · '.$o->vehicle->label.' · '.($o->contact?->label ?? 'Armada Hauling')]));
+            $by = fn (string $col) => $keep($orders->map(fn ($o) => [$o->number, (float) $o->$col, trim($day($o->date).' · '.$o->vehicle->label.' · '.$o->contact?->label, ' ·'), $link('workshop.work-orders.show', ['workOrder' => $o->id])]));
             $src = [
                 'Penjualan sparepart' => $by('parts_total'), 'Jasa servis' => $by('service_total'), 'HPP sparepart' => $by('cost'),
-                'Komisi mekanik' => $keep(Commissions::forPeriod($period)->map(fn ($m) => [$m['mechanic'], $m['share'], number_format($m['service_lines']).' layanan · '.$m['days'].' hari'])),
+                'Komisi mekanik' => $keep(Commissions::forPeriod($period)->map(fn ($m) => [$m['mechanic'], $m['share'], number_format($m['service_lines']).' layanan · '.$m['days'].' hari', $link('workshop.commissions.index', ['period' => $period->id])])),
             ];
         } else {
             $days = Report::days($this->companies[$company], $period->starts_on, $period->ends_on);
-            $by = fn (string $col, bool $count) => $keep($days->map(fn ($d) => [$day($d['date']), $d[$col], $count ? number_format($d['count']).' transaksi' : null]));
+            $by = fn (string $col, bool $count) => $keep($days->map(fn ($d) => [$day($d['date']), $d[$col], $count ? number_format($d['count']).' transaksi' : null, $link('kantin.sales.index', ['from' => $d['date'], 'until' => $d['date']])]));
             $src = ['Penjualan kantin' => $by('amount', true), 'HPP barang' => $by('hpp', false)];
         }
 
@@ -341,15 +342,15 @@ class Figures
             $costs = OperatingCost::withoutGlobalScopes()->where('company_id', $period->company_id)->orderBy('date')->orderBy('number')
                 ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get();
             foreach ($costs->groupBy('kind') as $kind => $group) {
-                $src['Biaya operasional · '.OperatingCost::KINDS[$kind]] = $group->map(fn ($c) => [$c->number, $c->amount, trim($day($c->date).' · '.$c->note, ' ·')])->all();
+                $src['Biaya operasional · '.OperatingCost::KINDS[$kind]] = $group->map(fn ($c) => [$c->number, $c->amount, trim($day($c->date).' · '.$c->note, ' ·'), $link('shared.costs.index', ['q' => $c->number])])->all();
             }
         }
 
         $slips = PaySlip::withoutGlobalScopes()->with('contact')->where('period_id', $period->id)->get();
         $unposted = ! $period->paysSalary() ? collect() : Employee::withoutGlobalScopes()->with('contact')->where('company_id', $period->company_id)
             ->whereNotIn('contact_id', $slips->pluck('contact_id'))->whereHas('contact', fn ($q) => $q->where('active', true))->get();
-        $src['Gaji karyawan'] = $keep($slips->map(fn ($s) => [$s->contact->label, (float) ($s->base_pay + $s->overtime + $s->bonus), "slip {$s->number}"])
-            ->concat($unposted->map(fn ($e) => [$e->contact->label, (float) $e->base_pay, 'perkiraan gaji pokok, belum diposting'])));
+        $src['Gaji karyawan'] = $keep($slips->map(fn ($s) => [$s->contact->label, (float) ($s->base_pay + $s->overtime + $s->bonus), "slip {$s->number}", $link('shared.payroll.index', ['period' => $period->id])])
+            ->concat($unposted->map(fn ($e) => [$e->contact->label, (float) $e->base_pay, 'perkiraan gaji pokok, belum diposting', $link('shared.payroll.index', ['period' => $period->id])])));
 
         return array_filter($src);
     }

@@ -194,19 +194,23 @@ class WorkOrderController extends Controller
         [$services, $parts] = $wo->lines->partition(fn ($l) => $l->item->kind === 'service');
 
         return Inertia::render('workshop/work-orders/show', ['workOrder' => [
-            'id' => $wo->id, 'number' => $wo->number, 'vehicle' => $wo->vehicle->label, 'vehicleCode' => $wo->vehicle->code, 'done' => (bool) $wo->out_at, 'lark' => (bool) $wo->source,
+            'id' => $wo->id, 'number' => $wo->number, 'vehicle' => $wo->vehicle->label, 'vehicleCode' => $wo->vehicle->code,
+            // what the key points open: the hauling truck of an internal vehicle (same code), the driver, the billed contact, the mechanics
+            'truckId' => $wo->vehicle->type === 'internal' ? \App\Models\Hauling\Truck::withoutGlobalScopes()->where('code', $wo->vehicle->code)
+                ->whereIn('company_id', Company::where('code', Company::HAULING)->select('id'))->value('id') : null,
+            'driverId' => $wo->driver_id, 'contactId' => $wo->contact_id, 'contactCode' => $wo->contact?->code, 'done' => (bool) $wo->out_at, 'lark' => (bool) $wo->source,
             'inAt' => BusinessTime::iso($wo->in_at), 'outAt' => BusinessTime::iso($wo->out_at),
-            'driver' => $wo->driver?->label, 'mechanics' => $wo->mechanics->pluck('label'), 'billTo' => $wo->bill_to,
+            'driver' => $wo->driver?->label, 'mechanics' => $wo->mechanics->map(fn ($m) => ['label' => $m->label, 'code' => $m->code])->values(), 'billTo' => $wo->bill_to,
             'billing' => $wo->billing, 'billingLabel' => WorkOrder::BILLINGS[$wo->billing], 'partner' => $wo->vehicle->owner?->name,
             'payment' => WorkOrder::PAYMENTS[$wo->payment], 'credit' => $wo->payment === 'credit', 'dueOn' => $wo->due_on?->translatedFormat('j M Y'),
             'complaint' => $wo->complaint, 'partsTotal' => $wo->parts_total, 'serviceTotal' => $wo->service_total, 'total' => $wo->total, 'cost' => $wo->cost,
             'paid' => $wo->receipts->sum('amount'),
             'parts' => $parts->map(fn (WorkOrderLine $l) => [
-                'id' => $l->id, 'item' => $l->item->label, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount, 'unitCost' => $l->unit_cost,
+                'id' => $l->id, 'item' => $l->item->label, 'itemId' => $l->item_id, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount, 'unitCost' => $l->unit_cost,
                 'margin' => $l->unit_cost > 0 ? $l->amount - $l->qty * $l->unit_cost : null,
             ])->values(),
             'services' => $services->map(fn (WorkOrderLine $l) => [
-                'id' => $l->id, 'item' => $l->item->label, 'mechanics' => $l->mechanics->pluck('name'), 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount,
+                'id' => $l->id, 'item' => $l->item->label, 'itemId' => $l->item_id, 'mechanics' => $l->mechanics->map(fn ($m) => ['label' => $m->name, 'code' => $m->code])->values(), 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount,
                 'share' => $l->mechanics->isEmpty() ? null : $l->amount * WorkOrder::MECHANIC_SHARE / $l->mechanics->count(),
             ])->values(),
             'receipts' => $wo->receipts->sortBy('date')->map(fn ($r) => ['id' => $r->id, 'date' => $r->date->translatedFormat('j M Y'), 'amount' => $r->amount, 'note' => $r->note])->values(),

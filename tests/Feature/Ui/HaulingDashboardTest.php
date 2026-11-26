@@ -30,10 +30,13 @@ class HaulingDashboardTest extends TestCase
     public function test_the_figures_follow_the_chosen_scope(): void
     {
         $this->get('/HL')->assertInertia(fn (Page $p) => $p->component('hauling/dashboard')
-            ->where('scope.view', 'period')->where('scope.period', (string) $this->oct->id)->where('scope.label', 'Okt · 1–31 Okt 2026')
-            ->where('kpis.trips', 1)->where('chart.by', 'day')->has('chart.points', 31)->where('chart.points.4.trips', 1)
+            ->where('scope.view', 'range')->where('scope.from', '2026-10-01') // opens on the month of the current period (user, 2026-11-26)
+            ->where('kpis.trips', 1)->where('chart.by', 'day')->where('chart.points.4.trips', 1)
             ->has('periods', 2)->where('periods.0', ['id' => (string) $this->sep->id, 'name' => 'Sep', 'from' => '2026-09-01', 'to' => '2026-09-30',
                 'closed' => false, 'started' => true, 'current' => false])->where('periods.1.current', true));
+
+        $this->get("/HL?period={$this->oct->id}")->assertInertia(fn (Page $p) => $p->where('scope.view', 'period')->where('scope.period', (string) $this->oct->id)->where('scope.label', 'Okt · 1–31 Okt 2026')
+            ->has('chart.points', 31)); // a period is still one pick away
 
         $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('scope.period', (string) $this->sep->id)
             ->where('kpis.trips', 2)->where('kpis.income', 4000000)->where('trucks.0.trips', 2)); // T1's tile counts Sep
@@ -50,7 +53,7 @@ class HaulingDashboardTest extends TestCase
         $this->get('/HL?view=range&from=nope')->assertInertia(fn (Page $p) => $p->where('scope.view', 'period')); // a bad range falls back
 
         // compared with what came just before: the previous period, an equally long range, nothing for all time
-        $this->get('/HL')->assertInertia(fn (Page $p) => $p->where('compare', fn ($c) => $c['label'] === 'Sep · 1–30 Sep 2026'
+        $this->get("/HL?period={$this->oct->id}")->assertInertia(fn (Page $p) => $p->where('compare', fn ($c) => $c['label'] === 'Sep · 1–30 Sep 2026'
             && [$c['trips'], $c['tonnes'], $c['income']] == [2, 40, 4000000] && $c['profit'] < $c['income']));
         $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('compare', null));
         $this->get('/HL?view=all')->assertInertia(fn (Page $p) => $p->where('compare', null));

@@ -144,6 +144,9 @@ class OwnerReconcileTest extends TestCase
                     foreach ($lines as [$label, $amount]) {
                         $records = $company['sources'][preg_replace('/ \(.*$/', '', $label)] ?? [];
                         $this->assertEqualsWithDelta($amount, collect($records)->sum(1), 0.01, "{$column['value']} {$company['code']} {$section}: {$label}");
+                        foreach ($records as $record) {
+                            $this->assertStringStartsWith('/', $record[3], "{$label}: {$record[0]} links to its page");
+                        }
                         $checked += abs($amount) > 0 ? 1 : 0;
                     }
                 }

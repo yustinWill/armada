@@ -63,7 +63,7 @@ class OwnerPagesTest extends TestCase
         $this->asOwner();
         foreach (self::PAGES as $path => $page) {
             $this->get("/pemilik/{$path}")->assertOk()->assertInertia(fn (Page $p) => $p->component("owner/{$page}")
-                ->where('company', null)->where('period', '2026-10-P1')->where('nav.0.items.0.href', route('owner.index'))->has('nav', 5));
+                ->where('company', null)->where('period', '2026-10-P2')->where('nav.0.items.0.href', route('owner.index'))->has('nav', 5));
         }
     }
 
@@ -102,17 +102,17 @@ class OwnerPagesTest extends TestCase
         $this->get('/pemilik/truk?periode=2026-09-P2')->assertInertia(fn (Page $p) => $p->has('rows', $trucks->count())
             ->where('tripsByTruck', fn ($t) => collect($t)->map(fn ($trips) => count($trips))->all() == $trucks->where('trips', '>', 0)->map->trips->all()) // the drill-down's trips = the row's Rit
             ->where('rows', fn ($rows) => collect($rows)->pluck('profit', 'truck_id')->all() == $trucks->pluck('profit', 'truck_id')->all())
-            // lifetime = the sum of both periods' TruckProfit
-            ->where('lifetime', fn ($rows) => collect($rows)->every(fn ($r) => abs($r['lifetime'] - collect(['2026-09-P2', '2026-10-P1'])
+            // lifetime = the sum of every period's TruckProfit
+            ->where('lifetime', fn ($rows) => collect($rows)->every(fn ($r) => abs($r['lifetime'] - collect(['2026-09-P2', '2026-10-P1', '2026-10-P2'])
                 ->sum(fn ($code) => TruckProfit::forPeriod($this->period(Company::HAULING, $code))[$r['truck_id']]['profit'] ?? 0)) < 0.01))
             // Tren: the last two finished periods only, never the running one; no keep/sell verdict (user, 2026-11-13)
             ->where('lifetime', function ($rows) {
                 $p = fn ($code) => $this->period(Company::HAULING, $code);
-                $done = fn ($code) => $p($code)->ends_on->toDateString() < BusinessTime::today()->toDateString();
+                $finished = collect(['2026-09-P2', '2026-10-P1', '2026-10-P2'])->filter(fn ($code) => $p($code)->ends_on->toDateString() < BusinessTime::today()->toDateString())->values();
                 $profit = fn ($code, $id) => TruckProfit::forPeriod($p($code))[$id]['profit'] ?? 0;
 
-                return collect($rows)->every(fn ($r) => ! isset($r['signal']) && ($done('2026-10-P1')
-                    ? abs($r['trend'] - ($profit('2026-10-P1', $r['truck_id']) - $profit('2026-09-P2', $r['truck_id']))) < 0.01
+                return collect($rows)->every(fn ($r) => ! isset($r['signal']) && ($finished->count() > 1
+                    ? abs($r['trend'] - ($profit($finished->last(), $r['truck_id']) - $profit($finished[$finished->count() - 2], $r['truck_id']))) < 0.01
                     : $r['trend'] === null));
             }));
 

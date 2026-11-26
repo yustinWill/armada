@@ -135,7 +135,10 @@ class HaulingSeeder extends Seeder
     {
         $real = BaseSeeder::rows($H['tripCols'], $H['trips']);
         $drivers = array_values(array_filter(array_keys(BaseSeeder::sample()['people']), fn ($c) => $c[0] === 'D'));
-        $periods = Period::where('company_id', $this->hl->id)->get()->keyBy('code');
+        // the sheet's aggregates are per Lark cut (15–30 Sep, 1–27 Okt: sample.json larkPeriods), not per half-month; trips land in the half-months by date
+        $periods = collect(BaseSeeder::sample()['larkPeriods'])->mapWithKeys(fn ($l) => [$l['id'] => (object) [
+            'starts_on' => \Illuminate\Support\Carbon::parse($l['from']), 'ends_on' => \Illuminate\Support\Carbon::parse($l['to']),
+        ]]);
         $rows = $real;
 
         foreach (BaseSeeder::rows($H['aggCols'], $H['byTruck']) as $n => $agg) {

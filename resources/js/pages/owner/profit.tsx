@@ -10,8 +10,8 @@ import { cn } from '@/lib/utils'
 import { OwnerLayout, type OwnerProps, useOwnerRoute } from './parts'
 
 type Section = 'pendapatan' | 'hpp' | 'beban'
-/** who, amount, note: one record that adds up to a line (a truck, a work order, a day, a salary) */
-type Src = [string, number, string | null]
+/** who, amount, note, link: one record that adds up to a line (a truck, a work order, a day, a salary) and the page that opens it */
+type Src = [string, number, string | null, string]
 /** label, amount, how it is concluded, the company tab the row opens (Gabungan only), the records that add up to it */
 type Line = [string, number, string?, string?, Src[]?]
 type Pnl = Record<Section, [string, number][]> | null
@@ -63,7 +63,7 @@ function combined(perCompany: Props['perCompany'], ic: number): Record<Section, 
     beban: { HL: 'Leasing truk + bagian mitra + gaji karyawan.', WS: 'Komisi mekanik + Biaya Operasional + gaji karyawan.', KT: 'Biaya Operasional + gaji karyawan.' },
   }
   const of = (key: Section) => perCompany.map(c => [SHORT[c.code], total(c.pnl?.[key] ?? []), HOW_CO[key][c.code], c.code] as Line)
-  const elim: Line[] = [['Eliminasi bengkel → hauling', -ic, ELIMINATION, undefined, perCompany.find(c => c.code === 'HL')?.sources['Bengkel WSTA']?.map(([w, v, n]) => [w, -v, n] as Src)]]
+  const elim: Line[] = [['Eliminasi bengkel → hauling', -ic, ELIMINATION, undefined, perCompany.find(c => c.code === 'HL')?.sources['Bengkel WSTA']?.map(([w, v, n, h]) => [w, -v, n, h] as Src)]]
   return { pendapatan: [...of('pendapatan'), ...elim], hpp: [...of('hpp'), ...elim], beban: of('beban') }
 }
 
@@ -89,9 +89,9 @@ function Statement({ pnl, onOpen }: { pnl: Record<Section, Line[]>; onOpen?: (co
           </TableCell>
           <TableCell className={cn('pr-4 text-right align-top tabular-nums', v < 0 && kind !== 'line' && 'text-red-600')}>{rp(v)}</TableCell>
         </TableRow>
-        {open && src.map(([who, amount, note], i) => (
+        {open && src.map(([who, amount, note, href], i) => (
           <TableRow key={i} className="bg-muted/20 text-xs hover:bg-muted/20">
-            <TableCell className="py-1.5 pl-14 whitespace-normal"><span className="font-medium">{who}</span>{note && <span className="text-muted-foreground"> · {note}</span>}</TableCell>
+            <TableCell className="py-1.5 pl-14 whitespace-normal"><Link href={href} className="font-medium text-primary hover:underline">{who}</Link>{note && <span className="text-muted-foreground"> · {note}</span>}</TableCell>
             <TableCell className={cn('py-1.5 pr-4 text-right tabular-nums', amount < 0 && 'text-red-600')}>{rp(amount)}</TableCell>
           </TableRow>
         ))}

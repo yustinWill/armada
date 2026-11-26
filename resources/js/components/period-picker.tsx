@@ -61,12 +61,19 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
   const started = periods.filter(p => p.started)
   const at = started.findIndex(p => p.id === value.period)
   const step = (d: number) => started[at + d] && onPick({ period: started[at + d].id })
+  // the arrows of a whole month step by month (the default view, user 2026-11-26)
+  const stepMonth = (d: number) => {
+    const y = Number(value.from!.slice(0, 4)), m = Number(value.from!.slice(5, 7)) - 1 + d
+    onPick({ view: 'range', from: iso(new Date(y, m, 1)), to: monthEnd(y, m) })
+  }
+  const nextMonthFuture = wholeMonth && iso(new Date(Number(value.from!.slice(0, 4)), Number(value.from!.slice(5, 7)), 1)) > today()
   const yearPeriods = periods.filter(p => p.from.slice(0, 4) <= String(year) && p.to.slice(0, 4) >= String(year)).slice().reverse()
   const months = Array.from({ length: 12 }, (_, m) => `${year}-${String(m + 1).padStart(2, '0')}`)
 
   return (
     <div className="flex items-center gap-1">
       {value.view === 'period' && <Button variant="ghost" size="icon-sm" aria-label="Periode sebelumnya" disabled={at <= 0} onClick={() => step(-1)}><ChevronLeft /></Button>}
+      {wholeMonth && <Button variant="ghost" size="icon-sm" aria-label="Bulan sebelumnya" onClick={() => stepMonth(-1)}><ChevronLeft /></Button>}
       <Popover open={open} onOpenChange={o => (setOpen(o), o && (setMode(wholeMonth ? 'month' : value.view), setYear(selectedYear)))}>
         <PopoverTrigger render={<Button variant="outline" className="max-w-[calc(100vw-6rem)] justify-between gap-2" aria-label="Periode atau rentang" />}>
           <span className="truncate">{value.label}</span> <ChevronDown className="size-4 opacity-60" />
@@ -154,6 +161,7 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
         </PopoverContent>
       </Popover>
       {value.view === 'period' && <Button variant="ghost" size="icon-sm" aria-label="Periode berikutnya" disabled={at < 0 || at >= started.length - 1} onClick={() => step(1)}><ChevronRight /></Button>}
+      {wholeMonth && <Button variant="ghost" size="icon-sm" aria-label="Bulan berikutnya" disabled={nextMonthFuture} onClick={() => stepMonth(1)}><ChevronRight /></Button>}
     </div>
   )
 }

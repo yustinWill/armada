@@ -5,18 +5,21 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Ref, useOpens } from '@/components/ref'
 import AppLayout from '@/layouts/app-layout'
 import { num, rp, stamp } from '@/lib/format'
 import { FinishDialog, WAITING } from './index'
 import { useCan } from '@/lib/can'
 
+type Mech = { label: string; code: string }
 type WorkOrder = {
-  id: number; number: string; vehicle: string; vehicleCode: string; done: boolean; lark: boolean; inAt: string; outAt: string | null
-  driver: string | null; mechanics: string[]; billTo: string; billing: 'hauling' | 'partner' | 'customer'; billingLabel: string; partner: string | null
+  id: number; number: string; vehicle: string; vehicleCode: string; truckId: number | null; driverId: number | null; contactId: number | null; contactCode: string | null
+  done: boolean; lark: boolean; inAt: string; outAt: string | null
+  driver: string | null; mechanics: Mech[]; billTo: string; billing: 'hauling' | 'partner' | 'customer'; billingLabel: string; partner: string | null
   payment: string; credit: boolean; dueOn: string | null; complaint: string | null
   partsTotal: number; serviceTotal: number; total: number; cost: number; paid: number
-  parts: { id: number; item: string; qty: number; price: number; amount: number; unitCost: number | null; margin: number | null }[]
-  services: { id: number; item: string; mechanics: string[]; qty: number; price: number; amount: number; share: number | null }[]
+  parts: { id: number; item: string; itemId: number; qty: number; price: number; amount: number; unitCost: number | null; margin: number | null }[]
+  services: { id: number; item: string; itemId: number; mechanics: Mech[]; qty: number; price: number; amount: number; share: number | null }[]
   receipts: { id: number; date: string; amount: number; note: string | null }[]
 }
 
@@ -27,16 +30,23 @@ const Item = ({ label, children, wide }: { label: string; children: ReactNode; w
 export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrder: WorkOrder; mechanicShare: number }) {
   const can = useCan()
   const [finishing, setFinishing] = useState(false)
+  const opens = useOpens()
+  // key points open their detail: the truck and driver in Hauling (if this user may open it), the rest where they live
+  const truck = w.truckId && opens('HL') ? route('hauling.trucks.show', { company: 'HL', truck: w.truckId }) : null
+  const vehicle = <Ref href={truck ?? route('workshop.vehicles.index', { q: w.vehicleCode })}>{w.vehicle}</Ref>
+  const driver = w.driver && <Ref href={w.driverId && opens('HL') ? route('hauling.drivers.show', { company: 'HL', contact: w.driverId }) : null}>{w.driver}</Ref>
+  const billTo = <Ref href={w.contactCode ? route('shared.contacts.index', { q: w.contactCode }) : null}>{w.billTo}</Ref>
+  const mechanics = (list: Mech[]) => list.map((m, i) => <span key={m.code}>{i > 0 && ', '}<Ref href={route('workshop.mechanics.index', { q: m.code })}>{m.label}</Ref></span>)
 
   return (
     <AppLayout
       title={w.number}
       active="Harian"
       facts={[
-        ['Kendaraan', w.vehicle],
+        ['Kendaraan', vehicle],
         ['Status', w.done ? <Badge variant="secondary">Selesai</Badge> : <span className={WAITING}>Di bengkel</span>],
         ['Masuk', stamp(w.inAt)], ['Keluar', w.outAt ? stamp(w.outAt) : '–'],
-        ['Sopir', w.driver ?? '–'], ['Ditagih ke', w.billTo],
+        ['Sopir', driver ?? '–'], ['Ditagih ke', billTo],
       ]}
       actions={<>
         <Button variant="ghost" render={<Link href={route('workshop.work-orders.index')} />}><ArrowLeft /> Work order</Button>
@@ -48,9 +58,9 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Item label="Masuk">{stamp(w.inAt)}</Item>
           <Item label="Keluar">{w.outAt ? stamp(w.outAt) : 'Masih di bengkel'}</Item>
-          <Item label="Sopir">{w.driver ?? '–'}</Item>
-          <Item label="Mekanik">{w.mechanics.length ? w.mechanics.join(', ') : 'Belum ditugaskan'}</Item>
-          <Item label="Ditagih ke" wide>{w.billTo}</Item>
+          <Item label="Sopir">{driver ?? '–'}</Item>
+          <Item label="Mekanik">{w.mechanics.length ? mechanics(w.mechanics) : 'Belum ditugaskan'}</Item>
+          <Item label="Ditagih ke" wide>{billTo}</Item>
           <Item label="Pembayaran">{w.payment}</Item>
           <Item label="Jatuh tempo">{w.dueOn ?? '–'}</Item>
           <Item label="Keluhan" wide>{w.complaint ?? '–'}</Item>
@@ -58,8 +68,8 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
             <div className="flex gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 sm:col-span-2 lg:col-span-4 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
               <Info className="mt-0.5 size-4 shrink-0" />
               <span><b>{w.billingLabel}.</b> {w.billing === 'hauling'
-                ? `Ditagihkan ke [HL] Armada Hauling dan ditandai ke truk ${w.vehicleCode} (masuk P&L truk).`
-                : `Ditagihkan ke [HL] Armada Hauling sebagai biaya truk ${w.vehicleCode}; mitra ${w.partner} menanggungnya lewat laba truk di settlement.`}</span>
+                ? <>Ditagihkan ke [HL] Armada Hauling dan ditandai ke truk <Ref href={truck}>{w.vehicleCode}</Ref> (masuk P&L truk).</>
+                : <>Ditagihkan ke [HL] Armada Hauling sebagai biaya truk <Ref href={truck}>{w.vehicleCode}</Ref>; mitra {w.partner} menanggungnya lewat laba truk di settlement.</>}</span>
             </div>
           )}
         </CardContent>
@@ -76,7 +86,7 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
             <TableBody>
               {w.parts.map(l => (
                 <TableRow key={l.id}>
-                  <TableCell className="pl-6">{l.item}</TableCell>
+                  <TableCell className="pl-6"><Ref href={route('shared.items.show', l.itemId)}>{l.item}</Ref></TableCell>
                   <TableCell className="text-right tabular-nums">{num(l.qty, 2)}</TableCell>
                   <TableCell className="text-right tabular-nums">{rp(l.price)}</TableCell>
                   <TableCell className="text-right tabular-nums">{rp(l.amount)}</TableCell>
@@ -101,8 +111,8 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
             <TableBody>
               {w.services.map(l => (
                 <TableRow key={l.id}>
-                  <TableCell className="pl-6">{l.item}</TableCell>
-                  <TableCell>{l.mechanics.join(', ') || '–'}</TableCell>
+                  <TableCell className="pl-6"><Ref href={route('shared.items.show', l.itemId)}>{l.item}</Ref></TableCell>
+                  <TableCell>{l.mechanics.length ? mechanics(l.mechanics) : '–'}</TableCell>
                   <TableCell className="text-right tabular-nums">{num(l.qty, 2)}</TableCell>
                   <TableCell className="text-right tabular-nums">{rp(l.price)}</TableCell>
                   <TableCell className="text-right tabular-nums">{rp(l.amount)}</TableCell>

@@ -14,13 +14,19 @@ use Illuminate\Support\Carbon;
 class Scope
 {
     /**
-     * @param  string  $default  what a page opens on: 'period' (the current one; dashboards, reports) or 'all' (work lists, so nothing waiting hides)
+     * @param  string  $default  what a page opens on: 'month' (the calendar month of the current period, user 2026-11-26: the default of a page that takes a
+     *                           range, so a month of two half-month periods reads as one), 'period' (the current one; a page made per period) or 'all' (work lists, so nothing waiting hides)
      * @param  ?callable  $first  for 'all': the earliest date with data, so the label can say from when; null = open-ended
      * @return array{0: string, 1: ?Period, 2: ?string, 3: ?string} view, the period (period view), from, to
      */
     public static function read(Request $request, string $default = 'period', ?callable $first = null): array
     {
         $date = fn (string $key) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query($key)) ? $request->query($key) : null;
+        if ($default === 'month' && ! $request->filled('view') && ! $request->filled('period')) {
+            $day = Periods::current()?->starts_on ?? BusinessTime::today();
+
+            return ['range', null, $day->copy()->startOfMonth()->toDateString(), min($day->copy()->endOfMonth()->toDateString(), BusinessTime::today()->toDateString())];
+        }
         $view = in_array($request->query('view'), ['period', 'all', 'range'], true) ? $request->query('view')
             : ($request->filled('period') ? 'period' : $default);
         if ($view === 'range' && ($from = $date('from')) && ($to = $date('to'))) {

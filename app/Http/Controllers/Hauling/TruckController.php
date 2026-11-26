@@ -32,7 +32,7 @@ class TruckController extends Controller
     /** The whole fleet now, one tile per truck (the Dasbor shows only the counts and the trucks that need a look); its numbers follow the scope picked. */
     public function status(Request $request, Company $company)
     {
-        [$view, $period, $from, $to] = Scope::read($request, first: fn () => Trip::where('status', 'done')->min('date'));
+        [$view, $period, $from, $to] = Scope::read($request, 'month', first: fn () => Trip::where('status', 'done')->min('date'));
         $rows = $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to)) : collect();
 
         return Inertia::render('hauling/trucks/status', [
@@ -47,7 +47,7 @@ class TruckController extends Controller
 
     public function show(Request $request, Company $company, Truck $truck)
     {
-        [$view, $period, $from, $to] = Scope::read($request, first: fn () => Trip::where('status', 'done')->min('date'));
+        [$view, $period, $from, $to] = Scope::read($request, 'month', first: fn () => Trip::where('status', 'done')->min('date'));
         $in = fn ($q) => $from ? $q->whereBetween('date', [$from, $to]) : $q->whereRaw('1 = 0');
         $trips = $in(Trip::with('route.origin', 'route.destination', 'driver', 'fuelClaim')->where('truck_id', $truck->id)->where('status', '!=', 'cancelled'))
             ->orderByDesc('date')->orderByDesc('number')->get();

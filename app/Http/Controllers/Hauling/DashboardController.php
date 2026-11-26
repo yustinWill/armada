@@ -47,7 +47,7 @@ class DashboardController extends Controller
 
     public function __invoke(Request $request, Company $company)
     {
-        [$view, $period, $from, $to] = Scope::read($request, first: fn () => Trip::where('status', 'done')->min('date'));
+        [$view, $period, $from, $to] = Scope::read($request, 'month', first: fn () => Trip::where('status', 'done')->min('date'));
         $rows = $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to)) : collect();
         $tolerance = Setting::for($company->id)->fuel_tolerance_pct;
 

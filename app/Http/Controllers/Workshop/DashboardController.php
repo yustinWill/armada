@@ -24,7 +24,7 @@ class DashboardController extends Controller
         // the Periode section follows the picker; with nothing picked, the period commissions are being worked out for
         $default = Commissions::defaultPeriod($company->id);
         [$view, $period, $from, $to] = $request->hasAny(['view', 'period'])
-            ? Scope::read($request, first: fn () => WorkOrder::done()->whereNull('source')->min('date'))
+            ? Scope::read($request, 'month', first: fn () => WorkOrder::done()->whereNull('source')->min('date'))
             : ['period', $default, $default?->starts_on->toDateString(), $default?->ends_on->toDateString()];
         $done = WorkOrder::done()->whereNull('source')->when($from, fn ($q) => $q->whereBetween('date', [$from, $to]));
         $parts = WorkOrderLine::whereIn('work_order_id', (clone $done)->select('id'))->whereNotNull('unit_cost')->get(['qty', 'amount', 'unit_cost']);
