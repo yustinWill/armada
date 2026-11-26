@@ -1,7 +1,6 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
 import { type DayDetail, type FleetDay, FleetDays } from '../owner/visuals'
 import { FuelChart, type FuelTruck, MoneyFlow, type Money, RouteChart, type RouteIncome } from './dashboard-charts'
-import { FleetGrid, type GridRow } from './fleet-grid'
 import { Link, router } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { Banknote, FileText, Fuel, Receipt, TrendingUp, Truck } from 'lucide-react'
@@ -34,7 +33,6 @@ type Props = {
   compare: { label: string; trips: number; tonnes: number; income: number; profit: number } | null
   trucks: TruckRow[]
   tolerance: number
-  fleet: GridRow[]
   fleetDays: FleetDay[]
   dayDetail: Record<string, DayDetail>
 }
@@ -60,7 +58,7 @@ function Change({ now, before, money }: { now: number; before: number; money?: b
 }
 
 
-export default function Dashboard({ scope, periods, kpis: k, chart, money, routes, fuelByTruck, compare, activity, trucks, tolerance, fleet, fleetDays, dayDetail }: Props) {
+export default function Dashboard({ scope, periods, kpis: k, chart, money, routes, fuelByTruck, compare, activity, trucks, tolerance, fleetDays, dayDetail }: Props) {
   const inPeriod = scope.view === 'period' && scope.period ? { period: scope.period } : {} // list pages filter by period only
   // the 7 days up to each one, from the 7th on; a month's bar needs no average
   const points = chart.points.map((d, i, all) => ({ ...d, avg: chart.by === 'day' && i >= 6 ? all.slice(i - 6, i + 1).reduce((s, x) => s + x.trips, 0) / 7 : null }))
@@ -68,7 +66,7 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
   const unit = chart.by === 'month' ? 'bulan' : 'hari'
 
   return (
-    <AppLayout title="Dasbor">
+    <AppLayout title="Dasbor" hideTitle>
       <Section title="Saat ini" live note="Tidak tergantung periode.">
         {/* the four counts 2×2, stretched to the feed's height: no blank on either side (user, 2026-11-03) */}
         <div className="grid gap-5 lg:grid-cols-5">
@@ -92,9 +90,9 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat icon={Truck} label="Ritase" value={num(k.trips)} note={`${num(k.tonnes)} ton · ${k.trucks} truk`} href={route('hauling.trips.index', { tab: 'done', ...inPeriod })}
             change={compare && <Change now={k.trips} before={compare.trips} />} />
-          <Stat icon={Banknote} label="Pendapatan" value={jt(k.income)} note="per truk di Laba per Truk" href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
+          <Stat icon={Banknote} label="Pendapatan" value={jt(k.income)} note={`${num(k.income / Math.max(1, k.trips) / 1e6, 1)} jt per rit · per truk di Kinerja Truk`} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
             change={compare && <Change now={k.income} before={compare.income} />} />
-          <Stat icon={TrendingUp} label="Laba truk" value={jt(k.profit)} note={`${k.lossTrucks} truk rugi`} tone={k.profit < 0 ? 'bad' : 'good'} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
+          <Stat icon={TrendingUp} label="Laba truk" value={jt(k.profit)} note={`${pct(k.income ? k.profit / k.income : 0, 0, false)} dari pendapatan`} tone={k.profit < 0 ? 'bad' : 'good'} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
             change={compare && <Change now={k.profit} before={compare.profit} money />} />
           <Stat icon={Fuel} label="Solar vs standar" value={pct(k.fuelVariance)} note={`${num(k.fuelLiters)} L diklaim`} tone={k.fuelVariance > tolerance ? 'bad' : 'good'} href={route('hauling.fuel-claims.index', { tab: 'all', ...inPeriod })} />
         </div>
@@ -130,8 +128,6 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
         <RouteChart rows={routes} detail={route('hauling.reports.show', { report: 'rute', ...inPeriod })} href={id => route('hauling.routes.show', id)} />
         <FuelChart rows={fuelByTruck} tolerance={tolerance} detail={route('hauling.fuel-claims.index', { tab: 'all', ...inPeriod })} href={truck => route('hauling.fuel-claims.index', { tab: 'all', q: truck })} />
       </div>
-      <Panel title="Okupansi dan laba per truk" href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
-        explain="Okupansi = hari dengan rit selesai ÷ semua hari, seperti di Kinerja Truk. Klik truk untuk ceritanya."><FleetGrid rows={fleet} query={inPeriod} /></Panel>
       </Section>
       <FetchedAt />
     </AppLayout>

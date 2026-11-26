@@ -22,7 +22,7 @@ class OwnerReconcileTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        Carbon::setTestNow('2026-11-20 10:00');
+        Carbon::setTestNow('2026-11-27 10:00');
         $this->actingAs(User::where('email', 'owner@armada.test')->first());
     }
 
@@ -68,7 +68,7 @@ class OwnerReconcileTest extends TestCase
         $dashboard = $this->props('/WS');
         $this->assertSame('range', $dashboard['scope']['view'], 'it opens on a month (user, 2026-11-26)');
         $this->assertSame('2026-11-01', $dashboard['scope']['from'], 'the month of the period commissions are worked out for');
-        $ws = collect($this->props('/pemilik?bulan=2026-11')['perCompany'])->firstWhere('code', Company::WORKSHOP); // Nov has one periode, so the month is that period
+        $ws = collect($this->props('/pemilik?bulan=2026-11')['perCompany'])->firstWhere('code', Company::WORKSHOP); // Nov has two periodes: the month is both
         $k = $dashboard['kpis'];
 
         $this->assertGreaterThan(0, $k['sales']);
@@ -93,7 +93,8 @@ class OwnerReconcileTest extends TestCase
         $dashboard = $this->props('/KT');
         $this->assertSame('range', $dashboard['scope']['view'], 'Dasbor opens on a month: the month of the last sale');
         $this->assertSame('2026-11-01', $dashboard['scope']['from']);
-        $this->assertEqualsWithDelta($dashboard['sum']['amount'], $kt['sales'], 0.01, 'Dasbor kantin');
+        $month = collect($this->props('/pemilik?bulan=2026-11')['perCompany'])->firstWhere('code', Company::KANTIN); // the Dasbor's month is both Nov periodes
+        $this->assertEqualsWithDelta($dashboard['sum']['amount'], $month['sales'], 0.01, 'Dasbor kantin');
         $this->assertEqualsWithDelta($dashboard['owing']['credit'], $kt['receivable'], 0.01, 'kredit kantin = piutang di Ringkasan');
     }
 
@@ -161,7 +162,7 @@ class OwnerReconcileTest extends TestCase
             $this->assertEqualsWithDelta($p2[$i]['margin'], $company['margin'], 0.01, $company['code']);
         }
         // a month with nothing starts falls back to the newest period instead of an error
-        $this->assertSame('2026-11-P1', $this->props('/pemilik?bulan=2031-01')['period']);
+        $this->assertSame('2026-11-P2', $this->props('/pemilik?bulan=2031-01')['period']);
     }
 
     public function test_every_laba_rugi_line_is_its_records_summed(): void

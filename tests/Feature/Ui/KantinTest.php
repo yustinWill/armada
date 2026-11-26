@@ -145,7 +145,7 @@ class KantinTest extends TestCase
 
         $this->get('/KT')->assertInertia(fn (Page $page) => $page->component('kantin/dashboard')
             ->where('company.code', 'KT')->where('nav.0.items.0.href', url('/KT/kasir'))
-            ->where('owing.people', fn ($n) => $n > 0)->has('daily')->where('day.count', fn ($n) => $n > 0));
+            ->where('owing.people', fn ($n) => $n > 0)->has('daily')->where('sum.count', fn ($n) => $n > 0)->has('top')->has('pay', 2)->has('costs.operating'));
         $this->get('/KT/laba-rugi')->assertInertia(fn (Page $page) => $page->component('kantin/profit')
             ->where('period', fn ($id) => $id !== null)->where('days', fn ($days) => count($days) > 0)
             ->where('total.margin', fn ($m) => $m > 0)->has('overpriced', 5));

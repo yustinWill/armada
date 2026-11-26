@@ -18,7 +18,6 @@ use App\Support\BusinessTime;
 use App\Support\Scope;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -133,23 +132,17 @@ class DashboardController extends Controller
         return ['label' => $label, 'trips' => $rows->sum('trips'), 'tonnes' => round($rows->sum('tonnes')), 'income' => round($rows->sum('income')), 'profit' => round($rows->sum('profit'))];
     }
 
-    /**
-     * Every truck's days in the scope with its okupansi and laba (the rows of Laba per Truk), and the fleet's truck-days
-     * per date. A long span keeps the counts only: a cell per day would not fit.
-     */
+    /** The fleet's truck-days per date, and what each day was made of (the calendar). The per-truck grid is Kinerja Truk's. */
     private function fleet(Company $company, Collection $rows, ?string $from, ?string $to): array
     {
         if (! $from || $rows->isEmpty()) {
-            return ['fleet' => [], 'fleetDays' => [], 'dayDetail' => (object) []];
+            return ['fleetDays' => [], 'dayDetail' => (object) []];
         }
         $fleet = Truck::whereIn('id', $rows->keys())->get();
         $days = TruckStory::days($company->id, $from, $to, $fleet);
         $count = fn ($list) => collect(['trip', 'workshop', 'idle'])->mapWithKeys(fn ($s) => [$s => collect($list)->where('status', $s)->count()])->all();
-        $daily = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1 <= self::DAILY_UP_TO;
 
         return [
-            'fleet' => $rows->sortByDesc(fn ($r) => [$r['occupancy'], $r['profit']])->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit', 'occupancy'])
-                + ['days' => $count($days[$r['truck_id']] ?? []), 'cells' => $daily ? array_map(fn ($d) => Arr::only($d, ['date', 'status', 'trips', 'job']), $days[$r['truck_id']] ?? []) : []]),
             'dayDetail' => TruckStory::dayDetail($company->id, $from, $to, $fleet, $days),
             'fleetDays' => collect($days)->flatten(1)->where('status', '!=', 'future')->groupBy('date')->sortKeys()
                 ->map(fn ($list, $date) => ['date' => $date, 'label' => Carbon::parse($date)->translatedFormat('j M'), 'rit' => (int) collect($list)->sum(fn ($r) => $r['trips'] ?? 0)] + $count($list))->values(),

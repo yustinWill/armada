@@ -48,7 +48,7 @@ class OperatingCostTest extends TestCase
         $this->actingAs($kasir)->get('/KT/biaya-operasional')->assertForbidden();
         $this->post('/KT/biaya-operasional', $this->cost())->assertForbidden();
         $this->as('hauling@armada.test')->get('/HL/biaya-operasional')->assertNotFound();
-        $this->as('bengkel@armada.test')->get('/WS/biaya-operasional')->assertOk()->assertInertia(fn (Page $p) => $p->component('shared/costs/index')->has('costs.data', 3) /* the seed's own */);
+        $this->as('bengkel@armada.test')->get('/WS/biaya-operasional')->assertOk()->assertInertia(fn (Page $p) => $p->component('shared/costs/index')->has('costs.data', OperatingCost::withoutGlobalScopes()->where('company_id', Company::where('code', 'WS')->value('id'))->count()) /* the seed's own */);
     }
 
     public function test_it_is_a_beban_in_both_laba_rugi_pages(): void

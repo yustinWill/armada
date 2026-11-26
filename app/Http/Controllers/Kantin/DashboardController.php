@@ -7,15 +7,19 @@ use App\Models\Company;
 use App\Models\Item;
 use App\Models\Kantin\DayTotal;
 use App\Models\Kantin\Sale;
+use App\Models\Shared\OperatingCost;
+use App\Services\Owner\Figures;
 use App\Services\Kantin\Report;
+use App\Support\Access;
 use App\Support\BusinessTime;
 use App\Support\Scope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 /**
- * The kantin Dasbor (called by the base DashboardController for KT): the last day, the period, who owes, what ran out,
+ * The kantin Dasbor (called by the base DashboardController for KT): the period (sales, laba kotor, laba bersih, what sells, how it was paid), who owes, what ran out,
  * and the notes rung on a chosen day between two clock times (a shift), with their totals per payment.
  */
 class DashboardController extends Controller
@@ -23,7 +27,6 @@ class DashboardController extends Controller
     public function __invoke(Request $request, Company $company)
     {
         $last = Report::lastDay($company) ?? BusinessTime::today()->toDateString();
-        $day = Report::total(Report::days($company, $last, $last));
         // the Periode section follows the picker; with nothing picked, the month of the last sale
         [$view, $period, $from, $to] = $request->hasAny(['view', 'period'])
             ? Scope::read($request, 'month', first: fn () => collect([Sale::whereNull('source')->min('date'), DayTotal::min('date')])->filter()->min())
@@ -32,11 +35,11 @@ class DashboardController extends Controller
         $owing = Report::owing($company->id)->orderByDesc('credit')->get();
 
         return Inertia::render('kantin/dashboard', [
-            'lastDay' => Carbon::parse($last)->translatedFormat('j M'),
             'scope' => Scope::prop($view, $period, $from, $to),
             'periods' => Scope::periods(),
-            'day' => $day,
             'sum' => Report::total($days),
+            ...$this->itemsAndPay($company, $from, $to),
+            'costs' => $this->costs($request, $company, $period, $from, $to, Report::total($days)),
             'daily' => $days->values()->map(fn ($d) => ['day' => Carbon::parse($d['date'])->format('j/n'), 'amount' => round($d['amount']), 'margin' => round($d['margin'])]),
             'owing' => [
                 'people' => $owing->count(), 'credit' => (float) $owing->sum('credit'),
@@ -49,6 +52,44 @@ class DashboardController extends Controller
             'overpriced' => ProfitController::overpriced($company),
             'shift' => $this->shift($request, $last),
         ]);
+    }
+
+    /**
+     * What sold most and how the notes were paid, in the span. Only the cashier's notes carry items and a payment: the sheet's
+     * day totals do not, so `covered` says how much of the span's sales these notes are.
+     */
+    private function itemsAndPay(Company $company, ?string $from, ?string $to): array
+    {
+        if (! $from) {
+            return ['top' => [], 'pay' => [], 'noted' => 0.0];
+        }
+        $notes = fn () => Sale::withoutGlobalScopes()->where('company_id', $company->id)->whereNull('source')->whereBetween('date', [$from, $to]);
+        $items = Item::withoutGlobalScopes()->where('company_id', $company->id)->get()->keyBy('id');
+        $top = DB::table('kantin_sale_lines')->join('kantin_sales', 'kantin_sales.id', '=', 'kantin_sale_lines.sale_id')
+            ->where('kantin_sales.company_id', $company->id)->whereNull('kantin_sales.source')->whereBetween('kantin_sales.date', [$from, $to])
+            ->groupBy('kantin_sale_lines.item_id')->selectRaw('kantin_sale_lines.item_id, SUM(kantin_sale_lines.qty) qty, SUM(kantin_sale_lines.amount) amount')
+            ->orderByDesc('amount')->limit(5)->get();
+        $pay = $notes()->groupBy('payment')->selectRaw('payment, COUNT(*) n, SUM(total) amount')->toBase()->get()->keyBy('payment');
+
+        return [
+            'top' => $top->map(fn ($r) => ['id' => $r->item_id, 'label' => $items[$r->item_id]->label, 'qty' => (float) $r->qty, 'amount' => (float) $r->amount])->values(),
+            'pay' => collect(Sale::PAYMENTS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'count' => (int) ($pay[$key]->n ?? 0), 'amount' => (float) ($pay[$key]->amount ?? 0)])->values(),
+            'noted' => (float) $notes()->sum('total'),
+        ];
+    }
+
+    /**
+     * Biaya Operasional in the span and, for a period or a whole calendar month (which Laba Rugi can work out), laba bersih after
+     * them and the salaries. Laba bersih comes only with the reports ability, as salaries do; null when the span is neither.
+     */
+    private function costs(Request $request, Company $company, $period, ?string $from, ?string $to, array $total): array
+    {
+        $spent = $from ? (float) OperatingCost::withoutGlobalScopes()->where('company_id', $company->id)->whereBetween('date', [$from, $to])->sum('amount') : 0.0;
+        $code = $period?->code ?? ($from && Carbon::parse($from)->day === 1 && Carbon::parse($from)->endOfMonth()->toDateString() >= $to && Carbon::parse($from)->format('Y-m') === Carbon::parse($to)->format('Y-m') ? Carbon::parse($from)->format('Y-m') : null);
+        $pnl = $code && Access::allows($request->user(), $company, 'reports') ? app(Figures::class)->pnl(Company::KANTIN, $code) : null;
+        $net = $pnl ? collect($pnl['pendapatan'])->sum(1) - collect($pnl['hpp'])->sum(1) - collect($pnl['beban'])->sum(1) : null;
+
+        return ['operating' => $spent, 'net' => $net !== null ? round($net) : null];
     }
 
     /** The notes of ?tanggal= (default the last day with sales) rung between ?dari= and ?sampai= (HH:MM, default the whole day). */

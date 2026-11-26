@@ -27,7 +27,7 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
   const trucksUrl = route('hauling.trucks.status', { company: 'HL', tampil: 'laba', ...scopeQuery.HL })
 
   return (
-    <OwnerLayout title="Ringkasan" description="Tiga perusahaan dalam satu periode atau bulan" active="Ikhtisar" withPeriod={false}>
+    <OwnerLayout title="Ringkasan" hideTitle active="Ikhtisar" withPeriod={false}>
       {/* two time bases, two sections (user, 2026-11-26): what the picker governs, and what is true today whatever it says */}
       <Section title="Periode" action={<OwnerPeriodPicker />}>
         <div className="grid gap-5 xl:grid-cols-5">

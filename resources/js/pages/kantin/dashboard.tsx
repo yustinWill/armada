@@ -1,6 +1,6 @@
 import { Kpi } from '@/components/kpi'
 import { Link, router } from '@inertiajs/react'
-import { ArrowRight, Calculator, Clock } from 'lucide-react'
+import { ArrowRight, Calculator, Clock, Landmark, Percent, Receipt, ShoppingBasket } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -8,6 +8,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Section } from '@/components/dash-section'
+import { Panel } from '@/components/panel'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
@@ -18,11 +19,14 @@ import { useCan } from '@/lib/can'
 
 type Total = { days: number; count: number; amount: number; hpp: number; margin: number }
 type Props = {
-  lastDay: string
   scope: ScopeValue
   periods: PeriodChoice[]
-  day: Total
   sum: Total
+  top: { id: number; label: string; qty: number; amount: number }[]
+  pay: { key: Payment; label: string; count: number; amount: number }[]
+  /** the cashier's notes in the span: only they carry items and a payment */
+  noted: number
+  costs: { operating: number; net: number | null }
   daily: { day: string; amount: number; margin: number }[]
   owing: { people: number; credit: number; top: { id: number; label: string; credit: number }[] }
   lowStock: { id: number; label: string; onHand: number }[]
@@ -80,31 +84,28 @@ function Shift({ shift: s }: { shift: Props['shift'] }) {
   )
 }
 
-const Stat = ({ bad, ...p }: { label: string; value: string; note: string; bad?: boolean; href: string }) => <Kpi {...p} tone={bad ? 'bad' : undefined} />
-
 const chartConfig = { amount: { label: 'Penjualan', color: '#38bdf8' }, margin: { label: 'Laba kotor', color: '#34d399' } } satisfies ChartConfig
 
-export default function Dashboard({ lastDay, scope, periods, day, sum, daily, owing, lowStock, overpriced, shift }: Props) {
+export default function Dashboard({ scope, periods, sum, top, pay, noted, costs, daily, owing, lowStock, overpriced, shift }: Props) {
   const can = useCan()
   const itemsHref = useItemsHref()
+  const profit = route('kantin.profit.index', scope.view === 'period' && scope.period ? { period: scope.period } : {})
+  const pct0 = (v: number) => `${num(v * 100, 0)}%`
   const pct = sum.amount ? ` · margin ${num((sum.margin / sum.amount) * 100, 1)}%` : ''
 
   return (
     <AppLayout
       title="Dasbor"
+      hideTitle
       actions={can('kasir') && <Button render={<Link href={route('kantin.kasir.index')} />}><Calculator /> Buka Kasir</Button>}
     >
       <PriceNotice items={overpriced} />
       <Section title="Saat ini" live note="Tidak tergantung periode.">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Stat label={`Penjualan ${lastDay}`} value={rp(day.amount)} note={`${day.count} nota · laba kotor ${rp(day.margin)} · hari terakhir ada penjualan`} href={route('kantin.kasir.index')} />
-          <Stat label="Kredit staf & sopir" value={rp(owing.credit)} note={`${owing.people} orang belum bayar`} href={route('kantin.debts.index')} />
-        </div>
-
         <div className="grid gap-5 lg:grid-cols-2">
           <Card className="gap-0 pb-0">
             <CardHeader className="pb-3">
               <CardTitle>Siapa berutang</CardTitle>
+              <CardDescription>{owing.people ? `${owing.people} orang · ${rp(owing.credit)} kredit staf & sopir belum dibayar` : 'Semua kredit sudah dibayar.'}</CardDescription>
               <CardAction><Button variant="ghost" size="sm" render={<Link href={route('kantin.debts.index')} />}>Semua <ArrowRight /></Button></CardAction>
             </CardHeader>
             <Table>
@@ -145,26 +146,65 @@ export default function Dashboard({ lastDay, scope, periods, day, sum, daily, ow
       </Section>
 
       <Section title="Periode" action={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Stat label="Penjualan" value={jt(sum.amount)} note={`${num(sum.count)} nota · ${sum.days} hari`} href={route('kantin.profit.index', scope.view === 'period' && scope.period ? { period: scope.period } : {})} />
-          <Stat label="Laba kotor" value={jt(sum.margin)} note={`HPP ${jt(sum.hpp)}${pct}`} bad={sum.margin < 0} href={route('kantin.profit.index', scope.view === 'period' && scope.period ? { period: scope.period } : {})} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Kpi icon={ShoppingBasket} label="Penjualan" value={jt(sum.amount)} note={`${num(sum.count)} nota · ${sum.days} hari`} href={profit} />
+          <Kpi icon={Percent} label="Laba kotor" value={jt(sum.margin)} note={`HPP ${jt(sum.hpp)}${pct}`} tone={sum.margin < 0 ? 'bad' : undefined} href={profit} />
+          <Kpi icon={Receipt} label="Biaya operasional" value={jt(costs.operating)} note={sum.amount ? `${num((costs.operating / sum.amount) * 100, 1)}% dari penjualan` : undefined}
+            href={can('reports') ? route('shared.costs.index') : undefined} />
+          <Kpi icon={Landmark} label="Laba bersih" value={costs.net === null ? '–' : jt(costs.net)} tone={costs.net !== null && costs.net < 0 ? 'bad' : undefined}
+            note={costs.net === null ? 'pilih satu periode atau satu bulan penuh' : 'setelah gaji dan biaya operasional'} href={costs.net === null ? undefined : profit} />
         </div>
-        <Card>
-          <CardHeader><CardTitle>Penjualan per hari</CardTitle><CardDescription>{scope.label}</CardDescription></CardHeader>
-          <CardContent>
-            <ChartContainer config={chartConfig} className="h-64 w-full">
-              <BarChart data={daily}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="day" tickLine={false} axisLine={false} />
-                <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={v => num(v / 1000) + 'rb'} />
-                <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => <>{chartConfig[name as keyof typeof chartConfig].label} <b className="ml-auto tabular-nums">{rp(Number(v))}</b></>} />} />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Bar dataKey="amount" fill="var(--color-amount)" radius={4} />
-                <Bar dataKey="margin" fill="var(--color-margin)" radius={4} />
-              </BarChart>
-            </ChartContainer>
-          </CardContent>
-        </Card>
+        <div className="grid gap-5 xl:grid-cols-5">
+          <Card className="xl:col-span-3">
+            <CardHeader><CardTitle>Penjualan per hari</CardTitle><CardDescription>{scope.label}</CardDescription></CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-64 w-full">
+                <BarChart data={daily}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="day" tickLine={false} axisLine={false} />
+                  <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={v => num(v / 1000) + 'rb'} />
+                  <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => <>{chartConfig[name as keyof typeof chartConfig].label} <b className="ml-auto tabular-nums">{rp(Number(v))}</b></>} />} />
+                  <ChartLegend content={<ChartLegendContent />} />
+                  <Bar dataKey="amount" fill="var(--color-amount)" radius={4} />
+                  <Bar dataKey="margin" fill="var(--color-margin)" radius={4} />
+                </BarChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+          <div className="grid gap-5 xl:col-span-2">
+            <Panel title="Terlaris" href={profit} detail="Laba Rugi"
+              explain={`Lima barang dengan penjualan terbesar di nota kasir periode ini. Nota kasir ${sum.amount ? pct0(noted / sum.amount) : '–'} dari penjualan; sisanya rekap harian dari sheet, yang tidak memuat barang.`}>
+              {top.length === 0 ? <p className="py-6 text-center text-muted-foreground">Belum ada nota kasir di rentang ini.</p> : (
+                <ul className="grid gap-2.5">
+                  {top.map(t => (
+                    <li key={t.id} className="grid gap-1">
+                      <div className="flex items-baseline justify-between gap-3"><span className="truncate">{t.label}</span><span className="shrink-0 tabular-nums text-muted-foreground">{num(t.qty)}× · <b className="font-medium text-foreground">{rp(t.amount)}</b></span></div>
+                      <div className="h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-sky-400" style={{ width: `${(t.amount / top[0].amount) * 100}%` }} /></div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+            <Panel title="Tunai dan kredit" href={route('kantin.sales.index')} detail="Penjualan"
+              explain="Cara bayar nota kasir di periode ini. Kredit belum tentu belum dibayar: ia dilunasi tunai di Siapa Berutang atau dipotong di slip saat penggajian.">
+              {noted === 0 ? <p className="py-6 text-center text-muted-foreground">Belum ada nota kasir di rentang ini.</p> : (
+                <div className="grid gap-3">
+                  <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+                    {pay.map(p => <div key={p.key} className={p.key === 'cash' ? 'bg-emerald-400' : 'bg-amber-400'} style={{ width: `${(p.amount / noted) * 100}%` }} />)}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {pay.map(p => (
+                      <div key={p.key} className="grid gap-0.5">
+                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><i className={cn('size-2 rounded-full', p.key === 'cash' ? 'bg-emerald-400' : 'bg-amber-400')} />{p.label} · {num(p.count)} nota</span>
+                        <span className="font-medium tabular-nums">{rp(p.amount)} <span className="text-xs font-normal text-muted-foreground">{pct0(p.amount / noted)}</span></span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Panel>
+          </div>
+        </div>
       </Section>
 
       <Section title="Transaksi per giliran" note="Tanggal dan jam dipilih sendiri di bawah.">

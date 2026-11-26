@@ -30,7 +30,7 @@ class HaulingTruckDetailTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        Carbon::setTestNow('2026-11-20 10:00');
+        Carbon::setTestNow('2026-11-27 10:00');
         // a truck of the sample that is in the workshop now
         $code = array_key_first(app(Figures::class)->inWorkshop());
         $this->truck = Truck::withoutGlobalScopes()->where('code', $code)->sole();
@@ -101,7 +101,9 @@ class HaulingTruckDetailTest extends TestCase
     {
         $this->actingAs(User::where('email', 'hauling@armada.test')->first());
         app()->instance(Company::CURRENT, Company::where('code', Company::HAULING)->first());
-        $current = Periods::current();
+        // the period of the truck's latest claim: the truck in the workshop now may have run nothing in the current one
+        $last = FuelClaim::where('truck_id', $this->truck->id)->max('date');
+        $current = Period::where('starts_on', '<=', $last)->where('ends_on', '>=', $last)->first();
         [$from, $to] = [$current->starts_on->toDateString(), $current->ends_on->toDateString()];
         $net = fn (string $op, string $date) => FuelClaim::where('truck_id', $this->truck->id)->where('date', $op, $date)->get()->sum(fn ($c) => $c->liters())
             - Trip::where('truck_id', $this->truck->id)->where('status', '!=', 'cancelled')->where('date', $op, $date)->sum('standard_liters');

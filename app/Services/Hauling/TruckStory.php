@@ -10,6 +10,7 @@ use App\Models\Hauling\Truck;
 use App\Models\Period;
 use App\Models\Workshop\WorkOrder;
 use App\Support\BusinessTime;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -49,6 +50,23 @@ class TruckStory
         }
 
         return $out;
+    }
+
+    /** A span longer than this keeps only counts per truck: a cell per day would not fit. */
+    public const GRID_UP_TO = 62;
+
+    /**
+     * Every truck's days in the span with its okupansi and laba (TruckProfit rows), most occupied first: the truck × day grid of
+     * Kinerja Truk. `$days` is `days()` of those trucks when the caller already has it.
+     */
+    public static function grid(int $company, Collection $rows, string $from, string $to, ?array $days = null): Collection
+    {
+        $days ??= self::days($company, $from, $to, Truck::whereIn('id', $rows->keys())->get());
+        $count = fn ($list) => collect(['trip', 'workshop', 'idle'])->mapWithKeys(fn ($s) => [$s => collect($list)->where('status', $s)->count()])->all();
+        $daily = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1 <= self::GRID_UP_TO;
+
+        return $rows->sortByDesc(fn ($r) => [$r['occupancy'], $r['profit']])->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit', 'occupancy'])
+            + ['days' => $count($days[$r['truck_id']] ?? []), 'cells' => $daily ? array_map(fn ($d) => Arr::only($d, ['date', 'status', 'trips', 'job']), $days[$r['truck_id']] ?? []) : []]);
     }
 
     /**

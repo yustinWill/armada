@@ -26,16 +26,16 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
- * MOCKED, not Lark's: the rest of Okt periode 2 (the sample's trips stop on 27 Oct) and all of Nov periode 1, so the dashboards
- * have a current period. Hauling replays each truck's own pattern of 15–27 Okt (active days, rit per day, driver, route, tonnes),
+ * MOCKED, not Lark's: the rest of Okt periode 2 (the sample's trips stop on 27 Oct), all of Nov periode 1 and Nov periode 2 up to
+ * yesterday (27 Nov is the app's "today"; the period is still running), so the dashboards have a current period. Hauling replays each truck's own pattern of 15–27 Okt (active days, rit per day, driver, route, tonnes),
  * Bengkel and Kantin (which the sample has nothing of after September) replay September's work orders and cashier sales
  * from 15 Okt. Deterministic: the same database every time.
  */
 class TailSeeder extends Seeder
 {
-    private const TRIPS = ['2026-10-28', '2026-11-14'];
+    private const TRIPS = ['2026-10-28', '2026-11-26']; // up to yesterday: today's Surat Tugas are still on the road
 
-    private const SHOP = ['2026-10-15', '2026-11-14'];
+    private const SHOP = ['2026-10-15', '2026-11-25'];
 
     private int $n = 1000;
 
@@ -64,7 +64,7 @@ class TailSeeder extends Seeder
         $week = $lines->filter(fn ($l) => isset($items[$l->item_id]))->groupBy('item_id')->map(fn ($g) => (int) ceil($g->sum('qty') * $factor));
         $suppliers = Purchase::withoutGlobalScopes()->where('company_id', $company->id)->distinct()->pluck('contact_id')->values();
 
-        foreach (['2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05', '2026-11-12'] as $w => $date) {
+        foreach (['2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05', '2026-11-12', '2026-11-19'] as $w => $date) {
             $credit = $w % 3 !== 2;
             $purchase = Purchase::create(['company_id' => $company->id, 'number' => Numbers::next(Purchase::class, $company->id, 'PB', $date),
                 'supplier_invoice' => 'INV-'.str_replace('-', '', substr($date, 2)).'-'.$company->id, 'date' => $date,
@@ -122,9 +122,11 @@ class TailSeeder extends Seeder
                         'date' => $date, 'truck_id' => $truckId, 'driver_id' => $driver, 'route_id' => $route['route'],
                         'customer_id' => $route['customer'], 'do_number' => (string) (9300 + $i - 1000),
                     ]);
-                    $trip->forceFill(['created_at' => $trip->date->copy()->setTime(6, $i % 60)->shiftTimezone($zone)->utc()])->saveQuietly();
+                    $made_at = $trip->date->copy()->setTime(6, $i % 60)->shiftTimezone($zone)->utc();
+                    $trip->forceFill(['created_at' => $made_at])->saveQuietly();
                     if ($this->rnd() < 0.02) { // a Surat Tugas that never left
-                        $trip->forceFill(['status' => 'cancelled'])->saveQuietly();
+                        $trip->timestamps = false; // its last change is that morning, not the seeding moment (Aktivitas terbaru)
+                        $trip->forceFill(['status' => 'cancelled', 'updated_at' => $made_at->copy()->addHour()])->saveQuietly();
 
                         continue;
                     }
@@ -149,11 +151,27 @@ class TailSeeder extends Seeder
             $claim->forceFill(['created_at' => $first->date->copy()->setTime(18, 0)->shiftTimezone($zone)->utc(), 'created_by' => $admin])->save();
             $date = $first->date->toDateString();
             $over = $claim->isOver($setting);
-            if ($date >= '2026-11-12' || ($over && $date >= '2026-11-08')) {
+            if ($date >= '2026-11-23' || ($over && $date >= '2026-11-18')) {
                 continue;
             }
             $over ? $claim->deductExcess($setting) : $claim->approve();
             $claim->update(['decided_at' => $first->date->copy()->addDay()->setTime(9, 0)->shiftTimezone($zone)->utc(), 'decided_by' => $kepala]);
+        }
+
+        // a month on, the sample's own pending claims and its three Surat Tugas of 27 Okt have long been dealt with
+        foreach (FuelClaim::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'pending')->where('date', '<', '2026-11-18')->get() as $claim) {
+            $claim->isOver($setting) ? $claim->deductExcess($setting) : $claim->approve();
+            $claim->update(['decided_at' => $claim->date->copy()->addDays(2)->setTime(9, 0)->shiftTimezone($zone)->utc(), 'decided_by' => $kepala]);
+        }
+        foreach (Trip::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'open')->get() as $trip) {
+            $trip->update(['destination_kg' => $profile[$trip->truck_id]['kg'], 'pit_kg' => round($profile[$trip->truck_id]['kg'] * 1.004, -1), 'arrived_by' => $admin,
+                'arrived_at' => $trip->date->copy()->addDay()->setTime(10, 0)->shiftTimezone($zone)->utc()]);
+        }
+        // today's: the Surat Tugas that left this morning
+        foreach ($profile->take(3) as $truckId => $p) {
+            Trip::issue(['date' => '2026-11-27', 'truck_id' => $truckId, 'driver_id' => $p['drivers'][0], 'route_id' => $p['routes'][0]['route'],
+                'customer_id' => $p['routes'][0]['customer'], 'do_number' => (string) (9900 + $truckId), 'departed_by' => $admin])
+                ->forceFill(['created_at' => BusinessTime::at('2026-11-27 06:30')])->saveQuietly();
         }
 
         $trucks = Truck::where('company_id', $hl->id)->pluck('id', 'code');
@@ -162,6 +180,8 @@ class TailSeeder extends Seeder
             ['2026-11-03', 'HRN 12', 'tire', 1950000, 'Ban belakang aus'], ['2026-11-05', 'AL 11', 'fine', 250000, 'Muatan lebih'],
             ['2026-11-07', 'BR 02', 'tire', 80000, 'Tambal ban'], ['2026-11-10', 'AL 03', 'tow', 1200000, 'Mogok, derek ke WSTA'],
             ['2026-11-12', 'AL 81', 'toll', 85000, null],
+            ['2026-11-17', 'AL 10', 'parking', 20000, 'Parkir pelabuhan'], ['2026-11-20', 'BR 02', 'tire', 2100000, 'Ganti ban depan'],
+            ['2026-11-24', 'AL 08', 'toll', 85000, null],
         ] as [$date, $truck, $kind, $amount, $note]) {
             Expense::create([
                 'company_id' => $hl->id, 'number' => Numbers::next(Expense::class, $hl->id, 'BL', $date),
@@ -254,6 +274,7 @@ class TailSeeder extends Seeder
             [$ws, '2026-10-25', 'electricity', 2150000, 'Listrik bengkel Okt'], [$ws, '2026-11-03', 'supplies', 480000, 'Lap, sarung tangan, kuas'],
             [$ws, '2026-11-05', 'rent', 4500000, 'Sewa lahan bengkel Nov'], [$kt, '2026-10-26', 'electricity', 450000, 'Listrik kantin Okt'],
             [$kt, '2026-11-04', 'supplies', 320000, 'Gas dan kemasan'], [$kt, '2026-11-08', 'water', 90000, null],
+            [$ws, '2026-11-20', 'supplies', 520000, 'Oli bekas dan majun'], [$kt, '2026-11-19', 'supplies', 280000, 'Gas dan kemasan'],
         ] as [$company, $date, $kind, $amount, $note]) {
             OperatingCost::record(['date' => $date, 'kind' => $kind, 'amount' => $amount, 'note' => $note], $company->id);
         }
@@ -265,7 +286,7 @@ class TailSeeder extends Seeder
         foreach (['2026-10-P1', '2026-10-P2', '2026-11-P1'] as $code) {
             Invoice::generate(Period::where('company_id', $hl->id)->where('code', $code)->firstOrFail());
         }
-        // every state in view: one Okt periode 1 invoice part-paid and late, one settled; one of Okt periode 2 part-paid and not yet due, the rest unpaid
+        // every state in view: one Okt periode 1 invoice part-paid and late, one settled; one of Okt periode 2 part-paid and not yet due, the rest unpaid; Nov periode 2 is still running, so not invoiced
         $first = fn (string $code) => Invoice::where('period_id', Period::where('company_id', $hl->id)->where('code', $code)->value('id'))->orderBy('id')->get();
         foreach ($first('2026-10-P1') as $i => $invoice) {
             InvoicePayment::create(['invoice_id' => $invoice->id, 'date' => '2026-11-12', 'method' => 'transfer', 'note' => $i ? 'Lunas' : 'Cicilan ke-1',

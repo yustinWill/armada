@@ -20,11 +20,11 @@ export type OwnerProps = { periods: Option[]; period: string | null; scope: Scop
  * AppLayout for /pemilik: no company, the owner menu comes in as the page's `nav` prop, plus a period picker
  * (the top bar's Semua · Hauling · Bengkel · Kantin tabs open each company).
  */
-export function OwnerLayout({ title, description, active, withPeriod = true, actions, children }: {
-  title: string; description?: ReactNode; active: string; withPeriod?: boolean; actions?: ReactNode; children: ReactNode
+export function OwnerLayout({ title, description, hideTitle, active, withPeriod = true, actions, children }: {
+  title: string; description?: ReactNode; hideTitle?: boolean; active: string; withPeriod?: boolean; actions?: ReactNode; children: ReactNode
 }) {
   return (
-    <AppLayout title={title} description={description} active={active} actions={<>{actions}{withPeriod && <OwnerPeriodPicker />}</>}>
+    <AppLayout title={title} description={description} hideTitle={hideTitle} active={active} actions={actions || withPeriod ? <>{actions}{withPeriod && <OwnerPeriodPicker />}</> : undefined}>
       {children}
     </AppLayout>
   )

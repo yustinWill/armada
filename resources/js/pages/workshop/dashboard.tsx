@@ -33,7 +33,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCos
   const free = mechanics.filter(m => m.status === 'idle')
   const idleLong = mechanics.filter(m => m.idleLong).length
   return (
-    <AppLayout title="Dasbor">
+    <AppLayout title="Dasbor" hideTitle>
       <NeedsAttention issues={k.zeroLines ? [{ title: 'Sparepart terjual tanpa HPP', count: `${num(k.zeroLines)} baris`, note: `${rp(k.zeroSales)} terjual tanpa harga beli di periode ini: margin terlalu tinggi`, href: route('shared.items.index', { flag: 'no_cost' }) }] : []} />
       <Section title="Saat ini" live note="Tidak tergantung periode.">
         <div className="grid gap-3 sm:grid-cols-3">

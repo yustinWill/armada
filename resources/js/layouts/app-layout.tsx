@@ -130,9 +130,11 @@ function NavList({ nav, dasbor, here }: { nav: SharedProps['nav']; dasbor: strin
 }
 
 /** The page frame: a slim top bar (company, user) over the menu sidebar and the content. */
-export default function AppLayout({ title, description, facts, actions, active, children }: {
+export default function AppLayout({ title, description, hideTitle, facts, actions, active, children }: {
   title: string
   description?: ReactNode
+  /** a dashboard shows no heading or description (user, 2026-11-27: they only take space): the title stays for the tab and screen readers */
+  hideTitle?: boolean
   /** a document's key facts (date, truck, driver, …) as [label, value]: shown big under the title, not as a grey line (user, 2026-11-03) */
   facts?: [string, ReactNode][]
   actions?: ReactNode
@@ -228,13 +230,18 @@ export default function AppLayout({ title, description, facts, actions, active, 
       )}
       <main className="mx-auto grid min-w-0 max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)] content-start gap-5 p-4 md:p-6">
         {/* the actions stay on the right on every page: a long description wraps beside them instead of pushing them under it */}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0 flex-[1_1_20rem]">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            {description && <div className="text-sm text-muted-foreground">{description}</div>}
+        {hideTitle && <h1 className="sr-only">{title}</h1>}
+        {(!hideTitle || actions) && (
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            {!hideTitle && (
+              <div className="min-w-0 flex-[1_1_20rem]">
+                <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+                {description && <div className="text-sm text-muted-foreground">{description}</div>}
+              </div>
+            )}
+            {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>}
           </div>
-          {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>}
-        </div>
+        )}
         {facts && (
           <dl className="-mt-1 flex flex-wrap gap-x-10 gap-y-3 rounded-xl border bg-card px-5 py-3.5">
             {facts.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([label, value]) => (

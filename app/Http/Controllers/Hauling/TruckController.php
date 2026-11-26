@@ -64,6 +64,8 @@ class TruckController extends Controller
 
         return [
             'rows' => $rows->values()->map(fn ($r) => $r + ['routes' => $routes[$r['truck_id']] ?? []]),
+            // truck × day, for the Hari per truk tab
+            'fleet' => $from && $rows->isNotEmpty() ? TruckStory::grid($company->id, $rows, $from, $to) : [],
             'lifetime' => $lifetime->values(),
             'lifeColumns' => collect(array_keys($lifetime->first()['profits'] ?? []))->map(fn ($code) => ['code' => $code, 'name' => explode(' · ', (string) ($label[$code] ?? $code))[0]])->values(),
             // each truck's trips in the scope, for its row's drill-down (the same trips TruckProfit sums)

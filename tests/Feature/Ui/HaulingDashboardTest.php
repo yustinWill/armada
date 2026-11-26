@@ -64,19 +64,21 @@ class HaulingDashboardTest extends TestCase
         $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('kpis.openTrips', 0)->where('kpis.receivable', 0));
     }
 
-    /** The grid is Laba per Truk's rows and the charts' own days (user, 2026-11-24). */
+    /** The truck × day grid (Kinerja Truk's Hari per truk tab) is the profit rows and the Dasbor's own days (user, 2026-11-24, moved 2026-11-27). */
     public function test_the_fleet_grid_ties_to_the_figures(): void
     {
-        $page = fn (string $q) => $this->get("/HL{$q}")->assertOk()->viewData('page')['props'];
-        $props = $page('?view=range&from=2026-09-01&to=2026-09-30');
-        $fleet = collect($props['fleet']);
+        $page = fn (string $url) => $this->get($url)->assertOk()->viewData('page')['props'];
+        $span = '?view=range&from=2026-09-01&to=2026-09-30';
+        $dash = $page("/HL{$span}");
+        $this->assertArrayNotHasKey('fleet', $dash, 'the Dasbor keeps the fleet calendar only');
+        $fleet = collect($page("/HL/status-truk{$span}")['profit']['fleet']);
         $this->assertGreaterThan(0, $fleet->sum('trips'));
-        $this->assertEqualsWithDelta($props['kpis']['profit'], $fleet->sum('profit'), 1);
-        $this->assertSame($props['kpis']['trips'], $fleet->sum(fn ($r) => collect($r['cells'])->sum('trips')));
-        $this->assertSame(collect($props['chart']['points'])->sum('trips'), $fleet->sum('trips'));
+        $this->assertEqualsWithDelta($dash['kpis']['profit'], $fleet->sum('profit'), 1);
+        $this->assertSame($dash['kpis']['trips'], $fleet->sum(fn ($r) => collect($r['cells'])->sum('trips')));
+        $this->assertSame(collect($dash['chart']['points'])->sum('trips'), $fleet->sum('trips'));
         foreach ($fleet as $r) { // okupansi = the jalan cells over every day
             $this->assertEqualsWithDelta($r['occupancy'], collect($r['cells'])->where('status', 'trip')->count() / count($r['cells']), 1e-9, $r['truck']);
         }
-        $this->assertSame([], $page('?view=range&from=2026-01-01&to=2026-10-31')['fleet'][0]['cells'], 'a long span keeps the counts only');
+        $this->assertSame([], $page('/HL/status-truk?view=range&from=2026-01-01&to=2026-09-30')['profit']['fleet'][0]['cells'], 'a long span keeps the counts only');
     }
 }

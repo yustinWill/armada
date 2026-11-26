@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { Fragment, useState } from 'react'
+import type { GridRow } from './fleet-grid'
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts'
 import { InfoTip } from '@/components/info-tip'
 import { Badge } from '@/components/ui/badge'
@@ -26,7 +27,7 @@ type RouteRow = { route: string; trips: number; tonnes: number; income: number; 
 type Trip = { id: number; number: string; date: string; route: string | null; tonnes: number; income: number; wage: number }
 type Job = { number: string; since: string; total: number }
 export type TruckProfitData = {
-  rows: Row[]; lifetime: Lifetime[]; lifeColumns: { code: string; name: string }[]
+  rows: Row[]; fleet: GridRow[]; lifetime: Lifetime[]; lifeColumns: { code: string; name: string }[]
   inWorkshop: Record<string, Job>; tripsByTruck: Record<number, Trip[]>
 }
 type Props = TruckProfitData & { tolerance: number }
