@@ -365,7 +365,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       </Chart>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua. Klik bulan untuk membukanya.">
+        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua.">
           {byMonth.some(m => m.wsta || m.outside) ? (
             <ChartContainer config={workshopConfig} className="h-60 w-full">
               <BarChart data={byMonth} className="cursor-pointer" onClick={e => month(e?.activeLabel)}>
@@ -380,7 +380,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
             </ChartContainer>
           ) : <Empty>Belum ada biaya bengkel.</Empty>}
         </Chart>
-        <Chart title="Rit dan ton per bulan" note="Semua waktu (bulan yang dipilih tebal): seberapa sering truk ini jalan. Klik bulan untuk membukanya.">
+        <Chart title="Rit dan ton per bulan" note="Semua waktu (bulan yang dipilih tebal): seberapa sering truk ini jalan.">
           {byMonth.some(m => m.trips) ? (
             <ChartContainer config={workConfig} className="h-60 w-full">
               <ComposedChart data={byMonth} className="cursor-pointer" onClick={e => month(e?.activeLabel)}>

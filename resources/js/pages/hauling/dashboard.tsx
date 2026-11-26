@@ -1,5 +1,6 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
 import { type FleetDay, FleetDays } from '../owner/visuals'
+import { FuelChart, type FuelTruck, MoneyFlow, type Money, RouteChart, type RouteIncome } from './dashboard-charts'
 import { FleetGrid, type GridRow } from './fleet-grid'
 import { Link, router } from '@inertiajs/react'
 import type { ReactNode } from 'react'
@@ -8,6 +9,7 @@ import { Kpi } from '@/components/kpi'
 import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
 import { Section } from '@/components/dash-section'
+import { Panel } from '@/components/panel'
 import { type TruckRow, TruckProblems, TruckStatusSummary } from './truck-status'
 import { type Activity, ActivityFeed } from './activity-feed'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
@@ -24,6 +26,9 @@ type Props = {
     openTrips: number; openOldest: string | null; /* ISO */ openLate: number; pendingClaims: number; pendingAmount: number; pendingOver: number; pendingOldest: string | null
     receivable: number; receivableCustomers: number; overdue: number; overdueInvoices: number }
   chart: { by: 'day' | 'month'; points: Point[] }
+  money: Money
+  routes: RouteIncome[]
+  fuelByTruck: FuelTruck[]
   activity: Activity[]
   /** the same totals just before (previous period or an equally long range); null for all time or nothing before */
   compare: { label: string; trips: number; tonnes: number; income: number; profit: number } | null
@@ -54,7 +59,7 @@ function Change({ now, before, money }: { now: number; before: number; money?: b
 }
 
 
-export default function Dashboard({ scope, periods, kpis: k, chart, compare, activity, trucks, tolerance, fleet, fleetDays }: Props) {
+export default function Dashboard({ scope, periods, kpis: k, chart, money, routes, fuelByTruck, compare, activity, trucks, tolerance, fleet, fleetDays }: Props) {
   const inPeriod = scope.view === 'period' && scope.period ? { period: scope.period } : {} // list pages filter by period only
   // the 7 days up to each one, from the 7th on; a month's bar needs no average
   const points = chart.points.map((d, i, all) => ({ ...d, avg: chart.by === 'day' && i >= 6 ? all.slice(i - 6, i + 1).reduce((s, x) => s + x.trips, 0) / 7 : null }))
@@ -86,9 +91,9 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat icon={Truck} label="Ritase" value={num(k.trips)} note={`${num(k.tonnes)} ton · ${k.trucks} truk`} href={route('hauling.trips.index', { tab: 'done', ...inPeriod })}
             change={compare && <Change now={k.trips} before={compare.trips} />} />
-          <Stat icon={Banknote} label="Pendapatan" value={jt(k.income)} note="per truk di Laba per Truk" href={route('hauling.reports.show', { report: 'laba-truk', ...inPeriod })}
+          <Stat icon={Banknote} label="Pendapatan" value={jt(k.income)} note="per truk di Laba per Truk" href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
             change={compare && <Change now={k.income} before={compare.income} />} />
-          <Stat icon={TrendingUp} label="Laba truk" value={jt(k.profit)} note={`${k.lossTrucks} truk rugi`} tone={k.profit < 0 ? 'bad' : 'good'} href={route('hauling.reports.show', { report: 'laba-truk', ...inPeriod })}
+          <Stat icon={TrendingUp} label="Laba truk" value={jt(k.profit)} note={`${k.lossTrucks} truk rugi`} tone={k.profit < 0 ? 'bad' : 'good'} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
             change={compare && <Change now={k.profit} before={compare.profit} money />} />
           <Stat icon={Fuel} label="Solar vs standar" value={pct(k.fuelVariance)} note={`${num(k.fuelLiters)} L diklaim`} tone={k.fuelVariance > tolerance ? 'bad' : 'good'} href={route('hauling.fuel-claims.index', { tab: 'all', ...inPeriod })} />
         </div>
@@ -97,15 +102,8 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
           {compare && <span className="text-xs text-muted-foreground">Perubahan dibanding {compare.label}</span>}
         </div>
       <div className="grid gap-5 xl:grid-cols-5">
-        <Card className="xl:col-span-3">
-          <CardHeader>
-            <CardTitle>Rit per {unit}</CardTitle>
-            <CardDescription>
-              {num(total('trips'))} rit · {num(total('t'))} ton · rata-rata {num(total('t') / Math.max(1, total('trips')), 1)} ton/rit ·
-              {' '}{points.filter(d => d.trips === 0).length} {unit} tanpa rit. Klik {unit} untuk ritasenya.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+        <Panel className="xl:col-span-3" title={`Rit per ${unit}`} href={route('hauling.trips.index', { tab: 'done', ...inPeriod })}
+          explain={`${num(total('trips'))} rit · ${num(total('t'))} ton · rata-rata ${num(total('t') / Math.max(1, total('trips')), 1)} ton/rit · ${points.filter(d => d.trips === 0).length} ${unit} tanpa rit.`}>
             <ChartContainer config={chartConfig} className="h-60 w-full">
               <ComposedChart data={points} className="cursor-pointer" onClick={e => {
                 const d = points.find(x => x.label === e?.activeLabel)
@@ -122,23 +120,17 @@ export default function Dashboard({ scope, periods, kpis: k, chart, compare, act
                 {chart.by === 'day' && <Line dataKey="avg" type="monotone" stroke="var(--color-avg)" strokeWidth={2} dot={false} />}
               </ComposedChart>
             </ChartContainer>
-          </CardContent>
-        </Card>
-        <Card className="xl:col-span-2">
-          <CardHeader>
-            <CardTitle>Hari truk</CardTitle>
-            <CardDescription>Semua truk × semua hari yang sudah lewat: jalan (ada rit selesai), di bengkel, atau nganggur.</CardDescription>
-          </CardHeader>
-          <CardContent><FleetDays days={fleetDays} /></CardContent>
-        </Card>
+        </Panel>
+        <Panel className="xl:col-span-2" title="Hari truk" href={route('hauling.trucks.status', inPeriod)}
+          explain="Semua truk × semua hari yang sudah lewat di periode ini. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka."><FleetDays days={fleetDays} /></Panel>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Okupansi dan laba per truk</CardTitle>
-          <CardDescription>Okupansi = hari dengan rit selesai ÷ semua hari, seperti Laba per Truk. Klik truk untuk ceritanya.</CardDescription>
-        </CardHeader>
-        <CardContent><FleetGrid rows={fleet} query={inPeriod} /></CardContent>
-      </Card>
+      <div className="grid gap-5 lg:grid-cols-3">
+        <MoneyFlow money={money} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} />
+        <RouteChart rows={routes} detail={route('hauling.reports.show', { report: 'rute', ...inPeriod })} href={id => route('hauling.routes.show', id)} />
+        <FuelChart rows={fuelByTruck} tolerance={tolerance} detail={route('hauling.fuel-claims.index', { tab: 'all', ...inPeriod })} href={truck => route('hauling.fuel-claims.index', { tab: 'all', q: truck })} />
+      </div>
+      <Panel title="Okupansi dan laba per truk" href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
+        explain="Okupansi = hari dengan rit selesai ÷ semua hari, seperti di Kinerja Truk. Klik truk untuk ceritanya."><FleetGrid rows={fleet} query={inPeriod} /></Panel>
       </Section>
       <FetchedAt />
     </AppLayout>

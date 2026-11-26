@@ -30,6 +30,9 @@ class ReportController extends Controller
     public function show(Request $request, Company $company, string $report)
     {
         abort_unless(isset(self::REPORTS[$report]), 404);
+        if ($report === 'laba-truk') { // one page for the trucks (user, 2026-11-26); the CSV below stays
+            return redirect()->route('hauling.trucks.status', ['company' => $company->code, 'tampil' => 'laba'] + $request->only('period', 'view', 'from', 'to'));
+        }
         [, $period, $from, $to] = Scope::read($request); // the reports are per period
         $rows = $period ? $this->rows($report, $period) : collect();
 

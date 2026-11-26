@@ -13,9 +13,12 @@ use App\Models\Hauling\Truck;
 use App\Models\Period;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Hauling\FuelBalance;
+use App\Services\Hauling\Productivity;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
 use App\Services\Hauling\TruckStory;
+use App\Services\Owner\Figures;
+use App\Support\Access;
 use App\Support\BusinessTime;
 use App\Support\Scope;
 use Carbon\CarbonInterface;
@@ -29,7 +32,11 @@ use Inertia\Inertia;
  */
 class TruckController extends Controller
 {
-    /** The whole fleet now, one tile per truck (the Dasbor shows only the counts and the trucks that need a look); its numbers follow the scope picked. */
+    /**
+     * Kinerja Truk (user, 2026-11-26: one page for what Status Truk, Laba per Truk and the owner's Laba per Truk each showed):
+     * the whole fleet now, one tile per truck; its profit per truck for the scope picked, with each truck's costs, routes and trips;
+     * and every period since the data began. The profit views are only sent to who may read reports.
+     */
     public function status(Request $request, Company $company)
     {
         [$view, $period, $from, $to] = Scope::read($request, 'month', first: fn () => Trip::where('status', 'done')->min('date'));
@@ -42,7 +49,32 @@ class TruckController extends Controller
             'tolerance' => (float) Setting::for($company->id)->fuel_tolerance_pct,
             'status' => $request->query('status'),
             'sortBy' => $request->query('urut'),
+            'profit' => Access::allows($request->user(), $company, 'reports') ? $this->profitViews($company, $rows, $from, $to) : null,
         ]);
+    }
+
+    /** What the Laba and Seumur hidup tabs show: a row per truck with its routes, its trips in the scope, every period's profit, who is in the workshop now. */
+    private function profitViews(Company $company, $rows, ?string $from, ?string $to): array
+    {
+        $figures = app(Figures::class);
+        $lifetime = $figures->truckLifetime();
+        $label = $figures->periods()->pluck('label', 'value');
+        $routes = $from ? Productivity::routesByTruckIn($company->id, $from, $to) : collect();
+        $latest = Period::where('starts_on', '<=', BusinessTime::today()->toDateString())->orderByDesc('starts_on')->first();
+
+        return [
+            'rows' => $rows->values()->map(fn ($r) => $r + ['routes' => $routes[$r['truck_id']] ?? []]),
+            'lifetime' => $lifetime->values(),
+            'lifeColumns' => collect(array_keys($lifetime->first()['profits'] ?? []))->map(fn ($code) => ['code' => $code, 'name' => explode(' · ', (string) ($label[$code] ?? $code))[0]])->values(),
+            // each truck's trips in the scope, for its row's drill-down (the same trips TruckProfit sums)
+            'tripsByTruck' => $from ? Trip::with('route')->where('status', 'done')->whereBetween('date', [$from, $to])->orderBy('date')->get()
+                ->groupBy('truck_id')->map(fn ($trips) => $trips->map(fn (Trip $t) => [
+                    'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M'), 'route' => $t->route?->code,
+                    'tonnes' => round(($t->billed_kg ?? 0) / 1000, 2), 'income' => $t->income, 'wage' => $t->wage,
+                ])->values()) : (object) [],
+            // only while the scope reaches the newest period: an older one is already billed
+            'inWorkshop' => $latest && $to && $to >= $latest->starts_on->toDateString() ? $figures->inWorkshop() : (object) [],
+        ];
     }
 
     public function show(Request $request, Company $company, Truck $truck)

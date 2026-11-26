@@ -33,7 +33,7 @@ class AllPagesTest extends TestCase
             if ($params) {
                 continue;
             }
-            $uri = str_replace('{report}', 'laba-truk', $route->uri());
+            $uri = str_replace('{report}', 'sopir', $route->uri());
             if (str_starts_with($uri, '{company}')) {
                 foreach (Company::all() as $company) {
                     $url = '/'.str_replace('{company}', $company->code, $uri);

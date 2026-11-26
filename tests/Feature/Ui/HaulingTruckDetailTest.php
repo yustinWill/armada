@@ -197,6 +197,6 @@ class HaulingTruckDetailTest extends TestCase
             ->where('status', 'workshop')
             ->has('trucks', Truck::withoutGlobalScopes()->where('company_id', $this->truck->company_id)->count())
             ->where('trucks', fn ($trucks) => collect($trucks)->contains(fn ($t) => $t['code'] === $this->truck->code && $t['status'] === 'workshop'))
-            ->where('nav', fn ($nav) => collect($nav)->firstWhere('group', 'Harian')['items'][0]['label'] === 'Status Truk'));
+            ->where('nav', fn ($nav) => collect($nav)->firstWhere('group', 'Harian')['items'][0]['label'] === 'Kinerja Truk'));
     }
 }

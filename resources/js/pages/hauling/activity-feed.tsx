@@ -32,11 +32,17 @@ export const KindBadge = ({ kind }: { kind: string }) => {
 }
 
 /**
- * Aktivitas terbaru (user, 2026-11-03): one line per event under a slim column header; each detail names its numbers,
- * and the ⓘ by the title explains the colours.
+ * Aktivitas terbaru as a timeline (user, 2026-11-26: a more appealing look): an icon node per event on a thin line, the
+ * document and what happened beside it, the time on the right, grouped by day; the ⓘ by the title explains the colours.
  */
 export function ActivityFeed({ items, rows, all }: { items: Activity[]; rows?: number; all?: string }) {
-  const cols = 'flex flex-wrap items-start gap-x-3 gap-y-0.5 px-3 sm:grid sm:grid-cols-[7rem_7.5rem_minmax(0,1fr)]'
+  const shown = rows ? items.slice(0, rows) : items
+  // consecutive events of one day share a heading
+  const days = shown.reduce<{ day: string; list: Activity[] }[]>((acc, a) => {
+    const day = dayLabel(a.at)
+    acc.at(-1)?.day === day ? acc.at(-1)!.list.push(a) : acc.push({ day, list: [a] })
+    return acc
+  }, [])
   return (
     <Card size="sm" className="h-full gap-2">
       <CardHeader>
@@ -50,27 +56,37 @@ export function ActivityFeed({ items, rows, all }: { items: Activity[]; rows?: n
         </CardTitle>
         {all && <CardAction><Link href={all} className="text-xs text-muted-foreground hover:text-foreground">Lihat semua <ArrowRight className="inline size-3" /></Link></CardAction>}
       </CardHeader>
-      <CardContent className="px-0">
-        <div className={cn(cols, 'hidden border-b pb-1 text-xs font-medium text-muted-foreground sm:grid')}><span>Waktu ({zoneName()}) · oleh</span><span>Jenis</span><span>Dokumen dan keterangan</span></div>
-        {items.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Belum ada aktivitas.</p>}
-        <ul className="divide-y">
-          {(rows ? items.slice(0, rows) : items).map((a, i) => (
-            <li key={i}>
-              {/* a deleted record has no page to open */}
-              <Row href={a.href} className={cn(cols, 'py-1.5 text-sm', a.href && 'hover:bg-muted/50')} title={`${a.doc} · ${a.detail}`}>
-                <span className="text-xs text-muted-foreground" title={`${stamp(a.at)} · ${ago(a.at)}`}>
-                  <span className="block whitespace-nowrap tabular-nums">{dayLabel(a.at) === 'Hari ini' ? clock(a.at) : stamp(a.at, { year: false, zone: false })}</span>
-                  <span className="block truncate">{a.who ?? 'tidak tercatat'}</span>
-                </span>
-                <span><KindBadge kind={a.kind} /></span>
-                <span className="order-last min-w-0 basis-full sm:order-none sm:basis-auto">
-                  <b className={cn('block font-medium', (a.kind === 'batal' || a.kind === 'hapus') && 'line-through')}>{a.doc}</b>
-                  <span className="block text-xs text-muted-foreground">{a.detail}</span>
-                </span>
-              </Row>
-            </li>
-          ))}
-        </ul>
+      <CardContent>
+        {shown.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Belum ada aktivitas.</p>}
+        {days.map(({ day, list }) => (
+          <div key={day} className="mb-1 last:mb-0">
+            <div className="pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{day}</div>
+            <ul>
+              {list.map((a, i) => {
+                const [label, Icon, tone] = KIND[a.kind] ?? [a.kind, History, 'bg-muted text-muted-foreground', '']
+                return (
+                  <li key={i} className="relative">
+                    {/* the line runs from this node to the next; a deleted record has no page to open */}
+                    {i < list.length - 1 && <span className="absolute top-9 bottom-0 left-[1.1rem] w-px bg-border" />}
+                    <Row href={a.href} className={cn('flex gap-3 rounded-lg px-1 py-1.5', a.href && 'hover:bg-muted/50')} title={`${a.doc} · ${a.detail}`}>
+                      <span className={cn('grid size-9 shrink-0 place-items-center rounded-full', tone)}><Icon className="size-4" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-3">
+                          <b className={cn('truncate font-medium', (a.kind === 'batal' || a.kind === 'hapus') && 'line-through')}>{a.doc}</b>
+                          <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums" title={`${stamp(a.at)} · ${ago(a.at)}`}>
+                            {dayLabel(a.at) === 'Hari ini' ? clock(a.at) : stamp(a.at, { year: false, zone: false })}
+                          </span>
+                        </span>
+                        <span className="block truncate text-sm text-muted-foreground">{a.detail}</span>
+                        <span className="block text-xs text-muted-foreground/80">{label} · {a.who ?? 'tidak tercatat'}</span>
+                      </span>
+                    </Row>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
       </CardContent>
     </Card>
   )

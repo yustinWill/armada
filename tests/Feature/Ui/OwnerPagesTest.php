@@ -23,7 +23,7 @@ class OwnerPagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PAGES = ['' => 'index', 'truk' => 'trucks', 'sopir' => 'drivers', 'rute' => 'routes', 'bengkel' => 'workshop',
+    private const PAGES = ['' => 'index', 'bengkel' => 'workshop',
         'kantin' => 'kantin', 'piutang' => 'receivables', 'potongan' => 'deductions', 'laba-rugi' => 'profit', 'riwayat' => 'history'];
 
     protected function setUp(): void
@@ -96,14 +96,15 @@ class OwnerPagesTest extends TestCase
             ->where('perCompany.0.code', 'HL')->where('perCompany.0.sales', self::eq($trucks->sum('income')))->where('perCompany.0.margin', self::eq($trucks->sum('profit')))
             ->where('hauling.trips', $trucks->sum('trips'))->has('lossTrucks', $trucks->where('profit', '<', 0)->count()));
 
-        $this->get('/pemilik/truk?periode=2026-09-P2')->assertInertia(fn (Page $p) => $p->has('rows', $trucks->count())
-            ->where('tripsByTruck', fn ($t) => collect($t)->map(fn ($trips) => count($trips))->all() == $trucks->where('trips', '>', 0)->map->trips->all()) // the drill-down's trips = the row's Rit
-            ->where('rows', fn ($rows) => collect($rows)->pluck('profit', 'truck_id')->all() == $trucks->pluck('profit', 'truck_id')->all())
+        // the trucks, drivers and routes are Hauling's pages (user, 2026-11-26): the owner opens them there
+        $this->get("/HL/status-truk?period={$period->id}")->assertInertia(fn (Page $p) => $p->has('profit.rows', $trucks->count())
+            ->where('profit.tripsByTruck', fn ($t) => collect($t)->map(fn ($trips) => count($trips))->all() == $trucks->where('trips', '>', 0)->map->trips->all()) // the drill-down's trips = the row's Rit
+            ->where('profit.rows', fn ($rows) => collect($rows)->pluck('profit', 'truck_id')->all() == $trucks->pluck('profit', 'truck_id')->all())
             // lifetime = the sum of every period's TruckProfit
-            ->where('lifetime', fn ($rows) => collect($rows)->every(fn ($r) => abs($r['lifetime'] - collect(['2026-09-P2', '2026-10-P1', '2026-10-P2'])
+            ->where('profit.lifetime', fn ($rows) => collect($rows)->every(fn ($r) => abs($r['lifetime'] - collect(['2026-09-P2', '2026-10-P1', '2026-10-P2'])
                 ->sum(fn ($code) => TruckProfit::forPeriod($this->period(Company::HAULING, $code))[$r['truck_id']]['profit'] ?? 0)) < 0.01))
             // Tren: the last two finished periods only, never the running one; no keep/sell verdict (user, 2026-11-13)
-            ->where('lifetime', function ($rows) {
+            ->where('profit.lifetime', function ($rows) {
                 $p = fn ($code) => $this->period(Company::HAULING, $code);
                 $finished = collect(['2026-09-P2', '2026-10-P1', '2026-10-P2'])->filter(fn ($code) => $p($code)->ends_on->toDateString() < BusinessTime::today()->toDateString())->values();
                 $profit = fn ($code, $id) => TruckProfit::forPeriod($p($code))[$id]['profit'] ?? 0;
@@ -114,10 +115,10 @@ class OwnerPagesTest extends TestCase
             }));
 
         $drivers = Productivity::byDriver($period);
-        $this->get('/pemilik/sopir?periode=2026-09-P2')->assertInertia(fn (Page $p) => $p->has('rows', $drivers->count())
+        $this->get("/HL/laporan/sopir?period={$period->id}")->assertInertia(fn (Page $p) => $p->has('rows', $drivers->count())
             ->where('rows.0.driver', $drivers->first()['driver'])->where('rows.0.tonnes', self::eq($drivers->first()['tonnes'])));
         $routes = Productivity::byRoute($period);
-        $this->get('/pemilik/rute?periode=2026-09-P2')->assertInertia(fn (Page $p) => $p->has('rows', $routes->count())
+        $this->get("/HL/laporan/rute?period={$period->id}")->assertInertia(fn (Page $p) => $p->has('rows', $routes->count())
             ->where('rows.0.route', $routes->first()['route'])->where('rows.0.income', self::eq($routes->first()['income'])));
     }
 

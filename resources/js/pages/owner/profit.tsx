@@ -17,13 +17,14 @@ type Line = [string, number, string?, string?, Src[]?]
 type Pnl = Record<Section, [string, number][]> | null
 type Props = {
   tab: string
+  periodId: number | null
   perCompany: { code: string; name: string; pnl: Pnl; sources: Record<string, Src[]> }[]
   intercompany: number
 }
 
 const total = (lines: readonly (readonly [string, number, ...unknown[]])[]) => lines.reduce((s, l) => s + l[1], 0)
 const SHORT: Record<string, string> = { HL: 'Hauling', WS: 'Bengkel', KT: 'Kantin' }
-const PAGE: Record<string, [string, string]> = { HL: ['owner.trucks', 'Rincian per truk'], WS: ['owner.workshop', 'Rincian bengkel'], KT: ['owner.kantin', 'Rincian kantin'] }
+const PAGE: Record<string, [string, string]> = { HL: ['', 'Rincian per truk'], WS: ['owner.workshop', 'Rincian bengkel'], KT: ['owner.kantin', 'Rincian kantin'] }
 const ELIMINATION = 'Tagihan Bengkel WSTA ke truk Hauling ada di pendapatan Bengkel dan di harga pokok Hauling. Dikeluarkan dari keduanya supaya tidak dihitung dua kali; labanya tidak berubah.'
 
 /** How each line is concluded, by its name (the text before " (" ). */
@@ -128,7 +129,7 @@ function Statement({ pnl, onOpen }: { pnl: Record<Section, Line[]>; onOpen?: (co
   )
 }
 
-export default function OwnerProfit({ perCompany, intercompany, tab: initial }: Props) {
+export default function OwnerProfit({ perCompany, intercompany, tab: initial, periodId }: Props) {
   const [tab, setTab] = useState(initial)
   const to = useOwnerRoute()
   const { periods, period } = usePage<OwnerProps>().props
@@ -147,9 +148,7 @@ export default function OwnerProfit({ perCompany, intercompany, tab: initial }: 
             {perCompany.map(c => <TabsTrigger key={c.code} value={c.code}>{c.name}</TabsTrigger>)}
           </TabsList>
         </Tabs>
-        {company
-          ? <Button variant="ghost" size="sm" render={<Link href={to(PAGE[company.code][0])} />}>{PAGE[company.code][1]} <ArrowRight /></Button>
-          : <span className="text-xs text-muted-foreground">Klik Hauling, Bengkel atau Kantin untuk melihat barisnya.</span>}
+        {company && <Button variant="ghost" size="sm" render={<Link href={company.code === 'HL' ? route('hauling.trucks.status', { company: 'HL', tampil: 'laba', ...(periodId && { period: periodId }) }) : to(PAGE[company.code][0])} />}>{PAGE[company.code][1]} <ArrowRight /></Button>}
       </div>
       {lines ? <Statement key={tab} pnl={lines} onOpen={setTab} /> : <p className="text-muted-foreground">Belum ada data di periode ini.</p>}
     </OwnerLayout>

@@ -1,0 +1,88 @@
+// The Hauling Dasbor's breakdown charts (not a page): where the money went, what the routes earned, who burns above standard.
+// Calm palette (user, 2026-11-26): one blue, green or red only for laba. A click opens what explains the bar.
+import { router } from '@inertiajs/react'
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Panel } from '@/components/panel'
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import { jt, num, pct, rp } from '@/lib/format'
+
+export type Money = { income: number; wages: number; fuel: number; workshop: number; other: number; leasing: number; profit: number }
+export type RouteIncome = { id: number; code: string; trips: number; tonnes: number; income: number }
+export type FuelTruck = { truck: string; variance: number; liters: number }
+
+const BLUE = '#3b82f6', SOFT = '#bfdbfe', INK = '#334155'
+const axis = { tickLine: false, axisLine: false, fontSize: 11 } as const
+const config = { v: { label: 'Jumlah', color: BLUE } } satisfies ChartConfig
+
+const Empty = ({ children }: { children: string }) => <p className="py-16 text-center text-sm text-muted-foreground">{children}</p>
+
+/** Pendapatan, then each cost it paid, then the laba: every bar in rupiah, so the biggest cost is the longest. */
+export function MoneyFlow({ money: m, href }: { money: Money; href: string }) {
+  const rows = [
+    { k: 'Pendapatan', v: m.income, fill: INK }, { k: 'Upah sopir', v: m.wages, fill: SOFT }, { k: 'Solar', v: m.fuel, fill: SOFT },
+    { k: 'Bengkel', v: m.workshop, fill: SOFT }, { k: 'Biaya lain', v: m.other, fill: SOFT }, { k: 'Leasing', v: m.leasing, fill: SOFT },
+    { k: 'Laba', v: m.profit, fill: m.profit < 0 ? '#dc2626' : '#16a34a' },
+  ]
+  return (
+    <Panel title="Ke mana uangnya pergi" href={href} explain="Pendapatan dikurangi tiap biaya sampai laba truk.">
+      {m.income || m.profit ? (
+        <ChartContainer config={config} className="h-64 w-full">
+          <BarChart data={rows} layout="vertical" margin={{ right: 76 }} className="cursor-pointer" onClick={() => router.visit(href)}>
+            <CartesianGrid horizontal={false} />
+            <XAxis type="number" hide />
+            <YAxis type="category" dataKey="k" {...axis} width={78} />
+            <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => <span className="flex w-full justify-between gap-4"><span>{item.payload.k}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
+            <Bar dataKey="v" radius={3} barSize={18}>
+              {rows.map(r => <Cell key={r.k} fill={r.fill} />)}
+              <LabelList dataKey="v" position="right" fontSize={11} formatter={(v: unknown) => jt(Number(v))} />
+            </Bar>
+          </BarChart>
+        </ChartContainer>
+      ) : <Empty>Belum ada ritase di rentang ini.</Empty>}
+    </Panel>
+  )
+}
+
+/** The routes that earned most; a bar opens the route. */
+export function RouteChart({ rows, href, detail }: { rows: RouteIncome[]; href: (id: number) => string; detail: string }) {
+  return (
+    <Panel title="Pendapatan per rute" href={detail} explain="Rute dengan pendapatan terbesar di rentang ini.">
+      {rows.length ? (
+        <ChartContainer config={config} className="h-64 w-full">
+          <BarChart data={rows} layout="vertical" margin={{ right: 76 }} className="cursor-pointer" onClick={e => { const r = rows.find(x => x.code === e?.activeLabel); if (r) router.visit(href(r.id)) }}>
+            <CartesianGrid horizontal={false} />
+            <XAxis type="number" hide />
+            <YAxis type="category" dataKey="code" {...axis} width={86} />
+            <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => <span className="grid w-full gap-0.5"><span className="font-medium">{item.payload.code}</span><span className="flex justify-between gap-4 tabular-nums"><span>{num(item.payload.trips)} rit · {num(item.payload.tonnes, 1)} ton</span><span>{rp(Number(v))}</span></span></span>} />} />
+            <Bar dataKey="income" fill={BLUE} radius={3} barSize={18}>
+              <LabelList dataKey="income" position="right" fontSize={11} formatter={(v: unknown) => jt(Number(v))} />
+            </Bar>
+          </BarChart>
+        </ChartContainer>
+      ) : <Empty>Belum ada ritase di rentang ini.</Empty>}
+    </Panel>
+  )
+}
+
+/** Trucks that used more solar than the standard of their routes, with the tolerance as a line; a bar opens the truck's claims. */
+export function FuelChart({ rows, tolerance, href, detail }: { rows: FuelTruck[]; tolerance: number; href: (truck: string) => string; detail: string }) {
+  return (
+    <Panel title="Solar di atas standar" href={detail} explain={`Selisih liter terhadap standar rute; garis = toleransi ${pct(tolerance, 0, false)}.`}>
+      {rows.length ? (
+        <ChartContainer config={config} className="h-64 w-full">
+          <BarChart data={rows} layout="vertical" margin={{ right: 44 }} className="cursor-pointer" onClick={e => { const r = rows.find(x => x.truck === e?.activeLabel); if (r) router.visit(href(r.truck)) }}>
+            <CartesianGrid horizontal={false} />
+            <XAxis type="number" hide domain={[0, (max: number) => Math.max(max, tolerance * 1.4)]} />
+            <YAxis type="category" dataKey="truck" {...axis} width={74} />
+            <ReferenceLine x={tolerance} stroke="#dc2626" strokeDasharray="4 4" />
+            <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => <span className="flex w-full justify-between gap-4"><span>{item.payload.truck} · +{num(item.payload.liters)} L</span><span className="tabular-nums">{pct(Number(v), 1)}</span></span>} />} />
+            <Bar dataKey="variance" radius={3} barSize={16}>
+              {rows.map(r => <Cell key={r.truck} fill={r.variance > tolerance ? '#ef4444' : SOFT} />)}
+              <LabelList dataKey="variance" position="right" fontSize={11} formatter={(v: unknown) => pct(Number(v), 0, false)} />
+            </Bar>
+          </BarChart>
+        </ChartContainer>
+      ) : <Empty>Tidak ada truk di atas standar.</Empty>}
+    </Panel>
+  )
+}

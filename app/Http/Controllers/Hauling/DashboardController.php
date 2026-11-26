@@ -63,12 +63,31 @@ class DashboardController extends Controller
                 ...$this->now(Setting::for($company->id)),
             ],
             'chart' => $from ? $this->chart($from, $to) : ['by' => 'day', 'points' => []],
+            // where the money went, what the routes earned and which trucks burn above standard, in the scope (user, 2026-11-26)
+            'money' => collect(['income', 'wages', 'fuel', 'workshop', 'other', 'leasing', 'profit'])->mapWithKeys(fn ($k) => [$k => round($rows->sum($k))]),
+            'routes' => $this->routeIncome($from, $to),
+            'fuelByTruck' => $rows->where('standard_liters', '>', 0)->where('fuel_variance', '>', 0)->sortByDesc('fuel_variance')->take(8)->values()
+                ->map(fn ($r) => ['truck' => $r['truck'], 'variance' => round($r['fuel_variance'], 4), 'liters' => round($r['fuel_liters'] - $r['standard_liters'])]),
             'compare' => $from ? $this->compare($company, $view, $period, $from, $to) : null,
             ...$this->fleet($company, $rows, $from, $to),
             'activity' => Activity::latest(6),
             'trucks' => TruckStatus::all($rows),
             'tolerance' => $tolerance,
         ]);
+    }
+
+    /** The routes that earned most in the scope: trips, tonnes and income. */
+    private function routeIncome(?string $from, ?string $to): array
+    {
+        if (! $from) {
+            return [];
+        }
+        $rows = Trip::where('status', 'done')->whereBetween('date', [$from, $to])->groupBy('route_id')
+            ->selectRaw('route_id, COUNT(*) trips, SUM(billed_kg) kg, SUM(income) income')->orderByDesc('income')->limit(8)->get();
+        $routes = \App\Models\Hauling\Route::whereIn('id', $rows->pluck('route_id'))->get()->keyBy('id');
+
+        return $rows->map(fn ($r) => ['id' => $r->route_id, 'code' => $routes[$r->route_id]->code, 'trips' => (int) $r->trips,
+            'tonnes' => round($r->kg / 1000, 1), 'income' => (float) $r->income])->all();
     }
 
     /** The "Saat ini" counts with what makes them actionable: how long the oldest waits, what is over, what is overdue. */

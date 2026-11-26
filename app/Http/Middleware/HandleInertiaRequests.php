@@ -58,8 +58,8 @@ class HandleInertiaRequests extends Middleware
             'role' => $user && $company ? Access::ROLES[Access::role($user, $company) ?? 'admin'] : ($user?->is_owner ? 'Pemilik' : ($user?->is_accountant ? 'Akuntan' : null)),
             'can' => $user && $company ? Access::abilities($user, $company) : [],
             'nav' => $company ? Navigation::for($company, $user) : [],
-            // the overdue-close reminder: on the Dasbor and Periode page, for who makes or locks period documents
-            'overdueClose' => fn () => $user && $company && $request->routeIs('dashboard', 'shared.periods.index') && Access::allows($user, $company, 'period')
+            // the overdue-close reminder: on the Periode page only (user, 2026-11-26: off the Dasbor, it clutters a demo), for who makes or locks period documents
+            'overdueClose' => fn () => $user && $company && $request->routeIs('shared.periods.index') && Access::allows($user, $company, 'period')
                 ? PeriodClose::overdue($company) : null,
             // "Semua": the owner dashboards, once they exist (routes/owner.php)
             'groupUrl' => $user && ($user->is_owner || $user->is_accountant) && collect(Route::getRoutes())->contains(fn ($r) => $r->uri() === 'pemilik') ? url('/pemilik') : null,

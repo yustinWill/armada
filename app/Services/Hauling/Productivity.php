@@ -47,7 +47,14 @@ class Productivity
     /** Per truck, its routes in the period (rit, ton, pendapatan, upah): Lark's "Report Houling" pivot, opened under each truck in Laba per Truk. */
     public static function routesByTruck(Period $period): Collection
     {
-        $rows = self::trips($period)->groupBy('truck_id', 'route_id')
+        return self::routesByTruckIn($period->company_id, $period->starts_on->toDateString(), $period->ends_on->toDateString());
+    }
+
+    /** The same over any date range (Kinerja Truk follows the picker's range). */
+    public static function routesByTruckIn(int $company, string $from, string $to): Collection
+    {
+        $rows = Trip::withoutGlobalScopes()->where('company_id', $company)->where('status', 'done')->whereBetween('date', [$from, $to])
+            ->groupBy('truck_id', 'route_id')
             ->selectRaw('truck_id, route_id, COUNT(*) trips, SUM(billed_kg) kg, SUM(income) income, SUM(wage) wages')->get();
         $routes = Route::with('origin', 'destination')->whereIn('id', $rows->pluck('route_id')->unique())->get()->keyBy('id');
 

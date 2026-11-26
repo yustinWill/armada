@@ -1,4 +1,3 @@
-import { usePage } from '@inertiajs/react'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts'
@@ -14,20 +13,23 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { type Col, type OwnerProps, OwnerLayout, ReportTable, Signed } from './parts'
+import { type Col, ReportTable, Signed } from '../owner/parts'
 
 type Lifetime = { truck_id: number; truck: string; own: boolean; partner: string | null; profits: Record<string, number>; lifetime: number; trend: number | null }
 type Row = {
   truck_id: number; truck: string; own: boolean; partner: string | null; trips: number; tonnes: number; income: number; wages: number; fuel: number
   workshop: number; wsta: number; other: number; leasing: number; profit: number; occupancy: number; active_days: number
-  fuel_variance: number; fuel_liters: number; standard_liters: number; carried: number
+  fuel_variance: number; fuel_liters: number; standard_liters: number; carried: number; routes: RouteRow[]
 }
+// Lark's "Report Houling": what a truck earned on each route in the scope
+type RouteRow = { route: string; trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; route: string | null; tonnes: number; income: number; wage: number }
 type Job = { number: string; since: string; total: number }
-type Props = {
-  rows: Row[]; lifetime: Lifetime[]; periodCodes: string[]
-  tolerance: number; inWorkshop: Record<string, Job>; tripsByTruck: Record<number, Trip[]>
+export type TruckProfitData = {
+  rows: Row[]; lifetime: Lifetime[]; lifeColumns: { code: string; name: string }[]
+  inWorkshop: Record<string, Job>; tripsByTruck: Record<number, Trip[]>
 }
+type Props = TruckProfitData & { tolerance: number }
 
 const Trend = ({ v }: { v: number | null }) => v === null ? <span className="text-muted-foreground">–</span> : <span className={cn('tabular-nums whitespace-nowrap', v < 0 ? 'text-red-600' : 'text-emerald-600')}>{v < 0 ? '▼' : '▲'} {jt(Math.abs(v))}</span>
 // a full page load: the truck page is Hauling's, and Ziggy's company default only refreshes on one
@@ -141,6 +143,7 @@ function PeriodTable({ rows, tolerance, inWorkshop, tripsByTruck }: { rows: Row[
                   <TableRow className="bg-muted/20 hover:bg-muted/20">
                     <TableCell colSpan={11} className="p-0">
                       <div className="grid gap-8 px-12 py-4 xl:grid-cols-[auto_minmax(0,1fr)]">
+                        <div className="grid content-start gap-6">
                         <section>
                           <h3 className="mb-2 text-sm font-semibold">Biaya</h3>
                           <table className="text-sm tabular-nums [&_td+td]:pl-6 [&_td+td]:whitespace-nowrap [&_th+th]:pl-6">
@@ -158,6 +161,18 @@ function PeriodTable({ rows, tolerance, inWorkshop, tripsByTruck }: { rows: Row[
                             </tbody>
                           </table>
                         </section>
+                        {r.routes.length > 0 && (
+                          <section>
+                            <h3 className="mb-2 text-sm font-semibold">Rute</h3>
+                            <table className="text-sm tabular-nums [&_td+td]:pl-6 [&_td+td]:whitespace-nowrap [&_th+th]:pl-6">
+                              <thead className="text-xs text-muted-foreground"><tr><th className="text-left font-normal" /><th className="text-right font-normal">Rit</th><th className="text-right font-normal">Ton</th><th className="text-right font-normal">Pendapatan</th><th className="text-right font-normal">Upah</th></tr></thead>
+                              <tbody>{r.routes.map(rt => (
+                                <tr key={rt.route} className="align-top"><td className="py-1">{rt.route}</td><td className="py-1 text-right">{num(rt.trips)}</td><td className="py-1 text-right">{num(rt.tonnes, 1)}</td><td className="py-1 text-right">{rp(rt.income)}</td><td className="py-1 text-right">{rp(rt.wages)}</td></tr>
+                              ))}</tbody>
+                            </table>
+                          </section>
+                        )}
+                        </div>
                         <section>
                           <h3 className="mb-2 text-sm font-semibold">Ritase ({num(trips.length)})</h3>
                           {trips.length === 0 ? <p className="text-sm text-muted-foreground">Tidak jalan di periode ini{r.leasing ? `; leasing ${rp(r.leasing)} tetap jadi biaya` : ''}.</p> : (
@@ -198,36 +213,27 @@ function PeriodTable({ rows, tolerance, inWorkshop, tripsByTruck }: { rows: Row[
   )
 }
 
-export default function OwnerTrucks({ rows, lifetime, periodCodes, tolerance, inWorkshop, tripsByTruck }: Props) {
-  const { periods } = usePage<OwnerProps>().props
-  const [tab, setTab] = useState<'period' | 'life'>(() => (new URLSearchParams(window.location.search).get('tampil') === 'seumur' ? 'life' : 'period'))
-  const name = (code: string) => String(periods.find(p => p.value === code)?.label ?? code).split(' · ')[0]
+/**
+ * The Laba and Seumur hidup tabs of Kinerja Truk (user, 2026-11-13: two questions, two views): this scope, and since each truck
+ * started (that one ignores the period picker). The page owns the tabs; this draws the chart and the table of the tab shown.
+ */
+export function TruckProfit({ tab, profit, tolerance }: { tab: 'laba' | 'riwayat'; profit: TruckProfitData; tolerance: number }) {
+  const { rows, lifetime, lifeColumns, inWorkshop, tripsByTruck } = profit
   const lifeCols: Col<Lifetime>[] = [
     { key: 'truck', label: 'Truk', cell: r => <Truck r={r} /> },
-    ...periodCodes.map(code => ({ key: code, label: name(code), num: true, cell: (r: Lifetime) => <Signed v={r.profits[code]} /> })),
+    ...lifeColumns.map(c => ({ key: c.code, label: c.name, num: true, cell: (r: Lifetime) => <Signed v={r.profits[c.code]} /> })),
     { key: 'lifetime', label: 'Seumur hidup', num: true, total: true, cell: r => <Signed v={r.lifetime} /> },
     { key: 'trend', label: 'Tren', num: true, cell: r => <Trend v={r.trend} /> },
   ]
-  const chart = (tab === 'period' ? rows.map(r => ({ truck: r.truck, profit: Math.round(r.profit) })) : lifetime.map(r => ({ truck: r.truck, profit: Math.round(r.lifetime) })))
+  const chart = (tab === 'laba' ? rows.map(r => ({ truck: r.truck, profit: Math.round(r.profit) })) : lifetime.map(r => ({ truck: r.truck, profit: Math.round(r.lifetime) })))
     .sort((a, b) => a.profit - b.profit)
-  const pick = (v: 'period' | 'life') => {
-    setTab(v)
-    const url = new URL(window.location.href)
-    v === 'life' ? url.searchParams.set('tampil', 'seumur') : url.searchParams.delete('tampil')
-    window.history.replaceState(window.history.state, '', url)
-  }
 
   return (
-    <OwnerLayout title="Laba per Truk" active="Hauling" withPeriod={tab === 'period'} description="Pendapatan − upah sopir − solar − bengkel − biaya lain − leasing. Truk mitra: labanya milik mitra lewat settlement.">
-      {/* two questions, two views (user, 2026-11-13): this period, and since each truck started (that one ignores the period picker) */}
-      <Tabs value={tab} onValueChange={v => pick(v as 'period' | 'life')}>
-        <TabsList><TabsTrigger value="period">Periode terpilih</TabsTrigger><TabsTrigger value="life">Seumur hidup</TabsTrigger></TabsList>
-      </Tabs>
-
+    <>
       <Card>
         <CardHeader>
-          <CardTitle>{tab === 'period' ? 'Laba per truk' : 'Laba seumur hidup'}</CardTitle>
-          <CardDescription>{tab === 'period' ? 'Periode terpilih, dari yang paling rugi.' : 'Semua periode sejak data ada, tidak ikut pilihan periode. Dari yang paling rugi.'}</CardDescription>
+          <CardTitle>{tab === 'laba' ? 'Laba per truk' : 'Laba seumur hidup'}</CardTitle>
+          <CardDescription>{tab === 'laba' ? 'Periode terpilih, dari yang paling rugi.' : 'Semua periode sejak data ada, tidak ikut pilihan periode. Dari yang paling rugi.'}</CardDescription>
         </CardHeader>
         <CardContent>
           <ChartContainer config={chartConfig} className="h-72 w-full">
@@ -242,13 +248,13 @@ export default function OwnerTrucks({ rows, lifetime, periodCodes, tolerance, in
         </CardContent>
       </Card>
 
-      {tab === 'period' ? <>
+      {tab === 'laba' ? <>
         <PeriodTable rows={rows} tolerance={tolerance} inWorkshop={inWorkshop} tripsByTruck={tripsByTruck} />
-        <p className="text-sm text-muted-foreground">Klik ▸ untuk rincian biaya dan ritase truk; klik angka laba untuk hitungannya. Truk yang tidak jalan tetap muncul: leasingnya tetap biaya (truk mitra: ditanggung mitra lewat settlement).</p>
+        <p className="text-sm text-muted-foreground">Truk yang tidak jalan tetap muncul: leasingnya tetap biaya (truk mitra: ditanggung mitra lewat settlement).</p>
       </> : <>
         <p className="text-sm text-muted-foreground">Laba tiap periode sejak data ada. Tren = periode selesai terakhir dibanding sebelumnya; periode yang masih berjalan belum dihitung.</p>
         <ReportTable cols={lifeCols} rows={lifetime} search="Cari truk, mitra…" />
       </>}
-    </OwnerLayout>
+    </>
   )
 }

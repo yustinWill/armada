@@ -1,8 +1,9 @@
 // The charts of Ringkasan (not a page). Colours: one per company as its badge; jalan / bengkel / nganggur as Status Truk.
 import { Link, router } from '@inertiajs/react'
-import type { ReactNode } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, XAxis, YAxis } from 'recharts'
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import { Check } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Co } from './parts'
@@ -19,26 +20,79 @@ const dayConfig = { trip: { label: 'Jalan', color: DAY.trip[1] }, workshop: { la
 const axis = { tickLine: false, axisLine: false, fontSize: 11 } as const
 const total = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0)
 
-/** The picked period's sales or laba per company. Standard: a click on a bar opens the page that breaks that number down (`href(companyCode)`). */
-export function CompanyChart({ data, pick, href }: { data: CompanyFigure[]; pick: 'sales' | 'margin'; href: (code: string) => string }) {
-  const rows = data.map(d => ({ code: d.code, name: companies[d.code as keyof typeof companies].label, v: d[pick] }))
+// a calm blue-grey family, one [fill, text] per company by its place in the list, so any number of companies (a second Bengkel) still gets its own
+const SHADES: [string, string][] = [['#334155', '#fff'], ['#3b82f6', '#fff'], ['#93c5fd', '#1e3a8a'], ['#6366f1', '#fff'], ['#38bdf8', '#0c4a6e'], ['#94a3b8', '#0f172a']]
+const SHEEN = 'linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0))'
+
+/**
+ * The picked period as one summed bar (user, 2026-11-26), narrow enough for a third of the page: a bar of pendapatan by company
+ * and, under it, one line per company (tick, name, rupiah, %); then a bar of biaya and laba with a line each. A tick adds or
+ * removes a company; the name opens its lines in Laba Rugi (`href(code)`). Whatever companies the page sends are shown.
+ */
+export function CompanyChart({ data, href }: { data: CompanyFigure[]; href: (code: string) => string }) {
+  const [on, setOn] = useState<string[]>(() => data.map(d => d.code))
+  const shade = (code: string) => SHADES[data.findIndex(d => d.code === code) % SHADES.length]
+  const picked = data.filter(d => on.includes(d.code))
+  const sales = picked.reduce((n, d) => n + d.sales, 0)
+  const margin = picked.reduce((n, d) => n + d.margin, 0)
+  const cost = sales - margin
+  const loss = margin < 0
+  const share = (v: number) => (sales ? pct(v / sales, 0, false) : '–')
+  const kept = sales ? Math.max(0, Math.min(margin, sales)) / sales * 100 : 0
+  const seg = 'flex min-w-1.5 items-center justify-center overflow-hidden rounded-md px-1 text-[11px] font-semibold whitespace-nowrap transition-[flex-grow] duration-500'
+  // one line: marker, name, rupiah, share
+  const line = (key: string, marker: ReactNode, name: ReactNode, value: string, part: string, tone?: string, dim?: boolean) => (
+    <li key={key} className={cn('flex items-center gap-2 text-sm', dim && 'opacity-45')}>
+      {marker}<span className="min-w-0 flex-1 truncate">{name}</span>
+      <span className={cn('font-semibold tabular-nums', tone)}>{value}</span><span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{part}</span>
+    </li>
+  )
+  const dot = (color: string) => <span className="mx-1 size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+
   return (
-    <ChartContainer config={companies} className="h-56 w-full">
-      <BarChart data={rows} className="cursor-pointer" margin={{ top: 18 }} onClick={e => {
-        const r = rows.find(x => x.name === e?.activeLabel)
-        if (r) router.visit(href(r.code))
-      }}>
-        <CartesianGrid vertical={false} />
-        <XAxis dataKey="name" {...axis} />
-        <YAxis {...axis} width={52} tickFormatter={(v: number) => `${num(v / 1e6)} jt`} />
-        <ReferenceLine y={0} stroke="var(--border)" />
-        <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => <span className="flex w-full justify-between gap-4"><span>{item.payload.name}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
-        <Bar dataKey="v" maxBarSize={72} radius={2}>
-          {rows.map(r => <Cell key={r.code} fill={companies[r.code as keyof typeof companies].color} />)}
-          <LabelList dataKey="v" position="top" fontSize={11} formatter={(v: unknown) => jt(Number(v))} />
-        </Bar>
-      </BarChart>
-    </ChartContainer>
+    <div className="grid gap-4">
+      <div>
+        <div className="text-xs text-muted-foreground">Total pendapatan · {picked.length === data.length ? `${data.length} perusahaan` : `${picked.length} dari ${data.length} perusahaan`}</div>
+        <div className="text-3xl font-semibold tracking-tight tabular-nums">{jt(sales)}</div>
+      </div>
+
+      <section className="grid gap-2">
+        <div className="flex h-8 gap-0.5">
+          {picked.filter(d => d.sales > 0).map(d => (
+            <div key={d.code} className={seg} style={{ flexGrow: d.sales, flexBasis: 0, backgroundColor: shade(d.code)[0], backgroundImage: SHEEN, color: shade(d.code)[1] }}>
+              {d.sales / sales > 0.15 && share(d.sales)}
+            </div>
+          ))}
+          {sales === 0 && <div className="flex flex-1 items-center rounded-md bg-muted/60 px-3 text-xs text-muted-foreground">{picked.length ? 'belum ada penjualan' : 'pilih perusahaan'}</div>}
+        </div>
+        <ul className="grid gap-1.5">
+          {data.map(d => {
+            const active = on.includes(d.code)
+            const marker = (
+              <button type="button" aria-pressed={active} aria-label={`${active ? 'Keluarkan' : 'Masukkan'} ${d.name}`} onClick={() => setOn(active ? on.filter(c => c !== d.code) : [...on, d.code])}
+                className="grid size-5 shrink-0 place-items-center rounded-full transition-colors" style={active ? { backgroundColor: shade(d.code)[0], color: shade(d.code)[1] } : { boxShadow: 'inset 0 0 0 1.5px var(--border)' }}>
+                {active && <Check className="size-3" strokeWidth={3} />}
+              </button>
+            )
+            return line(d.code, marker, <Link href={href(d.code)} className="hover:underline">{d.name}</Link>, active ? jt(d.sales) : '–', active ? share(d.sales) : '', undefined, !active)
+          })}
+        </ul>
+      </section>
+
+      <section className="grid gap-2 border-t pt-4">
+        <div className="flex h-8 gap-0.5">
+          {sales > 0 && <>
+            <div className={cn(seg, loss ? 'bg-red-200 text-red-900 dark:bg-red-500/30 dark:text-red-100' : 'bg-sky-200 text-sky-900 dark:bg-sky-500/30 dark:text-sky-100')} style={{ flexGrow: 100 - kept, flexBasis: 0 }}>{pct(cost / sales, 0, false)}</div>
+            {kept > 0 && <div className={cn(seg, 'bg-emerald-600 text-white')} style={{ flexGrow: kept, flexBasis: 0, backgroundImage: SHEEN }}>{kept > 12 && pct(margin / sales, 0, false)}</div>}
+          </>}
+          {sales === 0 && <div className="flex flex-1 items-center rounded-md bg-muted/60 px-3 text-xs text-muted-foreground">belum ada penjualan</div>}
+        </div>
+        <ul className="grid gap-1.5">
+          {line('cost', dot(loss ? '#fca5a5' : '#7dd3fc'), 'Biaya', sales ? jt(cost) : '–', sales ? pct(cost / sales, 0, false) : '')}
+          {line('profit', dot(loss ? '#dc2626' : '#059669'), loss ? 'Rugi' : 'Laba', jt(margin), sales ? pct(margin / sales, 0, false) : '', loss ? 'text-red-600' : margin > 0 ? 'text-emerald-700' : undefined)}
+        </ul>
+      </section>
+    </div>
   )
 }
 

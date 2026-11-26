@@ -159,8 +159,9 @@ class OwnerReconcileTest extends TestCase
 
     public function test_laba_per_truk_marks_trucks_whose_repair_is_not_billed_yet(): void
     {
-        $newest = $this->props('/pemilik/truk');
+        $newest = $this->props('/HL/status-truk')['profit']; // opens on the month of the newest period
         $this->assertNotEmpty((array) $newest['inWorkshop'], 'the sample has HL trucks in the workshop');
-        $this->assertEmpty((array) $this->props('/pemilik/truk?periode=2026-09-P2')['inWorkshop'], 'an older period is already billed');
+        $sep = Period::withoutGlobalScopes()->where('company_id', Company::where('code', Company::HAULING)->value('id'))->where('code', '2026-09-P2')->value('id');
+        $this->assertEmpty((array) $this->props("/HL/status-truk?period={$sep}")['profit']['inWorkshop'], 'an older period is already billed');
     }
 }
