@@ -1,15 +1,16 @@
 import { Link } from '@inertiajs/react'
 import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { InfoTip } from '@/components/info-tip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Co, OwnerLayout, Signed, Stat, useOwnerRoute } from './parts'
-import { Aging, type AgingRow, BarRows, type FleetDay, FleetDays, type FleetRow, Spark, TrendChart, type TrendPoint, TruckBoard } from './visuals'
+import { Aging, type AgingRow, BarRows, type FleetDay, FleetDays, type FleetRow, TrendChart, type TrendPoint, TruckBoard } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
@@ -51,8 +52,7 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
   const sum = (k: keyof Company) => perCompany.reduce((s, c) => s + (c[k] as number), 0)
   const [hl, ws, kt] = perCompany
   const to = useOwnerRoute()
-  const picked = trend.findIndex(t => t.picked)
-  const spark = (of: (t: TrendPoint) => number) => <Spark values={trend.map(t => ({ name: t.name, v: of(t) }))} picked={picked} />
+  const [measure, setMeasure] = useState<'sales' | 'margin'>('sales')
   // data to put right: each count opens what has to be fixed
   const fixes = [
     ...(workshop ? [{ n: workshop.zeroLines, title: 'Sparepart terjual tanpa HPP', note: workshop.zeroLines ? `${rp(workshop.zeroSales)} terjual tanpa harga beli: margin bengkel terlalu tinggi.` : 'Semua sparepart yang terjual sudah ber-HPP.', href: to('owner.workshop') }] : []),
@@ -63,20 +63,23 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
   return (
     <OwnerLayout title="Ringkasan" description="Tiga perusahaan dalam satu periode" active="Ikhtisar">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Pendapatan 3 perusahaan" value={jt(sum('sales'))} href={to('owner.profit')} chart={spark(t => t.sales.HL + t.sales.WS + t.sales.KT)}
+        <Stat label="Pendapatan 3 perusahaan" value={jt(sum('sales'))} href={to('owner.profit')}
           note={intercompany ? `termasuk ${jt(intercompany)} bengkel ke Hauling (antarperusahaan)` : 'tanpa transaksi antarperusahaan'} />
-        <Stat label="Laba truk hauling" value={jt(hl.margin)} href={to('owner.trucks')} tone={hl.margin < 0 ? 'bad' : lossTrucks.length ? 'warn' : 'good'} chart={spark(t => t.margin.HL)}
+        <Stat label="Laba truk hauling" value={jt(hl.margin)} href={to('owner.trucks')} tone={hl.margin < 0 ? 'bad' : lossTrucks.length ? 'warn' : 'good'}
           note={<>{num(hauling.trips)} rit · {num(hauling.tonnes)} ton · {lossTrucks.length} truk rugi
             {hauling.partner !== 0 && <span className="block text-muted-foreground">termasuk truk mitra {jt(hauling.partner)}; di Laba Rugi itu bagian mitra</span>}</>} />
-        <Stat label="Margin bengkel + kantin" value={jt(ws.margin + kt.margin)} href={to('owner.profit')} note={ws.sales + kt.sales ? 'penjualan − HPP' : 'belum ada penjualan di periode ini'} chart={spark(t => t.margin.WS + t.margin.KT)} />
+        <Stat label="Margin bengkel + kantin" value={jt(ws.margin + kt.margin)} href={to('owner.profit')} note={ws.sales + kt.sales ? 'penjualan − HPP' : 'belum ada penjualan di periode ini'} />
         <Stat label="Piutang terbuka" value={jt(sum('receivable'))} href={to('owner.receivables')} tone={sum('overdue') ? 'bad' : 'good'}
           note={sum('overdue') ? `${jt(sum('overdue'))} lewat jatuh tempo` : 'belum ada yang lewat jatuh tempo'} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="Pendapatan per periode" href={to('owner.profit')} explain="Penjualan tiap perusahaan, termasuk bengkel ke Hauling. Periode yang dipilih tebal; klik periode untuk membukanya."><TrendChart data={trend} pick="sales" /></Panel>
-        <Panel title="Laba / margin per periode" href={to('owner.profit')} explain="Hauling: laba truk setelah upah, solar, bengkel, biaya lain dan leasing. Bengkel dan kantin: penjualan − HPP. Klik periode untuk membukanya."><TrendChart data={trend} pick="margin" /></Panel>
-      </div>
+      <Panel title="Pendapatan dan laba per periode" href={to('owner.profit')}
+        explain={<>Pendapatan: penjualan tiap perusahaan, termasuk bengkel ke Hauling. Laba / margin: Hauling = laba truk setelah upah, solar, bengkel, biaya lain dan leasing; Bengkel dan Kantin = penjualan − HPP. Periode yang dipilih tebal; klik batang sebuah periode untuk melihat rinciannya di Laba Rugi periode itu.</>}>
+        <Tabs value={measure} onValueChange={v => setMeasure(v as 'sales' | 'margin')} className="pb-2">
+          <TabsList><TabsTrigger value="sales">Pendapatan</TabsTrigger><TabsTrigger value="margin">Laba / margin</TabsTrigger></TabsList>
+        </Tabs>
+        <TrendChart data={trend} pick={measure} href={code => to('owner.profit', { periode: code })} />
+      </Panel>
 
       <div className="grid gap-5 xl:grid-cols-5">
         <Panel className="xl:col-span-3" title="Truk: hari dan laba" href={to('owner.trucks')} badge={lossTrucks.length > 0 && <Badge variant="destructive">{lossTrucks.length} rugi</Badge>}

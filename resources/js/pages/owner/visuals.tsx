@@ -19,29 +19,15 @@ const dayConfig = { trip: { label: 'Jalan', color: DAY.trip[1] }, workshop: { la
 const axis = { tickLine: false, axisLine: false, fontSize: 11 } as const
 const total = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0)
 
-/** A KPI's last periods as small bars round zero, the picked one solid. */
-export function Spark({ values, picked }: { values: { name: string; v: number }[]; picked: number }) {
-  const hi = Math.max(0, ...values.map(x => x.v)), lo = Math.min(0, ...values.map(x => x.v)), span = hi - lo || 1
-  return (
-    <div className="mt-2 flex h-9 items-stretch gap-1" role="img" aria-label={values.map(x => `${x.name} ${jt(x.v)}`).join(', ')}>
-      {values.map((x, i) => (
-        <span key={x.name} title={`${x.name}: ${rp(x.v)}`} className="relative flex-1">
-          <span className={cn('absolute inset-x-0 min-h-px rounded-xs', x.v < 0 ? 'bg-red-500' : 'bg-sky-600', i !== picked && 'opacity-30')}
-            style={{ top: `${((hi - Math.max(x.v, 0)) / span) * 100}%`, height: `${(Math.abs(x.v) / span) * 100}%` }} />
-        </span>
-      ))}
-    </div>
-  )
-}
-
-/** Per company over the last periods; `pick` = the side stacked (sales) or beside each other (laba can be negative). */
-export function TrendChart({ data, pick }: { data: TrendPoint[]; pick: 'sales' | 'margin' }) {
+/** Per company over the last periods; `pick` = the side stacked (sales) or beside each other (laba can be negative).
+ *  Standard for every chart here: a click on a period's bars opens the page that breaks that period's numbers down (`href(periodCode)`). */
+export function TrendChart({ data, pick, href }: { data: TrendPoint[]; pick: 'sales' | 'margin'; href: (periodCode: string) => string }) {
   const rows = data.map(d => ({ code: d.code, name: d.name, picked: d.picked, ...d[pick] }))
   return (
     <ChartContainer config={companies} className="h-56 w-full">
       <BarChart data={rows} className="cursor-pointer" onClick={e => {
         const p = rows.find(x => x.name === e?.activeLabel)
-        if (p) router.get(location.pathname, { periode: p.code }, { preserveScroll: true })
+        if (p) router.visit(href(p.code))
       }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="name" {...axis} />

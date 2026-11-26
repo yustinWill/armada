@@ -8,7 +8,9 @@ use App\Models\Hauling\Expense;
 use App\Models\Hauling\Invoice;
 use App\Models\Kantin\Sale;
 use App\Models\Period;
+use App\Models\Shared\Employee;
 use App\Models\Shared\OperatingCost;
+use App\Models\Shared\PaySlip;
 use App\Models\Workshop\WorkOrder;
 use App\Models\Workshop\WorkOrderLine;
 use App\Services\Hauling\TruckProfit;
@@ -16,6 +18,7 @@ use App\Services\Kantin\Report;
 use App\Services\Payroll;
 use App\Services\Workshop\Commissions;
 use App\Support\BusinessTime;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -151,6 +154,13 @@ class Figures
             });
     }
 
+    /** The workshop's finished jobs of a period (no Lark opening balances): what its sales, HPP and Laba Rugi lines add up. */
+    private function doneOrders(Period $period)
+    {
+        return WorkOrder::withoutGlobalScopes()->where('company_id', $period->company_id)->whereNotNull('out_at')->whereNull('source')
+            ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]);
+    }
+
     /** Bengkel WSTA in its period of this code: finished work orders, part HPP, commission, what went to hauling. */
     public function workshop(?string $code): ?array
     {
@@ -158,8 +168,7 @@ class Figures
         if (! $period) {
             return null;
         }
-        $range = [$period->starts_on->toDateString(), $period->ends_on->toDateString()];
-        $done = WorkOrder::withoutGlobalScopes()->where('company_id', $period->company_id)->whereNotNull('out_at')->whereNull('source')->whereBetween('date', $range);
+        $done = $this->doneOrders($period);
         $zero = WorkOrderLine::whereIn('work_order_id', (clone $done)->select('id'))->whereNotNull('unit_cost')->where('unit_cost', '<=', 0);
         $sales = (float) (clone $done)->sum('total');
         $cost = (float) (clone $done)->sum('cost');
@@ -286,6 +295,63 @@ class Figures
         $k = $this->kantin($code);
 
         return $k ? ['pendapatan' => [['Penjualan kantin', $k['amount']]], 'hpp' => [['HPP barang', $k['hpp']]], 'beban' => []] : null;
+    }
+
+    /**
+     * What adds up to each pnl() line (user, 2026-11-26): [line name (label before " (") => [[who, amount, note]]], from the
+     * same queries as pnl(), so a line's records sum to it. Trucks for Hauling, work orders and mechanics for the workshop,
+     * days for the kantin, each Biaya Operasional entry and each salary.
+     */
+    public function sources(string $company, ?string $code): array
+    {
+        if (! ($period = $this->period($company, $code))) {
+            return [];
+        }
+        $day = fn ($d) => Carbon::parse($d)->translatedFormat('j M');
+        $keep = fn (Collection $rows) => $rows->filter(fn ($r) => abs($r[1]) >= 0.005)->values()->all();
+        $src = [];
+
+        if ($company === Company::HAULING) {
+            $rows = $this->trucks($code);
+            $by = fn (callable $v, ?callable $note = null) => $keep($rows->map(fn ($r) => [$r['label'], $v($r), $note ? $note($r) : null]));
+            $src = [
+                'Pendapatan angkutan' => $by(fn ($r) => $r['income'], fn ($r) => number_format($r['trips']).' rit · '.number_format($r['tonnes'], 1, ',', '.').' ton'),
+                'Upah sopir' => $by(fn ($r) => $r['wages'], fn ($r) => number_format($r['trips']).' rit'),
+                'Solar' => $by(fn ($r) => $r['fuel'], fn ($r) => number_format($r['fuel_liters'], 0, ',', '.').' L'),
+                'Bengkel WSTA' => $by(fn ($r) => $r['wsta']),
+                'Bengkel luar' => $by(fn ($r) => $r['workshop'] - $r['wsta']),
+                'Biaya lain truk' => $by(fn ($r) => $r['other']),
+                'Leasing truk' => $by(fn ($r) => $r['leasing']),
+                'Bagian mitra' => $by(fn ($r) => $r['own'] ? 0 : $r['profit'], fn ($r) => $r['partner']),
+            ];
+        } elseif ($company === Company::WORKSHOP) {
+            $orders = $this->doneOrders($period)->with('vehicle.owner', 'contact')->orderBy('date')->orderBy('number')->get();
+            $by = fn (string $col) => $keep($orders->map(fn ($o) => [$o->number, (float) $o->$col, $day($o->date).' · '.$o->vehicle->label.' · '.($o->contact?->label ?? 'Armada Hauling')]));
+            $src = [
+                'Penjualan sparepart' => $by('parts_total'), 'Jasa servis' => $by('service_total'), 'HPP sparepart' => $by('cost'),
+                'Komisi mekanik' => $keep(Commissions::forPeriod($period)->map(fn ($m) => [$m['mechanic'], $m['share'], number_format($m['service_lines']).' layanan · '.$m['days'].' hari'])),
+            ];
+        } else {
+            $days = Report::days($this->companies[$company], $period->starts_on, $period->ends_on);
+            $by = fn (string $col, bool $count) => $keep($days->map(fn ($d) => [$day($d['date']), $d[$col], $count ? number_format($d['count']).' transaksi' : null]));
+            $src = ['Penjualan kantin' => $by('amount', true), 'HPP barang' => $by('hpp', false)];
+        }
+
+        if ($company !== Company::HAULING) {
+            $costs = OperatingCost::withoutGlobalScopes()->where('company_id', $period->company_id)->orderBy('date')->orderBy('number')
+                ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get();
+            foreach ($costs->groupBy('kind') as $kind => $group) {
+                $src['Biaya operasional · '.OperatingCost::KINDS[$kind]] = $group->map(fn ($c) => [$c->number, $c->amount, trim($day($c->date).' · '.$c->note, ' ·')])->all();
+            }
+        }
+
+        $slips = PaySlip::withoutGlobalScopes()->with('contact')->where('period_id', $period->id)->get();
+        $unposted = ! $period->paysSalary() ? collect() : Employee::withoutGlobalScopes()->with('contact')->where('company_id', $period->company_id)
+            ->whereNotIn('contact_id', $slips->pluck('contact_id'))->whereHas('contact', fn ($q) => $q->where('active', true))->get();
+        $src['Gaji karyawan'] = $keep($slips->map(fn ($s) => [$s->contact->label, (float) ($s->base_pay + $s->overtime + $s->bonus), "slip {$s->number}"])
+            ->concat($unposted->map(fn ($e) => [$e->contact->label, (float) $e->base_pay, 'perkiraan gaji pokok, belum diposting'])));
+
+        return array_filter($src);
     }
 
     /** Pendapatan − HPP − beban of a pnl() result. */

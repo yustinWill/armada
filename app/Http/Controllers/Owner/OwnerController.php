@@ -195,16 +195,15 @@ class OwnerController extends Controller implements HasMiddleware
 
     public function profit(Request $request)
     {
-        $codes = $this->figures->periods()->reverse()->values(); // oldest first, as columns
+        $code = $this->code($request); // one period, chosen in the picker (user, 2026-11-26)
 
         return $this->render('profit', $request, [
-            'columns' => $codes,
             // not 'companies': that name is the shared list the top bar's switch reads
             'perCompany' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->map(fn ($co) => [
-                'code' => $co, 'name' => $this->figures->company($co)->name,
-                'pnl' => $codes->mapWithKeys(fn ($p) => [$p['value'] => $this->figures->pnl($co, $p['value'])]),
+                'code' => $co, 'name' => $this->figures->company($co)->name, 'pnl' => $this->figures->pnl($co, $code),
+                'sources' => $this->figures->sources($co, $code),
             ]),
-            'intercompany' => $codes->mapWithKeys(fn ($p) => [$p['value'] => $this->figures->intercompany($p['value'])]),
+            'intercompany' => $this->figures->intercompany($code),
         ]);
     }
 

@@ -137,13 +137,13 @@ class OwnerPagesTest extends TestCase
             ->where('summary.sales', self::eq(55024500))->where('summary.toHauling', self::eq(55024500))->where('summary.margin', self::eq(55024500 - 11728884)));
 
         $hl = TruckProfit::forPeriod($this->period(Company::HAULING, '2026-09-P2'));
-        $this->get('/pemilik/laba-rugi')->assertInertia(fn (Page $page) => $page->where('columns.0.value', '2026-09-P2')
-            ->where('perCompany.0.pnl.2026-09-P2.pendapatan.0.1', self::eq($hl->sum('income')))
+        $this->get('/pemilik/laba-rugi?periode=2026-09-P2')->assertInertia(fn (Page $page) => $page->where('period', '2026-09-P2')
+            ->where('perCompany.0.pnl.pendapatan.0.1', self::eq($hl->sum('income')))
             // HL keeps its own trucks' profit: income − costs − leasing − the partner trucks' profit
-            ->where('perCompany.0.pnl.2026-09-P2', fn ($pnl) => abs(collect($pnl['pendapatan'])->sum(1) - collect($pnl['hpp'])->sum(1) - collect($pnl['beban'])->sum(1)
+            ->where('perCompany.0.pnl', fn ($pnl) => abs(collect($pnl['pendapatan'])->sum(1) - collect($pnl['hpp'])->sum(1) - collect($pnl['beban'])->sum(1)
                 - $hl->where('own', true)->sum('profit')) < 0.01)
-            ->where('perCompany.2.pnl.2026-09-P2.pendapatan.0.1', self::eq($kantin['amount']))
-            ->where('intercompany.2026-09-P2', self::eq(55024500)));
+            ->where('perCompany.2.pnl.pendapatan.0.1', self::eq($kantin['amount']))
+            ->where('intercompany', self::eq(55024500)));
     }
 
     public function test_receivables_and_the_potong_ledger_cover_every_company(): void

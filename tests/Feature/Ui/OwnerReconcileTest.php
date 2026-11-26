@@ -108,29 +108,48 @@ class OwnerReconcileTest extends TestCase
         }
     }
 
-    public function test_laba_rugi_columns_agree_with_ringkasan(): void
+    public function test_laba_rugi_agrees_with_ringkasan_in_every_period(): void
     {
-        $props = $this->props('/pemilik/laba-rugi');
-        foreach ($props['columns'] as $column) {
-            $page = $this->props("/pemilik?periode={$column['value']}");
+        $intercompany = 0;
+        foreach ($this->props('/pemilik/laba-rugi')['periods'] as $column) {
+            $code = $column['value'];
+            $props = $this->props("/pemilik/laba-rugi?periode={$code}");
+            $page = $this->props("/pemilik?periode={$code}");
             $ringkasan = collect($page['perCompany'])->keyBy('code');
             // the bridge the page shows: laba truk − truk mitra = Laba Rugi's Hauling before gaji
-            $hl = collect($props['perCompany'])->firstWhere('code', Company::HAULING)['pnl'][$column['value']];
+            $hl = collect($props['perCompany'])->firstWhere('code', Company::HAULING)['pnl'];
             $gaji = collect($hl['beban'])->first(fn ($b) => str_starts_with($b[0], 'Gaji karyawan'))[1] ?? 0;
             $this->assertEqualsWithDelta(collect($hl['pendapatan'])->sum(1) - collect($hl['hpp'])->sum(1) - collect($hl['beban'])->sum(1) + $gaji,
-                $ringkasan[Company::HAULING]['margin'] - $page['hauling']['partner'], 0.01, "{$column['value']}: laba truk − truk mitra = Laba Rugi Hauling");
+                $ringkasan[Company::HAULING]['margin'] - $page['hauling']['partner'], 0.01, "{$code}: laba truk − truk mitra = Laba Rugi Hauling");
             foreach ($props['perCompany'] as $company) {
-                $pnl = $company['pnl'][$column['value']];
-                if (! $pnl) {
+                if (! $company['pnl']) {
                     continue;
                 }
-                $this->assertEqualsWithDelta(collect($pnl['pendapatan'])->sum(1), $ringkasan[$company['code']]['sales'], 0.01, "{$column['value']} {$company['code']}: pendapatan");
+                $this->assertEqualsWithDelta(collect($company['pnl']['pendapatan'])->sum(1), $ringkasan[$company['code']]['sales'], 0.01, "{$code} {$company['code']}: pendapatan");
             }
             // Hauling's "Bengkel WSTA" is what the workshop billed it, the same figure the combined P&L eliminates
             $wsta = collect($hl['hpp'])->firstWhere(0, 'Bengkel WSTA')[1];
-            $this->assertEqualsWithDelta($props['intercompany'][$column['value']], $wsta, 0.01, "{$column['value']}: Bengkel WSTA = antarperusahaan");
+            $this->assertEqualsWithDelta($props['intercompany'], $wsta, 0.01, "{$code}: Bengkel WSTA = antarperusahaan");
+            $intercompany += $props['intercompany'];
         }
-        $this->assertGreaterThan(0, collect($props['intercompany'])->sum());
+        $this->assertGreaterThan(0, $intercompany);
+    }
+
+    public function test_every_laba_rugi_line_is_its_records_summed(): void
+    {
+        $checked = 0;
+        foreach ($this->props('/pemilik/laba-rugi')['periods'] as $column) {
+            foreach ($this->props("/pemilik/laba-rugi?periode={$column['value']}")['perCompany'] as $company) {
+                foreach ($company['pnl'] ?? [] as $section => $lines) {
+                    foreach ($lines as [$label, $amount]) {
+                        $records = $company['sources'][preg_replace('/ \(.*$/', '', $label)] ?? [];
+                        $this->assertEqualsWithDelta($amount, collect($records)->sum(1), 0.01, "{$column['value']} {$company['code']} {$section}: {$label}");
+                        $checked += abs($amount) > 0 ? 1 : 0;
+                    }
+                }
+            }
+        }
+        $this->assertGreaterThan(10, $checked, 'the sample has lines with amounts to explain');
     }
 
     public function test_laba_per_truk_marks_trucks_whose_repair_is_not_billed_yet(): void

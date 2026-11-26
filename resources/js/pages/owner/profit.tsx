@@ -1,94 +1,156 @@
-import { useState } from 'react'
+import { Link, usePage } from '@inertiajs/react'
+import { ArrowRight, ChevronDown, ChevronRight } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { Option } from '@/types'
-import { OwnerLayout } from './parts'
+import { OwnerLayout, type OwnerProps, useOwnerRoute } from './parts'
 
-type Line = [string, number]
-type Pnl = { pendapatan: Line[]; hpp: Line[]; beban: Line[] } | null
+type Section = 'pendapatan' | 'hpp' | 'beban'
+/** who, amount, note: one record that adds up to a line (a truck, a work order, a day, a salary) */
+type Src = [string, number, string | null]
+/** label, amount, how it is concluded, the company tab the row opens (Gabungan only), the records that add up to it */
+type Line = [string, number, string?, string?, Src[]?]
+type Pnl = Record<Section, [string, number][]> | null
 type Props = {
-  columns: Option[]
-  perCompany: { code: string; name: string; pnl: Record<string, Pnl> }[]
-  intercompany: Record<string, number>
+  perCompany: { code: string; name: string; pnl: Pnl; sources: Record<string, Src[]> }[]
+  intercompany: number
 }
 
-const total = (lines: Line[]) => lines.reduce((s, l) => s + l[1], 0)
+const total = (lines: readonly (readonly [string, number, ...unknown[]])[]) => lines.reduce((s, l) => s + l[1], 0)
 const SHORT: Record<string, string> = { HL: 'Hauling', WS: 'Bengkel', KT: 'Kantin' }
+const PAGE: Record<string, [string, string]> = { HL: ['owner.trucks', 'Rincian per truk'], WS: ['owner.workshop', 'Rincian bengkel'], KT: ['owner.kantin', 'Rincian kantin'] }
+const ELIMINATION = 'Tagihan Bengkel WSTA ke truk Hauling ada di pendapatan Bengkel dan di harga pokok Hauling. Dikeluarkan dari keduanya supaya tidak dihitung dua kali; labanya tidak berubah.'
+
+/** How each line is concluded, by its name (the text before " (" ). */
+const HOW: Record<string, string> = {
+  'Pendapatan angkutan': 'Jumlah ongkos semua rit yang selesai di periode ini, semua truk.',
+  'Upah sopir': 'Upah yang tercatat pada tiap rit selesai di periode ini.',
+  'Solar': 'Klaim solar truk yang bertanggal di periode ini.',
+  'Bengkel WSTA': 'Tagihan Bengkel WSTA untuk truk Hauling di periode ini. Bengkel mencatatnya sebagai pendapatan, jadi di Gabungan dieliminasi.',
+  'Bengkel luar': 'Biaya bengkel di luar WSTA yang dicatat pada truk di periode ini.',
+  'Biaya lain truk': 'Biaya Lain yang dicatat pada truk di periode ini, selain bengkel.',
+  'Leasing truk': 'Cicilan leasing tiap truk. Cicilan bulanan dihitung separuh di periode setengah bulan; periode yang sudah ditutup memakai angka saat ditutup.',
+  'Bagian mitra': 'Laba truk milik mitra. Itu hak mitra lewat settlement, jadi dikeluarkan dari laba Hauling.',
+  'Penjualan sparepart': 'Sparepart pada work order yang keluar dari bengkel di periode ini. Saldo awal dari Lark tidak ikut.',
+  'Jasa servis': 'Jasa servis pada work order yang sama.',
+  'HPP sparepart': 'Harga beli rata-rata bergerak dari sparepart yang terjual. Sparepart tanpa HPP membuat margin terlalu tinggi.',
+  'Komisi mekanik': 'Komisi mekanik atas pekerjaan di periode ini.',
+  'Penjualan kantin': 'Penjualan kasir ditambah total harian dari lembar kantin.',
+  'HPP barang': 'Harga beli barang kantin yang terjual.',
+  'Gaji karyawan': 'Gaji staf perusahaan ini di periode ini. Yang belum diposting dihitung dari perkiraan gaji pokok.',
+  'Biaya operasional · ': 'Biaya Operasional jenis ini yang dicatat Kepala atau Akuntan, bertanggal di periode ini.',
+}
+const SUBTOTAL: Record<string, string> = {
+  'Total pendapatan': 'Jumlah semua baris pendapatan di atas.',
+  'Total harga pokok': 'Jumlah semua baris harga pokok di atas.',
+  'Laba kotor': 'Total pendapatan − Total harga pokok.',
+  'Total beban': 'Jumlah semua baris beban di atas.',
+  'Laba bersih': 'Laba kotor − Total beban.',
+}
+
+const name = (label: string) => label.replace(/ \(.*$/, '')
+const howOf = (label: string) => HOW[name(label)] ?? HOW[Object.keys(HOW).find(k => label.startsWith(k)) ?? '']
 
 /** Combined: each company's subtotals as lines, the workshop's sales to hauling taken out of both revenue and cost. */
-function combined(perCompany: Props['perCompany'], code: string, ic: number): Pnl {
-  const of = (key: 'pendapatan' | 'hpp' | 'beban') => perCompany.map(c => [SHORT[c.code], total(c.pnl[code]?.[key] ?? [])] as Line)
-  const elim: Line[] = [['Eliminasi bengkel → hauling', -ic]]
+function combined(perCompany: Props['perCompany'], ic: number): Record<Section, Line[]> {
+  const HOW_CO: Record<Section, Record<string, string>> = {
+    pendapatan: { HL: 'Ongkos angkut semua rit selesai.', WS: 'Penjualan sparepart + jasa servis.', KT: 'Penjualan kasir + lembar harian kantin.' },
+    hpp: { HL: 'Upah sopir + solar + bengkel (WSTA dan luar) + biaya lain truk.', WS: 'HPP sparepart yang terjual.', KT: 'HPP barang yang terjual.' },
+    beban: { HL: 'Leasing truk + bagian mitra + gaji karyawan.', WS: 'Komisi mekanik + Biaya Operasional + gaji karyawan.', KT: 'Biaya Operasional + gaji karyawan.' },
+  }
+  const of = (key: Section) => perCompany.map(c => [SHORT[c.code], total(c.pnl?.[key] ?? []), HOW_CO[key][c.code], c.code] as Line)
+  const elim: Line[] = [['Eliminasi bengkel → hauling', -ic, ELIMINATION, undefined, perCompany.find(c => c.code === 'HL')?.sources['Bengkel WSTA']?.map(([w, v, n]) => [w, -v, n] as Src)]]
   return { pendapatan: [...of('pendapatan'), ...elim], hpp: [...of('hpp'), ...elim], beban: of('beban') }
 }
 
-function Statement({ columns, get }: { columns: Option[]; get: (code: string) => Pnl }) {
-  const codes = columns.map(c => String(c.value))
-  const pnls = codes.map(get)
-  const shape = pnls.find(Boolean)
-  if (!shape) return <p className="text-muted-foreground">Belum ada data.</p>
-  // rows by name, not position: a line can exist in one period only (a cost type, posted salaries); "Gaji karyawan (…)" is one row
-  const name = (label: string) => label.replace(/ \(.*$/, '')
-  const lines = (key: 'pendapatan' | 'hpp' | 'beban') => {
-    const seen = new Map<string, string>()
-    pnls.forEach(p => p?.[key].forEach(([label]) => { const n = name(label); seen.set(n, seen.has(n) && seen.get(n) !== label ? n : label) }))
-    return [...seen]
+function Statement({ pnl, onOpen }: { pnl: Record<Section, Line[]>; onOpen?: (code: string) => void }) {
+  const [shown, setShown] = useState<string[]>([])
+  const sub = (key: Section) => total(pnl[key])
+  const gross = sub('pendapatan') - sub('hpp')
+  const row = (label: string, v: number, kind: 'line' | 'sub' | 'result', how?: string, go?: string, src?: Src[], id = label) => {
+    const open = !!src && shown.includes(id)
+    return (
+      <Fragment key={id}>
+        <TableRow className={cn(kind === 'sub' && 'font-semibold', kind === 'result' && 'bg-muted/40 font-semibold')}>
+          <TableCell className={cn('whitespace-normal', kind === 'line' ? 'pl-8' : 'pl-4')}>
+            {go && onOpen
+              ? <button type="button" onClick={() => onOpen(go)} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">{label} <ArrowRight className="size-3.5" /></button>
+              : src
+                ? <button type="button" aria-expanded={open} onClick={() => setShown(open ? shown.filter(x => x !== id) : [...shown, id])} className="inline-flex items-center gap-1 text-left hover:underline">
+                    {open ? <ChevronDown className="size-3.5 shrink-0" /> : <ChevronRight className="size-3.5 shrink-0" />}{label}
+                    <span className="text-xs font-normal text-muted-foreground">· {src.length} {open ? 'catatan' : 'catatan, klik untuk membuka'}</span>
+                  </button>
+                : label}
+            {how && <span className="block max-w-prose text-xs font-normal text-muted-foreground">{how}</span>}
+          </TableCell>
+          <TableCell className={cn('pr-4 text-right align-top tabular-nums', v < 0 && kind !== 'line' && 'text-red-600')}>{rp(v)}</TableCell>
+        </TableRow>
+        {open && src.map(([who, amount, note], i) => (
+          <TableRow key={i} className="bg-muted/20 text-xs hover:bg-muted/20">
+            <TableCell className="py-1.5 pl-14 whitespace-normal"><span className="font-medium">{who}</span>{note && <span className="text-muted-foreground"> · {note}</span>}</TableCell>
+            <TableCell className={cn('py-1.5 pr-4 text-right tabular-nums', amount < 0 && 'text-red-600')}>{rp(amount)}</TableCell>
+          </TableRow>
+        ))}
+        {open && <TableRow className="bg-muted/20 text-xs font-medium hover:bg-muted/20">
+          <TableCell className="py-1.5 pl-14">Jumlah {label}</TableCell>
+          <TableCell className="py-1.5 pr-4 text-right tabular-nums">{rp(src.reduce((s, r) => s + r[1], 0))}</TableCell>
+        </TableRow>}
+      </Fragment>
+    )
   }
-  const at = (p: Pnl, key: 'pendapatan' | 'hpp' | 'beban', n: string) => (p?.[key] ?? []).filter(l => name(l[0]) === n).reduce((s, l) => s + l[1], 0)
-  const sub = (p: Pnl, key: 'pendapatan' | 'hpp' | 'beban') => (p ? total(p[key]) : 0)
-  const gross = (p: Pnl) => sub(p, 'pendapatan') - sub(p, 'hpp')
-  const net = (p: Pnl) => gross(p) - sub(p, 'beban')
-  const row = (label: string, values: number[], kind: 'line' | 'sub' | 'result' = 'line') => (
-    <TableRow key={label} className={cn(kind === 'sub' && 'font-semibold', kind === 'result' && 'bg-muted/40 font-semibold')}>
-      <TableCell className={cn(kind === 'line' ? 'pl-8' : 'pl-4')}>{label}</TableCell>
-      {[...values, values.reduce((s, v) => s + v, 0)].map((v, i) => (
-        <TableCell key={i} className={cn('text-right tabular-nums', i === values.length && 'pr-4 font-semibold', v < 0 && kind !== 'line' && 'text-red-600')}>{rp(v)}</TableCell>
-      ))}
-    </TableRow>
-  )
-  const section = (title: string, key: 'pendapatan' | 'hpp' | 'beban') => lines(key).length ? [
-    <TableRow key={title}><TableCell colSpan={codes.length + 2} className="pt-4 pl-4 text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</TableCell></TableRow>,
-    ...lines(key).map(([n, label]) => row(label, pnls.map(p => at(p, key, n)))),
-    row(`Total ${title.toLowerCase()}`, pnls.map(p => sub(p, key)), 'sub'),
+  const section = (title: string, key: Section) => pnl[key].length ? [
+    <TableRow key={title}><TableCell colSpan={2} className="pt-4 pl-4 text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</TableCell></TableRow>,
+    ...pnl[key].map(([label, v, how, go, src]) => row(label, v, 'line', how, go, src, `${key}:${label}`)),
+    row(`Total ${title.toLowerCase()}`, sub(key), 'sub', SUBTOTAL[`Total ${title.toLowerCase()}`]),
   ] : []
 
   return (
     <Card className="gap-0 py-0">
       <Table>
         <TableHeader className="bg-muted/50"><TableRow>
-          <TableHead className="pl-4">Akun</TableHead>
-          {columns.map(c => <TableHead key={c.value} className="text-right">{c.label.split(' · ')[0]}</TableHead>)}
-          <TableHead className="pr-4 text-right">Total</TableHead>
+          <TableHead className="pl-4">Akun dan cara angkanya dihitung</TableHead>
+          <TableHead className="pr-4 text-right">Jumlah</TableHead>
         </TableRow></TableHeader>
         <TableBody>
           {section('Pendapatan', 'pendapatan')}
           {section('Harga pokok', 'hpp')}
-          {row('Laba kotor', pnls.map(gross), 'result')}
+          {row('Laba kotor', gross, 'result', SUBTOTAL['Laba kotor'])}
           {section('Beban', 'beban')}
-          {row('Laba bersih', pnls.map(net), 'result')}
+          {row('Laba bersih', gross - sub('beban'), 'result', SUBTOTAL['Laba bersih'])}
         </TableBody>
       </Table>
     </Card>
   )
 }
 
-export default function OwnerProfit({ columns, perCompany, intercompany }: Props) {
+export default function OwnerProfit({ perCompany, intercompany }: Props) {
   const [tab, setTab] = useState('ALL')
+  const to = useOwnerRoute()
+  const { periods, period } = usePage<OwnerProps>().props
   const company = perCompany.find(c => c.code === tab)
+  const lines = company
+    ? company.pnl && Object.fromEntries((['pendapatan', 'hpp', 'beban'] as Section[]).map(k => [k, company.pnl![k].map(([l, v]) => [l, v, howOf(l), undefined, company.sources[name(l)]] as Line)])) as Record<Section, Line[]>
+    : perCompany.some(c => c.pnl) ? combined(perCompany, intercompany) : null
 
   return (
-    <OwnerLayout title="Laba Rugi" active="Ikhtisar" withPeriod={false}
-      description="Per periode. Hauling dari laba per truk (truk mitra: labanya keluar sebagai bagian mitra). Bengkel dan kantin: penjualan − HPP rata-rata bergerak, lalu beban komisi, Biaya Operasional dan gaji. Gabungan menghapus tagihan bengkel ke hauling dari pendapatan dan biaya; labanya tidak berubah.">
-      <Tabs value={tab} onValueChange={v => setTab(String(v))}>
-        <TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto">
-          <TabsTrigger value="ALL">Gabungan</TabsTrigger>
-          {perCompany.map(c => <TabsTrigger key={c.code} value={c.code}>{c.name}</TabsTrigger>)}
-        </TabsList>
-      </Tabs>
-      <Statement key={tab} columns={columns} get={code => (company ? company.pnl[code] : combined(perCompany, code, intercompany[code] ?? 0))} />
+    <OwnerLayout title="Laba Rugi" active="Ikhtisar"
+      description={<>Satu periode, dipilih di kanan atas{periods.find(p => p.value === period) && <>: {periods.find(p => p.value === period)!.label}</>}. Tiap baris menjelaskan dari mana angkanya.</>}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Tabs value={tab} onValueChange={v => setTab(String(v))}>
+          <TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto">
+            <TabsTrigger value="ALL">Gabungan</TabsTrigger>
+            {perCompany.map(c => <TabsTrigger key={c.code} value={c.code}>{c.name}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+        {company
+          ? <Button variant="ghost" size="sm" render={<Link href={to(PAGE[company.code][0])} />}>{PAGE[company.code][1]} <ArrowRight /></Button>
+          : <span className="text-xs text-muted-foreground">Klik Hauling, Bengkel atau Kantin untuk melihat barisnya.</span>}
+      </div>
+      {lines ? <Statement key={tab} pnl={lines} onOpen={setTab} /> : <p className="text-muted-foreground">Belum ada data di periode ini.</p>}
     </OwnerLayout>
   )
 }
