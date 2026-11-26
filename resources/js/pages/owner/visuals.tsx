@@ -1,13 +1,13 @@
 // The charts of Ringkasan (not a page). Colours: one per company as its badge; jalan / bengkel / nganggur as Status Truk.
 import { Link, router } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Co } from './parts'
 
-export type TrendPoint = { code: string; name: string; picked: boolean; trips: number; sales: Record<string, number>; margin: Record<string, number> }
+export type CompanyFigure = { code: string; name: string; sales: number; margin: number }
 export type FleetRow = { truck_id: number; truck: string; partner: string | null; trips: number; profit: number; days: DayCount }
 export type DayCount = { trip: number; workshop: number; idle: number }
 export type FleetDay = DayCount & { date: string; label: string }
@@ -19,27 +19,24 @@ const dayConfig = { trip: { label: 'Jalan', color: DAY.trip[1] }, workshop: { la
 const axis = { tickLine: false, axisLine: false, fontSize: 11 } as const
 const total = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0)
 
-/** Per company over the last periods; `pick` = the side stacked (sales) or beside each other (laba can be negative).
- *  Standard for every chart here: a click on a period's bars opens the page that breaks that period's numbers down (`href(periodCode)`). */
-export function TrendChart({ data, pick, href }: { data: TrendPoint[]; pick: 'sales' | 'margin'; href: (periodCode: string) => string }) {
-  const rows = data.map(d => ({ code: d.code, name: d.name, picked: d.picked, ...d[pick] }))
+/** The picked period's sales or laba per company. Standard: a click on a bar opens the page that breaks that number down (`href(companyCode)`). */
+export function CompanyChart({ data, pick, href }: { data: CompanyFigure[]; pick: 'sales' | 'margin'; href: (code: string) => string }) {
+  const rows = data.map(d => ({ code: d.code, name: companies[d.code as keyof typeof companies].label, v: d[pick] }))
   return (
     <ChartContainer config={companies} className="h-56 w-full">
-      <BarChart data={rows} className="cursor-pointer" onClick={e => {
-        const p = rows.find(x => x.name === e?.activeLabel)
-        if (p) router.visit(href(p.code))
+      <BarChart data={rows} className="cursor-pointer" margin={{ top: 18 }} onClick={e => {
+        const r = rows.find(x => x.name === e?.activeLabel)
+        if (r) router.visit(href(r.code))
       }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="name" {...axis} />
         <YAxis {...axis} width={52} tickFormatter={(v: number) => `${num(v / 1e6)} jt`} />
         <ReferenceLine y={0} stroke="var(--border)" />
-        <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => <span className="flex w-full justify-between gap-4"><span>{companies[n as keyof typeof companies].label}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
-        <ChartLegend content={<ChartLegendContent />} />
-        {(['HL', 'WS', 'KT'] as const).map(c => (
-          <Bar key={c} dataKey={c} stackId={pick === 'sales' ? 'all' : undefined} fill={`var(--color-${c})`} maxBarSize={48} radius={pick === 'sales' ? 0 : 2}>
-            {rows.map(r => <Cell key={r.code} fillOpacity={r.picked ? 1 : 0.45} />)}
-          </Bar>
-        ))}
+        <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => <span className="flex w-full justify-between gap-4"><span>{item.payload.name}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
+        <Bar dataKey="v" maxBarSize={72} radius={2}>
+          {rows.map(r => <Cell key={r.code} fill={companies[r.code as keyof typeof companies].color} />)}
+          <LabelList dataKey="v" position="top" fontSize={11} formatter={(v: unknown) => jt(Number(v))} />
+        </Bar>
       </BarChart>
     </ChartContainer>
   )

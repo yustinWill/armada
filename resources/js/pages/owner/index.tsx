@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { jt, num, pct, rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Co, OwnerLayout, Signed, Stat, useOwnerRoute } from './parts'
-import { Aging, type AgingRow, BarRows, type FleetDay, FleetDays, type FleetRow, TrendChart, type TrendPoint, TruckBoard } from './visuals'
+import { Aging, type AgingRow, BarRows, type FleetDay, FleetDays, type FleetRow, CompanyChart, TruckBoard } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
@@ -25,7 +25,6 @@ type Props = {
   workshop: { zeroLines: number; zeroSales: number; open: number } | null
   overpriced: { label: string; buy: number; sell: number }[]
   unslipped: number
-  trend: TrendPoint[]
   fleet: FleetRow[]
   fleetDays: FleetDay[]
   periodId: number | null
@@ -48,7 +47,7 @@ function Panel({ title, explain, href, badge, className, children }: { title: st
   )
 }
 
-export default function OwnerIndex({ perCompany, intercompany, hauling, lossTrucks, fuelOver, tolerance, overdue, workshop, overpriced, unslipped, trend, fleet, fleetDays, periodId, aging, ages }: Props) {
+export default function OwnerIndex({ perCompany, intercompany, hauling, lossTrucks, fuelOver, tolerance, overdue, workshop, overpriced, unslipped, fleet, fleetDays, periodId, aging, ages }: Props) {
   const sum = (k: keyof Company) => perCompany.reduce((s, c) => s + (c[k] as number), 0)
   const [hl, ws, kt] = perCompany
   const to = useOwnerRoute()
@@ -69,16 +68,16 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
           note={<>{num(hauling.trips)} rit · {num(hauling.tonnes)} ton · {lossTrucks.length} truk rugi
             {hauling.partner !== 0 && <span className="block text-muted-foreground">termasuk truk mitra {jt(hauling.partner)}; di Laba Rugi itu bagian mitra</span>}</>} />
         <Stat label="Margin bengkel + kantin" value={jt(ws.margin + kt.margin)} href={to('owner.profit')} note={ws.sales + kt.sales ? 'penjualan − HPP' : 'belum ada penjualan di periode ini'} />
-        <Stat label="Piutang terbuka" value={jt(sum('receivable'))} href={to('owner.receivables')} tone={sum('overdue') ? 'bad' : 'good'}
+        <Stat label="Piutang terbuka · hari ini" value={jt(sum('receivable'))} href={to('owner.receivables')} tone={sum('overdue') ? 'bad' : 'good'}
           note={sum('overdue') ? `${jt(sum('overdue'))} lewat jatuh tempo` : 'belum ada yang lewat jatuh tempo'} />
       </div>
 
-      <Panel title="Pendapatan dan laba per periode" href={to('owner.profit')}
-        explain={<>Pendapatan: penjualan tiap perusahaan, termasuk bengkel ke Hauling. Laba / margin: Hauling = laba truk setelah upah, solar, bengkel, biaya lain dan leasing; Bengkel dan Kantin = penjualan − HPP. Periode yang dipilih tebal; klik batang sebuah periode untuk melihat rinciannya di Laba Rugi periode itu.</>}>
+      <Panel title="Pendapatan dan laba per perusahaan" href={to('owner.profit')}
+        explain={<>Periode terpilih. Pendapatan: penjualan tiap perusahaan, termasuk bengkel ke Hauling. Laba / margin: Hauling = laba truk setelah upah, solar, bengkel, biaya lain dan leasing; Bengkel dan Kantin = penjualan − HPP. Klik batang sebuah perusahaan untuk melihat barisnya di Laba Rugi.</>}>
         <Tabs value={measure} onValueChange={v => setMeasure(v as 'sales' | 'margin')} className="pb-2">
           <TabsList><TabsTrigger value="sales">Pendapatan</TabsTrigger><TabsTrigger value="margin">Laba / margin</TabsTrigger></TabsList>
         </Tabs>
-        <TrendChart data={trend} pick={measure} href={code => to('owner.profit', { periode: code })} />
+        <CompanyChart data={perCompany} pick={measure} href={code => to('owner.profit', { co: code })} />
       </Panel>
 
       <div className="grid gap-5 xl:grid-cols-5">
@@ -98,7 +97,7 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
         </div>
       </div>
 
-        <Panel title="Umur piutang" href={to('owner.receivables')} badge={sum('overdue') > 0 && <Badge variant="destructive">{jt(sum('overdue'))} lewat</Badge>}
+        <Panel title="Umur piutang" href={to('owner.receivables')} badge={<><Badge variant="outline">hari ini</Badge>{sum('overdue') > 0 && <Badge variant="destructive">{jt(sum('overdue'))} lewat</Badge>}</>}
           explain="Yang belum dibayar pelanggan hari ini, per perusahaan dan berapa lama lewat jatuh tempo. Tidak tergantung periode.">
           <div className="grid gap-x-10 gap-y-5 lg:grid-cols-2">
           <Aging rows={aging} ages={ages} href={to('owner.receivables')} />
@@ -107,7 +106,7 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
             left: <><Co code={r.company} /> {r.contact}<span className="text-xs text-muted-foreground"> · {r.ic && 'antarperusahaan · '}{r.docs} dokumen, s.d. {r.late} hari</span></> }))} /></div>
           </div>
         </Panel>
-        <Panel title="Perlu dibereskan" explain="Data yang membuat angka di sini keliru atau potongan yang tidak akan terpotong sendiri. Klik untuk membukanya.">
+        <Panel title="Perlu dibereskan" explain="Data yang membuat angka di sini keliru atau potongan yang tidak akan terpotong sendiri. Sparepart tanpa HPP: periode terpilih; yang lain: keadaan hari ini. Klik untuk membukanya.">
           <ul className="grid gap-3 lg:grid-cols-3">
             {fixes.map(f => (
               <li key={f.title}><Link href={f.href} className={cn('grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/60', f.n ? 'border-amber-300 dark:border-amber-700' : '')}>
@@ -127,7 +126,7 @@ export default function OwnerIndex({ perCompany, intercompany, hauling, lossTruc
         <Table>
           <TableHeader className="bg-muted/50"><TableRow>
             <TableHead className="pl-4">Perusahaan</TableHead><TableHead className="text-right">Pendapatan</TableHead><TableHead className="text-right">Laba / margin</TableHead>
-            <TableHead className="text-right">Piutang terbuka</TableHead><TableHead className="text-right">Lewat jatuh tempo</TableHead><TableHead className="pr-4 text-right">Potong terbuka</TableHead>
+            <TableHead className="text-right">Piutang terbuka · hari ini</TableHead><TableHead className="text-right">Lewat jatuh tempo · hari ini</TableHead><TableHead className="pr-4 text-right">Potong terbuka · hari ini</TableHead>
           </TableRow></TableHeader>
           <TableBody>
             {perCompany.map(c => (

@@ -16,6 +16,7 @@ type Src = [string, number, string | null, string]
 type Line = [string, number, string?, string?, Src[]?]
 type Pnl = Record<Section, [string, number][]> | null
 type Props = {
+  tab: string
   perCompany: { code: string; name: string; pnl: Pnl; sources: Record<string, Src[]> }[]
   intercompany: number
 }
@@ -127,8 +128,8 @@ function Statement({ pnl, onOpen }: { pnl: Record<Section, Line[]>; onOpen?: (co
   )
 }
 
-export default function OwnerProfit({ perCompany, intercompany }: Props) {
-  const [tab, setTab] = useState('ALL')
+export default function OwnerProfit({ perCompany, intercompany, tab: initial }: Props) {
+  const [tab, setTab] = useState(initial)
   const to = useOwnerRoute()
   const { periods, period } = usePage<OwnerProps>().props
   const company = perCompany.find(c => c.code === tab)

@@ -72,14 +72,11 @@ class OwnerPagesTest extends TestCase
     {
         $props = $this->asOwner()->get('/pemilik?periode=2026-09-P2')->assertOk()->viewData('page')['props'];
         $co = collect($props['perCompany'])->keyBy('code');
-        $point = collect($props['trend'])->where('picked', true)->sole();
         foreach (['HL', 'WS', 'KT'] as $code) {
-            $this->assertEqualsWithDelta($co[$code]['sales'], $point['sales'][$code], 0.01, "{$code} sales");
-            $this->assertEqualsWithDelta($co[$code]['margin'], $point['margin'][$code], 0.01, "{$code} margin");
             $this->assertEqualsWithDelta($co[$code]['receivable'], collect($props['aging'])->firstWhere('code', $code)['current']
                 + collect($props['aging'])->where('code', $code)->sum(fn ($r) => $r['d30'] + $r['d60'] + $r['d90'] + $r['older']), 0.01, "{$code} aging");
         }
-        $this->assertSame('2026-09-P2', collect($props['trend'])->last()['code'], 'the trend ends on the period picked');
+        $this->assertArrayNotHasKey('trend', $props, 'the page shows the picked period only, no other periods');
         $this->assertEqualsWithDelta($co['HL']['margin'], collect($props['fleet'])->sum('profit'), 0.01);
         // the truck rows' days are the fleet's days, and a jalan day is one of Laba per Truk's active days
         foreach (['trip', 'workshop', 'idle'] as $day) {

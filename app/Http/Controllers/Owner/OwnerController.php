@@ -77,7 +77,6 @@ class OwnerController extends Controller implements HasMiddleware
         $count = fn ($rows) => collect(['trip', 'workshop', 'idle'])->mapWithKeys(fn ($st) => [$st => collect($rows)->where('status', $st)->count()])->all();
 
         return $this->render('index', $request, [
-            'trend' => $this->figures->trend($code),
             // one row per truck: its laba and what it did with the period's days (user, 2026-11-24)
             'fleet' => $trucks->sortByDesc('profit')->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit']) + ['days' => $count($days[$r['truck_id']] ?? [])]),
             'fleetDays' => $days->flatten(1)->where('status', '!=', 'future')->groupBy('date')->sortKeys()
@@ -166,7 +165,6 @@ class OwnerController extends Controller implements HasMiddleware
 
         return $this->render('workshop', $request, [
             'summary' => $this->figures->workshop($code),
-            'byPeriod' => $this->figures->periods()->map(fn ($p) => ['code' => $p['value'], 'label' => $p['label']] + ($this->figures->workshop($p['value']) ?? [])),
             'mechanics' => $period ? Commissions::forPeriod($period)->filter(fn ($m) => $m['share'] > 0 || $m['service_lines'] > 0)->values() : [],
         ]);
     }
@@ -177,7 +175,6 @@ class OwnerController extends Controller implements HasMiddleware
 
         return $this->render('kantin', $request, [
             'summary' => $this->figures->kantin($this->code($request)),
-            'byPeriod' => $this->figures->periods()->map(fn ($p) => ['code' => $p['value'], 'label' => $p['label']] + ($this->figures->kantin($p['value']) ?? [])),
             'owing' => Report::owing($kt->id)->orderByDesc('credit')->get()->map(fn ($c) => ['label' => $c->label, 'credit' => (float) $c->credit]),
             'overpriced' => Report::overpriced($kt)->map(fn ($i) => ['label' => $i->label, 'buy' => $i->buy_price, 'sell' => $i->sell_price])->values(),
         ]);
@@ -198,6 +195,7 @@ class OwnerController extends Controller implements HasMiddleware
         $code = $this->code($request); // one period, chosen in the picker (user, 2026-11-26)
 
         return $this->render('profit', $request, [
+            'tab' => in_array($request->query('co'), [Company::HAULING, Company::WORKSHOP, Company::KANTIN], true) ? $request->query('co') : 'ALL', // a chart's click opens its company
             // not 'companies': that name is the shared list the top bar's switch reads
             'perCompany' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->map(fn ($co) => [
                 'code' => $co, 'name' => $this->figures->company($co)->name, 'pnl' => $this->figures->pnl($co, $code),

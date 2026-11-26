@@ -6,16 +6,11 @@ type Summary = {
   toHauling: number; zeroLines: number; zeroSales: number; open: number
 }
 type Mechanic = { id: number; mechanic: string; service_lines: number; days: number; occupancy: number; share: number; deductions: number; net: number; posted: boolean; paid: boolean }
-type Props = { summary: Summary | null; byPeriod: ({ code: string; label: string } & Partial<Summary>)[]; mechanics: Mechanic[] }
+type Props = { summary: Summary | null; mechanics: Mechanic[] }
 
 const money = <T,>(key: keyof T & string, label: string): Col<T> => ({ key, label, num: true, total: true, cell: r => rp((r[key] as number) ?? 0) })
 
-export default function OwnerWorkshop({ summary: s, byPeriod, mechanics }: Props) {
-  const periodCols: Col<Props['byPeriod'][number]>[] = [
-    { key: 'label', label: 'Periode', className: 'font-medium' },
-    { key: 'orders', label: 'WO selesai', num: true, total: n => num(n) },
-    money('parts', 'Sparepart'), money('services', 'Jasa'), money('hpp', 'HPP'), money('margin', 'Margin'), money('commission', 'Komisi'), money('toHauling', 'Ke Hauling'),
-  ]
+export default function OwnerWorkshop({ summary: s, mechanics }: Props) {
   const mechCols: Col<Mechanic>[] = [
     { key: 'mechanic', label: 'Mekanik', className: 'font-medium' },
     { key: 'service_lines', label: 'Baris jasa', num: true, total: n => num(n) },
@@ -35,7 +30,6 @@ export default function OwnerWorkshop({ summary: s, byPeriod, mechanics }: Props
         </div>
       ) : <p className="text-muted-foreground">Bengkel belum punya periode ini.</p>}
 
-      <ReportTable cols={periodCols} rows={byPeriod} search="Cari periode…" />
       <div>
         <h2 className="text-lg font-semibold">Komisi mekanik · {s?.period ?? '–'}</h2>
         <p className="text-sm text-muted-foreground">Potong terbuka mekanik dinetto saat komisinya diposting.</p>
