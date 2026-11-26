@@ -24,7 +24,7 @@ class OperatingCostTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->period = Period::withoutGlobalScopes()->where('company_id', Company::where('code', 'KT')->value('id'))->orderByDesc('starts_on')->first();
+        $this->period = Period::withoutGlobalScopes()->where('company_id', Company::where('code', 'KT')->value('id'))->where('code', '2026-09-P2')->first(); // the seed's own costs are in Oct and Nov
     }
 
     private function as(string $email): static
@@ -42,13 +42,13 @@ class OperatingCostTest extends TestCase
         $this->as('kantin@armada.test')->post('/KT/biaya-operasional', $this->cost())->assertSessionHas('success');
         $this->as('akuntan@armada.test')->post('/KT/biaya-operasional', $this->cost(['kind' => 'rent', 'amount' => 300000]))->assertSessionHas('success');
         $this->assertSame(['BO'], OperatingCost::withoutGlobalScopes()->pluck('number')->map(fn ($n) => substr($n, 0, 2))->unique()->values()->all());
-        $this->assertSame(2, OperatingCost::withoutGlobalScopes()->where('company_id', $this->period->company_id)->count());
+        $this->assertSame(2, OperatingCost::withoutGlobalScopes()->where('company_id', $this->period->company_id)->where('date', $this->period->starts_on->toDateString())->count());
 
         $kasir = User::whereHas('companies', fn ($q) => $q->where('role', 'kasir'))->first();
         $this->actingAs($kasir)->get('/KT/biaya-operasional')->assertForbidden();
         $this->post('/KT/biaya-operasional', $this->cost())->assertForbidden();
         $this->as('hauling@armada.test')->get('/HL/biaya-operasional')->assertNotFound();
-        $this->as('bengkel@armada.test')->get('/WS/biaya-operasional')->assertOk()->assertInertia(fn (Page $p) => $p->component('shared/costs/index')->has('costs.data', 0));
+        $this->as('bengkel@armada.test')->get('/WS/biaya-operasional')->assertOk()->assertInertia(fn (Page $p) => $p->component('shared/costs/index')->has('costs.data', 3) /* the seed's own */);
     }
 
     public function test_it_is_a_beban_in_both_laba_rugi_pages(): void
@@ -68,7 +68,7 @@ class OperatingCostTest extends TestCase
     public function test_change_and_delete_are_logged_and_the_lock_applies(): void
     {
         $this->as('akuntan@armada.test')->post('/KT/biaya-operasional', $this->cost());
-        $cost = OperatingCost::withoutGlobalScopes()->sole();
+        $cost = OperatingCost::withoutGlobalScopes()->where('note', 'PLN')->sole();
         $this->put("/KT/biaya-operasional/{$cost->id}", $this->cost(['amount' => 75000]))->assertSessionHas('success');
         $this->assertSame(75000.0, $cost->fresh()->amount);
         $this->assertSame(['created', 'updated'], ChangeLog::where('subject_type', OperatingCost::class)->orderBy('id')->pluck('action')->all());

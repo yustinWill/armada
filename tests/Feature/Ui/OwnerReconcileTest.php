@@ -22,7 +22,7 @@ class OwnerReconcileTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        Carbon::setTestNow('2026-10-30 10:00');
+        Carbon::setTestNow('2026-11-20 10:00');
         $this->actingAs(User::where('email', 'owner@armada.test')->first());
     }
 
@@ -67,7 +67,8 @@ class OwnerReconcileTest extends TestCase
     {
         $dashboard = $this->props('/WS');
         $this->assertSame('range', $dashboard['scope']['view'], 'it opens on a month (user, 2026-11-26)');
-        $ws = $this->ringkasan(Company::WORKSHOP, '2026-09-P2'); // the sample's workshop work is all in Sep periode 2, the month it opens on
+        $this->assertSame('2026-11-01', $dashboard['scope']['from'], 'the month of the period commissions are worked out for');
+        $ws = collect($this->props('/pemilik?bulan=2026-11')['perCompany'])->firstWhere('code', Company::WORKSHOP); // Nov has one periode, so the month is that period
         $k = $dashboard['kpis'];
 
         $this->assertGreaterThan(0, $k['sales']);
@@ -91,7 +92,7 @@ class OwnerReconcileTest extends TestCase
 
         $dashboard = $this->props('/KT');
         $this->assertSame('range', $dashboard['scope']['view'], 'Dasbor opens on a month: the month of the last sale');
-        $this->assertSame('2026-09-01', $dashboard['scope']['from']);
+        $this->assertSame('2026-11-01', $dashboard['scope']['from']);
         $this->assertEqualsWithDelta($dashboard['sum']['amount'], $kt['sales'], 0.01, 'Dasbor kantin');
         $this->assertEqualsWithDelta($dashboard['owing']['credit'], $kt['receivable'], 0.01, 'kredit kantin = piutang di Ringkasan');
     }
@@ -137,11 +138,41 @@ class OwnerReconcileTest extends TestCase
         $this->assertGreaterThan(0, $intercompany);
     }
 
+    /** A month is its half-month periods added up (user, 2026-11-26): Ringkasan and Laba Rugi agree with the periods, and a month with one period is that period. */
+    public function test_a_month_is_its_periods_added_up(): void
+    {
+        $month = $this->props('/pemilik?bulan=2026-10');
+        $this->assertSame('2026-10', $month['period']);
+        $this->assertSame(['view' => 'range', 'from' => '2026-10-01', 'label' => 'Oktober 2026'], array_intersect_key($month['scope'], array_flip(['view', 'from', 'label'])));
+        $halves = [$this->props('/pemilik?periode=2026-10-P1'), $this->props('/pemilik?periode=2026-10-P2')];
+        foreach (collect($month['perCompany']) as $i => $company) {
+            foreach (['sales', 'margin'] as $key) {
+                $this->assertEqualsWithDelta($halves[0]['perCompany'][$i][$key] + $halves[1]['perCompany'][$i][$key], $company[$key], 1, "{$company['code']} {$key}: Okt = P1 + P2");
+            }
+        }
+        $this->assertGreaterThan(0, $month['perCompany'][0]['sales']);
+        $this->assertSame('range', ((array) $month['scopeQuery']['HL'])['view']);
+
+        // September has only periode 2 in the sample: the month is that period
+        $sep = $this->props('/pemilik?bulan=2026-09')['perCompany'];
+        $p2 = $this->props('/pemilik?periode=2026-09-P2')['perCompany'];
+        foreach ($sep as $i => $company) {
+            $this->assertEqualsWithDelta($p2[$i]['sales'], $company['sales'], 0.01, $company['code']);
+            $this->assertEqualsWithDelta($p2[$i]['margin'], $company['margin'], 0.01, $company['code']);
+        }
+        // a month with nothing starts falls back to the newest period instead of an error
+        $this->assertSame('2026-11-P1', $this->props('/pemilik?bulan=2031-01')['period']);
+    }
+
     public function test_every_laba_rugi_line_is_its_records_summed(): void
     {
         $checked = 0;
-        foreach ($this->props('/pemilik/laba-rugi')['periods'] as $column) {
-            foreach ($this->props("/pemilik/laba-rugi?periode={$column['value']}")['perCompany'] as $company) {
+        $periods = collect($this->props('/pemilik/laba-rugi')['periods'])->pluck('value');
+        // every period, and every month (as ?bulan=)
+        $urls = $periods->map(fn ($code) => "/pemilik/laba-rugi?periode={$code}")->merge($periods->map(fn ($code) => substr($code, 0, 7))->unique()->map(fn ($m) => "/pemilik/laba-rugi?bulan={$m}"));
+        foreach ($urls as $url) {
+            $column = ['value' => $url];
+            foreach ($this->props($url)['perCompany'] as $company) {
                 foreach ($company['pnl'] ?? [] as $section => $lines) {
                     foreach ($lines as [$label, $amount]) {
                         $records = $company['sources'][preg_replace('/ \(.*$/', '', $label)] ?? [];

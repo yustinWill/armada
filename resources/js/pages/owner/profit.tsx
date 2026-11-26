@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { OwnerLayout, type OwnerProps, useOwnerRoute } from './parts'
+import { OwnerLayout, type OwnerProps } from './parts'
 
 type Section = 'pendapatan' | 'hpp' | 'beban'
 /** who, amount, note, link: one record that adds up to a line (a truck, a work order, a day, a salary) and the page that opens it */
@@ -17,14 +17,14 @@ type Line = [string, number, string?, string?, Src[]?]
 type Pnl = Record<Section, [string, number][]> | null
 type Props = {
   tab: string
-  periodId: number | null
+  scopeQuery: Record<string, Record<string, string | number>>
   perCompany: { code: string; name: string; pnl: Pnl; sources: Record<string, Src[]> }[]
   intercompany: number
 }
 
 const total = (lines: readonly (readonly [string, number, ...unknown[]])[]) => lines.reduce((s, l) => s + l[1], 0)
 const SHORT: Record<string, string> = { HL: 'Hauling', WS: 'Bengkel', KT: 'Kantin' }
-const PAGE: Record<string, [string, string]> = { HL: ['', 'Rincian per truk'], WS: ['owner.workshop', 'Rincian bengkel'], KT: ['owner.kantin', 'Rincian kantin'] }
+const DETAIL: Record<string, string> = { HL: 'Rincian per truk', WS: 'Dasbor Bengkel', KT: 'Laba Rugi Kantin' }
 const ELIMINATION = 'Tagihan Bengkel WSTA ke truk Hauling ada di pendapatan Bengkel dan di harga pokok Hauling. Dikeluarkan dari keduanya supaya tidak dihitung dua kali; labanya tidak berubah.'
 
 /** How each line is concluded, by its name (the text before " (" ). */
@@ -129,18 +129,21 @@ function Statement({ pnl, onOpen }: { pnl: Record<Section, Line[]>; onOpen?: (co
   )
 }
 
-export default function OwnerProfit({ perCompany, intercompany, tab: initial, periodId }: Props) {
+export default function OwnerProfit({ perCompany, intercompany, tab: initial, scopeQuery }: Props) {
   const [tab, setTab] = useState(initial)
-  const to = useOwnerRoute()
-  const { periods, period } = usePage<OwnerProps>().props
+  const { scope } = usePage<OwnerProps>().props
   const company = perCompany.find(c => c.code === tab)
+  // the company's own page, on the same period (user, 2026-11-26: one page per topic)
+  const withPeriod = (code: string) => scopeQuery[code]
+  const detailUrl = (code: string) => code === 'HL' ? route('hauling.trucks.status', { company: 'HL', tampil: 'laba', ...withPeriod('HL') })
+    : code === 'KT' ? route('kantin.profit.index', { company: 'KT', ...withPeriod('KT') }) : route('dashboard', { company: code, ...withPeriod(code) })
   const lines = company
     ? company.pnl && Object.fromEntries((['pendapatan', 'hpp', 'beban'] as Section[]).map(k => [k, company.pnl![k].map(([l, v]) => [l, v, howOf(l), undefined, company.sources[name(l)]] as Line)])) as Record<Section, Line[]>
     : perCompany.some(c => c.pnl) ? combined(perCompany, intercompany) : null
 
   return (
     <OwnerLayout title="Laba Rugi" active="Ikhtisar"
-      description={<>Satu periode, dipilih di kanan atas{periods.find(p => p.value === period) && <>: {periods.find(p => p.value === period)!.label}</>}. Tiap baris menjelaskan dari mana angkanya.</>}>
+      description={<>Satu periode atau satu bulan, dipilih di kanan atas: {scope.label}. Tiap baris menjelaskan dari mana angkanya.</>}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Tabs value={tab} onValueChange={v => setTab(String(v))}>
           <TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto">
@@ -148,7 +151,7 @@ export default function OwnerProfit({ perCompany, intercompany, tab: initial, pe
             {perCompany.map(c => <TabsTrigger key={c.code} value={c.code}>{c.name}</TabsTrigger>)}
           </TabsList>
         </Tabs>
-        {company && <Button variant="ghost" size="sm" render={<Link href={company.code === 'HL' ? route('hauling.trucks.status', { company: 'HL', tampil: 'laba', ...(periodId && { period: periodId }) }) : to(PAGE[company.code][0])} />}>{PAGE[company.code][1]} <ArrowRight /></Button>}
+        {company && <Button variant="ghost" size="sm" render={<Link href={detailUrl(company.code)} />}>{DETAIL[company.code]} <ArrowRight /></Button>}
       </div>
       {lines ? <Statement key={tab} pnl={lines} onOpen={setTab} /> : <p className="text-muted-foreground">Belum ada data di periode ini.</p>}
     </OwnerLayout>

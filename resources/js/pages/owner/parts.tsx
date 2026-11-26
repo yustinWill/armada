@@ -23,17 +23,17 @@ export type OwnerProps = { periods: Option[]; period: string | null; scope: Scop
 export function OwnerLayout({ title, description, active, withPeriod = true, actions, children }: {
   title: string; description?: ReactNode; active: string; withPeriod?: boolean; actions?: ReactNode; children: ReactNode
 }) {
-  const { scope, choices } = usePage<OwnerProps>().props
   return (
-    <AppLayout title={title} description={description} active={active} actions={<>
-      {actions}
-      {withPeriod && (
-        <PeriodPicker value={scope} periods={choices} modes={['period']} onPick={q => router.get(window.location.pathname, { periode: q.period }, { preserveScroll: true })} />
-      )}
-    </>}>
+    <AppLayout title={title} description={description} active={active} actions={<>{actions}{withPeriod && <OwnerPeriodPicker />}</>}>
       {children}
     </AppLayout>
   )
+}
+
+/** Per periode or Per bulan (the owner's picker); a page with sections for both bases puts it in the header of the section it governs. */
+export function OwnerPeriodPicker() {
+  const { scope, choices } = usePage<OwnerProps>().props
+  return <PeriodPicker value={scope} periods={choices} modes={['period', 'month']} onPick={q => router.get(window.location.pathname, q.view === 'range' && q.from ? { bulan: q.from.slice(0, 7) } : { periode: q.period }, { preserveScroll: true })} />
 }
 
 export const COMPANY_TONE: Record<string, string> = {

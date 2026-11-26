@@ -50,7 +50,7 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
   const pick = (q: Record<string, string>) => (setOpen(false), onPick(q))
   // Per bulan is a date range of one calendar month: only where the page takes a range (user, 2026-11-13)
   const tabs = ([['period', 'Per periode'], ['month', 'Per bulan'], ['all', 'Semua'], ['range', 'Rentang']] as [Mode, string][])
-    .filter(([m]) => modes.includes(m === 'month' ? 'range' : m))
+    .filter(([m]) => (m === 'month' ? modes.includes('month') || modes.includes('range') : modes.includes(m)))
   // one year at a time, so years of periods stay a 12-tile grid
   const years = [...new Set(periods.map(p => Number(p.from.slice(0, 4))))]
   const selectedYear = Number((periods.find(p => p.id === value.period)?.from ?? value.from ?? today()).slice(0, 4))
@@ -133,16 +133,18 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {months.map((k, m) => {
                 const from = `${k}-01`, future = from > today()
+                // a page without free ranges (the owner's) shows a month as its periods, so a month with none is off
+                const noPeriod = !modes.includes('range') && !periods.some(p => p.started && p.from.slice(0, 7) <= k && p.to.slice(0, 7) >= k)
                 const on = value.view === 'range' && value.from === from && value.to === monthEnd(year, m)
                 return (
-                  <button key={k} type="button" disabled={future} onClick={() => pick({ view: 'range', from, to: monthEnd(year, m) })}
+                  <button key={k} type="button" disabled={future || noPeriod} onClick={() => pick({ view: 'range', from, to: monthEnd(year, m) })}
                     className={cn('h-10 rounded-md text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40', on ? 'bg-primary text-primary-foreground' : 'bg-muted/70 hover:bg-muted')}>
                     {fmt(from, { month: 'long' })}
                   </button>
                 )
               })}
             </div>
-            <p className="text-xs text-muted-foreground">Tanggal 1 sampai akhir bulan (bulan berjalan: sampai hari ini), tidak mengikuti batas periode.</p>
+            <p className="text-xs text-muted-foreground">{modes.includes('range') ? 'Tanggal 1 sampai akhir bulan (bulan berjalan: sampai hari ini), tidak mengikuti batas periode.' : 'Periode-periode di bulan itu dijumlahkan.'}</p>
           </>}
 
           {mode === 'range' && <>

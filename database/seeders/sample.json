@@ -34,6 +34,12 @@
    "label": "Okt periode 2 · 15–31 Okt 2026",
    "from": "2026-10-15",
    "to": "2026-10-31"
+  },
+  {
+   "id": "2026-11-P1",
+   "label": "Nov periode 1 · 1–14 Nov 2026",
+   "from": "2026-11-01",
+   "to": "2026-11-14"
   }
  ],
  "larkPeriods": [

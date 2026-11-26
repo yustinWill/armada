@@ -10,7 +10,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(BaseSeeder::class);
-        foreach (['Hauling', 'Workshop', 'Kantin', 'Owner', 'HaulingClose'] as $perspective) {
+        foreach (['Hauling', 'Workshop', 'Kantin', 'Owner', 'HaulingClose', 'Tail'] as $perspective) {
             class_exists($seeder = "Database\\Seeders\\{$perspective}Seeder") && $this->call($seeder);
         }
     }

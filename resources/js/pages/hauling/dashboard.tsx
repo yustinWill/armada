@@ -1,5 +1,5 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
-import { type FleetDay, FleetDays } from '../owner/visuals'
+import { type DayDetail, type FleetDay, FleetDays } from '../owner/visuals'
 import { FuelChart, type FuelTruck, MoneyFlow, type Money, RouteChart, type RouteIncome } from './dashboard-charts'
 import { FleetGrid, type GridRow } from './fleet-grid'
 import { Link, router } from '@inertiajs/react'
@@ -36,6 +36,7 @@ type Props = {
   tolerance: number
   fleet: GridRow[]
   fleetDays: FleetDay[]
+  dayDetail: Record<string, DayDetail>
 }
 
 const Stat = Kpi
@@ -59,7 +60,7 @@ function Change({ now, before, money }: { now: number; before: number; money?: b
 }
 
 
-export default function Dashboard({ scope, periods, kpis: k, chart, money, routes, fuelByTruck, compare, activity, trucks, tolerance, fleet, fleetDays }: Props) {
+export default function Dashboard({ scope, periods, kpis: k, chart, money, routes, fuelByTruck, compare, activity, trucks, tolerance, fleet, fleetDays, dayDetail }: Props) {
   const inPeriod = scope.view === 'period' && scope.period ? { period: scope.period } : {} // list pages filter by period only
   // the 7 days up to each one, from the 7th on; a month's bar needs no average
   const points = chart.points.map((d, i, all) => ({ ...d, avg: chart.by === 'day' && i >= 6 ? all.slice(i - 6, i + 1).reduce((s, x) => s + x.trips, 0) / 7 : null }))
@@ -121,8 +122,8 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
               </ComposedChart>
             </ChartContainer>
         </Panel>
-        <Panel className="xl:col-span-2" title="Hari truk" href={route('hauling.trucks.status', inPeriod)}
-          explain="Semua truk × semua hari yang sudah lewat di periode ini. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka."><FleetDays days={fleetDays} /></Panel>
+        <Panel className="xl:col-span-2" title="Truk jalan per hari" href={route('hauling.trucks.status', inPeriod)}
+          explain="Semua truk × semua hari yang sudah lewat di periode ini. Berapa dari armada yang kerja tiap hari: angka besar di tanggal = berapa truk berbeda yang jalan (makin pekat makin banyak), angka kecil = jumlah rit hari itu; – = tidak ada yang jalan. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka; sisanya nganggur."><FleetDays days={fleetDays} detail={dayDetail} /></Panel>
       </div>
       <div className="grid gap-5 lg:grid-cols-3">
         <MoneyFlow money={money} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} />

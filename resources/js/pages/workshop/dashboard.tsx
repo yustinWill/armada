@@ -1,3 +1,4 @@
+import { NeedsAttention } from '@/components/attention'
 import { Kpi } from '@/components/kpi'
 import { Link, router } from '@inertiajs/react'
 import { ArrowRight, Wrench } from 'lucide-react'
@@ -17,7 +18,7 @@ type Props = {
   scope: ScopeValue
   periods: PeriodChoice[]
   kpis: {
-    open: number; working: number; sales: number; orders: number; services: number; partSales: number; partMargin: number | null
+    open: number; working: number; toHauling: number; sales: number; orders: number; services: number; partSales: number; partMargin: number | null
     credit: number; potong: number; lowStock: number; zeroLines: number; zeroSales: number
   }
   inWorkshop: { id: number; vehicle: string; complaint: string | null; inAt: string; mechanics: string[] }[]
@@ -33,6 +34,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCos
   const idleLong = mechanics.filter(m => m.idleLong).length
   return (
     <AppLayout title="Dasbor">
+      <NeedsAttention issues={k.zeroLines ? [{ title: 'Sparepart terjual tanpa HPP', count: `${num(k.zeroLines)} baris`, note: `${rp(k.zeroSales)} terjual tanpa harga beli di periode ini: margin terlalu tinggi`, href: route('shared.items.index', { flag: 'no_cost' }) }] : []} />
       <Section title="Saat ini" live note="Tidak tergantung periode.">
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat label="Di bengkel sekarang" value={num(k.open)} note={`${k.working} dikerjakan · ${k.open - k.working} menunggu`} tone={k.open - k.working ? 'warn' : undefined} href={route('workshop.board.index')} />
@@ -107,7 +109,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCos
 
       <Section title="Periode" action={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Stat label="Penjualan" value={jt(k.sales)} note={`${k.orders} WO · jasa ${rp(k.services)}`} href={route('workshop.work-orders.index', { tab: 'done' })} />
+          <Stat label="Penjualan" value={jt(k.sales)} note={`${k.orders} WO · jasa ${rp(k.services)}`} sub={k.toHauling > 0 ? `${jt(k.toHauling)} ke Hauling (antarperusahaan)` : undefined} href={route('workshop.work-orders.index', { tab: 'done' })} />
           <Stat label="Margin barang" value={k.partMargin === null ? '–' : num(k.partMargin * 100, 1) + '%'} note={`dari ${rp(k.partSales)} penjualan barang yang HPP-nya ada`} />
           <Stat label="Terjual dengan HPP Rp 0" value={`${num(k.zeroLines)} baris`} note={`${rp(k.zeroSales)} penjualan tanpa harga beli`} tone={k.zeroLines ? 'warn' : undefined} />
         </div>

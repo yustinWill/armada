@@ -23,8 +23,7 @@ class OwnerPagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PAGES = ['' => 'index', 'bengkel' => 'workshop',
-        'kantin' => 'kantin', 'piutang' => 'receivables', 'potongan' => 'deductions', 'laba-rugi' => 'profit', 'riwayat' => 'history'];
+    private const PAGES = ['' => 'index', 'piutang' => 'receivables', 'potongan' => 'deductions', 'laba-rugi' => 'profit', 'riwayat' => 'history'];
 
     protected function setUp(): void
     {
@@ -78,6 +77,21 @@ class OwnerPagesTest extends TestCase
         }
         $this->assertArrayNotHasKey('trend', $props, 'the page shows the picked period only, no other periods');
         $this->assertEqualsWithDelta($co['HL']['margin'], collect($props['fleet'])->sum('profit'), 0.01);
+        $this->assertSame((int) collect($props['fleet'])->sum('trips'), (int) collect($props['fleetDays'])->sum('rit'), 'the rit of each day add up to the rit of the trucks');
+        // the cost breakdown adds up to the chart's Biaya (pendapatan − laba), biggest line first
+        $this->assertEqualsWithDelta(collect($props['perCompany'])->sum('sales') - collect($props['perCompany'])->sum('margin'), collect($props['costs'])->sum('amount'), 1, 'the cost lines are the chart Biaya');
+        $this->assertSame(collect($props['costs'])->pluck('amount')->sortDesc()->values()->all(), collect($props['costs'])->pluck('amount')->values()->all());
+        // a click on a day opens its trips and workshop trucks: they are the day's rit and workshop count
+        $detail = (array) $props['dayDetail'];
+        foreach ($props['fleetDays'] as $day) {
+            $of = $detail[$day['date']] ?? [];
+            $this->assertCount($day['rit'], $of['trips'] ?? [], "{$day['date']}: the trips opened are the rit counted");
+            $this->assertGreaterThanOrEqual($day['workshop'], count($of['workshop'] ?? []), "{$day['date']}: every truck counted in the workshop is listed");
+            foreach ($of['trips'] ?? [] as $trip) {
+                $this->assertNotEmpty($trip['truck']);
+                $this->assertNotEmpty($trip['driver'], "{$trip['number']} has its driver");
+            }
+        }
         // the truck rows' days are the fleet's days, and a jalan day is one of Laba per Truk's active days
         foreach (['trip', 'workshop', 'idle'] as $day) {
             $this->assertSame(collect($props['fleet'])->sum("days.{$day}"), collect($props['fleetDays'])->sum($day), $day);
@@ -129,12 +143,18 @@ class OwnerPagesTest extends TestCase
         $kantin = Report::total(Report::days($kt, $p->starts_on, $p->ends_on));
         $this->assertSame(4002000.0, $kantin['amount']); // the sample's Sep P2 sheet
 
-        $this->asOwner()->get('/pemilik/kantin?periode=2026-09-P2')->assertInertia(fn (Page $page) => $page
-            ->where('summary.amount', self::eq($kantin['amount']))->where('summary.margin', self::eq($kantin['margin'])));
-        $this->get('/pemilik/bengkel?periode=2026-09-P2')->assertInertia(fn (Page $page) => $page
-            ->where('summary.sales', self::eq(55024500))->where('summary.toHauling', self::eq(55024500))->where('summary.margin', self::eq(55024500 - 11728884)));
-
+        // Bengkel and Kantin are the companies' own pages (user, 2026-11-26): Ringkasan's figures and their Dasbor agree with the sources
+        $ws = $this->period(Company::WORKSHOP, '2026-09-P2'); // before a request binds another company
         $hl = TruckProfit::forPeriod($this->period(Company::HAULING, '2026-09-P2'));
+        $this->asOwner()->get('/pemilik?periode=2026-09-P2')->assertInertia(fn (Page $page) => $page
+            ->where('perCompany.2.sales', self::eq($kantin['amount']))->where('perCompany.2.margin', self::eq($kantin['margin']))
+            ->where('perCompany.1.sales', self::eq(55024500))->where('perCompany.1.margin', self::eq(55024500 - 11728884))
+            ->where('scopeQuery.WS.period', $ws->id));
+        $this->get("/KT?period={$p->id}")->assertInertia(fn (Page $page) => $page
+            ->where('sum.amount', self::eq($kantin['amount']))->where('sum.margin', self::eq($kantin['margin'])));
+        $this->get("/WS?period={$ws->id}")->assertInertia(fn (Page $page) => $page
+            ->where('kpis.sales', self::eq(55024500))->where('kpis.toHauling', self::eq(55024500)));
+
         $this->get('/pemilik/laba-rugi?periode=2026-09-P2')->assertInertia(fn (Page $page) => $page->where('period', '2026-09-P2')
             ->where('perCompany.0.pnl.pendapatan.0.1', self::eq($hl->sum('income')))
             // HL keeps its own trucks' profit: income − costs − leasing − the partner trucks' profit

@@ -1,135 +1,64 @@
-import { Link } from '@inertiajs/react'
-import { ArrowRight, Banknote, CircleCheck, Receipt, TrendingUp, TriangleAlert, Wrench } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { InfoTip } from '@/components/info-tip'
+import { Section } from '@/components/dash-section'
 import { Panel } from '@/components/panel'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { jt, num, pct, rp } from '@/lib/format'
-import { cn } from '@/lib/utils'
-import { Co, OwnerLayout, Signed, Stat, useOwnerRoute } from './parts'
-import { Aging, type AgingRow, BarRows, type FleetDay, FleetDays, type FleetRow, CompanyChart, TruckBoard } from './visuals'
+import { jt } from '@/lib/format'
+import { OwnerLayout, OwnerPeriodPicker, useOwnerRoute } from './parts'
+import { Aging, type AgingRow, type DayDetail, type FleetDay, FleetDays, type FleetRow, CompanyChart, CompanyReceivables, OverdueList, TruckHighlights } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
 type Props = {
+  scopeQuery: Record<string, Record<string, string | number>>
   perCompany: Company[]
-  intercompany: number
   hauling: { trips: number; tonnes: number; trucks: number; partner: number }
   lossTrucks: { truck: string; partner: string | null; profit: number }[]
   overdue: { company: string; contact: string; ic: boolean; docs: number; late: number; open: number }[]
-  workshop: { zeroLines: number; zeroSales: number; open: number } | null
-  overpriced: { label: string; buy: number; sell: number }[]
-  unslipped: number
   fleet: FleetRow[]
+  costs: { label: string; amount: number; company: string }[]
   fleetDays: FleetDay[]
-  periodId: number | null
+  dayDetail: Record<string, DayDetail>
   aging: AgingRow[]
   ages: Record<string, string>
 }
 
-const PAGE: Record<string, string> = { WS: 'owner.workshop', KT: 'owner.kantin' }
-
-export default function OwnerIndex({ perCompany, intercompany, hauling, lossTrucks, overdue, workshop, overpriced, unslipped, fleet, fleetDays, periodId, aging, ages }: Props) {
-  const sum = (k: keyof Company) => perCompany.reduce((s, c) => s + (c[k] as number), 0)
-  const [hl, ws, kt] = perCompany
+export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, fleet, costs, fleetDays, dayDetail, aging, ages }: Props) {
   const to = useOwnerRoute()
   // the trucks are Hauling's page (user, 2026-11-26: one page per topic), opened on the same period
-  const trucksUrl = route('hauling.trucks.status', { company: 'HL', tampil: 'laba', ...(periodId && { period: periodId }) })
-  // data to put right: each count opens what has to be fixed
-  const fixes = [
-    ...(workshop ? [{ n: workshop.zeroLines, title: 'Sparepart terjual tanpa HPP', note: workshop.zeroLines ? `${rp(workshop.zeroSales)} terjual tanpa harga beli: margin bengkel terlalu tinggi.` : 'Semua sparepart yang terjual sudah ber-HPP.', href: to('owner.workshop') }] : []),
-    { n: overpriced.length, title: 'Barang kantin: beli lebih mahal dari jual', note: overpriced.length ? overpriced.slice(0, 3).map(i => i.label).join(', ') + (overpriced.length > 3 ? `, +${overpriced.length - 3}` : '') : 'Tidak ada.', href: to('owner.kantin') },
-    { n: unslipped ? rp(unslipped) : 0, title: 'Potongan tanpa slip', note: unslipped ? 'Orangnya tidak punya slip, settlement, komisi atau gaji di sini: perlu ditagih manual.' : 'Tidak ada.', href: to('owner.deductions') },
-  ]
+  const trucksUrl = route('hauling.trucks.status', { company: 'HL', tampil: 'laba', ...scopeQuery.HL })
 
   return (
-    <OwnerLayout title="Ringkasan" description="Tiga perusahaan dalam satu periode" active="Ikhtisar">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat icon={Banknote} label="Pendapatan 3 perusahaan" value={jt(sum('sales'))} href={to('owner.profit')}
-          note={intercompany ? `termasuk ${jt(intercompany)} bengkel ke Hauling (antarperusahaan)` : 'tanpa transaksi antarperusahaan'} />
-        <Stat icon={TrendingUp} label="Laba truk hauling" value={jt(hl.margin)} href={trucksUrl} tone={hl.margin < 0 ? 'bad' : lossTrucks.length ? 'warn' : 'good'}
-          note={<>{num(hauling.trips)} rit · {num(hauling.tonnes)} ton · {lossTrucks.length} truk rugi
-            {hauling.partner !== 0 && <span className="block text-muted-foreground">termasuk truk mitra {jt(hauling.partner)}; di Laba Rugi itu bagian mitra</span>}</>} />
-        <Stat icon={Wrench} label="Margin bengkel + kantin" value={jt(ws.margin + kt.margin)} href={to('owner.profit')} note={ws.sales + kt.sales ? 'penjualan − HPP' : 'belum ada penjualan di periode ini'} />
-        <Stat icon={Receipt} label="Piutang terbuka · hari ini" value={jt(sum('receivable'))} href={to('owner.receivables')} tone={sum('overdue') ? 'bad' : 'good'}
-          note={sum('overdue') ? `${jt(sum('overdue'))} lewat jatuh tempo` : 'belum ada yang lewat jatuh tempo'} />
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-5">
-        <Panel className="xl:col-span-2" title="Pendapatan, biaya dan laba" href={to('owner.profit')}
-          explain="Pendapatan periode ini dari perusahaan yang dipilih, lalu berapa persen jadi biaya dan berapa jadi laba. Laba Hauling = laba truk; Bengkel dan Kantin = penjualan − HPP.">
-          <CompanyChart data={perCompany} href={code => to('owner.profit', { co: code })} />
-        </Panel>
-        <Panel className="xl:col-span-3" title="Hari truk" href={route('hauling.trucks.status', { company: 'HL', ...(periodId && { period: periodId }) })}
-          explain="Semua truk × semua hari yang sudah lewat di periode ini. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka."><FleetDays days={fleetDays} /></Panel>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-5">
-        <Panel className="xl:col-span-3" title="Truk: hari dan laba" href={trucksUrl} badge={lossTrucks.length > 0 && <Badge variant="destructive">{lossTrucks.length} rugi</Badge>}
-          explain="Tiap truk: hari jalan, di bengkel dan nganggur di periode ini, lalu labanya setelah upah, solar, bengkel, biaya lain dan leasing.">
-          <TruckBoard rows={fleet} periodId={periodId} />
-        </Panel>
-        <div className="grid content-start gap-5 xl:col-span-2">
-        <Panel title="Umur piutang" href={to('owner.receivables')} badge={<><Badge variant="outline">hari ini</Badge>{sum('overdue') > 0 && <Badge variant="destructive">{jt(sum('overdue'))} lewat</Badge>}</>}
-          explain="Yang belum dibayar pelanggan hari ini, per perusahaan dan berapa lama lewat jatuh tempo. Tidak tergantung periode.">
-          <div className="grid gap-5">
-          <Aging rows={aging} ages={ages} href={to('owner.receivables')} />
-          <div><h3 className="pb-1 font-medium">Lewat jatuh tempo terbesar</h3>
-          <BarRows empty="Tidak ada piutang lewat jatuh tempo." tone="bg-red-500" items={overdue.slice(0, 5).map(r => ({ key: `${r.company}|${r.contact}`, value: r.open, right: rp(r.open), href: to('owner.receivables', { cari: r.contact }),
-            left: <><Co code={r.company} /> {r.contact}<span className="text-xs text-muted-foreground"> · {r.ic && 'antarperusahaan · '}{r.docs} dokumen, s.d. {r.late} hari</span></> }))} /></div>
-          </div>
-        </Panel>
+    <OwnerLayout title="Ringkasan" description="Tiga perusahaan dalam satu periode atau bulan" active="Ikhtisar" withPeriod={false}>
+      {/* two time bases, two sections (user, 2026-11-26): what the picker governs, and what is true today whatever it says */}
+      <Section title="Periode" action={<OwnerPeriodPicker />}>
+        <div className="grid gap-5 xl:grid-cols-5">
+          <Panel className="xl:col-span-2" title="Pendapatan, biaya dan laba" href={to('owner.profit')}
+            explain="Pendapatan periode ini dari perusahaan yang dipilih, lalu berapa persen jadi biaya dan berapa jadi laba. Laba Hauling = laba truk; Bengkel dan Kantin = penjualan − HPP.">
+            <CompanyChart data={perCompany} partnerProfit={hauling.partner} costs={costs} href={code => to('owner.profit', { co: code })} />
+          </Panel>
+          <Panel className="xl:col-span-3" title="Truk jalan per hari" href={route('hauling.trucks.status', { company: 'HL', ...scopeQuery.HL })}
+            explain="Semua truk × semua hari yang sudah lewat di periode ini. Berapa dari armada yang kerja tiap hari: angka besar di tanggal = berapa truk berbeda yang jalan (makin pekat makin banyak), angka kecil = jumlah rit hari itu; – = tidak ada yang jalan. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka; sisanya nganggur."><FleetDays days={fleetDays} detail={dayDetail} /></Panel>
         </div>
-      </div>
-
-        <Panel title="Perlu dibereskan" explain="Data yang membuat angka di sini keliru atau potongan yang tidak akan terpotong sendiri. Sparepart tanpa HPP: periode terpilih; yang lain: keadaan hari ini.">
-          <ul className="grid gap-3 lg:grid-cols-3">
-            {fixes.map(f => (
-              <li key={f.title}><Link href={f.href} className={cn('grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/60', f.n ? 'border-amber-300 dark:border-amber-700' : '')}>
-                {f.n ? <TriangleAlert className="size-5 text-amber-600" /> : <CircleCheck className="size-5 text-emerald-600" />}
-                <span><span className="flex justify-between gap-3 font-medium"><span>{f.title}</span><span className="tabular-nums">{f.n}</span></span><span className="block text-xs text-muted-foreground">{f.note}</span></span>
-              </Link></li>
-            ))}
-          </ul>
-          {workshop && <p className="pt-3 text-xs text-muted-foreground">{workshop.open} kendaraan masih di bengkel.</p>}
+        <Panel title="Truk: terbaik dan terburuk" href={trucksUrl} detail={`Semua ${fleet.length} truk`} badge={lossTrucks.length > 0 && <Badge variant="destructive">{lossTrucks.length} rugi</Badge>}
+          explain="Lima truk dengan laba terbesar dan lima dengan laba terkecil di periode ini, setelah upah, solar, bengkel, biaya lain dan leasing. Semua truk, dengan pendapatan, biaya dan harinya, ada di Kinerja Truk.">
+          <TruckHighlights rows={fleet} query={scopeQuery.HL} />
         </Panel>
+      </Section>
 
-      <Card className="gap-0 pb-0">
-        <CardHeader className="pb-3">
-          <CardTitle>Per perusahaan</CardTitle>
-          <CardDescription>Hauling: laba truk setelah upah, solar, bengkel, biaya lain dan leasing. Bengkel dan kantin: penjualan − HPP. Piutang dan potong per hari ini.</CardDescription>
-        </CardHeader>
-        <Table>
-          <TableHeader className="bg-muted/50"><TableRow>
-            <TableHead className="pl-4">Perusahaan</TableHead><TableHead className="text-right">Pendapatan</TableHead><TableHead className="text-right">Laba / margin</TableHead>
-            <TableHead className="text-right">Piutang terbuka · hari ini</TableHead><TableHead className="text-right">Lewat jatuh tempo · hari ini</TableHead><TableHead className="pr-4 text-right">Potong terbuka · hari ini</TableHead>
-          </TableRow></TableHeader>
-          <TableBody>
-            {perCompany.map(c => (
-              <TableRow key={c.code}>
-                <TableCell className="pl-4"><Link href={c.code === 'HL' ? trucksUrl : route(PAGE[c.code])} className="font-medium text-primary hover:underline">{c.name}</Link> <span className="text-xs text-muted-foreground">{c.marginNote}</span>
-                  {c.code === 'HL' && hauling.partner !== 0 && <> <InfoTip label="Laba truk dan Laba Rugi">Termasuk truk mitra {jt(hauling.partner)}. Di Laba Rugi bagian itu milik mitra (lewat settlement), jadi laba Hauling di sana {jt(c.margin - hauling.partner)} sebelum gaji.</InfoTip></>}</TableCell>
-                <TableCell className="text-right tabular-nums">{rp(c.sales)}</TableCell>
-                <TableCell className="text-right"><Signed v={c.margin} /></TableCell>
-                <TableCell className="text-right tabular-nums">{rp(c.receivable)}</TableCell>
-                <TableCell className="text-right tabular-nums">{rp(c.overdue)}</TableCell>
-                <TableCell className="pr-4 text-right tabular-nums">{rp(c.potong)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-          <TableFooter><TableRow className="font-semibold">
-            <TableCell className="pl-4">Total</TableCell>
-            <TableCell className="text-right tabular-nums">{rp(sum('sales'))}</TableCell>
-            <TableCell className="text-right"><Signed v={sum('margin')} /></TableCell>
-            <TableCell className="text-right tabular-nums">{rp(sum('receivable'))}</TableCell>
-            <TableCell className="text-right tabular-nums">{rp(sum('overdue'))}</TableCell>
-            <TableCell className="pr-4 text-right tabular-nums">{rp(sum('potong'))}</TableCell>
-          </TableRow></TableFooter>
-        </Table>
-      </Card>
+      <Section title="Saat ini" live note="Tidak tergantung periode.">
+        <div className="grid gap-5 xl:grid-cols-5">
+          <Panel className="xl:col-span-3" title="Umur piutang" href={to('owner.receivables')}
+            explain="Yang belum dibayar pelanggan hari ini: berapa yang sudah lewat jatuh tempo dan berapa lama, dan pelanggan yang paling besar tunggakannya.">
+            <div className="grid gap-x-10 gap-y-5 lg:grid-cols-2">
+              <Aging rows={aging} ages={ages} />
+              <OverdueList bare items={overdue} href={contact => to('owner.receivables', { cari: contact })} />
+            </div>
+          </Panel>
+          <Panel className="xl:col-span-2" title="Per perusahaan" href={to('owner.receivables')}
+            explain="Piutang terbuka tiap perusahaan hari ini: berapa yang sudah lewat jatuh tempo (merah), berapa yang belum, dan potongan yang belum terpotong. Satu perusahaan membuka halaman piutangnya.">
+            <CompanyReceivables rows={perCompany} href={code => (code === 'HL' ? route('hauling.invoices.index', { company: 'HL', status: 'open' }) : code === 'WS' ? route('workshop.receivables.index', { company: 'WS' }) : route('kantin.debts.index', { company: 'KT' }))} />
+          </Panel>
+        </div>
+      </Section>
     </OwnerLayout>
   )
 }

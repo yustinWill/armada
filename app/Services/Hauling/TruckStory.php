@@ -51,6 +51,39 @@ class TruckStory
         return $out;
     }
 
+    /**
+     * What happened on each date (user, 2026-11-26: a click on a day of the fleet calendar opens it): the finished trips with their
+     * truck, driver and route, and the trucks with a Bengkel job open that day (and whether they ran too). Keyed by date; $days is
+     * days()'s result for the same trucks.
+     *
+     * @param  Collection<int, Truck>  $trucks
+     * @return array<string, array{trips?: list<array>, workshop?: list<array>}>
+     */
+    public static function dayDetail(int $company, string $from, string $to, Collection $trucks, array $days): array
+    {
+        $plain = fn ($q) => $q->withoutGlobalScopes();
+        $out = [];
+        $trips = Trip::withoutGlobalScopes()->with(['truck' => $plain, 'driver' => $plain, 'route' => $plain])
+            ->where('company_id', $company)->where('status', 'done')->whereIn('truck_id', $trucks->pluck('id'))->whereBetween('date', [$from, $to])
+            ->orderBy('date')->orderBy('number')->get();
+        foreach ($trips as $t) {
+            $out[$t->date->toDateString()]['trips'][] = [
+                'id' => $t->id, 'number' => $t->number, 'truck_id' => $t->truck_id, 'truck' => $t->truck?->code, 'driver_id' => $t->driver_id,
+                'driver' => $t->driver?->label, 'route' => $t->route?->code, 'tonnes' => round(($t->billed_kg ?? 0) / 1000, 1),
+            ];
+        }
+        $code = $trucks->pluck('code', 'id');
+        foreach ($days as $truckId => $list) {
+            foreach ($list as $d) {
+                if ($d['job']) {
+                    $out[$d['date']]['workshop'][] = ['truck_id' => $truckId, 'truck' => $code[$truckId] ?? null, 'job' => $d['job'], 'since' => $d['since'], 'ran' => $d['status'] === 'trip'];
+                }
+            }
+        }
+
+        return $out;
+    }
+
     /** Fewer other trucks than this that ran are nothing to compare with. */
     private const PEERS = 3;
 

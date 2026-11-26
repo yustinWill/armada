@@ -61,14 +61,17 @@ class Figures
         $newest = $this->periods()->first()['value'] ?? null;
         $periods = Period::withoutGlobalScopes()->orderBy('starts_on')->get()->unique('code')->values();
         $chosen = $periods->firstWhere('code', $code);
+        $month = self::isMonth($code) ? Carbon::parse("{$code}-01") : null; // a calendar month: the picker's value is the whole month
 
         return [
             'choices' => $periods->map(fn (Period $p) => [
                 'id' => $p->code, 'name' => $p->name, 'from' => $p->starts_on->toDateString(), 'to' => $p->ends_on->toDateString(),
                 'closed' => $p->isLocked(), 'started' => $p->starts_on->lte(BusinessTime::today()), 'current' => $p->code === $newest,
             ])->all(),
-            'scope' => ['view' => 'period', 'period' => $code, 'from' => $chosen?->starts_on->toDateString(), 'to' => $chosen?->ends_on->toDateString(),
-                'label' => $chosen ? self::label($chosen) : 'Belum ada periode'],
+            'scope' => $month
+                ? ['view' => 'range', 'period' => null, 'from' => $month->toDateString(), 'to' => min($month->copy()->endOfMonth()->toDateString(), BusinessTime::today()->toDateString()), 'label' => $month->translatedFormat('F Y')]
+                : ['view' => 'period', 'period' => $code, 'from' => $chosen?->starts_on->toDateString(), 'to' => $chosen?->ends_on->toDateString(),
+                    'label' => $chosen ? self::label($chosen) : 'Belum ada periode'],
         ];
     }
 
@@ -76,15 +79,70 @@ class Figures
     public function periodCode(?string $code): ?string
     {
         $codes = $this->periods()->pluck('value');
+        if (self::isMonth($code) && $codes->contains(fn ($c) => str_starts_with($c, "{$code}-P"))) {
+            return $code; // a month: the periods inside it (user, 2026-11-26)
+        }
 
         return $codes->contains($code) ? $code : $codes->first();
+    }
+
+    /** A code of the form 2026-10 (a calendar month) rather than 2026-10-P1 (one period). */
+    public static function isMonth(?string $code): bool
+    {
+        return (bool) preg_match('/^\d{4}-\d{2}$/', (string) $code);
     }
 
     public function period(string $company, ?string $code): ?Period
     {
         // a company not set up yet simply has no period: its figures are empty instead of an error
-        return $code && isset($this->companies[$company])
-            ? Period::withoutGlobalScopes()->where('company_id', $this->companies[$company]->id)->where('code', $code)->first() : null;
+        if (! $code || ! isset($this->companies[$company])) {
+            return null;
+        }
+
+        return self::isMonth($code) ? $this->month($company, $code)
+            : Period::withoutGlobalScopes()->where('company_id', $this->companies[$company]->id)->where('code', $code)->first();
+    }
+
+    /**
+     * A calendar month as one span: not saved, from the first start to the last end of the company's periods in it, with those real
+     * periods as the `parts` relation. Figures that read by date work on it as they are; the ones kept per period (commissions,
+     * salaries) add up the parts.
+     */
+    private function month(string $company, string $month): ?Period
+    {
+        $parts = Period::withoutGlobalScopes()->where('company_id', $this->companies[$company]->id)->where('code', 'like', "{$month}-P%")->orderBy('starts_on')->get();
+
+        return $parts->isEmpty() ? null : (new Period([
+            'company_id' => $this->companies[$company]->id, 'code' => $month, 'name' => Carbon::parse("{$month}-01")->translatedFormat('F Y'),
+            'starts_on' => $parts->first()->starts_on->toDateString(), 'ends_on' => $parts->last()->ends_on->toDateString(),
+        ]))->setRelation('parts', $parts);
+    }
+
+    /** The real periods behind a period (itself) or a month (its periods). */
+    public static function parts(Period $period): Collection
+    {
+        return $period->relationLoaded('parts') ? $period->getRelation('parts') : collect([$period]);
+    }
+
+    /** What a company's page takes to open the same span: ?period=<id>, or for a month ?view=range&from=&to=. */
+    public function query(string $company, ?string $code): array
+    {
+        $period = $this->period($company, $code);
+
+        return ! $period ? [] : ($period->id ? ['period' => $period->id] : ['view' => 'range', 'from' => $period->starts_on->toDateString(), 'to' => $period->ends_on->toDateString()]);
+    }
+
+    /** Payroll::cost summed over the real periods of a period or month. */
+    private function payroll(Period $period): array
+    {
+        $sum = ['posted' => 0.0, 'estimate' => 0.0, 'total' => 0.0];
+        foreach (self::parts($period) as $part) {
+            foreach (Payroll::cost($part) as $key => $value) {
+                $sum[$key] += $value;
+            }
+        }
+
+        return $sum;
     }
 
     public static function label(Period $p): string
@@ -155,7 +213,7 @@ class Figures
             'period' => self::label($period),
             'orders' => (clone $done)->count(), 'sales' => $sales, 'parts' => (float) (clone $done)->sum('parts_total'),
             'services' => (float) (clone $done)->sum('service_total'), 'hpp' => $cost, 'margin' => $sales - $cost,
-            'commission' => (float) Commissions::forPeriod($period)->sum('share'),
+            'commission' => (float) self::parts($period)->sum(fn (Period $p) => Commissions::forPeriod($p)->sum('share')),
             'toHauling' => $this->intercompany($code),
             'zeroLines' => (clone $zero)->count(), 'zeroSales' => (float) (clone $zero)->sum('amount'),
             'open' => WorkOrder::withoutGlobalScopes()->where('company_id', $period->company_id)->whereNull('out_at')->count(),
@@ -239,7 +297,7 @@ class Figures
         if ($pnl && $company !== Company::HAULING && ($period = $this->period($company, $code))) {
             array_push($pnl['beban'], ...OperatingCost::forPeriod($period)); // Hauling's costs are per truck (Biaya Lain), already in operating()
         }
-        if ($pnl && ($period = $this->period($company, $code)) && ($pay = Payroll::cost($period))['total'] > 0) {
+        if ($pnl && ($period = $this->period($company, $code)) && ($pay = $this->payroll($period))['total'] > 0) {
             $pnl['beban'][] = [$pay['estimate'] > 0 ? 'Gaji karyawan (termasuk perkiraan gaji pokok Rp '.number_format($pay['estimate'], 0, ',', '.').' yang belum diposting)' : 'Gaji karyawan', $pay['total']];
         }
 
@@ -288,11 +346,14 @@ class Figures
         $day = fn ($d) => Carbon::parse($d)->translatedFormat('j M');
         $keep = fn (Collection $rows) => $rows->filter(fn ($r) => abs($r[1]) >= 0.005)->values()->all();
         $link = fn (string $name, array $params) => route($name, ['company' => $company] + $params, false);
+        $parts = self::parts($period);
+        $inScope = $this->query($company, $code); // the same span on the page it opens
+        $last = $parts->last()->id; // the pages kept per period (Gaji, Komisi) open the month's last
         $src = [];
 
         if ($company === Company::HAULING) {
             $rows = $this->trucks($code);
-            $by = fn (callable $v, ?callable $note = null) => $keep($rows->map(fn ($r) => [$r['label'], $v($r), $note ? $note($r) : null, $link('hauling.trucks.show', ['truck' => $r['truck_id'], 'period' => $period->id])]));
+            $by = fn (callable $v, ?callable $note = null) => $keep($rows->map(fn ($r) => [$r['label'], $v($r), $note ? $note($r) : null, $link('hauling.trucks.show', ['truck' => $r['truck_id']] + $inScope)]));
             $src = [
                 'Pendapatan angkutan' => $by(fn ($r) => $r['income'], fn ($r) => number_format($r['trips']).' rit · '.number_format($r['tonnes'], 1, ',', '.').' ton'),
                 'Upah sopir' => $by(fn ($r) => $r['wages'], fn ($r) => number_format($r['trips']).' rit'),
@@ -308,7 +369,8 @@ class Figures
             $by = fn (string $col) => $keep($orders->map(fn ($o) => [$o->number, (float) $o->$col, trim($day($o->date).' · '.$o->vehicle->label.' · '.$o->contact?->label, ' ·'), $link('workshop.work-orders.show', ['workOrder' => $o->id])]));
             $src = [
                 'Penjualan sparepart' => $by('parts_total'), 'Jasa servis' => $by('service_total'), 'HPP sparepart' => $by('cost'),
-                'Komisi mekanik' => $keep(Commissions::forPeriod($period)->map(fn ($m) => [$m['mechanic'], $m['share'], number_format($m['service_lines']).' layanan · '.$m['days'].' hari', $link('workshop.commissions.index', ['period' => $period->id])])),
+                'Komisi mekanik' => $keep($parts->flatMap(fn (Period $part) => Commissions::forPeriod($part)->values())->groupBy('mechanic')
+                    ->map(fn ($g) => [$g->first()['mechanic'], $g->sum('share'), number_format($g->sum('service_lines')).' layanan · '.$g->sum('days').' hari', $link('workshop.commissions.index', ['period' => $last])])->values()),
             ];
         } else {
             $days = Report::days($this->companies[$company], $period->starts_on, $period->ends_on);
@@ -324,11 +386,16 @@ class Figures
             }
         }
 
-        $slips = PaySlip::withoutGlobalScopes()->with('contact')->where('period_id', $period->id)->get();
-        $unposted = ! $period->paysSalary() ? collect() : Employee::withoutGlobalScopes()->with('contact')->where('company_id', $period->company_id)
-            ->whereNotIn('contact_id', $slips->pluck('contact_id'))->whereHas('contact', fn ($q) => $q->where('active', true))->get();
-        $src['Gaji karyawan'] = $keep($slips->map(fn ($s) => [$s->contact->label, (float) ($s->base_pay + $s->overtime + $s->bonus), "slip {$s->number}", $link('shared.payroll.index', ['period' => $period->id])])
-            ->concat($unposted->map(fn ($e) => [$e->contact->label, (float) $e->base_pay, 'perkiraan gaji pokok, belum diposting', $link('shared.payroll.index', ['period' => $period->id])])));
+        // salaries: each real period's posted slips and the unposted staff's base pay, one line per person over the month
+        $salary = collect();
+        foreach ($parts as $part) {
+            $slips = PaySlip::withoutGlobalScopes()->with('contact')->where('period_id', $part->id)->get();
+            $unposted = ! $part->paysSalary() ? collect() : Employee::withoutGlobalScopes()->with('contact')->where('company_id', $part->company_id)
+                ->whereNotIn('contact_id', $slips->pluck('contact_id'))->whereHas('contact', fn ($q) => $q->where('active', true))->get();
+            $salary = $salary->concat($slips->map(fn ($s) => [$s->contact->label, (float) ($s->base_pay + $s->overtime + $s->bonus), "slip {$s->number}"]))
+                ->concat($unposted->map(fn ($e) => [$e->contact->label, (float) $e->base_pay, 'perkiraan gaji pokok, belum diposting']));
+        }
+        $src['Gaji karyawan'] = $keep($salary->groupBy(0)->map(fn ($g) => [$g->first()[0], $g->sum(1), $g->pluck(2)->unique()->implode(' · '), $link('shared.payroll.index', ['period' => $last])])->values());
 
         return array_filter($src);
     }

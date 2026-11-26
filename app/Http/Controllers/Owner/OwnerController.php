@@ -7,7 +7,6 @@ use App\Models\ChangeLog;
 use App\Models\Company;
 use App\Models\Hauling\Truck;
 use App\Services\Hauling\TruckStory;
-use App\Services\Kantin\Report;
 use App\Services\Owner\Figures;
 use App\Services\Workshop\Commissions;
 use App\Support\BusinessTime;
@@ -28,7 +27,7 @@ class OwnerController extends Controller implements HasMiddleware
         'Ikhtisar' => [['Ringkasan', 'owner.index'], ['Laba Rugi', 'owner.profit']],
         // the same pages Hauling has (user, 2026-11-26: one page per topic): the owner opens them in Hauling's company
         'Hauling' => [['Kinerja Truk', 'hauling.trucks.status', ['company' => 'HL']], ['Sopir', 'hauling.reports.show', ['company' => 'HL', 'report' => 'sopir']], ['Rute', 'hauling.reports.show', ['company' => 'HL', 'report' => 'rute']]],
-        'Bengkel & Kantin' => [['Bengkel', 'owner.workshop'], ['Kantin', 'owner.kantin']],
+        'Bengkel & Kantin' => [['Bengkel', 'dashboard', ['company' => 'WS']], ['Kantin', 'dashboard', ['company' => 'KT']]],
         'Keuangan' => [['Piutang', 'owner.receivables'], ['Potongan', 'owner.deductions']],
         'Kontrol' => [['Riwayat Perubahan', 'owner.history']],
     ];
@@ -48,6 +47,8 @@ class OwnerController extends Controller implements HasMiddleware
                 ->map(fn ($i) => ['label' => $i[0], 'href' => route($i[1], $i[2] ?? [])])->all()])->values(),
             'periods' => $this->figures->periods(),
             'period' => $this->code($request),
+            // what each company's page takes to open the same span (?period=<id>, or for a month ?view=range&from=&to=): the owner's links into them
+            'scopeQuery' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->mapWithKeys(fn ($co) => [$co => (object) $this->figures->query($co, $this->code($request))]),
             ...$this->figures->picker($this->code($request)),
             ...$props,
         ]);
@@ -55,7 +56,8 @@ class OwnerController extends Controller implements HasMiddleware
 
     private function code(Request $request): ?string
     {
-        return $this->figures->periodCode($request->query('periode'));
+        // ?periode=2026-10-P1 is one period, ?bulan=2026-10 the month of both its periods (user, 2026-11-26)
+        return $this->figures->periodCode($request->query('bulan') ?? $request->query('periode'));
     }
 
     public function index(Request $request)
@@ -69,16 +71,16 @@ class OwnerController extends Controller implements HasMiddleware
         $hl = $this->figures->company(Company::HAULING);
         $open = fn (string $co) => $receivables->where('company', $co);
         $period = $this->figures->period(Company::HAULING, $code);
-        $days = $period ? collect(TruckStory::days($hl->id, $period->starts_on->toDateString(), $period->ends_on->toDateString(),
-            Truck::withoutGlobalScopes()->whereIn('id', $trucks->keys())->get())) : collect();
+        $fleet = Truck::withoutGlobalScopes()->whereIn('id', $trucks->keys())->get();
+        $days = $period ? collect(TruckStory::days($hl->id, $period->starts_on->toDateString(), $period->ends_on->toDateString(), $fleet)) : collect();
         $count = fn ($rows) => collect(['trip', 'workshop', 'idle'])->mapWithKeys(fn ($st) => [$st => collect($rows)->where('status', $st)->count()])->all();
 
         return $this->render('index', $request, [
             // one row per truck: its laba and what it did with the period's days (user, 2026-11-24)
-            'fleet' => $trucks->sortByDesc('profit')->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit']) + ['days' => $count($days[$r['truck_id']] ?? [])]),
+            'fleet' => $trucks->sortByDesc('profit')->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit', 'income']) + ['days' => $count($days[$r['truck_id']] ?? [])]),
+            'dayDetail' => $period ? TruckStory::dayDetail($hl->id, $period->starts_on->toDateString(), $period->ends_on->toDateString(), $fleet, $days->all()) : (object) [],
             'fleetDays' => $days->flatten(1)->where('status', '!=', 'future')->groupBy('date')->sortKeys()
-                ->map(fn ($rows, $date) => ['date' => $date, 'label' => Carbon::parse($date)->translatedFormat('j M')] + $count($rows))->values(),
-            'periodId' => $period?->id,
+                ->map(fn ($rows, $date) => ['date' => $date, 'label' => Carbon::parse($date)->translatedFormat('j M'), 'rit' => (int) collect($rows)->sum(fn ($r) => $r['trips'] ?? 0)] + $count($rows))->values(),
             'aging' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->map(fn ($co) => ['code' => $co]
                 + collect(array_keys(Figures::AGES))->mapWithKeys(fn ($age) => [$age => (float) $open($co)->where('age', $age)->sum('open')])->all()),
             'ages' => Figures::AGES,
@@ -92,39 +94,21 @@ class OwnerController extends Controller implements HasMiddleware
                 'receivable' => $open($c[0])->sum('open'), 'overdue' => $open($c[0])->where('late', '>', 0)->sum('open'),
                 'potong' => $deductions->where('company', $c[0])->sum('amount'),
             ]),
-            'intercompany' => $this->figures->intercompany($code),
             // partner trucks are in the truck total but are the partner's in Laba Rugi (settlement): the page bridges the two
             'hauling' => ['trips' => $trucks->sum('trips'), 'tonnes' => $trucks->sum('tonnes'), 'trucks' => $trucks->count(), 'partner' => $trucks->where('own', false)->sum('profit')],
+            // where the costs went, as the chart's Biaya counts them (Hauling's truck costs, Bengkel's and Kantin's HPP), biggest first;
+            // not gaji, Biaya Operasional or the partners' share: those are in Laba Rugi
+            'costs' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->flatMap(function ($co) use ($code) {
+                $pnl = $this->figures->pnl($co, $code);
+
+                return collect($pnl['hpp'] ?? [])->concat(collect($pnl['beban'] ?? [])->filter(fn ($l) => str_starts_with($l[0], 'Leasing')))
+                    ->map(fn ($l) => ['label' => $l[0] === 'Bengkel WSTA' ? 'Bengkel WSTA (antarperusahaan)' : $l[0], 'amount' => (float) $l[1], 'company' => $co]);
+            })->filter(fn ($l) => $l['amount'] > 0)->sortByDesc('amount')->values(),
             'lossTrucks' => $trucks->where('profit', '<', 0)->sortBy('profit')->values()->map(fn ($r) => Arr::only($r, ['truck', 'partner', 'profit'])),
             'overdue' => $receivables->where('late', '>', 0)->groupBy(fn ($r) => "{$r['company']}|{$r['contact']}")
                 ->map(fn ($rows) => ['company' => $rows[0]['company'], 'contact' => $rows[0]['contact'], 'ic' => $rows[0]['ic'],
                     'docs' => $rows->count(), 'late' => $rows->max('late'), 'open' => $rows->sum('open')])
                 ->sortByDesc('open')->values(),
-            'workshop' => $ws ? ['zeroLines' => $ws['zeroLines'], 'zeroSales' => $ws['zeroSales'], 'open' => $ws['open']] : null,
-            'overpriced' => Report::overpriced($this->figures->company(Company::KANTIN))->map(fn ($i) => ['label' => $i->label, 'buy' => $i->buy_price, 'sell' => $i->sell_price])->values(),
-            'unslipped' => $deductions->where('nets', Figures::NO_SLIP)->sum('amount'),
-        ]);
-    }
-
-    public function workshop(Request $request)
-    {
-        $code = $this->code($request);
-        $period = $this->figures->period(Company::WORKSHOP, $code);
-
-        return $this->render('workshop', $request, [
-            'summary' => $this->figures->workshop($code),
-            'mechanics' => $period ? Commissions::forPeriod($period)->filter(fn ($m) => $m['share'] > 0 || $m['service_lines'] > 0)->values() : [],
-        ]);
-    }
-
-    public function kantin(Request $request)
-    {
-        $kt = $this->figures->company(Company::KANTIN);
-
-        return $this->render('kantin', $request, [
-            'summary' => $this->figures->kantin($this->code($request)),
-            'owing' => Report::owing($kt->id)->orderByDesc('credit')->get()->map(fn ($c) => ['label' => $c->label, 'credit' => (float) $c->credit]),
-            'overpriced' => Report::overpriced($kt)->map(fn ($i) => ['label' => $i->label, 'buy' => $i->buy_price, 'sell' => $i->sell_price])->values(),
         ]);
     }
 
@@ -143,7 +127,6 @@ class OwnerController extends Controller implements HasMiddleware
         $code = $this->code($request); // one period, chosen in the picker (user, 2026-11-26)
 
         return $this->render('profit', $request, [
-            'periodId' => $this->figures->period(Company::HAULING, $code)?->id, // Hauling's period of this code, for the link to Kinerja Truk
             'tab' => in_array($request->query('co'), [Company::HAULING, Company::WORKSHOP, Company::KANTIN], true) ? $request->query('co') : 'ALL', // a chart's click opens its company
             // not 'companies': that name is the shared list the top bar's switch reads
             'perCompany' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->map(fn ($co) => [

@@ -140,17 +140,19 @@ class DashboardController extends Controller
     private function fleet(Company $company, Collection $rows, ?string $from, ?string $to): array
     {
         if (! $from || $rows->isEmpty()) {
-            return ['fleet' => [], 'fleetDays' => []];
+            return ['fleet' => [], 'fleetDays' => [], 'dayDetail' => (object) []];
         }
-        $days = TruckStory::days($company->id, $from, $to, Truck::whereIn('id', $rows->keys())->get());
+        $fleet = Truck::whereIn('id', $rows->keys())->get();
+        $days = TruckStory::days($company->id, $from, $to, $fleet);
         $count = fn ($list) => collect(['trip', 'workshop', 'idle'])->mapWithKeys(fn ($s) => [$s => collect($list)->where('status', $s)->count()])->all();
         $daily = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1 <= self::DAILY_UP_TO;
 
         return [
             'fleet' => $rows->sortByDesc(fn ($r) => [$r['occupancy'], $r['profit']])->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit', 'occupancy'])
                 + ['days' => $count($days[$r['truck_id']] ?? []), 'cells' => $daily ? array_map(fn ($d) => Arr::only($d, ['date', 'status', 'trips', 'job']), $days[$r['truck_id']] ?? []) : []]),
+            'dayDetail' => TruckStory::dayDetail($company->id, $from, $to, $fleet, $days),
             'fleetDays' => collect($days)->flatten(1)->where('status', '!=', 'future')->groupBy('date')->sortKeys()
-                ->map(fn ($list, $date) => ['date' => $date, 'label' => Carbon::parse($date)->translatedFormat('j M')] + $count($list))->values(),
+                ->map(fn ($list, $date) => ['date' => $date, 'label' => Carbon::parse($date)->translatedFormat('j M'), 'rit' => (int) collect($list)->sum(fn ($r) => $r['trips'] ?? 0)] + $count($list))->values(),
         ];
     }
 

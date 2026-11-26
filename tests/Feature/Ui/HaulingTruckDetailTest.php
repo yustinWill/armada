@@ -30,7 +30,7 @@ class HaulingTruckDetailTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        Carbon::setTestNow('2026-10-30 10:00');
+        Carbon::setTestNow('2026-11-20 10:00');
         // a truck of the sample that is in the workshop now
         $code = array_key_first(app(Figures::class)->inWorkshop());
         $this->truck = Truck::withoutGlobalScopes()->where('code', $code)->sole();

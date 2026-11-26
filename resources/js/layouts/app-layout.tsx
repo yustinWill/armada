@@ -29,7 +29,7 @@ const pathOf = (href: string) => new URL(href, window.location.origin).pathname
 const ICONS: Record<string, LucideIcon> = {
   Dasbor: LayoutDashboard, Ringkasan: LayoutDashboard, 'Laba Rugi': TrendingUp, 'Laba per Truk': ChartColumn, Sopir: IdCard, Rute: Route,
   Bengkel: Wrench, Kantin: UtensilsCrossed, Piutang: HandCoins, Potongan: CircleMinus, Hutang: Landmark,
-  'Status Truk': Activity, 'Surat Tugas & Ritase': ClipboardList, 'Klaim Solar': Fuel, 'Biaya Lain': Receipt, 'Slip Sopir': FileText,
+  'Kinerja Truk': Activity, 'Surat Tugas & Ritase': ClipboardList, 'Klaim Solar': Fuel, 'Biaya Lain': Receipt, 'Slip Sopir': FileText,
   'Settlement Mitra': Handshake, 'Tagihan Pelanggan': FileSpreadsheet, 'Gaji Karyawan': Wallet, Truk: Truck, 'Rute & Upah': Route,
   'Pit & Pelabuhan': MapPin, Pelanggan: Building2, Kontak: Contact, 'Pengaturan Hauling': Settings, Periode: CalendarRange,
   'Work Order': Wrench, 'Papan Mekanik': SquareKanban, 'Barang & Stok': Package, Pembelian: ShoppingCart, 'Stok Opname': ClipboardCheck,
