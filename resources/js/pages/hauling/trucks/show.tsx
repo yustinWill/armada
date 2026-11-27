@@ -10,6 +10,7 @@ import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/p
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InfoTip } from '@/components/info-tip'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -94,7 +95,7 @@ const fade = (rows: { picked: boolean }[], fill: string) => rows.map((r, i) => <
 function Chart({ id, title, note, action, children, className }: { id?: string; title: string; note: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <Card id={id} className={cn('scroll-mt-20', className)}>
-      <CardHeader><CardTitle>{title}</CardTitle><CardDescription>{note}</CardDescription>{action && <CardAction>{action}</CardAction>}</CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-2">{title} <InfoTip>{note}</InfoTip></CardTitle>{action && <CardAction>{action}</CardAction>}</CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
   )
@@ -193,7 +194,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
           note: drivers[0] ? `terbanyak ${drivers[0].name} · ${num(drivers[0].trips)} rit` : 'belum ada ritase selesai' },
       ]} />
 
-      {story && <TruckStory story={story} panel={panel} onPanel={setPanel} />}
+      {story && <TruckStory story={story} drivers={drivers} panel={panel} onPanel={setPanel} />}
 
       <Chart id="solar" title="Estimasi solar di tangki" note={`${scope.label}, diteruskan dari sebelumnya: + liter tiap klaim, − standar rute tiap ritase. Sisa solar terbawa ke pengisian berikutnya, jadi isi ulang tidak terbaca boros. Cek tangki menyetel estimasi ke isi yang terbaca.`}
         action={can('approve') && <Button variant="outline" size="sm" onClick={() => setChecking(true)}><Gauge /> Catat cek tangki</Button>}>

@@ -27,7 +27,7 @@ class TruckStory
      * Bengkel job open that day), idle, or future. Two queries for any number of trucks.
      *
      * @param  Collection<int, Truck>  $trucks
-     * @return array<int, list<array{date: string, status: string, trips: int, job: ?string, since: ?string}>> keyed by truck id
+     * @return array<int, list<array{date: string, status: string, trips: int, job: ?string, since: ?string, until: ?string}>> keyed by truck id (since = the day it went in, until = the day it came out, null while still in)
      */
     public static function days(int $company, string $from, string $to, Collection $trucks): array
     {
@@ -39,12 +39,12 @@ class TruckStory
 
         $out = [];
         foreach ($trucks as $truck) {
-            $spans = ($jobs[$truck->code] ?? collect())->map(fn (WorkOrder $wo) => [BusinessTime::date($wo->in_at), $wo->out_at ? BusinessTime::date($wo->out_at) : $today, $wo->number]);
+            $spans = ($jobs[$truck->code] ?? collect())->map(fn (WorkOrder $wo) => [BusinessTime::date($wo->in_at), $wo->out_at ? BusinessTime::date($wo->out_at) : $today, $wo->number, $wo->out_at ? BusinessTime::date($wo->out_at) : null]);
             for ($d = Carbon::parse($from); $d->toDateString() <= $to; $d->addDay()) {
                 $day = $d->toDateString();
                 $n = $trips[$truck->id.'|'.$day] ?? 0;
-                [$since, , $job] = $spans->first(fn ($s) => $s[0] <= $day && $s[1] >= $day) ?? [null, null, null];
-                $out[$truck->id][] = ['date' => $day, 'trips' => $n, 'job' => $job, 'since' => $since,
+                [$since, , $job, $until] = $spans->first(fn ($s) => $s[0] <= $day && $s[1] >= $day) ?? [null, null, null, null];
+                $out[$truck->id][] = ['date' => $day, 'trips' => $n, 'job' => $job, 'since' => $since, 'until' => $until,
                     'status' => $n ? 'trip' : ($job ? 'workshop' : ($day > $today ? 'future' : 'idle'))];
             }
         }
@@ -94,7 +94,7 @@ class TruckStory
         foreach ($days as $truckId => $list) {
             foreach ($list as $d) {
                 if ($d['job']) {
-                    $out[$d['date']]['workshop'][] = ['truck_id' => $truckId, 'truck' => $code[$truckId] ?? null, 'job' => $d['job'], 'since' => $d['since'], 'ran' => $d['status'] === 'trip'];
+                    $out[$d['date']]['workshop'][] = ['truck_id' => $truckId, 'truck' => $code[$truckId] ?? null, 'job' => $d['job'], 'since' => $d['since'], 'until' => $d['until'], 'ran' => $d['status'] === 'trip'];
                 }
             }
         }

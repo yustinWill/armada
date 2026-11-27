@@ -1,13 +1,15 @@
 import { Link, router } from '@inertiajs/react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { DAY_CELL, DayGrid, DayNo } from '@/components/day-grid'
+import { InfoTip } from '@/components/info-tip'
 import { Button } from '@/components/ui/button'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { StatusPill } from '@/components/status-pill'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import AppLayout from '@/layouts/app-layout'
-import { num, pct, rp } from '@/lib/format'
+import { num, pct, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { type Col, ReportTable } from '../../owner/parts'
 import { litersOver } from '../claim-variance'
@@ -43,7 +45,9 @@ export default function DriverShow({ driver: d, scope, periods, days, trips, cla
   const inMonth = <T extends { day: string }>(rows: T[]) => months.length > 1 ? rows.filter(r => r.day.startsWith(month)) : rows
   const monthDays = months.length > 1 ? days.filter(x => x.date.startsWith(month)) : days
   const most = Math.max(1, ...monthDays.map(x => x.trips))
-  const lead = monthDays.length ? (new Date(`${monthDays[0].date}T00:00`).getDay() + 6) % 7 : 0 // Monday first
+  const ran = monthDays.filter(x => x.trips > 0).length
+  const monthRit = monthDays.reduce((n, x) => n + x.trips, 0)
+  const tonnesOn = (date: string) => done.filter(t => t.day === date).reduce((n, t) => n + t.tonnes, 0)
   const monthName = (k: string) => new Date(`${k}-01T00:00`).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
   const steps: [string, ReactNode, ReactNode][] = [
     ['Ritase', `${num(done.length)} surat tugas selesai (yang masih jalan dan batal tidak dihitung)`, `${num(done.length)} rit`],
@@ -97,7 +101,7 @@ export default function DriverShow({ driver: d, scope, periods, days, trips, cla
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle>Hitungan</CardTitle><CardDescription>Dari mana tiap angka di Produktivitas Sopir berasal.</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2">Hitungan <InfoTip>Dari mana tiap angka di Produktivitas Sopir berasal.</InfoTip></CardTitle></CardHeader>
           <CardContent>
             <ol className="grid gap-2">
               {steps.map(([label, how, result], i) => (
@@ -112,8 +116,9 @@ export default function DriverShow({ driver: d, scope, periods, days, trips, cla
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Hari jalan{months.length > 1 && <span className="font-normal text-muted-foreground"> · {monthName(month)}</span>}</CardTitle>
-            <CardDescription>Angka = ritase selesai hari itu.{months.length > 1 ? ' Kalender, ritase dan klaim di bawah per bulan; angka di atas untuk seluruh rentang.' : ' Okupansi = hari berisi ÷ semua hari.'}</CardDescription>
+            <CardTitle className="flex items-center gap-2">Hari jalan{months.length > 1 && <span className="font-normal text-muted-foreground"> · {monthName(month)}</span>}
+              <InfoTip>Angka = ritase selesai hari itu, di bawahnya tonasenya. Okupansi = hari berisi ÷ semua hari. Klik sebuah hari untuk surat tugasnya.{months.length > 1 && ' Kalender, ritase dan klaim di bawah per bulan; angka di atas untuk seluruh rentang.'}</InfoTip>
+            </CardTitle>
             {months.length > 1 && <CardAction className="flex items-center gap-1">
               <Button variant="ghost" size="icon-sm" aria-label="Bulan sebelumnya" disabled={at <= 0} onClick={() => setMonth(months[at - 1])}><ChevronLeft /></Button>
               <Button variant="ghost" size="icon-sm" aria-label="Bulan berikutnya" disabled={at >= months.length - 1} onClick={() => setMonth(months[at + 1])}><ChevronRight /></Button>
@@ -121,19 +126,32 @@ export default function DriverShow({ driver: d, scope, periods, days, trips, cla
           </CardHeader>
           <CardContent>
             {monthDays.length === 0 ? <p className="text-sm text-muted-foreground">Pilih periode.</p> : <>
-              {months.length > 1 && <p className="mb-2 text-sm text-muted-foreground">{num(monthDays.filter(x => x.trips).length)} hari jalan di bulan ini</p>}
-              <div className="mx-auto grid max-w-md grid-cols-7 gap-1.5">
-                {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(w => <div key={w} className="text-center text-[11px] text-muted-foreground">{w}</div>)}
-                {Array.from({ length: lead }, (_, i) => <div key={`lead-${i}`} />)}
-                {monthDays.map(x => (
-                  <div key={x.date} title={`${x.label}: ${x.trips} rit`}
-                    className={cn('flex aspect-square flex-col items-center justify-center rounded-md border text-xs', x.trips ? 'border-sky-300 dark:border-sky-700' : 'text-muted-foreground')}
-                    style={x.trips ? { backgroundColor: `color-mix(in oklch, var(--color-sky-500) ${15 + 50 * (x.trips / most)}%, transparent)` } : undefined}>
-                    <span className="text-[10px] leading-none">{Number(x.date.slice(8))}</span>
-                    <span className="mt-0.5 font-semibold tabular-nums">{x.trips || '·'}</span>
-                  </div>
-                ))}
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+                <div>
+                  <div className="flex items-baseline gap-2"><span className="text-3xl font-semibold tracking-tight tabular-nums">{num(ran)}</span><span className="text-sm text-muted-foreground">hari jalan{months.length > 1 && ' di bulan ini'}</span></div>
+                  <div className="text-xs text-muted-foreground">okupansi {pct(ran / monthDays.length, 0, false)} · {num(monthRit)} rit{ran > 0 && ` · rata-rata ${num(monthRit / ran, 1)} per hari jalan`}</div>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                  0<span className="h-2 w-20 rounded-full" style={{ backgroundImage: 'linear-gradient(to right, color-mix(in oklch, var(--color-sky-500) 15%, transparent), var(--color-sky-500))' }} />{most} rit
+                </div>
               </div>
+              <DayGrid days={monthDays} cell={x => {
+                const ton = tonnesOn(x.date)
+                const body = <>
+                  <DayNo date={x.date} />
+                  <span className={cn('text-base font-semibold tabular-nums', !x.trips && 'text-muted-foreground/60')}>{x.trips || '–'}</span>
+                  {ton > 0 && <span className="text-[10px] leading-tight tabular-nums text-foreground/70">{num(ton, 0)} ton</span>}
+                </>
+                const title = `${x.label}: ${x.trips} rit${ton > 0 ? ` · ${num(ton, 1)} ton` : ''}`
+                if (x.trips > 0) {
+                  return (
+                    <Link key={x.date} title={title} href={route('hauling.trips.index', { tab: 'done', view: 'range', from: x.date, to: x.date, q: d.code })}
+                      className={cn(DAY_CELL, 'ring-1 ring-sky-300/60 hover:ring-2 hover:ring-sky-400 dark:ring-sky-700')}
+                      style={{ backgroundColor: `color-mix(in oklch, var(--color-sky-500) ${15 + 55 * (x.trips / most)}%, transparent)` }}>{body}</Link>
+                  )
+                }
+                return <div key={x.date} title={title} className={cn(DAY_CELL, x.date > today() ? 'border border-dashed text-muted-foreground' : 'bg-muted/50 text-muted-foreground')}>{body}</div>
+              }} />
             </>}
           </CardContent>
         </Card>

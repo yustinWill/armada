@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Owner;
 use App\Http\Controllers\Controller;
 use App\Models\ChangeLog;
 use App\Models\Company;
+use App\Models\Period;
 use App\Models\Hauling\Truck;
+use App\Services\Hauling\Productivity;
 use App\Services\Hauling\TruckStory;
 use App\Services\Owner\Figures;
 use App\Services\Workshop\Commissions;
@@ -104,12 +106,29 @@ class OwnerController extends Controller implements HasMiddleware
                 return collect($pnl['hpp'] ?? [])->concat(collect($pnl['beban'] ?? [])->filter(fn ($l) => str_starts_with($l[0], 'Leasing')))
                     ->map(fn ($l) => ['label' => $l[0] === 'Bengkel WSTA' ? 'Bengkel WSTA (antarperusahaan)' : $l[0], 'amount' => (float) $l[1], 'company' => $co]);
             })->filter(fn ($l) => $l['amount'] > 0)->sortByDesc('amount')->values(),
+            // tonnes hauled per day in the span, beside each day's rit (the trend's Ton view)
+            'tonnesByDay' => $period ? \App\Models\Hauling\Trip::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'done')
+                ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->groupBy('date')
+                ->selectRaw('date, SUM(billed_kg) / 1000 t')->toBase()->get()->mapWithKeys(fn ($r) => [substr((string) $r->date, 0, 10) => round((float) $r->t, 1)]) : (object) [],
+            // the drivers who carried most in the scope (user, 2026-11-27): most rit first, with what they hauled and earned
+            'drivers' => $this->drivers($period),
             'lossTrucks' => $trucks->where('profit', '<', 0)->sortBy('profit')->values()->map(fn ($r) => Arr::only($r, ['truck', 'partner', 'profit'])),
             'overdue' => $receivables->where('late', '>', 0)->groupBy(fn ($r) => "{$r['company']}|{$r['contact']}")
                 ->map(fn ($rows) => ['company' => $rows[0]['company'], 'contact' => $rows[0]['contact'], 'ic' => $rows[0]['ic'],
                     'docs' => $rows->count(), 'late' => $rows->max('late'), 'open' => $rows->sum('open')])
                 ->sortByDesc('open')->values(),
         ]);
+    }
+
+    /** The five drivers with most finished rit in the span (ties by tonnes), and how many drove at all. */
+    private function drivers(?Period $period): array
+    {
+        $all = $period ? Productivity::byDriver($period)->sortByDesc(fn ($r) => [$r['trips'], $r['tonnes']])->values() : collect();
+
+        return [
+            'total' => $all->count(), 'avgTrips' => round((float) $all->avg('trips'), 1),
+            'top' => $all->take(5)->map(fn ($r) => Arr::only($r, ['driver_id', 'driver', 'trips', 'tonnes', 'income', 'days', 'trucks']))->values(),
+        ];
     }
 
     public function receivables(Request $request)

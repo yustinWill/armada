@@ -2,12 +2,12 @@
 import { Link, router } from '@inertiajs/react'
 import { ArrowRight, Check, Wrench } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
-import { jt, num, pct, rp } from '@/lib/format'
+import { jt, num, pct, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Co } from './parts'
 
@@ -18,7 +18,7 @@ export type FleetDay = DayCount & { date: string; label: string; rit: number }
 /** What one date holds: its finished trips, and the trucks with a Bengkel job open (`ran` = it also made a trip that day). */
 export type DayDetail = {
   trips?: { id: number; number: string; truck_id: number; truck: string | null; driver_id: number | null; driver: string | null; route: string | null; tonnes: number }[]
-  workshop?: { truck_id: number; truck: string | null; job: string; since: string | null; ran: boolean }[]
+  workshop?: { truck_id: number; truck: string | null; job: string; since: string | null; until: string | null; ran: boolean }[]
 }
 export type AgingRow = { code: string } & Record<string, number | string>
 
@@ -132,49 +132,113 @@ export const DayBar = ({ days, className }: { days: DayCount; className?: string
   )
 }
 
+export type DriverRow = { driver_id: number; driver: string; trips: number; tonnes: number; income: number; days: number; trucks: number }
+
+const ritConfig = { v: { label: 'Rit', color: '#7dd3fc' }, avg: { label: 'Rata-rata 7 hari', color: '#0369a1' } } satisfies ChartConfig
+
 /**
- * The trucks that matter (user, 2026-11-26): the five that earned most and the five that lost most (or earned least), side by side.
- * Each list's header adds its five up, so you see how much of the result sits in a few trucks; each row is a bar from the left, as
- * long as its laba against the biggest of the ten, with the laba at its tip and the margin as a pill. A row opens the truck; all
- * of them are on Kinerja Truk. `rows` come biggest laba first.
+ * Rit or tonnes per day of the period (user, 2026-11-27: instead of the best and worst trucks, which Kinerja Truk has; then with tonnage and
+ * the busiest days under the chart): both totals, a switch for what the bars show, whether the last week ran above or below the week before,
+ * the bars with their 7-day average, and the three busiest days. A bar or a busy day opens that day's trips. The chart stretches to the
+ * height of the card beside it.
  */
-export function TruckHighlights({ rows, query }: { rows: FleetRow[]; query: Record<string, string | number> }) {
-  if (!rows.length) return <p className="text-sm text-muted-foreground">Belum ada truk di periode ini.</p>
-  const best = rows.slice(0, 5)
-  const worst = rows.slice(5).slice(-5).reverse() // never a truck twice
-  const most = Math.max(1, ...[...best, ...worst].map(r => Math.abs(r.profit)))
-  const side = (title: string, items: FleetRow[]) => {
-    const sum = items.reduce((n, r) => n + r.profit, 0)
-    return (
-      <section className="grid content-start gap-2">
-        <header className="flex items-baseline justify-between gap-3">
-          <h3 className="flex items-center gap-2 text-sm font-medium"><span className={cn('size-2.5 rounded-full', sum < 0 ? 'bg-red-500' : 'bg-emerald-600')} />{title}</h3>
-          <span className={cn('text-sm font-semibold tabular-nums', sum < 0 ? 'text-red-600' : 'text-emerald-700')}>{jt(sum)}</span>
-        </header>
-        <ul className="grid gap-1">
-          {items.map(r => (
-            <li key={r.truck_id}>
-              <Link href={route('hauling.trucks.show', { company: 'HL', truck: r.truck_id, ...query })} className="-mx-2 grid grid-cols-[4.75rem_minmax(0,1fr)_3.5rem] items-center gap-3 rounded-lg px-2 py-1 hover:bg-muted/60">
-                <span className="min-w-0" title={r.partner ?? 'Milik sendiri'}>
-                  <span className="block truncate text-sm font-medium">{r.truck}</span>
-                  <span className="block text-[11px] leading-tight text-muted-foreground">{r.trips} rit</span>
-                </span>
-                <span className="flex h-7 items-center gap-2 rounded-md bg-muted/40">
-                  <span className={cn('h-full rounded-md', r.profit < 0 ? 'bg-red-500' : 'bg-emerald-600')} style={{ width: `${Math.max(1.5, (Math.abs(r.profit) / most) * 70)}%`, backgroundImage: SHEEN }} />
-                  <span className={cn('text-xs font-semibold whitespace-nowrap tabular-nums', r.profit < 0 && 'text-red-600')}>{jt(r.profit)}</span>
-                </span>
-                <span className={cn('rounded-full px-2 py-0.5 text-center text-xs tabular-nums', !r.income ? 'text-muted-foreground' : r.profit < 0 ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300')}>{r.income ? pct(r.profit / r.income, 0, false) : '–'}</span>
+export function RitTrend({ days: all, tonnes }: { days: FleetDay[]; tonnes: Record<string, number> }) {
+  const [by, setBy] = useState<'rit' | 'ton'>('rit')
+  const days = all.filter(d => d.date !== today()).map(d => ({ ...d, ton: tonnes[d.date] ?? 0 })) // today is not over: its trips are not in yet, so it would read as a dip
+  if (!days.length) return <p className="text-sm text-muted-foreground">Belum ada hari di periode ini.</p>
+  const val = (d: { rit: number; ton: number }) => (by === 'rit' ? d.rit : d.ton)
+  const sum = (list: typeof days, f: (d: (typeof days)[number]) => number = val) => list.reduce((n, d) => n + f(d), 0)
+  const points = days.map((d, i, list) => ({ date: d.date, label: d.label, v: val(d), avg: i >= 6 ? sum(list.slice(i - 6, i + 1)) / 7 : null }))
+  const last = days.slice(-7), before = days.slice(-14, -7)
+  const change = before.length === 7 && last.length === 7 && sum(before) > 0 ? sum(last) / sum(before) - 1 : null
+  const busiest = [...days].sort((x, y) => val(y) - val(x)).slice(0, 3)
+  const unit = by === 'rit' ? 'rit' : 'ton'
+  const open = (date: string) => route('hauling.trips.index', { company: 'HL', tab: 'done', view: 'range', from: date, to: date })
+  const fmt = (n: number) => num(n, by === 'rit' ? 0 : 1)
+  return (
+    <div className="flex h-full flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div>
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <span className="flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight tabular-nums">{num(sum(days, d => d.rit))}</span><span className="text-sm text-muted-foreground">rit</span></span>
+            <span className="flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight tabular-nums text-muted-foreground">{num(sum(days, d => d.ton), 0)}</span><span className="text-sm text-muted-foreground">ton</span></span>
+          </div>
+          <div className="text-xs text-muted-foreground">rata-rata {num(sum(days, d => d.rit) / days.length, 1)} rit · {num(sum(days, d => d.ton) / days.length, 0)} ton per hari</div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {change !== null && (
+            <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium tabular-nums', change >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700')}>
+              {change >= 0 ? '▲' : '▼'} {pct(Math.abs(change), 0, false)} <span className="font-normal opacity-80">7 hari terakhir vs 7 sebelumnya</span>
+            </span>
+          )}
+          <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs font-medium" role="group" aria-label="Tampilkan">
+            {(['rit', 'ton'] as const).map(k => (
+              <button key={k} type="button" aria-pressed={by === k} onClick={() => setBy(k)} className={cn('rounded-md px-3 py-1 transition-colors', by === k ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>{k === 'rit' ? 'Rit' : 'Ton'}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <ChartContainer config={{ ...ritConfig, v: { ...ritConfig.v, label: by === 'rit' ? 'Rit' : 'Ton' } }} className="aspect-auto min-h-44 w-full flex-1">
+        <ComposedChart data={points} className="cursor-pointer" onClick={e => {
+          const d = points.find(x => x.label === e?.activeLabel)
+          if (d) router.visit(open(d.date))
+        }}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={16} fontSize={11} />
+          <YAxis tickLine={false} axisLine={false} width={by === 'rit' ? 26 : 34} allowDecimals={false} fontSize={11} />
+          <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => <><span className="text-muted-foreground">{name === 'avg' ? 'Rata-rata 7 hari' : unit === 'rit' ? 'Rit' : 'Ton'}</span><span className="ml-auto font-medium tabular-nums">{num(Number(v), name === 'avg' || by === 'ton' ? 1 : 0)}</span></>} />} />
+          <Bar dataKey="v" fill="var(--color-v)" radius={[4, 4, 0, 0]} />
+          <Line dataKey="avg" type="monotone" stroke="var(--color-avg)" strokeWidth={2} dot={false} />
+        </ComposedChart>
+      </ChartContainer>
+      <div className="grid gap-2 border-t pt-3">
+        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Hari tersibuk</h3>
+        <ul className="grid grid-cols-3 gap-2">
+          {busiest.map((d, i) => (
+            <li key={d.date}>
+              <Link href={open(d.date)} className="grid gap-0.5 rounded-lg border px-3 py-2 transition-colors hover:bg-muted/60">
+                <span className="flex items-center justify-between text-xs text-muted-foreground"><span>{d.label}</span><span className="tabular-nums">#{i + 1}</span></span>
+                <span className="text-lg font-semibold tabular-nums">{fmt(val(d))} <span className="text-xs font-normal text-muted-foreground">{unit}</span></span>
+                <span className="text-xs text-muted-foreground tabular-nums">{by === 'rit' ? `${num(d.ton, 0)} ton` : `${num(d.rit)} rit`} · {d.trip} truk</span>
               </Link>
             </li>
           ))}
         </ul>
-      </section>
-    )
-  }
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The drivers who hauled most in the period (user, 2026-11-27): most finished rit first, a bar against the leader, then tonnes, days worked
+ * and what they brought in. A row opens the driver for the same period; all of them are on Sopir.
+ */
+export function DriverBoard({ rows, total, avg, query }: { rows: DriverRow[]; total: number; avg: number; query: Record<string, string | number> }) {
+  if (!rows.length) return <p className="py-6 text-center text-sm text-muted-foreground">Belum ada sopir yang jalan di periode ini.</p>
+  const most = Math.max(1, ...rows.map(r => r.trips))
   return (
-    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
-      {side('5 terbaik', best)}
-      {worst.length > 0 && side('5 terburuk', worst)}
+    <div className="grid gap-3">
+      <p className="text-xs text-muted-foreground">{total} sopir jalan di periode ini · rata-rata {num(avg, 1)} rit per sopir</p>
+      <ul className="grid gap-1">
+        {rows.map((r, i) => {
+          const [, code, name] = r.driver.match(/^\[(.+?)\]\s*(.*)$/) ?? [null, null, r.driver]
+          return (
+            <li key={r.driver_id}>
+              <Link href={route('hauling.drivers.show', { company: 'HL', contact: r.driver_id, ...query })} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-muted/60">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
+                <span className="grid min-w-0 flex-1 gap-1">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-sm font-medium">{name}{code && <span className="ml-1.5 font-mono text-[11px] font-normal text-muted-foreground">{code}</span>}</span>
+                    <span className="shrink-0 text-sm tabular-nums"><b className="font-semibold">{num(r.trips)}</b> <span className="text-xs text-muted-foreground">rit</span></span>
+                  </span>
+                  <span className="h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-sky-400" style={{ width: `${(r.trips / most) * 100}%` }} /></span>
+                  <span className="text-xs text-muted-foreground">{num(r.tonnes, 0)} ton · {r.days} hari kerja · {jt(r.income)}</span>
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }
@@ -253,50 +317,99 @@ export function FleetDays({ days, detail = {} }: { days: FleetDay[]; detail?: Re
 }
 
 /** One date opened (user, 2026-11-26): the trips with their truck, driver and route, and which trucks were in the workshop. */
+/** What a truck's job did that day: it went in, came out (the day of its Keluar), did both, or stayed in since an earlier day. */
+function shopEvent(w: NonNullable<DayDetail['workshop']>[number], date: string) {
+  const [in_, out] = [w.since === date, w.until === date]
+  if (in_ && out) return { label: 'Masuk & keluar hari ini', tone: 'bg-slate-100 text-slate-700' }
+  if (in_) return { label: 'Masuk hari ini', tone: 'bg-orange-100 text-orange-800' }
+  if (out) return { label: 'Keluar hari ini', tone: 'bg-emerald-100 text-emerald-800' }
+  const n = w.since ? Math.round((Date.parse(date) - Date.parse(w.since)) / 86_400_000) + 1 : 0
+  return { label: n > 1 ? `Hari ke-${n}` : 'Di bengkel', tone: 'bg-muted text-muted-foreground' }
+}
+
+function DayStat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
+  return (
+    <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+      <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{label}</div>
+      <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
+      <div className="min-h-4 text-xs text-muted-foreground">{note}</div>
+    </div>
+  )
+}
+
+/**
+ * One day of the fleet calendar (user, 2026-11-27: a better design, and flag the trucks that went in or came out): three figures, the
+ * trucks in the workshop with what the day did to each, and the trips grouped per truck.
+ */
 function DayDialog({ day, detail, fleet, title, onClose }: { day: FleetDay; detail: DayDetail; fleet: number; title: string; onClose: () => void }) {
   const trips = detail.trips ?? [], shop = detail.workshop ?? []
-  const th = 'px-2 py-1.5 text-left text-xs font-medium text-muted-foreground'
+  const total = day.trip + day.workshop + day.idle || fleet
+  const tonnes = trips.reduce((t, x) => t + x.tonnes, 0)
+  const went = shop.filter(w => w.since === day.date && w.until !== day.date).length, came = shop.filter(w => w.until === day.date && w.since !== day.date).length
+  const trucks = [...trips.reduce((m, t) => m.set(t.truck_id, [...(m.get(t.truck_id) ?? []), t]), new Map<number, typeof trips>()).values()]
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{day.trip} dari {day.trip + day.workshop + day.idle || fleet} truk jalan · {num(day.rit)} rit{shop.length > 0 && ` · ${shop.length} truk di bengkel`}</DialogDescription>
+          <DialogDescription>{total} truk di armada{day.idle > 0 && ` · ${day.idle} nganggur`}</DialogDescription>
         </DialogHeader>
         <div className="grid max-h-[65vh] gap-5 overflow-auto">
+          <div className="grid grid-cols-3 gap-3">
+            <DayStat label="Truk jalan" value={<>{day.trip}<span className="text-sm font-normal text-muted-foreground"> / {total}</span></>} note={total ? `${num((day.trip / total) * 100, 0)}% armada` : undefined} />
+            <DayStat label="Rit" value={num(day.rit)} note={tonnes > 0 ? `${num(tonnes, 1)} ton` : undefined} />
+            <DayStat label="Di bengkel" value={shop.length} note={[went > 0 && `${went} masuk`, came > 0 && `${came} keluar`].filter(Boolean).join(' · ') || undefined} />
+          </div>
+
           <section>
-            <h3 className="mb-1.5 text-sm font-semibold">Di bengkel ({shop.length})</h3>
-            {shop.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada truk di bengkel hari ini.</p> : (
-              <ul className="grid gap-1.5">{shop.map(w => (
-                <li key={w.truck_id} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
-                  <span><Link href={route('hauling.trucks.show', { company: 'HL', truck: w.truck_id })} className="font-medium hover:underline">{w.truck}</Link><span className="text-muted-foreground"> · {w.job}{w.since && ` · sejak ${w.since.slice(8)}/${w.since.slice(5, 7)}`}</span></span>
-                  {w.ran && <span className="text-xs text-muted-foreground">tetap jalan hari ini</span>}
-                </li>
-              ))}</ul>
+            <h3 className="mb-1.5 text-sm font-semibold">Di bengkel</h3>
+            {shop.length === 0 ? <p className="rounded-lg bg-muted/50 px-3 py-3 text-sm text-muted-foreground">Tidak ada truk di bengkel hari ini.</p> : (
+              <ul className="grid gap-1.5">{shop.map(w => {
+                const e = shopEvent(w, day.date)
+                return (
+                  <li key={w.truck_id} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Wrench className="size-3.5 shrink-0 text-orange-500" />
+                      <Link href={route('hauling.trucks.show', { company: 'HL', truck: w.truck_id })} className="font-semibold hover:underline">{w.truck}</Link>
+                      <span className="truncate font-mono text-xs text-muted-foreground">{w.job}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {w.ran && <span className="text-xs text-muted-foreground">tetap jalan</span>}
+                      <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', e.tone)}>{e.label}</span>
+                    </span>
+                  </li>
+                )
+              })}</ul>
             )}
           </section>
+
           <section>
-            <h3 className="mb-1.5 text-sm font-semibold">Ritase ({trips.length})</h3>
-            {trips.length === 0 ? <p className="rounded-lg bg-muted/50 px-3 py-4 text-sm text-muted-foreground">Tidak ada truk yang jalan hari ini.</p> : (
-              <div className="overflow-hidden rounded-lg border">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/50"><tr><th className={th}>Surat tugas</th><th className={th}>Truk</th><th className={th}>Sopir</th><th className={th}>Rute</th><th className={cn(th, 'text-right')}>Ton</th></tr></thead>
-                  <tbody>{trips.map(t => (
-                    <tr key={t.id} className="border-t">
-                      <td className="px-2 py-1.5"><Link href={route('hauling.trips.show', { company: 'HL', trip: t.id })} className="font-mono text-xs text-primary hover:underline">{t.number}</Link></td>
-                      <td className="px-2 py-1.5 font-medium"><Link href={route('hauling.trucks.show', { company: 'HL', truck: t.truck_id })} className="hover:underline">{t.truck}</Link></td>
-                      <td className="px-2 py-1.5">{t.driver_id ? <Link href={route('hauling.drivers.show', { company: 'HL', contact: t.driver_id })} className="hover:underline">{t.driver}</Link> : '–'}</td>
-                      <td className="px-2 py-1.5 text-muted-foreground">{t.route ?? '–'}</td>
-                      <td className="px-2 py-1.5 text-right tabular-nums">{num(t.tonnes, 1)}</td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
+            <h3 className="mb-1.5 text-sm font-semibold">Ritase per truk</h3>
+            {trucks.length === 0 ? <p className="rounded-lg bg-muted/50 px-3 py-3 text-sm text-muted-foreground">Tidak ada truk yang jalan hari ini.</p> : (
+              <ul className="grid gap-1.5">{trucks.map(list => {
+                const t = list[0]
+                const routes = [...new Set(list.map(x => x.route).filter(Boolean))]
+                const drivers = [...new Map(list.map(x => [x.driver_id, x.driver])).entries()] // every driver of the day, not only the first trip's
+                return (
+                  <li key={t.truck_id} className="rounded-lg border px-3 py-2 text-sm">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 truncate">
+                        <Link href={route('hauling.trucks.show', { company: 'HL', truck: t.truck_id })} className="font-semibold hover:underline">{t.truck}</Link>
+                        <span className="text-muted-foreground"> · {drivers.map(([id, name], i) => <span key={id ?? i}>{i > 0 && ', '}{id ? <Link href={route('hauling.drivers.show', { company: 'HL', contact: id })} className="hover:underline">{name}</Link> : '–'}</span>)}</span>
+                      </span>
+                      <span className="shrink-0 tabular-nums text-muted-foreground"><b className="font-semibold text-foreground">{list.length} rit</b> · {num(list.reduce((n, x) => n + x.tonnes, 0), 1)} ton</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                      <span>{routes.join(', ') || '–'}</span>
+                      {list.map(x => <Link key={x.id} href={route('hauling.trips.show', { company: 'HL', trip: x.id })} className="font-mono text-primary hover:underline">{x.number}{drivers.length > 1 && x.driver && <span className="font-sans text-muted-foreground"> ({x.driver.replace(/^\[.*?\]\s*/, '')})</span>}</Link>)}
+                    </div>
+                  </li>
+                )
+              })}</ul>
             )}
           </section>
         </div>
-        <DialogFooter className="sm:justify-between">
-          <span className="self-center text-xs text-muted-foreground">{day.idle > 0 && `${day.idle} truk nganggur`}</span>
+        <DialogFooter>
           <Button variant="outline" render={<Link href={route('hauling.trips.index', { company: 'HL', tab: 'done', view: 'range', from: day.date, to: day.date })} />}>Semua surat tugas hari ini <ArrowRight /></Button>
         </DialogFooter>
       </DialogContent>
@@ -322,10 +435,11 @@ export function Aging({ rows, ages }: { rows: AgingRow[]; ages: Record<string, s
   const line = (key: string, dot: string, name: ReactNode, value: string, part: string, to?: string) => {
     const body = <><span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: dot }} /><span className="min-w-0 flex-1 truncate">{name}</span>
       <span className="font-semibold tabular-nums">{value}</span><span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{part}</span></>
-    return <li key={key}>{to ? <Link href={to} className="-mx-2 flex items-center gap-2 rounded-md px-2 py-0.5 text-sm hover:bg-muted/60">{body}</Link> : <div className="flex items-center gap-2 py-0.5 text-sm">{body}</div>}</li>
+    return <li key={key}>{to ? <Link href={to} className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted/60">{body}</Link> : <div className="flex items-center gap-2 py-1 text-sm">{body}</div>}</li>
   }
   return (
-    <div className="grid gap-4">
+    // content-start: rows keep their own height; when the list beside it is taller the spare room is below, not spread between the rows
+    <div className="grid content-start gap-5">
       <div>
         <div className="text-xs text-muted-foreground">Piutang terbuka · hari ini</div>
         <div className="text-3xl font-semibold tracking-tight tabular-nums">{jt(total)}</div>
@@ -377,21 +491,41 @@ export function CompanyReceivables({ rows, href }: { rows: { code: string; name:
   )
 }
 
-/** The accounts that owe most past their due date: who, how many documents, how late. */
+/** How late, in the same steps as the aging buckets: up to 30 days amber, to 60 orange, beyond red. */
+const LATE = (days: number) => (days > 60 ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : days > 30 ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300')
+
+/**
+ * The accounts that owe most past their due date (user, 2026-11-27: a plainer list looked unfinished): the name with its code apart,
+ * the amount, a bar of its share of the biggest, and how late in the aging colours. A row opens that account's Piutang.
+ */
 export function OverdueList({ items, href, bare }: { items: { company: string; contact: string; ic: boolean; docs: number; late: number; open: number }[]; href: (contact: string) => string; bare?: boolean }) {
+  const rows = items.slice(0, 5)
+  const most = Math.max(1, ...rows.map(r => r.open))
   return (
     <section className={cn('grid content-start gap-1', !bare && 'border-t pt-4')}>
       <h3 className="mb-1 text-sm font-medium">Lewat jatuh tempo terbesar</h3>
-      {items.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada piutang lewat jatuh tempo.</p> : (
-        <ul>{items.slice(0, 5).map(r => (
-          <li key={`${r.company}|${r.contact}`}>
-            <Link href={href(r.contact)} className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-muted/60">
-              <Co code={r.company} />
-              <span className="min-w-0 flex-1"><span className="block truncate">{r.contact}</span><span className="block truncate text-xs text-muted-foreground">{r.ic && 'antarperusahaan · '}{r.docs} dokumen · sampai {r.late} hari</span></span>
-              <span className="font-semibold tabular-nums">{jt(r.open)}</span>
-            </Link>
-          </li>
-        ))}</ul>
+      {rows.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada piutang lewat jatuh tempo.</p> : (
+        <ul className="grid gap-0.5">{rows.map(r => {
+          const [, code, name] = r.contact.match(/^\[(.+?)\]\s*(.*)$/) ?? [null, null, r.contact]
+          return (
+            <li key={`${r.company}|${r.contact}`}>
+              <Link href={href(r.contact)} className="-mx-2 flex items-start gap-3 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-muted/60">
+                <span className="mt-0.5"><Co code={r.company} /></span>
+                <span className="grid min-w-0 flex-1 gap-1">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="truncate font-medium">{name}</span>
+                    <span className="shrink-0 font-semibold tabular-nums">{jt(r.open)}</span>
+                  </span>
+                  <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span className="truncate">{code && <span className="font-mono">{code}</span>}{code && ' · '}{r.docs} dokumen{r.ic && ' · antarperusahaan'}</span>
+                    <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', LATE(r.late))}>telat {r.late} hari</span>
+                  </span>
+                  <span className="h-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-red-400/80" style={{ width: `${(r.open / most) * 100}%` }} /></span>
+                </span>
+              </Link>
+            </li>
+          )
+        })}</ul>
       )}
     </section>
   )

@@ -1,8 +1,12 @@
 import { Link } from '@inertiajs/react'
 import { Ban, Flag, Fuel, Hourglass, type LucideIcon, LogIn, LogOut, Receipt, Truck as TruckIcon } from 'lucide-react'
 import { cloneElement, type ReactNode, useState } from 'react'
+import { DAY_CELL, DayGrid, DayNo } from '@/components/day-grid'
+import { InfoTip } from '@/components/info-tip'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { jt, num, pct, rp } from '@/lib/format'
@@ -12,6 +16,8 @@ type Step = { key: 'income' | 'wages' | 'fuel' | 'workshop' | 'other' | 'leasing
 type Day = { date: string; label: string; status: 'trip' | 'workshop' | 'idle' | 'future'; trips: number; job: string | null; since: string | null }
 type Peer = { truck: string; trips: number; income: number; wages: number; fuel: number; workshop: number; other: number; profit: number }
 type Part = { title: string; note: string; amount: number; href: string | null }
+/** A driver of this truck in the scope: rit and tonnes of the finished trips. */
+export type TruckDriver = { id: number; name: string; trips: number; tonnes: number }
 /** What the side panel shows: a waterfall step, laba, rit, the days in the workshop, or one day. */
 export type Panel = Step['key'] | 'net' | 'trips' | 'days' | `day:${string}`
 type Event = { date: string; at: string; kind: keyof typeof EVENT; title: string; note: string; href: string | null; tonnes?: number; income?: number }
@@ -35,7 +41,7 @@ const EVENT: Record<string, [LucideIcon, string]> = {
 const signed = (v: number) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${jt(Math.abs(v))}`
 
 /** Kenapa untung / rugi, the waterfall, the days and the chronology of one truck in the scope (user, 2026-11-24). */
-export function TruckStory({ story: s, panel, onPanel }: { story: Story; panel: Panel | null; onPanel: (p: Panel | null) => void }) {
+export function TruckStory({ story: s, drivers, panel, onPanel }: { story: Story; drivers: TruckDriver[]; panel: Panel | null; onPanel: (p: Panel | null) => void }) {
   if (s.profit === null) return null
   const net = s.profit - s.estimate
   const loss = net < 0
@@ -52,112 +58,117 @@ export function TruckStory({ story: s, panel, onPanel }: { story: Story; panel: 
             </span>
           </CardTitle>
         </CardHeader>
-        {s.causes.length > 0 && (
-          <CardContent className="grid gap-2 sm:grid-cols-3">
-            {s.causes.map(c => {
-              const card = <button type="button" onClick={() => onPanel(c.key)} className="rounded-lg bg-muted/60 px-3 py-2 text-left transition-colors hover:bg-muted" />
-              const body = <>
-                <div className="font-medium">{c.title}</div>
-                <div className="text-sm text-muted-foreground">{c.note}</div>
-                {c.impact !== null && <div className={cn('mt-1 text-xs font-medium tabular-nums', c.impact < 0 ? 'text-red-600' : 'text-emerald-600')}>{signed(c.impact)}{c.fleet && ' dibanding truk lain'}</div>}
-              </>
-              return c.fleet
-                ? <Tooltip key={c.key}><TooltipTrigger render={card}>{body}</TooltipTrigger><TooltipContent className="max-w-xs"><Peers story={s} of={c.key as Compared} /></TooltipContent></Tooltip>
-                : cloneElement(card, { key: c.key }, body)
-            })}
+        {(s.causes.length > 0 || s.fleetProfit !== null) && (
+          <CardContent className={cn('grid gap-4', s.causes.length > 0 && s.fleetProfit !== null && 'lg:grid-cols-5')}>
+            {s.causes.length > 0 && (
+              <div className={cn('grid content-start gap-2', s.fleetProfit !== null ? 'lg:col-span-2' : 'sm:grid-cols-3')}>
+                {s.causes.map(c => {
+                  const card = <button type="button" onClick={() => onPanel(c.key)} className="rounded-lg bg-muted/60 px-3 py-2 text-left transition-colors hover:bg-muted" />
+                  const body = <>
+                    <div className="font-medium">{c.title}</div>
+                    <div className="text-sm text-muted-foreground">{c.note}</div>
+                    {c.impact !== null && <div className={cn('mt-1 text-xs font-medium tabular-nums', c.impact < 0 ? 'text-red-600' : 'text-emerald-600')}>{signed(c.impact)}{c.fleet && ' dibanding truk lain'}</div>}
+                  </>
+                  return c.fleet
+                    ? <Tooltip key={c.key}><TooltipTrigger render={card}>{body}</TooltipTrigger><TooltipContent className="max-w-xs"><Peers story={s} of={c.key as Compared} /></TooltipContent></Tooltip>
+                    : cloneElement(card, { key: c.key }, body)
+                })}
+              </div>
+            )}
+            {s.fleetProfit !== null && <div className={cn(s.causes.length > 0 && 'lg:col-span-3')}><Versus story={s} net={net} onPick={onPanel} /></div>}
           </CardContent>
         )}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Dari pendapatan ke laba</CardTitle>
-            <CardDescription>{s.fleetProfit === null ? 'Belum cukup truk lain yang jalan di rentang ini untuk dibandingkan.' : 'Angka abu = median truk lain untuk rit yang sama. Arahkan untuk melihat truknya.'}</CardDescription>
-          </CardHeader>
-          <CardContent><Waterfall story={s} net={net} onPick={onPanel} /></CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Hari per hari</CardTitle>
-            <CardDescription>Okupansi {pct(s.occupancy, 0, false)} · {s.days.filter(d => d.status === 'workshop').length} hari di bengkel · {s.days.filter(d => d.status === 'idle').length} hari nganggur</CardDescription>
-          </CardHeader>
-          <CardContent><Days days={s.days} onPick={onPanel} /></CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader><CardTitle>Hari per hari</CardTitle></CardHeader>
+        <CardContent className="grid items-center gap-6 lg:grid-cols-2"><div><Days days={s.days} onPick={onPanel} /></div><DayMix story={s} /></CardContent>
+      </Card>
 
-      <Chronology events={s.events} />
+      <StoryLog story={s} drivers={drivers} />
       <StoryPanel story={s} net={net} panel={panel} onPanel={onPanel} />
     </section>
   )
 }
 
-/** Income, then each cost starting where the last ended, the profit last; an open job's estimate hatched. One scale. */
-function Waterfall({ story: s, net, onPick }: { story: Story; net: number; onPick: (p: Panel) => void }) {
-  let run = 0
-  const bars = s.steps.map(st => {
-    const from = run
-    run = st.key === 'income' ? st.amount : run - st.amount
-    return { key: st.key as Step['key'] | 'net', label: STEP[st.key], from, to: run, amount: st.amount, fleet: st.fleet }
-  })
-  bars.push({ key: 'net', label: 'Laba', from: 0, to: net, amount: net, fleet: null })
-  const all = [0, ...bars.flatMap(b => [b.from, b.to])]
-  const lo = Math.min(...all), span = Math.max(...all) - lo || 1
-  const at = (v: number) => ((v - lo) / span) * 100
+/**
+ * This truck against the median of the other trucks that ran (user, 2026-11-27: as a graph, not only a hint): for each line two bars on one
+ * scale, this truck's (red where it did worse, green where better) over the others' median for the same rit (grey), then the laba on its own
+ * scale. The other trucks' list opens on hover; a row opens its records.
+ */
+function Versus({ story: s, net, onPick }: { story: Story; net: number; onPick: (p: Panel) => void }) {
+  const flow = s.steps.filter(st => st.fleet !== null)
+  const alone = s.steps.filter(st => st.fleet === null && st.key !== 'income') // leasing and the bill not yet made: no other truck to set them against
+  const most = Math.max(1, ...flow.flatMap(st => [st.amount, st.fleet ?? 0]), ...alone.map(st => st.amount))
+  const bar = (v: number, scale: number, tone: string) => <span className={cn('block h-2 rounded-sm', tone)} style={{ width: `${Math.max(0.8, (Math.abs(v) / scale) * 100)}%` }} />
+  const row = (key: Panel, label: string, mine: number, other: number, scale: number, up: boolean) => {
+    const delta = mine - other
+    const good = up ? delta >= 0 : delta <= 0
+    const btn = <button type="button" onClick={() => onPick(key)} className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[4.75rem_minmax(0,1fr)_8.5rem] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted" />
+    const body = <>
+      <span>{label}</span>
+      <span className="grid gap-1">{bar(mine, scale, good ? 'bg-emerald-500' : 'bg-red-500')}{bar(other, scale, 'bg-slate-300')}</span>
+      <span className="text-right"><span className={cn('block font-medium tabular-nums', good ? 'text-emerald-700' : 'text-red-600')}>{signed(delta)}</span><span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">{jt(mine)} / {jt(other)}</span></span>
+    </>
+    return <Tooltip key={key}><TooltipTrigger render={btn}>{body}</TooltipTrigger><TooltipContent className="max-w-xs"><Peers story={s} of={key as Compared} /></TooltipContent></Tooltip>
+  }
   return (
-    <ol className="grid gap-0.5">
-      {bars.map(b => {
-        const total = b.key === 'income' || b.key === 'net'
-        const tone = b.key === 'income' ? 'bg-sky-600' : b.key === 'net' ? (net < 0 ? 'bg-red-500' : 'bg-emerald-500') : 'bg-orange-500'
-        const row = <button type="button" onClick={() => onPick(b.key)}
-          className={cn('-mx-2 grid w-[calc(100%+1rem)] grid-cols-[6rem_minmax(0,1fr)_6.5rem] items-center gap-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-muted', b.key === 'net' && 'font-semibold')} />
-        const body = <>
-          <span>{b.label}</span>
-          <span className="relative h-5">
-            <span className="absolute inset-y-0 w-px bg-border" style={{ left: `${at(0)}%` }} />
-            <span className={cn('absolute inset-y-0 min-w-0.5 rounded-sm', tone)}
-              style={{ left: `${at(Math.min(b.from, b.to))}%`, width: `${Math.abs(at(b.to) - at(b.from))}%`,
-                ...(b.key === 'estimate' && { backgroundImage: 'repeating-linear-gradient(45deg, transparent 0 4px, rgb(255 255 255 / 0.55) 4px 8px)' }) }} />
-          </span>
-          <span className="text-right tabular-nums">{total ? signed(b.amount) : b.amount ? `−${jt(b.amount)}` : jt(0)}
-            {b.fleet !== null && <span className="block text-xs font-normal text-muted-foreground">{jt(b.fleet)}</span>}
-          </span>
-        </>
-        return (
-          <li key={b.key} className={cn(b.key === 'net' && 'border-t pt-1')}>
-            {b.fleet !== null
-              ? <Tooltip><TooltipTrigger render={row}>{body}</TooltipTrigger><TooltipContent className="max-w-xs"><Peers story={s} of={b.key as Compared} /></TooltipContent></Tooltip>
-              : cloneElement(row, {}, body)}
-          </li>
-        )
-      })}
-    </ol>
+    <div className="grid gap-1">
+      <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">Dibanding truk lain</span>
+        <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-emerald-500" /><span className="size-2.5 rounded-sm bg-red-500" /> truk ini</span>
+        <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-slate-300" /> median truk lain, rit yang sama</span>
+      </div>
+      {flow.map(st => row(st.key as Panel, STEP[st.key], st.amount, st.fleet ?? 0, most, st.key === 'income'))}
+      {alone.map(st => (
+        <button key={st.key} type="button" onClick={() => onPick(st.key)} className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[4.75rem_minmax(0,1fr)_8.5rem] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted">
+          <span>{STEP[st.key]}</span>
+          <span className="grid gap-1"><span className="block h-2 rounded-sm bg-orange-400" style={{ width: `${Math.max(0.8, (st.amount / most) * 100)}%`, ...(st.key === 'estimate' && { backgroundImage: 'repeating-linear-gradient(45deg, transparent 0 4px, rgb(255 255 255 / 0.55) 4px 8px)' }) }} /></span>
+          <span className="text-right"><span className="block font-medium tabular-nums">{st.amount ? `−${jt(st.amount)}` : jt(0)}</span><span className="block text-xs text-muted-foreground">tanpa pembanding</span></span>
+        </button>
+      ))}
+      <div className="mt-1 border-t pt-1">{row('net', 'Laba', net, s.fleetProfit ?? 0, Math.max(1, Math.abs(net), Math.abs(s.fleetProfit ?? 0)), true)}</div>
+    </div>
   )
 }
 
-/** The driver page's calendar, coloured by what the truck did each day. */
+/** What the days of the scope were: the share that ran, stood in the workshop or idled, as figures and one bar (it was a subtitle line). */
+function DayMix({ story: s }: { story: Story }) {
+  const over = s.days.filter(d => d.status !== 'future')
+  const n = (st: Day['status']) => over.filter(d => d.status === st).length
+  const parts = [['Jalan', n('trip'), 'bg-sky-500'], ['Bengkel', n('workshop'), 'bg-orange-500'], ['Nganggur', n('idle'), 'bg-zinc-300']] as const
+  return (
+    <div className="grid content-center gap-4">
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-lg border bg-muted/30 px-3 py-2.5"><div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Okupansi</div><div className="text-2xl font-semibold tracking-tight tabular-nums">{pct(s.occupancy, 0, false)}</div><div className="text-xs text-muted-foreground">{n('trip')} hari jalan</div></div>
+        {parts.slice(1).map(([label, count, dot]) => (
+          <div key={label} className="rounded-lg border bg-muted/30 px-3 py-2.5"><div className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase"><span className={cn('size-2 rounded-full', dot)} />{label}</div><div className="text-2xl font-semibold tracking-tight tabular-nums">{count}</div><div className="text-xs text-muted-foreground">hari</div></div>
+        ))}
+      </div>
+      <span className="flex h-2.5 overflow-hidden rounded-full bg-muted">{parts.map(([label, count, dot]) => count > 0 && <span key={label} className={dot} style={{ width: `${(count / Math.max(1, over.length)) * 100}%` }} title={`${label} ${count} hari`} />)}</span>
+    </div>
+  )
+}
+
+/** The truck's calendar, coloured by what it did each day (the same tiles as the driver's and the fleet's); a day opens what happened. */
 function Days({ days, onPick }: { days: Day[]; onPick: (p: Panel) => void }) {
   if (days.length === 0) return <p className="text-sm text-muted-foreground">Pilih periode.</p>
-  const lead = (new Date(`${days[0].date}T00:00:00`).getDay() + 6) % 7
   const most = Math.max(1, ...days.map(d => d.trips))
   return (
     <>
-      <div className="mx-auto grid max-w-md grid-cols-7 gap-1.5">
-        {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(w => <div key={w} className="text-center text-[11px] text-muted-foreground">{w}</div>)}
-        {Array.from({ length: lead }, (_, i) => <div key={`lead-${i}`} />)}
-        {days.map(d => (
-          <button type="button" key={d.date} disabled={d.status === 'future'} onClick={() => onPick(`day:${d.date}`)} title={`${d.label}: ${d.status === 'trip' ? `${d.trips} rit` : d.status === 'workshop' ? `bengkel ${d.job}` : d.status === 'idle' ? 'nganggur' : 'belum lewat'}`}
-            className={cn('flex aspect-square flex-col items-center justify-center rounded-md border text-xs enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-ring/50',
-              d.status === 'trip' && 'border-sky-300 dark:border-sky-700',
-              d.status === 'workshop' && 'border-orange-300 bg-orange-500 text-white dark:border-orange-700',
-              d.status === 'idle' && 'bg-muted/60 text-muted-foreground',
-              d.status === 'future' && 'border-dashed text-muted-foreground')}
-            style={d.status === 'trip' ? { backgroundColor: `color-mix(in oklch, var(--color-sky-500) ${25 + 55 * (d.trips / most)}%, transparent)` } : undefined}>
-            <span className="text-[10px] leading-none">{Number(d.date.slice(8))}</span>
-            <span className="mt-0.5 font-semibold tabular-nums">{d.status === 'trip' ? d.trips : d.status === 'workshop' ? 'B' : '·'}</span>
-          </button>
-        ))}
-      </div>
+      <DayGrid days={days} cell={d => (
+        <button type="button" key={d.date} disabled={d.status === 'future'} onClick={() => onPick(`day:${d.date}`)} title={`${d.label}: ${d.status === 'trip' ? `${d.trips} rit` : d.status === 'workshop' ? `bengkel ${d.job}` : d.status === 'idle' ? 'nganggur' : 'belum lewat'}`}
+          className={cn(DAY_CELL, 'enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-ring/50',
+            d.status === 'trip' && 'ring-1 ring-sky-300/60 dark:ring-sky-700',
+            d.status === 'workshop' && 'bg-orange-500 text-white',
+            d.status === 'idle' && 'bg-muted/50 text-muted-foreground',
+            d.status === 'future' && 'border border-dashed text-muted-foreground')}
+          style={d.status === 'trip' ? { backgroundColor: `color-mix(in oklch, var(--color-sky-500) ${15 + 55 * (d.trips / most)}%, transparent)` } : undefined}>
+          <DayNo date={d.date} />
+          <span className={cn('text-base font-semibold tabular-nums', (d.status === 'idle' || d.status === 'future') && 'text-muted-foreground/60')}>{d.status === 'trip' ? d.trips : d.status === 'workshop' ? 'B' : '–'}</span>
+          {d.status === 'trip' && <span className="text-[10px] leading-tight text-foreground/70">rit</span>}
+        </button>
+      )} />
       <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs text-muted-foreground">
         <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-sky-500" /> Jalan (angka = rit)</span>
         <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-orange-500" /> Bengkel</span>
@@ -176,28 +187,149 @@ const byDay = (events: Event[]) => events.reduce<Row[]>((rows, e) => {
   return rows
 }, [])
 
-/** Oldest first; a long scope shows its latest 30 lines until asked. */
-function Chronology({ events }: { events: Event[] }) {
+const ritDaysConfig = { trips: { label: 'Rit', color: '#38bdf8' } } satisfies ChartConfig
+
+/** This truck's rit per day in the scope (days already over): the total, the average a day worked and the last week against the week before. */
+function RitDays({ days: all }: { days: Day[] }) {
+  const days = all.filter(d => d.status !== 'future')
+  if (days.length === 0) return null
+  const sum = (list: Day[]) => list.reduce((n, d) => n + d.trips, 0)
+  const ran = days.filter(d => d.trips > 0).length
+  const [last, before] = [days.slice(-7), days.slice(-14, -7)]
+  const change = before.length === 7 && sum(before) > 0 ? sum(last) / sum(before) - 1 : null
+  const points = days.map(d => ({ label: d.label, trips: d.trips }))
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">Rit per hari <InfoTip>Rit selesai truk ini tiap hari yang sudah lewat. Hari di bengkel atau nganggur = 0. Tanda membandingkan 7 hari terakhir dengan 7 sebelumnya.</InfoTip></CardTitle>
+        {change !== null && <CardAction><span className={cn('rounded-full px-2.5 py-1 text-xs font-medium tabular-nums', change >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700')}>{change >= 0 ? '▲' : '▼'} {pct(Math.abs(change), 0, false)}</span></CardAction>}
+      </CardHeader>
+      <CardContent className="grid gap-2">
+        <div className="flex items-baseline gap-2"><span className="text-3xl font-semibold tracking-tight tabular-nums">{num(sum(days))}</span><span className="text-sm text-muted-foreground">rit · {ran ? num(sum(days) / ran, 1) : '–'} per hari jalan</span></div>
+        <ChartContainer config={ritDaysConfig} className="aspect-auto h-28 w-full">
+          <BarChart data={points}>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={24} fontSize={10} />
+            <YAxis tickLine={false} axisLine={false} width={18} allowDecimals={false} fontSize={10} />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <Bar dataKey="trips" fill="var(--color-trips)" radius={[3, 3, 0, 0]} />
+          </BarChart>
+        </ChartContainer>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The kinds of event the log can be narrowed to: its tile on the side, and which of the chronology's lines it keeps. */
+const GROUPS = {
+  trip: { label: 'Ritase', kinds: ['trip', 'jalan', 'batal'], tone: EVENT.trip[1], icon: Flag },
+  solar: { label: 'Klaim solar', kinds: ['solar'], tone: EVENT.solar[1], icon: Fuel },
+  bengkel: { label: 'Bengkel', kinds: ['masuk', 'keluar', 'bengkel'], tone: EVENT.masuk[1], icon: LogIn },
+  biaya: { label: 'Biaya lain', kinds: ['biaya'], tone: EVENT.biaya[1], icon: Receipt },
+} as const satisfies Record<string, { label: string; kinds: readonly string[]; tone: string; icon: LucideIcon }>
+type Group = keyof typeof GROUPS
+
+/**
+ * The chronology with what is beside it (user, 2026-11-27: it did not need the full width): four tiles that count each kind of event and
+ * narrow the chronology to it, and the workshop jobs of the scope with what they were billed.
+ */
+function StoryLog({ story: s, drivers }: { story: Story; drivers: TruckDriver[] }) {
+  const [group, setGroup] = useState<Group | null>(null)
+  const of = (g: Group) => s.events.filter(e => (GROUPS[g].kinds as readonly string[]).includes(e.kind))
+  const total = (rows: Part[]) => rows.reduce((n, r) => n + r.amount, 0)
+  const tonnes = of('trip').reduce((n, e) => n + (e.tonnes ?? 0), 0)
+  const stat: Record<Group, [number, string]> = {
+    trip: [of('trip').length, `${num(tonnes, 1)} t`],
+    solar: [of('solar').length, jt(total(s.parts.fuel))],
+    bengkel: [s.events.filter(e => e.kind === 'keluar' || e.kind === 'bengkel').length, `${s.days.filter(d => d.status === 'workshop').length} hari`],
+    biaya: [of('biaya').length, jt(total(s.parts.other))],
+  }
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-5">
+      <div className="lg:col-span-3"><Chronology events={group ? of(group) : s.events} label={group ? GROUPS[group].label : null} onClear={() => setGroup(null)} /></div>
+      <div className="grid gap-4 lg:sticky lg:top-20 lg:col-span-2">
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2">Kejadian <InfoTip>Jumlah tiap jenis kejadian di rentang ini. Klik satu untuk menyaring kronologi; klik lagi untuk melepasnya.</InfoTip></CardTitle></CardHeader>
+          <CardContent className="grid grid-cols-2 gap-2">
+            {(Object.keys(GROUPS) as Group[]).map(g => {
+              const { label, tone, icon: Icon } = GROUPS[g]
+              const [n, note] = stat[g]
+              return (
+                <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(group === g ? null : g)}
+                  className={cn('grid gap-1 rounded-lg border p-3 text-left transition-colors hover:bg-muted/60', group === g && 'border-foreground/30 bg-muted/60 ring-1 ring-foreground/20', n === 0 && 'opacity-60')}>
+                  <span className="flex items-center gap-2 text-xs text-muted-foreground"><span className={cn('grid size-6 place-items-center rounded-full', tone)}><Icon className="size-3.5" /></span>{label}</span>
+                  <span className="text-2xl font-semibold tracking-tight tabular-nums">{num(n)}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{n ? note : 'tidak ada'}</span>
+                </button>
+              )
+            })}
+          </CardContent>
+        </Card>
+        {s.parts.workshop.length > 0 && (
+          <Card>
+            <CardHeader><CardTitle>Bengkel di rentang ini</CardTitle></CardHeader>
+            <CardContent>
+              <ul className="divide-y">
+                {s.parts.workshop.map((r, i) => (
+                  <li key={`${r.title}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-2 text-sm">
+                    <span className="truncate font-medium">{r.href ? <Link href={r.href} className="hover:underline">{r.title}</Link> : r.title}</span>
+                    <span className="font-semibold tabular-nums">{rp(r.amount)}</span>
+                    <span className="col-span-2 truncate text-xs text-muted-foreground">{r.note}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-1 flex justify-between border-t pt-2 text-sm font-semibold"><span>Jumlah</span><span className="tabular-nums">{rp(total(s.parts.workshop))}</span></div>
+            </CardContent>
+          </Card>
+        )}
+        <RitDays days={s.days} />
+        {drivers.length > 0 && (
+          <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2">Sopir <InfoTip>Sopir yang membawa truk ini di rentang ini, menurut ritase selesai. Klik satu untuk melihat hitungannya.</InfoTip></CardTitle></CardHeader>
+            <CardContent>
+              <ul className="grid gap-2.5">
+                {drivers.slice(0, 5).map(d => (
+                  <li key={d.id}>
+                    <Link href={route('hauling.drivers.show', { company: 'HL', contact: d.id })} className="-mx-2 grid gap-1 rounded-lg px-2 py-1 hover:bg-muted/60">
+                      <span className="flex items-baseline justify-between gap-3 text-sm"><span className="truncate font-medium">{d.name}</span><span className="shrink-0 tabular-nums text-muted-foreground"><b className="font-semibold text-foreground">{num(d.trips)}</b> rit · {num(d.tonnes, 0)} t</span></span>
+                      <span className="h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-sky-400" style={{ width: `${(d.trips / Math.max(1, drivers[0].trips)) * 100}%` }} /></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {drivers.length > 5 && <p className="mt-2 text-xs text-muted-foreground">+{drivers.length - 5} sopir lain di tabel Sopir di bawah</p>}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Newest first (user, 2026-11-27); a long scope shows its latest 30 lines until asked. */
+function Chronology({ events, label, onClear }: { events: Event[]; label: string | null; onClear: () => void }) {
   const [all, setAll] = useState(false)
-  const rows = byDay(events)
+  const rows = byDay(events).reverse()
   const name = (e: Event) => (e.href ? <Link href={e.href} className="hover:underline">{e.title}</Link> : e.title)
   const sum = (trips: Event[], k: 'tonnes' | 'income') => trips.reduce((n, t) => n + (t[k] ?? 0), 0)
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Kronologi</CardTitle>
-        <CardDescription>Ritase, keluar-masuk bengkel, klaim solar dan biaya, urut tanggal. Ritase sehari digabung; klik untuk rinciannya.</CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">Kronologi
+          <InfoTip>Ritase, keluar-masuk bengkel, klaim solar dan biaya, urut tanggal. Ritase sehari digabung; klik untuk rinciannya.</InfoTip>
+          {label && <button type="button" onClick={onClear} className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium hover:bg-muted/70">{label} ✕</button>}
+        </CardTitle>
         {rows.length > 30 && <CardAction><Button variant="ghost" size="sm" onClick={() => setAll(!all)}>{all ? '30 terakhir' : `Semua ${rows.length}`}</Button></CardAction>}
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada kejadian di rentang ini.</p> : (
-          <ol className="relative grid before:absolute before:top-2 before:bottom-2 before:left-[5.75rem] before:w-px before:bg-border">
-            {(all ? rows : rows.slice(-30)).map(({ event: e, trips }, i) => {
+          <ol className="relative grid before:absolute before:top-2 before:bottom-2 before:left-[5.25rem] before:w-px before:bg-border">
+            {(all ? rows : rows.slice(0, 30)).map(({ event: e, trips }, i) => {
               const [Icon, tone] = EVENT[e.kind]
               return (
-                <li key={`${e.date}-${i}`} className="grid grid-cols-[4.5rem_1.5rem_minmax(0,1fr)] items-start gap-2 py-1.5">
+                <li key={`${e.date}-${i}`} className="grid grid-cols-[4rem_1.5rem_minmax(0,1fr)] items-start gap-2.5 rounded-lg py-1.5 pr-2 hover:bg-muted/40">
                   <span className="pt-0.5 text-right text-xs text-muted-foreground tabular-nums">{e.at}</span>
-                  <span className={cn('relative z-10 flex size-6 items-center justify-center rounded-full', tone)}><Icon className="size-3.5" /></span>
+                  <span className={cn('relative z-10 flex size-6 items-center justify-center rounded-full ring-4 ring-card', tone)}><Icon className="size-3.5" /></span>
                   {trips.length > 1 ? (
                     <details className="min-w-0 text-sm">
                       <summary className="cursor-pointer font-medium">{trips.length} rit <span className="font-normal text-muted-foreground">· {num(sum(trips, 'tonnes'), 1)} t · pendapatan {jt(sum(trips, 'income'))}</span></summary>

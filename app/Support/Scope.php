@@ -47,6 +47,23 @@ class Scope
         return ['range', null, $day->copy()->startOfMonth()->toDateString(), min($day->copy()->endOfMonth()->toDateString(), BusinessTime::today()->toDateString())];
     }
 
+    /**
+     * The code Owner\Figures knows a scope by, when it is one it can work out (salaries and commissions belong to whole periods):
+     * the period's own, or `YYYY-MM` for a range that is one calendar month from its first day; null for any other range.
+     */
+    public static function figuresCode(?Period $period, ?string $from, ?string $to): ?string
+    {
+        if ($period) {
+            return $period->code;
+        }
+        if (! $from || ! $to) {
+            return null;
+        }
+        [$start, $end] = [Carbon::parse($from), Carbon::parse($to)];
+
+        return $start->day === 1 && $start->format('Y-m') === $end->format('Y-m') ? $start->format('Y-m') : null;
+    }
+
     /** What PeriodPicker shows as its value. */
     public static function prop(string $view, ?Period $period, ?string $from, ?string $to): array
     {

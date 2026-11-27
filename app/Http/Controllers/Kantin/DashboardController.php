@@ -85,7 +85,7 @@ class DashboardController extends Controller
     private function costs(Request $request, Company $company, $period, ?string $from, ?string $to, array $total): array
     {
         $spent = $from ? (float) OperatingCost::withoutGlobalScopes()->where('company_id', $company->id)->whereBetween('date', [$from, $to])->sum('amount') : 0.0;
-        $code = $period?->code ?? ($from && Carbon::parse($from)->day === 1 && Carbon::parse($from)->endOfMonth()->toDateString() >= $to && Carbon::parse($from)->format('Y-m') === Carbon::parse($to)->format('Y-m') ? Carbon::parse($from)->format('Y-m') : null);
+        $code = Scope::figuresCode($period, $from, $to);
         $pnl = $code && Access::allows($request->user(), $company, 'reports') ? app(Figures::class)->pnl(Company::KANTIN, $code) : null;
         $net = $pnl ? collect($pnl['pendapatan'])->sum(1) - collect($pnl['hpp'])->sum(1) - collect($pnl['beban'])->sum(1) : null;
 

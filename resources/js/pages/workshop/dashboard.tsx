@@ -1,11 +1,14 @@
 import { NeedsAttention } from '@/components/attention'
 import { Kpi } from '@/components/kpi'
 import { Link, router } from '@inertiajs/react'
-import { ArrowRight, Wrench } from 'lucide-react'
+import { ArrowRight, Coins, Landmark, Percent, ShoppingBasket, Wrench } from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Section } from '@/components/dash-section'
+import { Panel } from '@/components/panel'
+import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
@@ -19,44 +22,44 @@ type Props = {
   periods: PeriodChoice[]
   kpis: {
     open: number; working: number; toHauling: number; sales: number; orders: number; services: number; partSales: number; partMargin: number | null
-    credit: number; potong: number; lowStock: number; zeroLines: number; zeroSales: number
+    credit: number; creditHauling: number; potong: number; lowStock: number; zeroLines: number; zeroSales: number; partCover: number | null
+    commission: number | null; net: number | null
   }
   inWorkshop: { id: number; vehicle: string; complaint: string | null; inAt: string; mechanics: string[] }[]
   mechanics: MechanicRow[]
-  zeroCost: { id: number; label: string; onHand: number; sold: number; price: number }[]
-  itemsUrl: string
+  daily: { day: string; hauling: number; outside: number }[]
+  top: { id: number; label: string; service: boolean; qty: number; amount: number }[]
 }
 
 const Stat = Kpi
 
-export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCost, itemsUrl, mechanics }: Props) {
-  const free = mechanics.filter(m => m.status === 'idle')
-  const idleLong = mechanics.filter(m => m.idleLong).length
+const chartConfig = { hauling: { label: 'Ke Hauling', color: '#38bdf8' }, outside: { label: 'Pelanggan luar', color: '#334155' } } satisfies ChartConfig
+
+/** How long a vehicle has been in: hours up to a day, then days; amber after 3 days. */
+const stay = (iso: string) => {
+  const h = (Date.now() - new Date(iso).getTime()) / 3_600_000
+  return { text: h < 1 ? 'baru masuk' : h < 24 ? `${Math.round(h)} jam` : `${Math.floor(h / 24)} hari`, long: h > 72 }
+}
+
+export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechanics, daily, top }: Props) {
+  const done = route('workshop.work-orders.index', { tab: 'done' })
+  const hauled = daily.reduce((t, d) => t + d.hauling, 0)
+  const total = hauled + daily.reduce((t, d) => t + d.outside, 0)
   return (
     <AppLayout title="Dasbor" hideTitle>
       <NeedsAttention issues={k.zeroLines ? [{ title: 'Sparepart terjual tanpa HPP', count: `${num(k.zeroLines)} baris`, note: `${rp(k.zeroSales)} terjual tanpa harga beli di periode ini: margin terlalu tinggi`, href: route('shared.items.index', { flag: 'no_cost' }) }] : []} />
       <Section title="Saat ini" live note="Tidak tergantung periode.">
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat label="Di bengkel sekarang" value={num(k.open)} note={`${k.working} dikerjakan · ${k.open - k.working} menunggu`} tone={k.open - k.working ? 'warn' : undefined} href={route('workshop.board.index')} />
-          <Stat label="Piutang belum lunas" value={jt(k.credit + k.potong)} note={`kredit ${rp(k.credit)} · potong ${rp(k.potong)}`} href={route('workshop.receivables.index')} />
-          <Stat label="Stok di bawah minimum" value={num(k.lowStock)} note="suku cadang, termasuk yang habis / minus" tone={k.lowStock ? 'bad' : undefined} />
+          <Stat label="Piutang belum lunas" value={jt(k.credit + k.potong)} note={`kredit ${rp(k.credit)} · potong ${rp(k.potong)}`} sub={k.creditHauling > 0 ? `${jt(k.creditHauling)} dari Hauling (antarperusahaan)` : undefined} href={route('workshop.receivables.index')} />
+          <Stat label="Stok di bawah minimum" value={num(k.lowStock)} note="suku cadang, termasuk yang habis / minus" tone={k.lowStock ? 'bad' : undefined} href={route('shared.items.index', { flag: 'low' })} />
         </div>
 
         <div className="grid gap-5 xl:grid-cols-5">
           <Card className="xl:col-span-3">
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><Wrench className="size-4" /> Di bengkel sekarang</CardTitle>
-              <CardDescription>
-                Urut dari yang paling lama masuk.
-                {/* the mechanics in one line; their board is on Papan Mekanik */}
-                {mechanics.length > 0 && (
-                  <span className="mt-1 block text-foreground">
-                    Mekanik: <b>{mechanics.length - free.length} kerja</b> · <b className={cn(free.length && inWorkshop.some(w => !w.mechanics.length) && 'text-amber-600')}>{free.length} siap</b>
-                    {free.length > 0 && <span className="text-muted-foreground"> ({free.map(m => m.name).join(', ')})</span>}
-                    {idleLong > 0 && <span className="text-amber-600"> · {idleLong} nganggur ≥3 hari</span>}
-                  </span>
-                )}
-              </CardDescription>
+              <CardDescription>Urut dari yang paling lama masuk.</CardDescription>
               <CardAction><Button variant="ghost" size="sm" render={<Link href={route('workshop.board.index')} />}>Papan mekanik <ArrowRight /></Button></CardAction>
             </CardHeader>
             <CardContent className="px-0">
@@ -70,7 +73,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCos
                     <TableRow key={w.id}>
                       <TableCell className="pl-6 font-semibold"><Link href={route('workshop.work-orders.show', w.id)} className="hover:underline">{w.vehicle}</Link></TableCell>
                       <TableCell className="max-w-64 truncate">{w.complaint ?? '–'}</TableCell>
-                      <TableCell>{stamp(w.inAt, { year: false })}</TableCell>
+                      <TableCell>{stamp(w.inAt, { year: false })}<div className={cn('text-xs', stay(w.inAt).long ? 'font-medium text-amber-700' : 'text-muted-foreground')}>{stay(w.inAt).text}</div></TableCell>
                       <TableCell className="pr-6">{w.mechanics.length ? w.mechanics.join(', ') : <span className={WAITING}>Menunggu</span>}</TableCell>
                     </TableRow>
                   ))}
@@ -81,23 +84,21 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCos
 
           <Card className="xl:col-span-2">
             <CardHeader>
-              <CardTitle>Barang tanpa harga beli</CardTitle>
-              <CardDescription>HPP Rp 0: marginnya belum bisa dihitung. Isi harga beli di saldo awal atau catat pembeliannya.</CardDescription>
-              <CardAction><Button variant="ghost" size="sm" render={<a href={itemsUrl} />}>Barang <ArrowRight /></Button></CardAction>
+              <CardTitle>Mekanik</CardTitle>
+              <CardDescription>{mechanics.filter(m => m.status === 'working').length} kerja · {mechanics.filter(m => m.status === 'idle').length} siap</CardDescription>
+              <CardAction><Button variant="ghost" size="sm" render={<Link href={route('workshop.board.index')} />}>Papan mekanik <ArrowRight /></Button></CardAction>
             </CardHeader>
             <CardContent className="px-0">
               <Table>
-                <TableHeader><TableRow>
-                  <TableHead className="pl-6">Barang</TableHead><TableHead className="text-right">Stok</TableHead><TableHead className="text-right">Terjual</TableHead><TableHead className="pr-6 text-right">Harga jual</TableHead>
-                </TableRow></TableHeader>
                 <TableBody>
-                  {zeroCost.length === 0 && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">Semua barang punya harga beli.</TableCell></TableRow>}
-                  {zeroCost.map(i => (
-                    <TableRow key={i.id}>
-                      <TableCell className="max-w-56 truncate pl-6">{i.label}</TableCell>
-                      <TableCell className="text-right tabular-nums">{num(i.onHand, 2)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{num(i.sold, 2)}</TableCell>
-                      <TableCell className="pr-6 text-right tabular-nums">{rp(i.price)}</TableCell>
+                  {mechanics.length === 0 && <TableRow><TableCell className="py-8 text-center text-muted-foreground">Belum ada mekanik.</TableCell></TableRow>}
+                  {mechanics.map(m => (
+                    <TableRow key={m.id}>
+                      <TableCell className="pl-6">{m.name}</TableCell>
+                      <TableCell className="max-w-44 truncate text-muted-foreground">{m.status === 'working' ? m.detail.split(' · ').slice(1).join(' · ') : m.idleLong ? 'nganggur ≥3 hari' : ''}</TableCell>
+                      <TableCell className="pr-6 text-right">
+                        <span className={cn('inline-block rounded-md px-2 py-0.5 text-xs font-medium', m.status === 'working' ? 'bg-sky-100 text-sky-800' : m.idleLong ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800')}>{m.status === 'working' ? 'Kerja' : 'Siap'}</span>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -108,10 +109,51 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, zeroCos
       </Section>
 
       <Section title="Periode" action={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Stat label="Penjualan" value={jt(k.sales)} note={`${k.orders} WO · jasa ${rp(k.services)}`} sub={k.toHauling > 0 ? `${jt(k.toHauling)} ke Hauling (antarperusahaan)` : undefined} href={route('workshop.work-orders.index', { tab: 'done' })} />
-          <Stat label="Margin barang" value={k.partMargin === null ? '–' : num(k.partMargin * 100, 1) + '%'} note={`dari ${rp(k.partSales)} penjualan barang yang HPP-nya ada`} />
-          <Stat label="Terjual dengan HPP Rp 0" value={`${num(k.zeroLines)} baris`} note={`${rp(k.zeroSales)} penjualan tanpa harga beli`} tone={k.zeroLines ? 'warn' : undefined} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat icon={ShoppingBasket} label="Penjualan" value={jt(k.sales)} note={`${k.orders} WO · jasa ${rp(k.services)}`} href={done} />
+          <Stat icon={Percent} label="Margin barang" value={k.partMargin === null ? '–' : num(k.partMargin * 100, 1) + '%'}
+            note={k.partCover === null ? 'belum ada penjualan barang' : `harga belinya diketahui untuk ${num(k.partCover * 100, 0)}% penjualan barang`} tone={k.partCover !== null && k.partCover < 0.8 ? 'warn' : undefined} />
+          <Stat icon={Coins} label="Komisi mekanik" value={k.commission === null ? '–' : jt(k.commission)} note={k.commission === null ? 'pilih satu periode atau satu bulan penuh' : `${k.sales ? num((k.commission / k.sales) * 100, 1) : 0}% dari penjualan`} href={route('workshop.commissions.index')} />
+          <Stat icon={Landmark} label="Laba bersih" value={k.net === null ? '–' : jt(k.net)} tone={k.net !== null && k.net < 0 ? 'bad' : undefined}
+            note={k.net === null ? 'pilih satu periode atau satu bulan penuh' : 'setelah komisi, gaji dan biaya operasional'} />
+        </div>
+        <div className="grid gap-5 xl:grid-cols-5">
+          <Card className="xl:col-span-3">
+            <CardHeader>
+              <CardTitle>Penjualan per hari</CardTitle>
+              <CardDescription>{scope.label} · {total ? `${num((hauled / total) * 100, 0)}% dikerjakan untuk truk Hauling (antarperusahaan)` : 'belum ada pekerjaan selesai'}</CardDescription>
+              <CardAction><Button variant="ghost" size="sm" render={<Link href={done} />}>Detail <ArrowRight /></Button></CardAction>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-64 w-full">
+                <BarChart data={daily}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="day" tickLine={false} axisLine={false} minTickGap={12} />
+                  <YAxis tickLine={false} axisLine={false} width={40} tickFormatter={v => num(v / 1e6) + 'jt'} />
+                  <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => <>{chartConfig[name as keyof typeof chartConfig].label} <b className="ml-auto tabular-nums">{rp(Number(v))}</b></>} />} />
+                  <ChartLegend content={<ChartLegendContent />} />
+                  <Bar dataKey="hauling" stackId="s" fill="var(--color-hauling)" />
+                  <Bar dataKey="outside" stackId="s" fill="var(--color-outside)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+          <Panel className="xl:col-span-2" title="Terlaris" href={done} detail="Work order"
+            explain="Lima baris barang atau jasa dengan penjualan terbesar di work order selesai periode ini (qty × harga jual).">
+            {top.length === 0 ? <p className="py-6 text-center text-muted-foreground">Belum ada work order selesai di rentang ini.</p> : (
+              <ul className="grid gap-3">
+                {top.map(t => (
+                  <li key={t.id} className="grid gap-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="truncate">{t.label}{t.service && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">jasa</span>}</span>
+                      <span className="shrink-0 tabular-nums text-muted-foreground">{num(t.qty)}× · <b className="font-medium text-foreground">{jt(t.amount)}</b></span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-sky-400" style={{ width: `${(t.amount / top[0].amount) * 100}%` }} /></div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
         </div>
       </Section>
       <FetchedAt />
