@@ -543,7 +543,7 @@ export function OverdueList({ items, href, bare }: { items: { company: string; c
               <Link href={href(r.contact)} title={`${code ? `${code} · ` : ''}${r.docs} dokumen${r.ic ? ' · antarperusahaan' : ''}`}
                 className="-mx-2 grid grid-cols-[auto_minmax(0,1fr)_auto_5rem] items-center gap-3 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted/60">
                 <Co code={r.company} />
-                <span className="truncate font-medium">{name}</span>
+                <span className="truncate font-medium">{name}{r.ic && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">internal</span>}</span>
                 <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap', LATE(r.late))}>{r.late} hari</span>
                 <span className="text-right font-semibold tabular-nums">{jt(r.open)}</span>
               </Link>
