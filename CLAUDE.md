@@ -77,4 +77,4 @@ When work runs in parallel sessions, each area works only in its own paths, so b
 
 ## Reference
 - `mock/` is the earlier static mock (2026-10-29). Its screens and numbers are the reference, notably `Mock.calc.truckPL` in `mock/assets/app.js` (truck P&L) and each perspective's `local.js`. Serve it with `cd mock && python3 -m http.server 8090`.
-- `database/seeders/sample.json` is the anonymized Lark sample, the same data as `mock/assets/data.js`. `BaseSeeder::rows($cols, $rows)` turns its compact rows into arrays.
+- `database/seeders/sample.json` is the anonymized Lark sample, the same data as `mock/assets/data.js` except the names: customers, partners (Mitra), suppliers and pits carry realistic company and place names (user, 2026-11-27: no "PT Pelanggan A" dummies), so a screen reads like real data; the codes are unchanged. `BaseSeeder::rows($cols, $rows)` turns its compact rows into arrays.

@@ -93,12 +93,12 @@ sejak 27 Okt, dan settlement mitra Okt periode 1 dan 2.
 
 | No | Peran | Langkah | Yang harus terlihat | OK | Catatan |
 |---|---|---|---|---|---|
-| 1 | Akuntan Grup | Hauling → **Pengaturan → Periode** → **Ubah penguncian**, isi `31/10/2026`. **Jangan Simpan** dulu, klik **Batal**. | Kotak kuning **Belum selesai di periode yang akan dikunci**: Okt periode 1 (Settlement mitra: Mitra A, B, C) dan Okt periode 2 (Surat Tugas belum selesai: 3; Settlement mitra: Mitra A, B, C). Di bawahnya tabel leasing Sep periode 2, Okt periode 1 dan Okt periode 2, masing-masing Rp 22.650.000. | ☐ | |
+| 1 | Akuntan Grup | Hauling → **Pengaturan → Periode** → **Ubah penguncian**, isi `31/10/2026`. **Jangan Simpan** dulu, klik **Batal**. | Kotak kuning **Belum selesai di periode yang akan dikunci**: Okt periode 1 (Settlement mitra: CV Lintas Borneo, UD Sumber Rejeki, CV Karya Mandiri Trans) dan Okt periode 2 (Surat Tugas belum selesai: 3; Settlement mitra: CV Lintas Borneo, UD Sumber Rejeki, CV Karya Mandiri Trans). Di bawahnya tabel leasing Sep periode 2, Okt periode 1 dan Okt periode 2, masing-masing Rp 22.650.000. | ☐ | |
 | 2 | Akuntan Grup | **Master → Truk**: catat **Sisa leasing** truk AK 1. | Rp 31.900.000. | ☐ | |
 | 3 | Kepala Bengkel | Bengkel → **Komisi Mekanik**, periode **Sep periode 2** → **Posting komisi periode**. | Komisi 5 mekanik tercatat. | ☐ | |
 | 4 | Kepala Hauling | **Status Truk**. | Chip **Belum ditutup ≥2 hari** berisi AL 08, AL 10, BR 02. | ☐ | |
 | 5 | Kepala Hauling | **Surat Tugas & Ritase**: pada surat tugas AL 08, AL 10 dan BR 02 (27 Okt), klik ikon **Batalkan** (⊘) → konfirmasi. | Ketiganya batal; chip **Belum ditutup** hilang dari Status Truk. | ☐ | |
-| 6 | Kepala Hauling | **Settlement Mitra** → **Buat settlement periode**, pilih **Okt periode 1** → **Buat**, lalu ulangi untuk **Okt periode 2**. | 3 settlement dibuat tiap periode (Mitra A, B, C). | ☐ | |
+| 6 | Kepala Hauling | **Settlement Mitra** → **Buat settlement periode**, pilih **Okt periode 1** → **Buat**, lalu ulangi untuk **Okt periode 2**. | 3 settlement dibuat tiap periode (CV Lintas Borneo, UD Sumber Rejeki, CV Karya Mandiri Trans). | ☐ | |
 | 7 | Akuntan Grup | Hauling → **Periode** → **Ubah penguncian**, isi `31/10/2026`. | Tidak ada kotak kuning lagi. Leasing Sep periode 2 s.d. Okt periode 2 masing-masing Rp 22.650.000; AK 1 sisa sesudahnya Rp 23.200.000. | ☐ | |
 | 8 | Akuntan Grup | **Simpan**. | Pesan: dikunci sampai 31 Okt 2026, leasing 3 periode dicatat. Ketiga periode jadi **Terkunci**. | ☐ | |
 | 9 | Akuntan Grup | **Master → Truk**: lihat **Sisa leasing** AK 1. | Rp 23.200.000: turun Rp 8.700.000, sama dengan dialog (2.900.000 tiap periode). | ☐ | |

@@ -202,56 +202,54 @@ export function RitTrend({ days: all, tonnes }: { days: FleetDay[]; tonnes: Reco
 }
 
 const WEEKDAY = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+const WEEKDAY_FULL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
 
 /**
- * The trend of the rit through the period (user, 2026-11-27: in place of the driver list): the second half of the days against the first,
- * in rit and in tonnes (halves of equal length, so it reads for a half-month as for a month); each week (Monday to Sunday, the first and last
- * possibly part weeks) with its rit and tonnes and the change from the week before; and the average rit of each weekday, to see which are slow.
+ * The most productive stretches of the period (user, 2026-11-27: not a comparison with the first half, comparisons come later): the best
+ * week and the best weekday as two highlights; each week (Monday to Sunday, the first and last possibly part weeks) with its rit and tonnes
+ * and rit a day, the best one marked; and the average rit of each weekday, the best one dark. A week is judged by rit a day so a part week
+ * is fair against a whole one, and a one- or two-day week is too little to be called the best.
  */
 export function RitWeeks({ days: all, tonnes }: { days: FleetDay[]; tonnes: Record<string, number> }) {
   const days = all.filter(d => d.date !== today()).map(d => ({ ...d, ton: tonnes[d.date] ?? 0 }))
   if (days.length < 2) return <p className="py-6 text-center text-sm text-muted-foreground">Belum cukup hari di periode ini untuk melihat tren.</p>
   type D = (typeof days)[number]
   const sum = (list: D[], f: (d: D) => number) => list.reduce((n, d) => n + f(d), 0)
-  const half = Math.floor(days.length / 2)
-  const [first, second] = [days.slice(days.length - 2 * half, days.length - half), days.slice(days.length - half)]
   const span = (list: D[]) => (list.length === 1 ? list[0].label : `${list[0].label}–${list.at(-1)?.label}`)
-  const move = (f: (d: D) => number) => (sum(first, f) > 0 ? sum(second, f) / sum(first, f) - 1 : null)
   const weekOf = (date: string) => { const d = new Date(`${date}T00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` }
   const weeks = [...days.reduce((m, d) => m.set(weekOf(d.date), [...(m.get(weekOf(d.date)) ?? []), d]), new Map<string, D[]>()).values()]
-  const mostWeek = Math.max(1, ...weeks.map(w => sum(w, d => d.rit)))
   const perDay = (w: D[]) => sum(w, d => d.rit) / w.length
-  const byDow = WEEKDAY.map((name, i) => { const list = days.filter(d => (new Date(`${d.date}T00:00`).getDay() + 6) % 7 === i); return { name, avg: list.length ? sum(list, d => d.rit) / list.length : null } })
+  const whole = weeks.filter(w => w.length >= 3)
+  const best = (whole.length ? whole : weeks).reduce((a, w) => (perDay(w) > perDay(a) ? w : a))
+  const mostPerDay = Math.max(0.01, ...weeks.map(perDay))
+  const byDow = WEEKDAY.map((name, i) => { const list = days.filter(d => (new Date(`${d.date}T00:00`).getDay() + 6) % 7 === i); return { name, full: WEEKDAY_FULL[i], avg: list.length ? sum(list, d => d.rit) / list.length : null } })
   const mostDow = Math.max(1, ...byDow.map(d => d.avg ?? 0))
-  const Move = ({ v, label }: { v: number | null; label: string }) => (
-    <div className={cn('rounded-lg px-3 py-2', v === null ? 'bg-muted/40' : v >= 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700')}>
-      <div className="text-xs opacity-80">{label}</div>
-      <div className="text-2xl font-semibold tracking-tight tabular-nums">{v === null ? '–' : `${v >= 0 ? '▲' : '▼'} ${pct(Math.abs(v), 0, false)}`}</div>
+  const bestDow = byDow.find(d => d.avg === mostDow)
+  const Top = ({ label, title, note }: { label: string; title: string; note: string }) => (
+    <div className="rounded-lg bg-sky-50 px-3 py-2 text-sky-950 dark:bg-sky-500/10 dark:text-sky-100">
+      <div className="text-xs opacity-70">{label}</div>
+      <div className="text-lg leading-snug font-semibold tracking-tight">{title}</div>
+      <div className="text-xs tabular-nums opacity-80">{note}</div>
     </div>
   )
   return (
     <div className="flex h-full flex-col gap-4">
-      <div>
-        <div className="grid grid-cols-2 gap-2"><Move v={move(d => d.rit)} label="Rit" /><Move v={move(d => d.ton)} label="Ton" /></div>
-        <p className="mt-1.5 text-xs text-muted-foreground">{span(second)} dibanding {span(first)}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Top label="Minggu terbaik" title={span(best)} note={`${num(sum(best, d => d.rit))} rit · ${num(perDay(best), 1)} per hari`} />
+        <Top label="Hari terbaik" title={bestDow?.full ?? '–'} note={`rata-rata ${num(mostDow, 1)} rit`} />
       </div>
       <div className="grid gap-1.5">
         <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Per minggu</h3>
         <ul className="grid gap-2">
-          {weeks.map((w, i) => {
-            const prev = weeks[i - 1]
-            const delta = prev && prev.length >= 3 ? perDay(w) / perDay(prev) - 1 : null // per day, so a part week is fair against a whole one; a one- or two-day week is too little to compare with
-            return (
-              <li key={w[0].date} className="grid gap-1">
-                <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span>{span(w)}{w.length < 7 && <span className="ml-1.5 text-xs text-muted-foreground">{w.length} hari</span>}</span>
-                  <span className="flex items-baseline gap-2 tabular-nums"><span><b className="font-semibold">{num(sum(w, d => d.rit))}</b> <span className="text-xs text-muted-foreground">rit · {num(sum(w, d => d.ton), 0)} ton</span></span>
-                    {delta !== null && <span className={cn('w-10 text-right text-xs font-medium', delta >= 0 ? 'text-emerald-700' : 'text-red-600')} title="dibanding minggu sebelumnya, per hari">{delta >= 0 ? '▲' : '▼'}{pct(Math.abs(delta), 0, false)}</span>}</span>
-                </div>
-                <span className="h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-sky-400" style={{ width: `${(sum(w, d => d.rit) / mostWeek) * 100}%` }} /></span>
-              </li>
-            )
-          })}
+          {weeks.map(w => (
+            <li key={w[0].date} className="grid gap-1">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span>{span(w)}{w.length < 7 && <span className="ml-1.5 text-xs text-muted-foreground">{w.length} hari</span>}{w === best && <span className="ml-1.5 rounded-full bg-sky-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-800">terbaik</span>}</span>
+                <span className="tabular-nums"><b className="font-semibold">{num(sum(w, d => d.rit))}</b> <span className="text-xs text-muted-foreground">rit · {num(sum(w, d => d.ton), 0)} ton · {num(perDay(w), 1)}/hari</span></span>
+              </div>
+              <span className="h-1.5 overflow-hidden rounded-full bg-muted"><span className={cn('block h-full rounded-full', w === best ? 'bg-sky-500' : 'bg-sky-300')} style={{ width: `${(perDay(w) / mostPerDay) * 100}%` }} /></span>
+            </li>
+          ))}
         </ul>
       </div>
       <div className="mt-auto grid gap-1.5 border-t pt-3">
@@ -259,9 +257,9 @@ export function RitWeeks({ days: all, tonnes }: { days: FleetDay[]; tonnes: Reco
         <div className="grid grid-cols-7 items-end gap-1.5">
           {byDow.map(d => (
             <div key={d.name} className="grid justify-items-center gap-1 text-xs text-muted-foreground" title={d.avg === null ? undefined : `rata-rata ${num(d.avg, 1)} rit`}>
-              <span className="tabular-nums text-foreground">{d.avg === null ? '–' : num(d.avg, 1)}</span>
-              <span className="flex h-12 w-full items-end"><span className="w-full rounded-t bg-sky-300" style={{ height: `${((d.avg ?? 0) / mostDow) * 100}%`, minHeight: d.avg ? 3 : 0 }} /></span>
-              <span>{d.name}</span>
+              <span className={cn('tabular-nums', d.avg === mostDow ? 'font-semibold text-foreground' : 'text-foreground')}>{d.avg === null ? '–' : num(d.avg, 1)}</span>
+              <span className="flex h-12 w-full items-end"><span className={cn('w-full rounded-t', d.avg === mostDow ? 'bg-sky-500' : 'bg-sky-300')} style={{ height: `${((d.avg ?? 0) / mostDow) * 100}%`, minHeight: d.avg ? 3 : 0 }} /></span>
+              <span className={cn(d.avg === mostDow && 'font-medium text-foreground')}>{d.name}</span>
             </div>
           ))}
         </div>

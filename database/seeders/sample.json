@@ -64,37 +64,37 @@
   "customers": [
    [
     "CS-01",
-    "PT Pelanggan A"
+    "PT Borneo Mitra Energi"
    ],
    [
     "CS-02",
-    "PT Pelanggan B"
+    "PT Kalimantan Tambang Sejahtera"
    ],
    [
     "CS-03",
-    "PT Pelanggan C"
+    "PT Bumi Raya Mineral"
    ]
   ],
   "pits": [
    [
     "TB-01",
-    "Pit A"
+    "Pit Bukit Raya"
    ],
    [
     "TB-02",
-    "Pit B"
+    "Pit Sungai Kuning"
    ],
    [
     "TB-03",
-    "Pit C"
+    "Pit Tanah Merah"
    ],
    [
     "TB-04",
-    "Pit D"
+    "Pit Karang Joang"
    ],
    [
     "TB-05",
-    "Pit E"
+    "Pit Muara Rapak"
    ]
   ],
   "ports": [
@@ -165,7 +165,7 @@
    [
     "HRN 12",
     0,
-    "Mitra A",
+    "CV Lintas Borneo",
     3750000,
     60000000,
     12000000
@@ -205,7 +205,7 @@
    [
     "SEM 181",
     0,
-    "Mitra B",
+    "UD Sumber Rejeki",
     3250000,
     45500000,
     6000000
@@ -221,7 +221,7 @@
    [
     "AL 81",
     0,
-    "Mitra A",
+    "CV Lintas Borneo",
     3750000,
     67500000,
     0
@@ -237,7 +237,7 @@
    [
     "AK 1",
     0,
-    "Mitra C",
+    "CV Karya Mandiri Trans",
     2900000,
     31900000,
     4500000
@@ -2712,48 +2712,48 @@
    [
     "KT 8812 AB",
     "Eksternal",
-    "PT Pelanggan B"
+    "PT Kalimantan Tambang Sejahtera"
    ],
    [
     "KT 1934 CD",
     "Franchise",
-    "PT Pelanggan C"
+    "PT Bumi Raya Mineral"
    ]
   ],
   "suppliers": [
    [
     "SUP-01",
-    "Toko Pemasok 01",
+    "Toko Sinar Jaya Motor",
     "External"
    ],
    [
     "SUP-02",
-    "Toko Pemasok 02",
+    "CV Mitra Sparepart",
     "External"
    ],
    [
     "SUP-03",
-    "Toko Pemasok 03",
+    "Toko Bintang Diesel",
     "External"
    ],
    [
     "SUP-04",
-    "Toko Pemasok 04",
+    "Toko Surya Teknik",
     "WSB"
    ],
    [
     "SUP-05",
-    "Toko Pemasok 05",
+    "UD Maju Bersama Diesel",
     "External"
    ],
    [
     "SUP-06",
-    "Toko Pemasok 06",
+    "Toko Roda Mas",
     "External"
    ],
    [
     "SUP-07",
-    "Toko Pemasok 07",
+    "CV Anugerah Otomotif",
     "External"
    ]
   ],
