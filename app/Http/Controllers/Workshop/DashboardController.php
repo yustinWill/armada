@@ -17,6 +17,7 @@ use App\Support\BusinessTime;
 use App\Support\Scope;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
@@ -62,8 +63,20 @@ class DashboardController extends Controller
                 'mechanics' => $wo->mechanics->pluck('name'),
             ]),
             ...$this->sales($done, $from, $to),
+            'compare' => $from && $view !== 'all' ? $this->compare($from, $to) : null,
             'mechanics' => MechanicStatus::all($company->id),
         ]);
+    }
+
+    /** Penjualan and work orders of an equally long range just before the span (the rule of the other Dasbor), for the ▲/▼ on the tile. */
+    private function compare(string $from, string $to): array
+    {
+        $length = Carbon::parse($from)->diffInDays(Carbon::parse($to));
+        $end = Carbon::parse($from)->subDay();
+        $start = $end->copy()->subDays($length);
+        $before = WorkOrder::done()->whereNull('source')->whereBetween('date', [$start->toDateString(), $end->toDateString()]);
+
+        return ['label' => Scope::span($start, $end), 'sales' => (float) (clone $before)->sum('total'), 'orders' => (clone $before)->count()];
     }
 
     /** Penjualan per day split into work billed to Hauling (its own trucks) and outside customers, and the five lines that sold most. */

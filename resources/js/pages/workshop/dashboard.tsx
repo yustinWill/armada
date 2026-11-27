@@ -1,4 +1,5 @@
 import { NeedsAttention } from '@/components/attention'
+import { Change } from '@/components/change'
 import { Kpi } from '@/components/kpi'
 import { Link, router } from '@inertiajs/react'
 import { ArrowRight, Coins, Landmark, Percent, ShoppingBasket, Wrench } from 'lucide-react'
@@ -27,6 +28,8 @@ type Props = {
   }
   inWorkshop: { id: number; vehicle: string; complaint: string | null; inAt: string; mechanics: string[] }[]
   mechanics: MechanicRow[]
+  /** the same totals for an equally long range just before; null for all time */
+  compare: { label: string; sales: number; orders: number } | null
   daily: { day: string; hauling: number; outside: number }[]
   top: { id: number; label: string; service: boolean; qty: number; amount: number }[]
 }
@@ -41,7 +44,7 @@ const stay = (iso: string) => {
   return { text: h < 1 ? 'baru masuk' : h < 24 ? `${Math.round(h)} jam` : `${Math.floor(h / 24)} hari`, long: h > 72 }
 }
 
-export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechanics, daily, top }: Props) {
+export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechanics, compare, daily, top }: Props) {
   const done = route('workshop.work-orders.index', { tab: 'done' })
   const hauled = daily.reduce((t, d) => t + d.hauling, 0)
   const total = hauled + daily.reduce((t, d) => t + d.outside, 0)
@@ -110,13 +113,14 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechani
 
       <Section title="Periode" action={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat icon={ShoppingBasket} label="Penjualan" value={jt(k.sales)} note={`${k.orders} WO · jasa ${rp(k.services)}`} href={done} />
+          <Stat icon={ShoppingBasket} label="Penjualan" value={jt(k.sales)} note={`${k.orders} WO · jasa ${rp(k.services)}`} href={done} change={compare && <Change now={k.sales} before={compare.sales} />} />
           <Stat icon={Percent} label="Margin barang" value={k.partMargin === null ? '–' : num(k.partMargin * 100, 1) + '%'}
             note={k.partCover === null ? 'belum ada penjualan barang' : `harga belinya diketahui untuk ${num(k.partCover * 100, 0)}% penjualan barang`} tone={k.partCover !== null && k.partCover < 0.8 ? 'warn' : undefined} />
           <Stat icon={Coins} label="Komisi mekanik" value={k.commission === null ? '–' : jt(k.commission)} note={k.commission === null ? 'pilih satu periode atau satu bulan penuh' : `${k.sales ? num((k.commission / k.sales) * 100, 1) : 0}% dari penjualan`} href={route('workshop.commissions.index')} />
           <Stat icon={Landmark} label="Laba bersih" value={k.net === null ? '–' : jt(k.net)} tone={k.net !== null && k.net < 0 ? 'bad' : undefined}
             note={k.net === null ? 'pilih satu periode atau satu bulan penuh' : 'setelah komisi, gaji dan biaya operasional'} />
         </div>
+        {compare && <p className="-mt-1 text-right text-xs text-muted-foreground">Perubahan penjualan dibanding {compare.label}</p>}
         <div className="grid gap-5 xl:grid-cols-5">
           <Card className="xl:col-span-3">
             <CardHeader>
