@@ -10,7 +10,7 @@ export type Money = { income: number; wages: number; fuel: number; workshop: num
 export type RouteIncome = { id: number; code: string; trips: number; tonnes: number; income: number }
 export type FuelTruck = { truck: string; variance: number; liters: number }
 
-const BLUE = '#3b82f6', SOFT = '#bfdbfe', INK = '#334155'
+const BLUE = '#3b82f6', SOFT = '#93c5fd', INK = '#334155'
 const axis = { tickLine: false, axisLine: false, fontSize: 11 } as const
 const config = { v: { label: 'Jumlah', color: BLUE } } satisfies ChartConfig
 
@@ -34,7 +34,7 @@ export function MoneyFlow({ money: m, href }: { money: Money; href: string }) {
             <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => <span className="flex w-full justify-between gap-4"><span>{item.payload.k}</span><span className="tabular-nums">{rp(Number(v))}</span></span>} />} />
             <Bar dataKey="v" radius={3} barSize={18}>
               {rows.map(r => <Cell key={r.k} fill={r.fill} />)}
-              <LabelList dataKey="v" position="right" fontSize={11} formatter={(v: unknown) => jt(Number(v))} />
+              <LabelList dataKey="v" position="right" fontSize={11} fill={INK} formatter={(v: unknown) => jt(Number(v))} />
             </Bar>
           </BarChart>
         </ChartContainer>
@@ -78,7 +78,7 @@ export function FuelChart({ rows, tolerance, href, detail }: { rows: FuelTruck[]
             <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => <span className="flex w-full justify-between gap-4"><span>{item.payload.truck} · +{num(item.payload.liters)} L</span><span className="tabular-nums">{pct(Number(v), 1)}</span></span>} />} />
             <Bar dataKey="variance" radius={3} barSize={16}>
               {rows.map(r => <Cell key={r.truck} fill={r.variance > tolerance ? '#ef4444' : SOFT} />)}
-              <LabelList dataKey="variance" position="right" fontSize={11} formatter={(v: unknown) => pct(Number(v), 0, false)} />
+              <LabelList dataKey="variance" position="right" fontSize={11} fill={INK} formatter={(v: unknown) => pct(Number(v), 0, false)} />
             </Bar>
           </BarChart>
         </ChartContainer>

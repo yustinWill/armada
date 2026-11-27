@@ -167,7 +167,7 @@ class DashboardController extends Controller
     private function chart(string $from, string $to): array
     {
         $days = Trip::where('status', 'done')->whereBetween('date', [$from, $to])
-            ->groupBy('date')->selectRaw('date, SUM(billed_kg) / 1000 t, COUNT(*) n, SUM(income) income')->get()
+            ->groupBy('date')->selectRaw('date, SUM(billed_kg) / 1000.0 t, COUNT(*) n, SUM(income) income')->get()
             ->keyBy(fn ($r) => $r->date->toDateString());
         $monthly = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1 > self::DAILY_UP_TO;
         $buckets = [];
