@@ -95,18 +95,29 @@ class DashboardController extends Controller
     /** The "Saat ini" counts with what makes them actionable: how long the oldest waits, what is over, what is overdue. */
     private function now(Setting $s): array
     {
-        $open = Trip::where('status', 'open')->orderBy('created_at')->get(['created_at']);
-        $pending = FuelClaim::where('status', 'pending')->withCount('trips')->get();
-        $unpaid = Invoice::withSum('payments', 'amount')->get()->map(fn (Invoice $i) => ['i' => $i, 'left' => max(0, $i->amount - $i->payments_sum_amount)])->where('left', '>', 0);
+        $open = Trip::where('status', 'open')->with('truck:id,code', 'driver')->orderBy('created_at')->get();
+        $late = $open->filter(fn ($t) => $t->created_at->lt(now()->subDay()));
+        $pending = FuelClaim::where('status', 'pending')->withCount('trips')->with('truck:id,code', 'driver')->get();
+        $over = $pending->filter(fn (FuelClaim $c) => $c->isOver($s));
+        $unpaid = Invoice::withSum('payments', 'amount')->with('customer')->get()->map(fn (Invoice $i) => ['i' => $i, 'left' => max(0, $i->amount - $i->payments_sum_amount)])->where('left', '>', 0);
         $overdue = $unpaid->filter(fn ($u) => $u['i']->due_on->lte(BusinessTime::today()));
+        $today = BusinessTime::today();
 
         return [
             'openTrips' => $open->count(), 'openOldest' => BusinessTime::iso($open->first()?->created_at),
-            'openLate' => $open->filter(fn ($t) => $t->created_at->lt(now()->subDay()))->count(),
+            'openLate' => $late->count(),
             'pendingClaims' => $pending->count(), 'pendingAmount' => round($pending->sum('amount')),
-            'pendingOver' => $pending->filter(fn (FuelClaim $c) => $c->isOver($s))->count(), 'pendingOldest' => $pending->min('date')?->translatedFormat('j M'),
+            'pendingOver' => $over->count(), 'pendingOldest' => $pending->min('date')?->translatedFormat('j M'),
             'receivable' => round($unpaid->sum('left')), 'receivableCustomers' => $unpaid->pluck('i.customer_id')->unique()->count(),
             'overdue' => round($overdue->sum('left')), 'overdueInvoices' => $overdue->count(),
+            // the named items behind the counts, for "Perlu tindakan": five of each, the worst first (user, 2026-11-27)
+            'todo' => [
+                'trips' => $late->take(5)->map(fn (Trip $t) => ['id' => $t->id, 'number' => $t->number, 'truck' => $t->truck?->code, 'driver' => $t->driver?->name, 'since' => BusinessTime::iso($t->created_at)])->values(),
+                'claims' => $over->sortByDesc(fn (FuelClaim $c) => $c->excessAmount($s))->take(5)
+                    ->map(fn (FuelClaim $c) => ['id' => $c->id, 'number' => $c->number, 'truck' => $c->truck?->code, 'driver' => $c->driver?->name, 'variance' => round($c->variance(), 4), 'excess' => round($c->excessAmount($s))])->values(),
+                'invoices' => $overdue->sortBy(fn ($u) => $u['i']->due_on->toDateString())->take(5)
+                    ->map(fn ($u) => ['id' => $u['i']->id, 'number' => $u['i']->number, 'customer' => $u['i']->customer?->name, 'left' => round($u['left']), 'late' => (int) $u['i']->due_on->diffInDays($today)])->values(),
+            ],
         ];
     }
 

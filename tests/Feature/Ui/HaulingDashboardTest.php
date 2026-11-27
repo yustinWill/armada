@@ -61,7 +61,8 @@ class HaulingDashboardTest extends TestCase
             ->where('compare.label', '22 Jul–10 Sep 2026')->where('compare.trips', 1)); // 51 days before 11 Sep: the 10 Sep trip
 
         // "right now" figures are the same whatever the scope
-        $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('kpis.openTrips', 0)->where('kpis.receivable', 0));
+        $this->get("/HL?period={$this->sep->id}")->assertInertia(fn (Page $p) => $p->where('kpis.openTrips', 0)->where('kpis.receivable', 0)
+            ->where('kpis.todo.trips', [])->where('kpis.todo.claims', [])->where('kpis.todo.invoices', [])); // the named items behind the counts
     }
 
     /** The truck × day grid (Kinerja Truk's Hari per truk tab) is the profit rows and the Dasbor's own days (user, 2026-11-24, moved 2026-11-27). */

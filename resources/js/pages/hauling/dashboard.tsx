@@ -3,7 +3,7 @@ import { type DayDetail, type FleetDay, FleetDays } from '../owner/visuals'
 import { DriverBoard, type DriverRow, FuelChart, type FuelTruck, MoneyFlow, type Money, RouteChart, type RouteIncome } from './dashboard-charts'
 import { Link, router } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import { Banknote, FileText, Fuel, Receipt, TrendingUp, Truck } from 'lucide-react'
+import { Banknote, Fuel, TrendingUp, Truck } from 'lucide-react'
 import { Change } from '@/components/change'
 import { Kpi } from '@/components/kpi'
 import { FetchedAt } from '@/components/fetched-at'
@@ -12,6 +12,7 @@ import { Section } from '@/components/dash-section'
 import { Panel } from '@/components/panel'
 import { type TruckRow, TruckProblems, TruckStatusSummary } from './truck-status'
 import { type Activity, ActivityFeed } from './activity-feed'
+import { type Todo, Worklist } from './worklist'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
@@ -24,7 +25,7 @@ type Props = {
   periods: PeriodChoice[]
   kpis: { trips: number; tonnes: number; trucks: number; income: number; profit: number; lossTrucks: number; fuelVariance: number; fuelLiters: number
     openTrips: number; openOldest: string | null; /* ISO */ openLate: number; pendingClaims: number; pendingAmount: number; pendingOver: number; pendingOldest: string | null
-    receivable: number; receivableCustomers: number; overdue: number; overdueInvoices: number }
+    receivable: number; receivableCustomers: number; overdue: number; overdueInvoices: number; todo: Todo }
   chart: { by: 'day' | 'month'; points: Point[] }
   money: Money
   routes: RouteIncome[]
@@ -57,21 +58,23 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
   return (
     <AppLayout title="Dasbor" hideTitle>
       <Section title="Saat ini" live note="Tidak tergantung periode.">
-        {/* the four counts 2×2, stretched to the feed's height: no blank on either side (user, 2026-11-03) */}
+        {/* the counts as one slim strip, then what to act on as named items beside the feed (user, 2026-11-27: the tiles said too little for their size) */}
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10">
+          {[
+            ['Surat tugas berjalan', num(k.openTrips), k.openOldest ? `terlama ${ago(k.openOldest)}` : 'tidak ada', route('hauling.trips.index', { tab: 'open' })],
+            ['Klaim solar menunggu', num(k.pendingClaims), k.pendingClaims ? `${jt(k.pendingAmount)} · terlama ${k.pendingOldest}` : 'tidak ada', route('hauling.fuel-claims.index', { tab: 'pending' })],
+            ['Piutang pelanggan', jt(k.receivable), `${k.receivableCustomers} pelanggan`, route('hauling.invoices.index', { status: 'open' })],
+          ].map(([label, value, note, href]) => (
+            <Link key={label} href={href} className="group grid gap-0.5">
+              <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase group-hover:text-foreground">{label}</span>
+              <span className="flex items-baseline gap-2"><span className="text-xl font-semibold tracking-tight tabular-nums">{value}</span><span className="text-xs text-muted-foreground">{note}</span></span>
+            </Link>
+          ))}
+          <div className="ml-auto"><TruckStatusSummary trucks={trucks} query={inPeriod} /></div>
+        </div>
         <div className="grid gap-5 lg:grid-cols-5">
-          <div className="grid grid-cols-2 gap-3 lg:col-span-2 lg:grid-rows-2">
-            <Stat icon={FileText} label="Surat tugas berjalan" value={num(k.openTrips)} href={route('hauling.trips.index', { tab: 'open' })}
-              note={k.openLate ? `${k.openLate} lewat 24 jam belum tiba` : 'menunggu tiba'} tone={k.openLate ? 'bad' : k.openTrips ? 'warn' : undefined}
-              sub={k.openOldest && `terlama berangkat ${ago(k.openOldest)}`} />
-            <Stat icon={Fuel} label="Klaim solar menunggu" value={num(k.pendingClaims)} href={route('hauling.fuel-claims.index', { tab: 'pending' })}
-              note={k.pendingOver ? `${k.pendingOver} di atas toleransi` : 'belum disetujui / dipotong'} tone={k.pendingOver ? 'bad' : k.pendingClaims ? 'warn' : undefined}
-              sub={k.pendingClaims > 0 && `nilai ${jt(k.pendingAmount)} · terlama ${k.pendingOldest}`} />
-            <Stat icon={Receipt} label="Piutang pelanggan" value={jt(k.receivable)} href={route('hauling.invoices.index', { status: 'open' })}
-              note={k.overdue ? `${jt(k.overdue)} lewat jatuh tempo (${k.overdueInvoices} tagihan)` : 'belum ada yang lewat jatuh tempo'} tone={k.overdue ? 'bad' : 'good'}
-              sub={`${k.receivableCustomers} pelanggan belum lunas`} />
-            <TruckStatusSummary trucks={trucks} query={inPeriod} />
-          </div>
-          <div className="lg:col-span-3"><ActivityFeed items={activity} rows={6} all={route('hauling.activity')} /></div>
+          <div className="lg:col-span-3"><Worklist todo={k.todo} trucks={trucks} counts={{ late: k.openLate, over: k.pendingOver, overdue: k.overdueInvoices }} /></div>
+          <div className="lg:col-span-2"><ActivityFeed items={activity} rows={6} all={route('hauling.activity')} /></div>
         </div>
       </Section>
 

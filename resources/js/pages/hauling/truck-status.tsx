@@ -164,19 +164,14 @@ export function TruckStatusSummary({ trucks, query }: { trucks: TruckRow[]; quer
     ...(['idleLong', 'stuck'] as const).map((key): [string, string, number, string] => [key, FLAGS[key][0], trucks.filter(t => t[key]).length, 'bg-amber-500']),
   ]
   return (
-    <Card size="sm" className="h-full gap-2">
-      <CardHeader>
-        <CardDescription className="text-xs font-medium tracking-wide uppercase">Truk sekarang</CardDescription>
-        <CardAction><Link href={page()} className="text-xs text-muted-foreground hover:text-foreground">Status truk <ArrowRight className="inline size-3" /></Link></CardAction>
-      </CardHeader>
-      <CardContent className="flex flex-wrap gap-1.5">
-        {chips.filter(([key, , n]) => n > 0 || !['idleLong', 'stuck', 'inactive'].includes(key)).map(([key, label, n, dot]) => (
-          <Link key={key} href={page({ status: key })} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition-colors hover:bg-muted">
-            <span className={cn('size-2 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
-          </Link>
-        ))}
-      </CardContent>
-    </Card>
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Link href={page()} className="mr-1 text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground">Truk <ArrowRight className="inline size-3" /></Link>
+      {chips.filter(([key, , n]) => n > 0 || !['idleLong', 'stuck', 'inactive'].includes(key)).map(([key, label, n, dot]) => (
+        <Link key={key} href={page({ status: key })} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition-colors hover:bg-muted">
+          <span className={cn('size-2 rounded-full', dot)} /> {label} <b className="tabular-nums">{n}</b>
+        </Link>
+      ))}
+    </div>
   )
 }
 
