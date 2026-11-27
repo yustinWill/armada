@@ -4,7 +4,7 @@ import { Panel } from '@/components/panel'
 import { Badge } from '@/components/ui/badge'
 import { jt } from '@/lib/format'
 import { OwnerLayout, OwnerPeriodPicker, useOwnerRoute } from './parts'
-import { Aging, type AgingRow, type DayDetail, type FleetDay, FleetDays, CompanyChart, CompanyReceivables, DriverBoard, type DriverRow, OverdueList, RitTrend } from './visuals'
+import { Aging, type AgingRow, type DayDetail, type FleetDay, FleetDays, CompanyChart, CompanyReceivables, OverdueList, RitTrend, RitWeeks } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
@@ -14,7 +14,6 @@ type Props = {
   hauling: { trips: number; tonnes: number; trucks: number; partner: number }
   lossTrucks: { truck: string; partner: string | null; profit: number }[]
   overdue: { company: string; contact: string; ic: boolean; docs: number; late: number; open: number }[]
-  drivers: { total: number; avgTrips: number; top: DriverRow[] }
   tonnesByDay: Record<string, number>
   costs: { label: string; amount: number; company: string }[]
   fleetDays: FleetDay[]
@@ -23,10 +22,9 @@ type Props = {
   ages: Record<string, string>
 }
 
-export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, drivers, tonnesByDay, costs, fleetDays, dayDetail, aging, ages }: Props) {
+export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, tonnesByDay, costs, fleetDays, dayDetail, aging, ages }: Props) {
   const to = useOwnerRoute()
   // the trucks are Hauling's page (user, 2026-11-26: one page per topic), opened on the same period
-  const driversUrl = route('hauling.reports.show', { company: 'HL', report: 'sopir', ...scopeQuery.HL })
 
   return (
     <OwnerLayout title="Ringkasan" hideTitle active="Ikhtisar" withPeriod={false}>
@@ -43,12 +41,12 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
         </div>
         <div className="grid gap-5 xl:grid-cols-5">
           <Panel className="xl:col-span-3" title="Rit dan tonase per hari" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
-            explain="Rit selesai dan tonase yang diangkut tiap hari di periode ini; tombol Rit / Ton mengganti batangnya, garisnya rata-rata 7 hari. Tanda di atas membandingkan 7 hari terakhir dengan 7 hari sebelumnya. Klik sebuah batang untuk melihat surat tugas hari itu.">
+            explain="Rit selesai dan tonase yang diangkut tiap hari di periode ini; batangnya rit (sumbu kiri), garisnya tonase (sumbu kanan). Tanda di atas membandingkan 7 hari terakhir dengan 7 hari sebelumnya. Klik sebuah batang untuk melihat surat tugas hari itu.">
             <RitTrend days={fleetDays} tonnes={tonnesByDay} />
           </Panel>
-          <Panel className="xl:col-span-2" title="Sopir terproduktif" href={driversUrl} detail={`Semua ${drivers.total} sopir`}
-            explain="Lima sopir dengan rit selesai terbanyak di periode ini, lengkap dengan tonase, hari kerja dan pendapatan yang dibawanya. Klik satu sopir untuk melihat perhitungannya.">
-            <DriverBoard rows={drivers.top} total={drivers.total} avg={drivers.avgTrips} query={scopeQuery.HL} />
+          <Panel className="xl:col-span-2" title="Tren rit" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
+            explain="Bagaimana rit bergerak di periode ini: paruh kedua hari dibanding paruh pertama (rit dan tonase), tiap minggu dengan perubahannya dari minggu sebelumnya (dihitung per hari, jadi minggu yang tidak penuh tetap adil), dan rata-rata rit tiap hari dalam seminggu.">
+            <RitWeeks days={fleetDays} tonnes={tonnesByDay} />
           </Panel>
         </div>
       </Section>

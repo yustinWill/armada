@@ -1,6 +1,6 @@
 // The Hauling Dasbor's breakdown charts (not a page): where the money went, what the routes earned, who burns above standard.
 // Calm palette (user, 2026-11-26): one blue, green or red only for laba. A click opens what explains the bar.
-import { router } from '@inertiajs/react'
+import { Link, router } from '@inertiajs/react'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { Panel } from '@/components/panel'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
@@ -83,6 +83,47 @@ export function FuelChart({ rows, tolerance, href, detail }: { rows: FuelTruck[]
           </BarChart>
         </ChartContainer>
       ) : <Empty>Tidak ada truk di atas standar.</Empty>}
+    </Panel>
+  )
+}
+
+export type DriverRow = { driver_id: number; driver: string; trips: number; tonnes: number; income: number; days: number; trucks: number }
+
+/**
+ * The drivers who hauled most in the scope (user, 2026-11-27: on this Dasbor, not the owner's Ringkasan): most finished rit first, a bar
+ * against the leader, then tonnes, days worked and what they brought in. A row opens the driver for the same scope.
+ */
+export function DriverBoard({ drivers, query, detail }: { drivers: { total: number; avgTrips: number; top: DriverRow[] }; query: Record<string, string | undefined>; detail: string }) {
+  const { top, total, avgTrips } = drivers
+  const most = Math.max(1, ...top.map(r => r.trips))
+  return (
+    <Panel title="Sopir terproduktif" href={detail} detail={`Semua ${total}`}
+      explain="Lima sopir dengan rit selesai terbanyak di rentang ini, lengkap dengan tonase, hari kerja dan pendapatan yang dibawanya. Klik satu sopir untuk melihat perhitungannya.">
+      {top.length === 0 ? <Empty>Belum ada sopir yang jalan di rentang ini.</Empty> : (
+        <div className="grid gap-3">
+          <p className="text-xs text-muted-foreground">{total} sopir jalan · rata-rata {num(avgTrips, 1)} rit per sopir</p>
+          <ul className="grid gap-1">
+            {top.map((r, i) => {
+              const [, code, name] = r.driver.match(/^\[(.+?)\]\s*(.*)$/) ?? [null, null, r.driver]
+              return (
+                <li key={r.driver_id}>
+                  <Link href={route('hauling.drivers.show', { contact: r.driver_id, ...query })} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-muted/60">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
+                    <span className="grid min-w-0 flex-1 gap-1">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="truncate text-sm font-medium">{name}{code && <span className="ml-1.5 font-mono text-[11px] font-normal text-muted-foreground">{code}</span>}</span>
+                        <span className="shrink-0 text-sm tabular-nums"><b className="font-semibold">{num(r.trips)}</b> <span className="text-xs text-muted-foreground">rit</span></span>
+                      </span>
+                      <span className="h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-sky-400" style={{ width: `${(r.trips / most) * 100}%` }} /></span>
+                      <span className="text-xs text-muted-foreground">{num(r.tonnes, 0)} ton · {r.days} hari kerja · {jt(r.income)}</span>
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
     </Panel>
   )
 }

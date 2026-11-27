@@ -11,6 +11,7 @@ use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Period;
 use App\Services\Hauling\Activity;
+use App\Services\Hauling\Productivity;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
 use App\Services\Hauling\TruckStory;
@@ -65,6 +66,8 @@ class DashboardController extends Controller
             // where the money went, what the routes earned and which trucks burn above standard, in the scope (user, 2026-11-26)
             'money' => collect(['income', 'wages', 'fuel', 'workshop', 'other', 'leasing', 'profit'])->mapWithKeys(fn ($k) => [$k => round($rows->sum($k))]),
             'routes' => $this->routeIncome($from, $to),
+            // the drivers who hauled most in the scope (user, 2026-11-27: here, not on the owner's Ringkasan)
+            'drivers' => $this->drivers($company, $from, $to),
             'fuelByTruck' => $rows->where('standard_liters', '>', 0)->where('fuel_variance', '>', 0)->sortByDesc('fuel_variance')->take(8)->values()
                 ->map(fn ($r) => ['truck' => $r['truck'], 'variance' => round($r['fuel_variance'], 4), 'liters' => round($r['fuel_liters'] - $r['standard_liters'])]),
             'compare' => $from ? $this->compare($company, $view, $period, $from, $to) : null,
@@ -146,6 +149,17 @@ class DashboardController extends Controller
             'dayDetail' => TruckStory::dayDetail($company->id, $from, $to, $fleet, $days),
             'fleetDays' => collect($days)->flatten(1)->where('status', '!=', 'future')->groupBy('date')->sortKeys()
                 ->map(fn ($list, $date) => ['date' => $date, 'label' => Carbon::parse($date)->translatedFormat('j M'), 'rit' => (int) collect($list)->sum(fn ($r) => $r['trips'] ?? 0)] + $count($list))->values(),
+        ];
+    }
+
+    /** The five drivers with most finished rit in the scope (ties by tonnes), and how many drove at all. */
+    private function drivers(Company $company, ?string $from, ?string $to): array
+    {
+        $all = $from ? Productivity::byDriverIn($company->id, $from, $to)->sortByDesc(fn ($r) => [$r['trips'], $r['tonnes']])->values() : collect();
+
+        return [
+            'total' => $all->count(), 'avgTrips' => round((float) $all->avg('trips'), 1),
+            'top' => $all->take(5)->map(fn ($r) => \Illuminate\Support\Arr::only($r, ['driver_id', 'driver', 'trips', 'tonnes', 'income', 'days', 'trucks']))->values(),
         ];
     }
 

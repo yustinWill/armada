@@ -7,6 +7,7 @@ use App\Models\Hauling\FuelClaim;
 use App\Models\Hauling\Route;
 use App\Models\Hauling\Trip;
 use App\Models\Period;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /** Per driver and per route for a period: trips, tonnes, income, wages, fuel against standard. Grouped queries only. */
@@ -14,12 +15,18 @@ class Productivity
 {
     public static function byDriver(Period $period): Collection
     {
-        $days = $period->starts_on->diffInDays($period->ends_on) + 1;
-        $fuel = self::claims($period)->groupBy('driver_id')
-            ->selectRaw('driver_id, SUM(port_liters + wsta_liters) liters, SUM(standard_liters) standard')->get()->keyBy('driver_id');
-        $names = Contact::whereIn('id', self::trips($period)->distinct()->pluck('driver_id'))->get()->keyBy('id');
+        return self::byDriverIn($period->company_id, $period->starts_on->toDateString(), $period->ends_on->toDateString());
+    }
 
-        return self::trips($period)->groupBy('driver_id')
+    /** byDriver() for any span (a month, a range), most tonnes first. */
+    public static function byDriverIn(int $company, string $from, string $to): Collection
+    {
+        $days = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
+        $fuel = self::claims($company, $from, $to)->groupBy('driver_id')
+            ->selectRaw('driver_id, SUM(port_liters + wsta_liters) liters, SUM(standard_liters) standard')->get()->keyBy('driver_id');
+        $names = Contact::whereIn('id', self::trips($company, $from, $to)->distinct()->pluck('driver_id'))->get()->keyBy('id');
+
+        return self::trips($company, $from, $to)->groupBy('driver_id')
             ->selectRaw('driver_id, COUNT(*) trips, SUM(billed_kg) kg, SUM(income) income, SUM(wage) wages, COUNT(DISTINCT date) days, COUNT(DISTINCT truck_id) trucks')
             ->get()->mapWithKeys(fn ($r) => [$r->driver_id => self::row($r, $fuel[$r->driver_id] ?? null) + [
                 'driver_id' => $r->driver_id, 'driver' => $names[$r->driver_id]->label, 'days' => (int) $r->days, 'occupancy' => $r->days / $days, 'trucks' => (int) $r->trucks,
@@ -75,15 +82,23 @@ class Productivity
         ];
     }
 
-    private static function trips(Period $period)
+    private static function trips(int|Period $company, ?string $from = null, ?string $to = null)
     {
-        return Trip::withoutGlobalScopes()->where('company_id', $period->company_id)->where('status', 'done')
-            ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]);
+        [$company, $from, $to] = self::span($company, $from, $to);
+
+        return Trip::withoutGlobalScopes()->where('company_id', $company)->where('status', 'done')->whereBetween('date', [$from, $to]);
     }
 
-    private static function claims(Period $period)
+    private static function claims(int|Period $company, ?string $from = null, ?string $to = null)
     {
-        return FuelClaim::withoutGlobalScopes()->where('company_id', $period->company_id)
-            ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]);
+        [$company, $from, $to] = self::span($company, $from, $to);
+
+        return FuelClaim::withoutGlobalScopes()->where('company_id', $company)->whereBetween('date', [$from, $to]);
+    }
+
+    /** A period, or a company with its dates, as [company, from, to]. */
+    private static function span(int|Period $company, ?string $from, ?string $to): array
+    {
+        return $company instanceof Period ? [$company->company_id, $company->starts_on->toDateString(), $company->ends_on->toDateString()] : [$company, $from, $to];
     }
 }
