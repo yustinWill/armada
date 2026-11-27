@@ -13,6 +13,7 @@ use App\Services\Kantin\Report;
 use App\Support\Access;
 use App\Support\BusinessTime;
 use App\Support\Scope;
+use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +41,8 @@ class DashboardController extends Controller
             'sum' => Report::total($days),
             ...$this->itemsAndPay($company, $from, $to),
             'costs' => $this->costs($request, $company, $period, $from, $to, Report::total($days)),
-            'daily' => $days->values()->map(fn ($d) => ['day' => Carbon::parse($d['date'])->format('j/n'), 'amount' => round($d['amount']), 'margin' => round($d['margin'])]),
+            'daily' => $this->daily($days, $from, $to),
+            'compare' => $from && $view !== 'all' ? $this->compare($company, $from, $to) : null,
             'owing' => [
                 'people' => $owing->count(), 'credit' => (float) $owing->sum('credit'),
                 'top' => $owing->take(5)->map(fn ($c) => ['id' => $c->id, 'label' => $c->label, 'credit' => (float) $c->credit])->values(),
@@ -52,6 +54,33 @@ class DashboardController extends Controller
             'overpriced' => ProfitController::overpriced($company),
             'shift' => $this->shift($request, $last),
         ]);
+    }
+
+    /** Every day of the span that is over, a day without sales as zero (today is not over: its sales are not all in). */
+    private function daily($days, ?string $from, ?string $to): array
+    {
+        if (! $from) {
+            return [];
+        }
+        $by = $days->keyBy('date');
+        $last = min($to, BusinessTime::today()->subDay()->toDateString());
+
+        return $from > $last ? [] : collect(CarbonPeriod::create($from, $last))->map(function ($d) use ($by) {
+            $r = $by[$d->toDateString()] ?? null;
+
+            return ['day' => $d->format('j/n'), 'amount' => round($r['amount'] ?? 0), 'margin' => round($r['margin'] ?? 0)];
+        })->values()->all();
+    }
+
+    /** The same totals for an equally long range just before the span (the rule of the Hauling Dasbor), for the ▲/▼ on the tiles. */
+    private function compare(Company $company, string $from, string $to): array
+    {
+        $length = Carbon::parse($from)->diffInDays(Carbon::parse($to));
+        $end = Carbon::parse($from)->subDay();
+        $start = $end->copy()->subDays($length);
+        $t = Report::total(Report::days($company, $start->toDateString(), $end->toDateString()));
+
+        return ['label' => Scope::span($start, $end), 'amount' => round($t['amount']), 'margin' => round($t['margin']), 'count' => $t['count']];
     }
 
     /**

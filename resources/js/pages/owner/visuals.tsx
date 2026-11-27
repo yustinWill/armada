@@ -449,71 +449,89 @@ const AGE_TONE: Record<string, string> = { current: '#94a3b8', d30: '#fbbf24', d
 const SEGMENT = 'flex min-w-1.5 items-center justify-center overflow-hidden rounded-md px-1 text-[11px] font-semibold whitespace-nowrap'
 
 /**
- * What customers owe today (user, 2026-11-26: the same look as the other dashboards): the total with what is late, one bar split by
- * how late, each part with its rupiah and share. Per company it is the table at the bottom of the page.
+ * What customers owe today, in one card (user, 2026-11-27: the aging card and the per-company card said the same thing twice; then drawn
+ * better): a tick per company decides which are counted (as in the Pendapatan chart); the total with what is late and the potong still to
+ * take; one bar split by how late with each bucket's rupiah under it; then each company as a bar split the same way (its length against
+ * the biggest company), and the accounts that owe most past their due date. A company's name opens its own receivables page.
  */
-export function Aging({ rows, ages }: { rows: AgingRow[]; ages: Record<string, string> }) {
+export function Receivables({ companies, aging, ages, overdue, companyHref, contactHref }: {
+  companies: { code: string; name: string; receivable: number; overdue: number; potong: number }[]
+  aging: AgingRow[]; ages: Record<string, string>
+  overdue: { company: string; contact: string; ic: boolean; docs: number; late: number; open: number }[]
+  companyHref: (code: string) => string; contactHref: (contact: string) => string
+}) {
+  const [on, setOn] = useState<string[]>(() => companies.map(c => c.code))
+  const shade = (code: string) => SHADES[companies.findIndex(c => c.code === code) % SHADES.length]
   const keys = Object.keys(ages)
-  const bucket = (a: string) => rows.reduce((n, r) => n + Number(r[a]), 0)
-  const owed = (r: AgingRow) => keys.reduce((n, a) => n + Number(r[a]), 0)
-  const total = keys.reduce((n, a) => n + bucket(a), 0)
-  const late = total - bucket('current')
-  const share = (v: number) => (total ? pct(v / total, 0, false) : '–')
-  const line = (key: string, dot: string, name: ReactNode, value: string, part: string, to?: string) => {
-    const body = <><span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: dot }} /><span className="min-w-0 flex-1 truncate">{name}</span>
-      <span className="font-semibold tabular-nums">{value}</span><span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{part}</span></>
-    return <li key={key}>{to ? <Link href={to} className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted/60">{body}</Link> : <div className="flex items-center gap-2 py-1 text-sm">{body}</div>}</li>
-  }
+  const rowOf = (code: string) => aging.find(r => String(r.code) === code)
+  const bucketsOf = (code: string) => keys.map(k => Number(rowOf(code)?.[k] ?? 0))
+  const picked = companies.filter(c => on.includes(c.code))
+  const sum = (k: 'receivable' | 'overdue' | 'potong') => picked.reduce((n, c) => n + c[k], 0)
+  const open = sum('receivable'), late = sum('overdue'), potong = sum('potong')
+  const total = keys.map((_, i) => picked.reduce((n, c) => n + bucketsOf(c.code)[i], 0))
+  const all = total.reduce((n, v) => n + v, 0)
+  const share = (v: number) => (all ? pct(v / all, 0, false) : '–')
+  const biggest = Math.max(1, ...companies.map(c => c.receivable))
+  const ink = (k: string) => (k === 'current' || k === 'd30' ? '#1e293b' : '#fff')
   return (
-    // content-start: rows keep their own height; when the list beside it is taller the spare room is below, not spread between the rows
-    <div className="grid content-start gap-5">
-      <div>
-        <div className="text-xs text-muted-foreground">Piutang terbuka · hari ini</div>
-        <div className="text-3xl font-semibold tracking-tight tabular-nums">{jt(total)}</div>
-        <div className={cn('text-xs', late ? 'text-red-600' : 'text-muted-foreground')}>{late ? `${jt(late)} lewat jatuh tempo (${share(late)})` : 'belum ada yang lewat jatuh tempo'}</div>
-      </div>
-
-      <section className="grid gap-2">
-        <h3 className="text-sm font-medium">Menurut keterlambatan</h3>
-        <div className="flex h-8 gap-0.5">
-          {total === 0 && <div className="flex flex-1 items-center rounded-md bg-muted/60 px-3 text-xs text-muted-foreground">tidak ada piutang terbuka</div>}
-          {keys.filter(a => bucket(a) > 0).map(a => (
-            <div key={a} className={SEGMENT} style={{ flexGrow: bucket(a), flexBasis: 0, backgroundColor: AGE_TONE[a], backgroundImage: SHEEN, color: a === 'current' || a === 'd30' ? '#1e293b' : '#fff' }}>{bucket(a) / total > 0.12 && share(bucket(a))}</div>
+    <div className="grid gap-6">
+      <div className="grid gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+          <div>
+            <div className="text-xs text-muted-foreground">Piutang terbuka · hari ini</div>
+            <div className="text-3xl font-semibold tracking-tight tabular-nums">{jt(open)}</div>
+          </div>
+          <div className="grid justify-items-end gap-0.5 text-sm">
+            {late > 0 ? <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-700 tabular-nums">{jt(late)} lewat jatuh tempo · {pct(late / Math.max(1, open), 0, false)}</span>
+              : <span className="text-xs text-muted-foreground">{open === 0 ? 'tidak ada piutang' : 'belum ada yang lewat jatuh tempo'}</span>}
+            {potong > 0 && <span className="text-xs text-muted-foreground tabular-nums">potong {jt(potong)} belum terpotong</span>}
+          </div>
+        </div>
+        <div className="flex h-9 gap-0.5">
+          {all === 0 && <div className="flex flex-1 items-center rounded-md bg-muted/60 px-3 text-xs text-muted-foreground">tidak ada piutang terbuka</div>}
+          {keys.map((k, i) => total[i] > 0 && (
+            <div key={k} className={SEGMENT} title={`${ages[k]} · ${jt(total[i])}`} style={{ flexGrow: total[i], flexBasis: 0, backgroundColor: AGE_TONE[k], backgroundImage: SHEEN, color: ink(k) }}>{total[i] / all > 0.08 && share(total[i])}</div>
           ))}
         </div>
-        <ul>{keys.map(a => line(a, AGE_TONE[a], ages[a], jt(bucket(a)), share(bucket(a))))}</ul>
-      </section>
+        <ul className="flex flex-wrap gap-x-6 gap-y-1.5 text-xs">
+          {keys.map((k, i) => (
+            <li key={k} className="flex items-center gap-1.5 text-muted-foreground"><span className="size-2.5 rounded-full" style={{ backgroundColor: AGE_TONE[k] }} />{ages[k]} <b className="font-semibold text-foreground tabular-nums">{jt(total[i])}</b></li>
+          ))}
+        </ul>
+      </div>
 
-    </div>
-  )
-}
-
-/**
- * Per company, what is owed today (user, 2026-11-26): the open amount, a bar of how much of it is late (red) and how much is not yet
- * due, and the potong still to be taken; a block opens that company's own receivables page. The total closes the list.
- */
-export function CompanyReceivables({ rows, href }: { rows: { code: string; name: string; receivable: number; overdue: number; potong: number }[]; href: (code: string) => string }) {
-  const block = (name: string, c: { receivable: number; overdue: number; potong: number }, to?: string) => {
-    const body = (
-      <>
-        <span className="flex items-baseline justify-between gap-3"><span className={cn('text-sm', to ? 'font-medium' : 'font-semibold')}>{name}</span><span className="text-base font-semibold tabular-nums">{jt(c.receivable)}</span></span>
-        <span className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted">
-          {c.overdue > 0 && <span className="rounded-full bg-red-400" style={{ flexGrow: c.overdue, flexBasis: 0 }} />}
-          {c.receivable - c.overdue > 0 && <span className="rounded-full bg-slate-300" style={{ flexGrow: c.receivable - c.overdue, flexBasis: 0 }} />}
-        </span>
-        <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span>{c.receivable === 0 ? 'tidak ada piutang' : c.overdue > 0 ? <><b className="font-semibold text-red-600">{jt(c.overdue)} lewat</b> · {pct(c.overdue / c.receivable, 0, false)}</> : 'belum ada yang lewat'}</span>
-          <span>{c.potong > 0 ? `potong ${jt(c.potong)}` : ''}</span>
-        </span>
-      </>
-    )
-    return to ? <Link key={name} href={to} className="-mx-2 grid gap-1.5 rounded-lg px-2 py-2 hover:bg-muted/60">{body}</Link> : <div key={name} className="grid gap-1.5 border-t pt-3">{body}</div>
-  }
-  const sum = (k: 'receivable' | 'overdue' | 'potong') => rows.reduce((n, r) => n + r[k], 0)
-  return (
-    <div className="flex h-full flex-col justify-between gap-2">
-      {rows.map(r => block(r.name, r, href(r.code)))}
-      {block('Total', { receivable: sum('receivable'), overdue: sum('overdue'), potong: sum('potong') })}
+      <div className="grid gap-x-10 gap-y-6 border-t pt-5 lg:grid-cols-2">
+        <section className="grid content-start gap-2">
+          <h3 className="text-sm font-medium">Per perusahaan</h3>
+          <ul className="grid gap-1">
+            {companies.map(c => {
+              const active = on.includes(c.code)
+              const parts = bucketsOf(c.code)
+              return (
+                <li key={c.code} className={cn('grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-3 rounded-lg py-1.5 transition-opacity', !active && 'opacity-45')}>
+                  <button type="button" aria-pressed={active} aria-label={`${active ? 'Keluarkan' : 'Masukkan'} ${c.name}`} onClick={() => setOn(active ? on.filter(x => x !== c.code) : [...on, c.code])}
+                    className="mt-0.5 grid size-5 place-items-center rounded-full transition-colors" style={active ? { backgroundColor: shade(c.code)[0], color: shade(c.code)[1] } : { boxShadow: 'inset 0 0 0 1.5px var(--border)' }}>
+                    {active && <Check className="size-3" strokeWidth={3} />}
+                  </button>
+                  <span className="grid gap-1.5">
+                    <span className="flex items-baseline justify-between gap-3"><Link href={companyHref(c.code)} className="text-sm font-medium hover:underline">{c.name}</Link><span className="font-semibold tabular-nums">{jt(c.receivable)}</span></span>
+                    <span className="h-2.5" aria-label={`${c.name}: ${keys.map((k, i) => `${ages[k]} ${jt(parts[i])}`).join(', ')}`}>
+                      <span className="flex h-full gap-px overflow-hidden rounded-full" style={{ width: `${Math.max(2, (c.receivable / biggest) * 100)}%` }}>
+                        {keys.map((k, i) => parts[i] > 0 && <span key={k} title={`${ages[k]} · ${jt(parts[i])}`} style={{ flexGrow: parts[i], flexBasis: 0, backgroundColor: AGE_TONE[k] }} />)}
+                      </span>
+                    </span>
+                    <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                      <span>{c.receivable === 0 ? 'tidak ada piutang' : c.overdue > 0 ? <><b className="font-semibold text-red-600">{jt(c.overdue)} lewat</b> · {pct(c.overdue / c.receivable, 0, false)}</> : 'belum ada yang lewat'}</span>
+                      <span>{c.potong > 0 ? `potong ${jt(c.potong)}` : ''}</span>
+                    </span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+        <OverdueList bare items={overdue.filter(o => on.includes(o.company))} href={contactHref} />
+      </div>
     </div>
   )
 }

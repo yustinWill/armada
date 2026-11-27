@@ -1,3 +1,4 @@
+import { Change } from '@/components/change'
 import { Kpi } from '@/components/kpi'
 import { Link, router } from '@inertiajs/react'
 import { ArrowRight, Calculator, Clock, Landmark, Percent, Receipt, ShoppingBasket } from 'lucide-react'
@@ -27,6 +28,8 @@ type Props = {
   /** the cashier's notes in the span: only they carry items and a payment */
   noted: number
   costs: { operating: number; net: number | null }
+  /** the same totals for an equally long range just before; null for all time */
+  compare: { label: string; amount: number; margin: number; count: number } | null
   daily: { day: string; amount: number; margin: number }[]
   owing: { people: number; credit: number; top: { id: number; label: string; credit: number }[] }
   lowStock: { id: number; label: string; onHand: number }[]
@@ -86,7 +89,7 @@ function Shift({ shift: s }: { shift: Props['shift'] }) {
 
 const chartConfig = { amount: { label: 'Penjualan', color: '#38bdf8' }, margin: { label: 'Laba kotor', color: '#34d399' } } satisfies ChartConfig
 
-export default function Dashboard({ scope, periods, sum, top, pay, noted, costs, daily, owing, lowStock, overpriced, shift }: Props) {
+export default function Dashboard({ scope, periods, sum, top, pay, noted, costs, compare, daily, owing, lowStock, overpriced, shift }: Props) {
   const can = useCan()
   const itemsHref = useItemsHref()
   const profit = route('kantin.profit.index', scope.view === 'period' && scope.period ? { period: scope.period } : {})
@@ -147,13 +150,14 @@ export default function Dashboard({ scope, periods, sum, top, pay, noted, costs,
 
       <Section title="Periode" action={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Kpi icon={ShoppingBasket} label="Penjualan" value={jt(sum.amount)} note={`${num(sum.count)} nota · ${sum.days} hari`} href={profit} />
-          <Kpi icon={Percent} label="Laba kotor" value={jt(sum.margin)} note={`HPP ${jt(sum.hpp)}${pct}`} tone={sum.margin < 0 ? 'bad' : undefined} href={profit} />
+          <Kpi icon={ShoppingBasket} label="Penjualan" value={jt(sum.amount)} note={`${num(sum.count)} nota · ${sum.days} hari`} href={profit} change={compare && <Change now={sum.amount} before={compare.amount} />} />
+          <Kpi icon={Percent} label="Laba kotor" value={jt(sum.margin)} note={`HPP ${jt(sum.hpp)}${pct}`} tone={sum.margin < 0 ? 'bad' : undefined} href={profit} change={compare && <Change now={sum.margin} before={compare.margin} />} />
           <Kpi icon={Receipt} label="Biaya operasional" value={jt(costs.operating)} note={sum.amount ? `${num((costs.operating / sum.amount) * 100, 1)}% dari penjualan` : undefined}
             href={can('reports') ? route('shared.costs.index') : undefined} />
           <Kpi icon={Landmark} label="Laba bersih" value={costs.net === null ? '–' : jt(costs.net)} tone={costs.net !== null && costs.net < 0 ? 'bad' : undefined}
             note={costs.net === null ? 'pilih satu periode atau satu bulan penuh' : 'setelah gaji dan biaya operasional'} href={costs.net === null ? undefined : profit} />
         </div>
+        {compare && <p className="-mt-1 text-right text-xs text-muted-foreground">Perubahan dibanding {compare.label}</p>}
         <div className="grid gap-5 xl:grid-cols-5">
           <Card className="xl:col-span-3">
             <CardHeader><CardTitle>Penjualan per hari</CardTitle><CardDescription>{scope.label}</CardDescription></CardHeader>
@@ -176,6 +180,7 @@ export default function Dashboard({ scope, periods, sum, top, pay, noted, costs,
               explain={`Lima barang dengan penjualan terbesar di nota kasir periode ini. Nota kasir ${sum.amount ? pct0(noted / sum.amount) : '–'} dari penjualan; sisanya rekap harian dari sheet, yang tidak memuat barang.`}>
               {top.length === 0 ? <p className="py-6 text-center text-muted-foreground">Belum ada nota kasir di rentang ini.</p> : (
                 <ul className="grid gap-2.5">
+                  <li className="-mt-1 text-xs text-muted-foreground">dari nota kasir · {sum.amount ? pct0(noted / sum.amount) : '–'} dari penjualan</li>
                   {top.map(t => (
                     <li key={t.id} className="grid gap-1">
                       <div className="flex items-baseline justify-between gap-3"><span className="truncate">{t.label}</span><span className="shrink-0 tabular-nums text-muted-foreground">{num(t.qty)}× · <b className="font-medium text-foreground">{rp(t.amount)}</b></span></div>
@@ -189,6 +194,7 @@ export default function Dashboard({ scope, periods, sum, top, pay, noted, costs,
               explain="Cara bayar nota kasir di periode ini. Kredit belum tentu belum dibayar: ia dilunasi tunai di Siapa Berutang atau dipotong di slip saat penggajian.">
               {noted === 0 ? <p className="py-6 text-center text-muted-foreground">Belum ada nota kasir di rentang ini.</p> : (
                 <div className="grid gap-3">
+                  <p className="-mt-1 text-xs text-muted-foreground">dari nota kasir · {sum.amount ? pct0(noted / sum.amount) : '–'} dari penjualan</p>
                   <div className="flex h-3 overflow-hidden rounded-full bg-muted">
                     {pay.map(p => <div key={p.key} className={p.key === 'cash' ? 'bg-emerald-400' : 'bg-amber-400'} style={{ width: `${(p.amount / noted) * 100}%` }} />)}
                   </div>

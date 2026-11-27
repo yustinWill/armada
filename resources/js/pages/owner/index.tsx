@@ -4,7 +4,7 @@ import { Panel } from '@/components/panel'
 import { Badge } from '@/components/ui/badge'
 import { jt } from '@/lib/format'
 import { OwnerLayout, OwnerPeriodPicker, useOwnerRoute } from './parts'
-import { Aging, type AgingRow, type DayDetail, type FleetDay, FleetDays, CompanyChart, CompanyReceivables, OverdueList, RitTrend, RitWeeks } from './visuals'
+import { type AgingRow, type DayDetail, type FleetDay, FleetDays, CompanyChart, Receivables, RitTrend, RitWeeks } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
@@ -28,6 +28,15 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
 
   return (
     <OwnerLayout title="Ringkasan" hideTitle active="Ikhtisar" withPeriod={false}>
+      <Section title="Saat ini" live note="Tidak tergantung periode.">
+        <Panel title="Piutang" href={to('owner.receivables')}
+          explain="Yang belum dibayar pelanggan hari ini. Centang perusahaan mana yang dihitung: totalnya, umurnya (berapa yang sudah lewat jatuh tempo dan berapa lama) dan pelanggan yang paling besar tunggakannya mengikuti. Nama perusahaan membuka halaman piutangnya, satu pelanggan membuka daftar piutangnya.">
+          <Receivables companies={perCompany} aging={aging} ages={ages} overdue={overdue}
+            companyHref={code => (code === 'HL' ? route('hauling.invoices.index', { company: 'HL', status: 'open' }) : code === 'WS' ? route('workshop.receivables.index', { company: 'WS' }) : route('kantin.debts.index', { company: 'KT' }))}
+            contactHref={contact => to('owner.receivables', { cari: contact })} />
+        </Panel>
+      </Section>
+
       {/* two time bases, two sections (user, 2026-11-26): what the picker governs, and what is true today whatever it says */}
       <Section title="Periode" action={<OwnerPeriodPicker />}>
         <div className="grid gap-5 xl:grid-cols-5">
@@ -47,22 +56,6 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
           <Panel className="xl:col-span-2" title="Tren rit" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
             explain="Bagaimana rit bergerak di periode ini: paruh kedua hari dibanding paruh pertama (rit dan tonase), tiap minggu dengan perubahannya dari minggu sebelumnya (dihitung per hari, jadi minggu yang tidak penuh tetap adil), dan rata-rata rit tiap hari dalam seminggu.">
             <RitWeeks days={fleetDays} tonnes={tonnesByDay} />
-          </Panel>
-        </div>
-      </Section>
-
-      <Section title="Saat ini" live note="Tidak tergantung periode.">
-        <div className="grid gap-5 xl:grid-cols-5">
-          <Panel className="xl:col-span-3" title="Umur piutang" href={to('owner.receivables')}
-            explain="Yang belum dibayar pelanggan hari ini: berapa yang sudah lewat jatuh tempo dan berapa lama, dan pelanggan yang paling besar tunggakannya.">
-            <div className="grid gap-x-10 gap-y-5 lg:grid-cols-2">
-              <Aging rows={aging} ages={ages} />
-              <OverdueList bare items={overdue} href={contact => to('owner.receivables', { cari: contact })} />
-            </div>
-          </Panel>
-          <Panel className="xl:col-span-2" title="Per perusahaan" href={to('owner.receivables')}
-            explain="Piutang terbuka tiap perusahaan hari ini: berapa yang sudah lewat jatuh tempo (merah), berapa yang belum, dan potongan yang belum terpotong. Satu perusahaan membuka halaman piutangnya.">
-            <CompanyReceivables rows={perCompany} href={code => (code === 'HL' ? route('hauling.invoices.index', { company: 'HL', status: 'open' }) : code === 'WS' ? route('workshop.receivables.index', { company: 'WS' }) : route('kantin.debts.index', { company: 'KT' }))} />
           </Panel>
         </div>
       </Section>

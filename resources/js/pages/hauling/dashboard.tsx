@@ -4,6 +4,7 @@ import { DriverBoard, type DriverRow, FuelChart, type FuelTruck, MoneyFlow, type
 import { Link, router } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { Banknote, FileText, Fuel, Receipt, TrendingUp, Truck } from 'lucide-react'
+import { Change } from '@/components/change'
 import { Kpi } from '@/components/kpi'
 import { FetchedAt } from '@/components/fetched-at'
 import AppLayout from '@/layouts/app-layout'
@@ -44,20 +45,6 @@ const chartConfig = {
   trips: { label: 'Rit', color: '#7dd3fc' },
   t: { label: 'Ton', color: '#0369a1' },
 } satisfies ChartConfig
-
-/**
- * "↑ 12%" against the earlier figure (higher is better for every figure here). `money` shows the change in rupiah
- * instead: a profit near zero or crossing it makes a percentage meaningless.
- */
-function Change({ now, before, money }: { now: number; before: number; money?: boolean }) {
-  if (!before && !money) return <span className="text-xs text-muted-foreground">{now ? 'baru' : '–'}</span>
-  const diff = now - before
-  const tone = diff > 0 ? 'text-emerald-600' : diff < 0 ? 'text-red-600' : 'text-muted-foreground'
-  return <span className={cn('text-xs font-medium tabular-nums', tone)}>
-    {money ? `${diff >= 0 ? '+' : '−'}${jt(Math.abs(diff))}` : `${diff > 0 ? '↑' : diff < 0 ? '↓' : ''} ${pct(Math.abs(diff / before), 0, false)}`}
-  </span>
-}
-
 
 export default function Dashboard({ scope, periods, kpis: k, chart, money, routes, drivers, fuelByTruck, compare, activity, trucks, tolerance, fleetDays, dayDetail }: Props) {
   const inPeriod = scope.view === 'period' && scope.period ? { period: scope.period } : {} // list pages filter by period only
