@@ -133,12 +133,15 @@ export const DayBar = ({ days, className }: { days: DayCount; className?: string
 }
 
 
+/** That day's finished trips. */
+const openDay = (date: string) => route('hauling.trips.index', { company: 'HL', tab: 'done', view: 'range', from: date, to: date })
+
 const ritConfig = { rit: { label: 'Rit', color: '#7dd3fc' }, ton: { label: 'Ton', color: '#0369a1' } } satisfies ChartConfig
 
 /**
  * Rit and tonnes per day of the period (user, 2026-11-27: instead of the best and worst trucks, which Kinerja Truk has; the line is the
  * tonnes, not an average): both totals, whether the last week ran above or below the week before (in rit), bars of rit with the tonnes as
- * a line on its own axis, and the three busiest days. A bar or a busy day opens that day's trips. The chart stretches to the height of the
+ * a line on its own axis. A bar opens that day's trips. The chart stretches to the height of the
  * card beside it.
  */
 export function RitTrend({ days: all, tonnes }: { days: FleetDay[]; tonnes: Record<string, number> }) {
@@ -148,8 +151,7 @@ export function RitTrend({ days: all, tonnes }: { days: FleetDay[]; tonnes: Reco
   const rit = (d: { rit: number }) => d.rit
   const last = days.slice(-7), before = days.slice(-14, -7)
   const change = before.length === 7 && last.length === 7 && sum(before, rit) > 0 ? sum(last, rit) / sum(before, rit) - 1 : null
-  const busiest = [...days].sort((x, y) => y.rit - x.rit || y.ton - x.ton).slice(0, 3)
-  const open = (date: string) => route('hauling.trips.index', { company: 'HL', tab: 'done', view: 'range', from: date, to: date })
+  const open = openDay
   return (
     <div className="flex h-full flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
@@ -183,82 +185,62 @@ export function RitTrend({ days: all, tonnes }: { days: FleetDay[]; tonnes: Reco
           <Line yAxisId="ton" dataKey="ton" type="monotone" stroke="var(--color-ton)" strokeWidth={2} dot={false} />
         </ComposedChart>
       </ChartContainer>
-      <div className="grid gap-2 border-t pt-3">
-        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Hari tersibuk</h3>
-        <ul className="grid grid-cols-3 gap-2">
-          {busiest.map((d, i) => (
-            <li key={d.date}>
-              <Link href={open(d.date)} className="grid gap-0.5 rounded-lg border px-3 py-2 transition-colors hover:bg-muted/60">
-                <span className="flex items-center justify-between text-xs text-muted-foreground"><span>{d.label}</span><span className="tabular-nums">#{i + 1}</span></span>
-                <span className="text-lg font-semibold tabular-nums">{num(d.rit)} <span className="text-xs font-normal text-muted-foreground">rit</span></span>
-                <span className="text-xs text-muted-foreground tabular-nums">{num(d.ton, 0)} ton · {d.trip} truk</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   )
 }
 
 const WEEKDAY = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
-const WEEKDAY_FULL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+const dow = (date: string) => (new Date(`${date}T00:00`).getDay() + 6) % 7
+const trendConfig = { rit: { label: 'Rit (rata-rata 3 hari)', color: '#38bdf8' }, perTruck: { label: 'Rit per truk jalan', color: '#0369a1' } } satisfies ChartConfig
 
 /**
- * The most productive stretches of the period (user, 2026-11-27: not a comparison with the first half, comparisons come later): the best
- * week and the best weekday as two highlights; each week (Monday to Sunday, the first and last possibly part weeks) with its rit and tonnes
- * and rit a day, the best one marked; and the average rit of each weekday, the best one dark. A week is judged by rit a day so a part week
- * is fair against a whole one, and a one- or two-day week is too little to be called the best.
+ * The trend of the rit through the period (user, 2026-11-27: the busiest days are already the tall bars of the chart beside it, and no
+ * comparison, those come later): the rit of each day smoothed over three days, against the period's average, and the rit each running truck
+ * made, which says whether a rise is more trucks or harder-working ones; then the average rit of each weekday, the best one dark.
  */
-export function RitWeeks({ days: all, tonnes }: { days: FleetDay[]; tonnes: Record<string, number> }) {
-  const days = all.filter(d => d.date !== today()).map(d => ({ ...d, ton: tonnes[d.date] ?? 0 }))
-  if (days.length < 2) return <p className="py-6 text-center text-sm text-muted-foreground">Belum cukup hari di periode ini untuk melihat tren.</p>
-  type D = (typeof days)[number]
-  const sum = (list: D[], f: (d: D) => number) => list.reduce((n, d) => n + f(d), 0)
-  const span = (list: D[]) => (list.length === 1 ? list[0].label : `${list[0].label}–${list.at(-1)?.label}`)
-  const weekOf = (date: string) => { const d = new Date(`${date}T00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` }
-  const weeks = [...days.reduce((m, d) => m.set(weekOf(d.date), [...(m.get(weekOf(d.date)) ?? []), d]), new Map<string, D[]>()).values()]
-  const perDay = (w: D[]) => sum(w, d => d.rit) / w.length
-  const whole = weeks.filter(w => w.length >= 3)
-  const best = (whole.length ? whole : weeks).reduce((a, w) => (perDay(w) > perDay(a) ? w : a))
-  const mostPerDay = Math.max(0.01, ...weeks.map(perDay))
-  const byDow = WEEKDAY.map((name, i) => { const list = days.filter(d => (new Date(`${d.date}T00:00`).getDay() + 6) % 7 === i); return { name, full: WEEKDAY_FULL[i], avg: list.length ? sum(list, d => d.rit) / list.length : null } })
+export function RitSmoothed({ days: all }: { days: FleetDay[] }) {
+  const days = all.filter(d => d.date !== today()) // today is not over
+  if (days.length < 3) return <p className="py-6 text-center text-sm text-muted-foreground">Belum cukup hari di periode ini untuk melihat tren.</p>
+  const avg = (list: number[]) => list.reduce((n, v) => n + v, 0) / list.length
+  const points = days.map((d, i) => {
+    const w = days.slice(Math.max(0, i - 2), i + 1) // this day and the two before it (fewer at the start)
+    const trucks = w.reduce((n, x) => n + x.trip, 0)
+    return { label: d.label, rit: +avg(w.map(x => x.rit)).toFixed(1), perTruck: trucks ? +(w.reduce((n, x) => n + x.rit, 0) / trucks).toFixed(2) : 0 }
+  })
+  const mean = avg(days.map(d => d.rit))
+  const trucks = days.reduce((n, d) => n + d.trip, 0)
+  const byDow = WEEKDAY.map((name, i) => { const list = days.filter(d => dow(d.date) === i); return { name, avg: list.length ? avg(list.map(d => d.rit)) : null } })
   const mostDow = Math.max(1, ...byDow.map(d => d.avg ?? 0))
-  const bestDow = byDow.find(d => d.avg === mostDow)
-  const Top = ({ label, title, note }: { label: string; title: string; note: string }) => (
-    <div className="rounded-lg bg-sky-50 px-3 py-2 text-sky-950 dark:bg-sky-500/10 dark:text-sky-100">
-      <div className="text-xs opacity-70">{label}</div>
-      <div className="text-lg leading-snug font-semibold tracking-tight">{title}</div>
-      <div className="text-xs tabular-nums opacity-80">{note}</div>
-    </div>
-  )
   return (
-    <div className="flex h-full flex-col gap-4">
-      <div className="grid grid-cols-2 gap-2">
-        <Top label="Minggu terbaik" title={span(best)} note={`${num(sum(best, d => d.rit))} rit · ${num(perDay(best), 1)} per hari`} />
-        <Top label="Hari terbaik" title={bestDow?.full ?? '–'} note={`rata-rata ${num(mostDow, 1)} rit`} />
+    <div className="flex h-full flex-col gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+        <span className="flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight tabular-nums">{num(mean, 1)}</span><span className="text-sm text-muted-foreground">rit per hari</span></span>
+        <span className="flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight tabular-nums text-muted-foreground">{trucks ? num(days.reduce((n, d) => n + d.rit, 0) / trucks, 1) : '–'}</span><span className="text-sm text-muted-foreground">rit per truk jalan</span></span>
       </div>
-      <div className="grid gap-1.5">
-        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Per minggu</h3>
-        <ul className="grid gap-2">
-          {weeks.map(w => (
-            <li key={w[0].date} className="grid gap-1">
-              <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span>{span(w)}{w.length < 7 && <span className="ml-1.5 text-xs text-muted-foreground">{w.length} hari</span>}{w === best && <span className="ml-1.5 rounded-full bg-sky-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-800">terbaik</span>}</span>
-                <span className="tabular-nums"><b className="font-semibold">{num(sum(w, d => d.rit))}</b> <span className="text-xs text-muted-foreground">rit · {num(sum(w, d => d.ton), 0)} ton · {num(perDay(w), 1)}/hari</span></span>
-              </div>
-              <span className="h-1.5 overflow-hidden rounded-full bg-muted"><span className={cn('block h-full rounded-full', w === best ? 'bg-sky-500' : 'bg-sky-300')} style={{ width: `${(perDay(w) / mostPerDay) * 100}%` }} /></span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="mt-auto grid gap-1.5 border-t pt-3">
-        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Rit menurut hari</h3>
+      <ChartContainer config={trendConfig} className="aspect-auto min-h-52 w-full flex-1">
+        <ComposedChart data={points}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={24} fontSize={11} />
+          <YAxis yAxisId="rit" tickLine={false} axisLine={false} width={26} allowDecimals={false} fontSize={11} domain={[0, 'auto']} />
+          <YAxis yAxisId="perTruck" orientation="right" tickLine={false} axisLine={false} width={30} fontSize={11} domain={[0, 'auto']} />
+          <ReferenceLine yAxisId="rit" y={mean} stroke="var(--color-muted-foreground)" strokeDasharray="4 4" strokeOpacity={0.6} />
+          <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => <><span className="text-muted-foreground">{trendConfig[name as keyof typeof trendConfig]?.label}</span><span className="ml-auto font-medium tabular-nums">{num(Number(v), 1)}</span></>} />} />
+          <Line yAxisId="rit" dataKey="rit" type="monotone" stroke="var(--color-rit)" strokeWidth={3} dot={false} />
+          <Line yAxisId="perTruck" dataKey="perTruck" type="monotone" stroke="var(--color-perTruck)" strokeWidth={2} strokeDasharray="5 3" dot={false} />
+        </ComposedChart>
+      </ChartContainer>
+      <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5"><span className="h-1 w-4 rounded" style={{ backgroundColor: trendConfig.rit.color }} />{trendConfig.rit.label}</span>
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ backgroundColor: trendConfig.perTruck.color }} />{trendConfig.perTruck.label}</span>
+        <span className="flex items-center gap-1.5"><span className="w-4 border-t border-dashed border-muted-foreground" />rata-rata periode</span>
+      </span>
+      <div className="grid gap-1.5 border-t pt-3">
+        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Rata-rata rit menurut hari</h3>
         <div className="grid grid-cols-7 items-end gap-1.5">
           {byDow.map(d => (
             <div key={d.name} className="grid justify-items-center gap-1 text-xs text-muted-foreground" title={d.avg === null ? undefined : `rata-rata ${num(d.avg, 1)} rit`}>
               <span className={cn('tabular-nums', d.avg === mostDow ? 'font-semibold text-foreground' : 'text-foreground')}>{d.avg === null ? '–' : num(d.avg, 1)}</span>
-              <span className="flex h-12 w-full items-end"><span className={cn('w-full rounded-t', d.avg === mostDow ? 'bg-sky-500' : 'bg-sky-300')} style={{ height: `${((d.avg ?? 0) / mostDow) * 100}%`, minHeight: d.avg ? 3 : 0 }} /></span>
+              <span className="flex h-10 w-full items-end"><span className={cn('w-full rounded-t', d.avg === mostDow ? 'bg-sky-500' : 'bg-sky-300')} style={{ height: `${((d.avg ?? 0) / mostDow) * 100}%`, minHeight: d.avg ? 3 : 0 }} /></span>
               <span className={cn(d.avg === mostDow && 'font-medium text-foreground')}>{d.name}</span>
             </div>
           ))}

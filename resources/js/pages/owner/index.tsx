@@ -4,7 +4,7 @@ import { Panel } from '@/components/panel'
 import { Badge } from '@/components/ui/badge'
 import { jt } from '@/lib/format'
 import { OwnerLayout, OwnerPeriodPicker, useOwnerRoute } from './parts'
-import { type AgingRow, type DayDetail, type FleetDay, FleetDays, CompanyChart, Receivables, RitTrend, RitWeeks } from './visuals'
+import { type AgingRow, type DayDetail, type FleetDay, FleetDays, CompanyChart, Receivables, RitTrend, RitSmoothed } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
@@ -53,9 +53,9 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
             explain="Rit selesai dan tonase yang diangkut tiap hari di periode ini; batangnya rit (sumbu kiri), garisnya tonase (sumbu kanan). Tanda di atas membandingkan 7 hari terakhir dengan 7 hari sebelumnya. Klik sebuah batang untuk melihat surat tugas hari itu.">
             <RitTrend days={fleetDays} tonnes={tonnesByDay} />
           </Panel>
-          <Panel className="xl:col-span-2" title="Paling produktif" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
-            explain="Minggu dan hari dalam seminggu dengan rit terbanyak di periode ini. Minggu dinilai per hari, jadi minggu yang tidak penuh tetap adil (minggu 1–2 hari tidak ikut dinilai); batang tua = yang terbaik. Rit Hauling saja.">
-            <RitWeeks days={fleetDays} tonnes={tonnesByDay} />
+          <Panel className="xl:col-span-2" title="Tren rit" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
+            explain="Arah rit di periode ini: rit per hari dihaluskan rata-rata 3 hari (garis tebal) terhadap rata-rata periode (garis putus-putus), dan rit tiap truk yang jalan (garis putus-putus biru: naik berarti truknya lebih giat, bukan sekadar lebih banyak truk), lalu rata-rata rit tiap hari dalam seminggu. Hari tersibuk ada di grafik sebelahnya.">
+            <RitSmoothed days={fleetDays} />
           </Panel>
         </div>
       </Section>
