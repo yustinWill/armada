@@ -474,64 +474,53 @@ export function Receivables({ companies, aging, ages, overdue, companyHref, cont
   const biggest = Math.max(1, ...companies.map(c => c.receivable))
   const ink = (k: string) => (k === 'current' || k === 'd30' ? '#1e293b' : '#fff')
   return (
-    <div className="grid gap-6">
-      <div className="grid gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
-          <div>
-            <div className="text-xs text-muted-foreground">Piutang terbuka · hari ini</div>
-            <div className="text-3xl font-semibold tracking-tight tabular-nums">{jt(open)}</div>
+    <div className="grid gap-x-8 gap-y-5 lg:grid-cols-5">
+      <div className="grid content-start gap-3 lg:col-span-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl font-semibold tracking-tight tabular-nums">{jt(open)}</span>
+            <span className="text-xs text-muted-foreground">terbuka hari ini{potong > 0 && <> · potong <span className="tabular-nums">{jt(potong)}</span> belum terpotong</>}</span>
           </div>
-          <div className="grid justify-items-end gap-0.5 text-sm">
-            {late > 0 ? <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-700 tabular-nums">{jt(late)} lewat jatuh tempo · {pct(late / Math.max(1, open), 0, false)}</span>
-              : <span className="text-xs text-muted-foreground">{open === 0 ? 'tidak ada piutang' : 'belum ada yang lewat jatuh tempo'}</span>}
-            {potong > 0 && <span className="text-xs text-muted-foreground tabular-nums">potong {jt(potong)} belum terpotong</span>}
-          </div>
+          {late > 0 ? <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700 tabular-nums">{jt(late)} lewat jatuh tempo · {pct(late / Math.max(1, open), 0, false)}</span>
+            : <span className="text-xs text-muted-foreground">{open === 0 ? 'tidak ada piutang' : 'belum ada yang lewat jatuh tempo'}</span>}
         </div>
-        <div className="flex h-9 gap-0.5">
+        <div className="flex h-6 gap-0.5">
           {all === 0 && <div className="flex flex-1 items-center rounded-md bg-muted/60 px-3 text-xs text-muted-foreground">tidak ada piutang terbuka</div>}
           {keys.map((k, i) => total[i] > 0 && (
             <div key={k} className={SEGMENT} title={`${ages[k]} · ${jt(total[i])}`} style={{ flexGrow: total[i], flexBasis: 0, backgroundColor: AGE_TONE[k], backgroundImage: SHEEN, color: ink(k) }}>{total[i] / all > 0.08 && share(total[i])}</div>
           ))}
         </div>
-        <ul className="flex flex-wrap gap-x-6 gap-y-1.5 text-xs">
-          {keys.map((k, i) => (
-            <li key={k} className="flex items-center gap-1.5 text-muted-foreground"><span className="size-2.5 rounded-full" style={{ backgroundColor: AGE_TONE[k] }} />{ages[k]} <b className="font-semibold text-foreground tabular-nums">{jt(total[i])}</b></li>
+        {/* a bucket nobody is in only clutters */}
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+          {keys.map((k, i) => total[i] > 0 && (
+            <li key={k} className="flex items-center gap-1.5 text-muted-foreground"><span className="size-2 rounded-full" style={{ backgroundColor: AGE_TONE[k] }} />{ages[k]} <b className="font-semibold text-foreground tabular-nums">{jt(total[i])}</b></li>
           ))}
         </ul>
-      </div>
-
-      <div className="grid gap-x-10 gap-y-6 border-t pt-5 lg:grid-cols-2">
-        <section className="grid content-start gap-2">
-          <h3 className="text-sm font-medium">Per perusahaan</h3>
-          <ul className="grid gap-1">
-            {companies.map(c => {
-              const active = on.includes(c.code)
-              const parts = bucketsOf(c.code)
-              return (
-                <li key={c.code} className={cn('grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-3 rounded-lg py-1.5 transition-opacity', !active && 'opacity-45')}>
-                  <button type="button" aria-pressed={active} aria-label={`${active ? 'Keluarkan' : 'Masukkan'} ${c.name}`} onClick={() => setOn(active ? on.filter(x => x !== c.code) : [...on, c.code])}
-                    className="mt-0.5 grid size-5 place-items-center rounded-full transition-colors" style={active ? { backgroundColor: shade(c.code)[0], color: shade(c.code)[1] } : { boxShadow: 'inset 0 0 0 1.5px var(--border)' }}>
-                    {active && <Check className="size-3" strokeWidth={3} />}
-                  </button>
-                  <span className="grid gap-1.5">
-                    <span className="flex items-baseline justify-between gap-3"><Link href={companyHref(c.code)} className="text-sm font-medium hover:underline">{c.name}</Link><span className="font-semibold tabular-nums">{jt(c.receivable)}</span></span>
-                    <span className="h-2.5" aria-label={`${c.name}: ${keys.map((k, i) => `${ages[k]} ${jt(parts[i])}`).join(', ')}`}>
-                      <span className="flex h-full gap-px overflow-hidden rounded-full" style={{ width: `${Math.max(2, (c.receivable / biggest) * 100)}%` }}>
-                        {keys.map((k, i) => parts[i] > 0 && <span key={k} title={`${ages[k]} · ${jt(parts[i])}`} style={{ flexGrow: parts[i], flexBasis: 0, backgroundColor: AGE_TONE[k] }} />)}
-                      </span>
-                    </span>
-                    <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                      <span>{c.receivable === 0 ? 'tidak ada piutang' : c.overdue > 0 ? <><b className="font-semibold text-red-600">{jt(c.overdue)} lewat</b> · {pct(c.overdue / c.receivable, 0, false)}</> : 'belum ada yang lewat'}</span>
-                      <span>{c.potong > 0 ? `potong ${jt(c.potong)}` : ''}</span>
-                    </span>
+        <ul className="grid gap-0.5 border-t pt-2">
+          {companies.map(c => {
+            const active = on.includes(c.code)
+            const parts = bucketsOf(c.code)
+            return (
+              <li key={c.code} className={cn('grid grid-cols-[1.25rem_7rem_minmax(0,1fr)_6rem_5rem] items-center gap-3 py-1 transition-opacity', !active && 'opacity-45')}
+                title={`${c.name}: ${keys.map((k, i) => `${ages[k]} ${jt(parts[i])}`).join(', ')}${c.potong > 0 ? ` · potong ${jt(c.potong)}` : ''}`}>
+                <button type="button" aria-pressed={active} aria-label={`${active ? 'Keluarkan' : 'Masukkan'} ${c.name}`} onClick={() => setOn(active ? on.filter(x => x !== c.code) : [...on, c.code])}
+                  className="grid size-5 place-items-center rounded-full transition-colors" style={active ? { backgroundColor: shade(c.code)[0], color: shade(c.code)[1] } : { boxShadow: 'inset 0 0 0 1.5px var(--border)' }}>
+                  {active && <Check className="size-3" strokeWidth={3} />}
+                </button>
+                <Link href={companyHref(c.code)} className="truncate text-sm font-medium hover:underline">{c.name}</Link>
+                <span className="h-2">
+                  <span className="flex h-full gap-px overflow-hidden rounded-full" style={{ width: `${Math.max(2, (c.receivable / biggest) * 100)}%` }}>
+                    {keys.map((k, i) => parts[i] > 0 && <span key={k} style={{ flexGrow: parts[i], flexBasis: 0, backgroundColor: AGE_TONE[k] }} />)}
                   </span>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-        <OverdueList bare items={overdue.filter(o => on.includes(o.company))} href={contactHref} />
+                </span>
+                <span className="text-right text-sm font-semibold tabular-nums">{jt(c.receivable)}</span>
+                <span className={cn('text-right text-xs tabular-nums', c.overdue > 0 ? 'font-medium text-red-600' : 'text-muted-foreground')}>{c.receivable === 0 ? '–' : c.overdue > 0 ? `${pct(c.overdue / c.receivable, 0, false)} lewat` : 'lancar'}</span>
+              </li>
+            )
+          })}
+        </ul>
       </div>
+      <OverdueList bare items={overdue.filter(o => on.includes(o.company))} href={contactHref} />
     </div>
   )
 }
@@ -540,33 +529,25 @@ export function Receivables({ companies, aging, ages, overdue, companyHref, cont
 const LATE = (days: number) => (days > 60 ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : days > 30 ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300')
 
 /**
- * The accounts that owe most past their due date (user, 2026-11-27: a plainer list looked unfinished): the name with its code apart,
- * the amount, a bar of its share of the biggest, and how late in the aging colours. A row opens that account's Piutang.
+ * The accounts that owe most past their due date, one line each (user, 2026-11-27: compact): company chip, name, how late in the aging
+ * colours, the amount. The code, documents and whether it is between companies are on hover. A row opens that account's Piutang.
  */
 export function OverdueList({ items, href, bare }: { items: { company: string; contact: string; ic: boolean; docs: number; late: number; open: number }[]; href: (contact: string) => string; bare?: boolean }) {
   const rows = items.slice(0, 5)
-  const most = Math.max(1, ...rows.map(r => r.open))
   return (
-    <section className={cn('grid content-start gap-1', !bare && 'border-t pt-4')}>
+    <section className={cn('grid content-start gap-1 lg:col-span-2', !bare && 'border-t pt-4')}>
       <h3 className="mb-1 text-sm font-medium">Lewat jatuh tempo terbesar</h3>
       {rows.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada piutang lewat jatuh tempo.</p> : (
         <ul className="grid gap-0.5">{rows.map(r => {
           const [, code, name] = r.contact.match(/^\[(.+?)\]\s*(.*)$/) ?? [null, null, r.contact]
           return (
             <li key={`${r.company}|${r.contact}`}>
-              <Link href={href(r.contact)} className="-mx-2 flex items-start gap-3 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-muted/60">
-                <span className="mt-0.5"><Co code={r.company} /></span>
-                <span className="grid min-w-0 flex-1 gap-1">
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="truncate font-medium">{name}</span>
-                    <span className="shrink-0 font-semibold tabular-nums">{jt(r.open)}</span>
-                  </span>
-                  <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="truncate">{code && <span className="font-mono">{code}</span>}{code && ' · '}{r.docs} dokumen{r.ic && ' · antarperusahaan'}</span>
-                    <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', LATE(r.late))}>telat {r.late} hari</span>
-                  </span>
-                  <span className="h-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-red-400/80" style={{ width: `${(r.open / most) * 100}%` }} /></span>
-                </span>
+              <Link href={href(r.contact)} title={`${code ? `${code} · ` : ''}${r.docs} dokumen${r.ic ? ' · antarperusahaan' : ''}`}
+                className="-mx-2 grid grid-cols-[auto_minmax(0,1fr)_auto_5rem] items-center gap-3 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted/60">
+                <Co code={r.company} />
+                <span className="truncate font-medium">{name}</span>
+                <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap', LATE(r.late))}>{r.late} hari</span>
+                <span className="text-right font-semibold tabular-nums">{jt(r.open)}</span>
               </Link>
             </li>
           )
