@@ -266,7 +266,6 @@ export function FleetDays({ days, detail = {} }: { days: FleetDay[]; detail?: Re
   const sum = days.reduce<DayCount>((a, d) => ({ trip: a.trip + d.trip, workshop: a.workshop + d.workshop, idle: a.idle + d.idle }), { trip: 0, workshop: 0, idle: 0 })
   const n = total(sum) || 1
   const fleet = Math.max(1, ...days.map(d => d.trip + d.workshop + d.idle))
-  const rit = days.reduce((n, d) => n + d.rit, 0)
   const at = (date: string, by: number) => { const d = new Date(`${date}T00:00`); d.setDate(d.getDate() + by); return d.getDate() }
   const lead = (new Date(`${days[0].date}T00:00`).getDay() + 6) % 7 // Monday first
   const trail = (7 - ((lead + days.length) % 7)) % 7
@@ -277,16 +276,15 @@ export function FleetDays({ days, detail = {} }: { days: FleetDay[]; detail?: Re
   }
   return (
     <div className="flex h-full flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div>
-          <div className="flex items-baseline gap-2"><span className="text-3xl font-semibold tracking-tight tabular-nums">{pct(sum.trip / n, 0, false)}</span><span className="text-sm text-muted-foreground">truk jalan</span></div>
-          <Facts text={`rata-rata ${num(sum.trip / days.length, 1)} dari ${num(fleet)} truk per hari · ${num(rit)} rit`} className="text-xs text-muted-foreground" />
+      {/* a headline and one line of context; the scale is the only legend (user, 2026-11-29: too dense); rit per day is the chart's and the tooltip's */}
+      <div className="grid gap-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="flex items-baseline gap-2"><span className="text-3xl font-semibold tracking-tight tabular-nums">{pct(sum.trip / n, 0, false)}</span><span className="text-sm text-muted-foreground">truk jalan</span></span>
+          <span className="flex items-center gap-3 text-xs text-muted-foreground">
+            {sum.workshop > 0 && <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-orange-500" />bengkel</span>}
+            <span className="flex items-center gap-1.5">0<span className="h-2 w-14 rounded-full" style={{ backgroundImage: `linear-gradient(90deg, ${SHADE(0)}, ${SHADE(1)})` }} />{num(fleet)}</span></span>
         </div>
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <span>Nganggur <b className="font-semibold text-foreground tabular-nums">{pct(sum.idle / n, 0, false)}</b></span>
-          {sum.workshop > 0 && <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-orange-500" />Bengkel <b className="font-semibold text-foreground tabular-nums">{pct(sum.workshop / n, 0, false)}</b></span>}
-          <span className="flex items-center gap-1.5">0<span className="h-2 w-16 rounded-full" style={{ backgroundImage: `linear-gradient(90deg, ${SHADE(0)}, ${SHADE(1)})` }} />{num(fleet)}</span>
-        </div>
+        <Facts text={`rata-rata ${num(sum.trip / days.length, 1)} dari ${num(fleet)} truk per hari · nganggur ${pct(sum.idle / n, 0, false)}${sum.workshop > 0 ? ` · bengkel ${pct(sum.workshop / n, 0, false)}` : ''}`} className="text-xs text-muted-foreground" />
       </div>
       <div className="flex flex-1 flex-col gap-1.5">
         <div className="grid grid-cols-7 gap-1.5">{['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(w => <div key={w} className="text-center text-[11px] text-muted-foreground">{w}</div>)}</div>
@@ -296,11 +294,10 @@ export function FleetDays({ days, detail = {} }: { days: FleetDay[]; detail?: Re
             <Tooltip key={d.date}>
               <TooltipTrigger render={<button type="button" onClick={() => setOpen(d.date)} className={cn('relative flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-lg border text-xs transition-shadow hover:ring-2 hover:ring-sky-400/60', d.trip === 0 && 'text-muted-foreground')}
                 style={d.trip ? { backgroundColor: SHADE(d.trip / fleet), borderColor: 'transparent' } : undefined} />}>
-                <span className="absolute top-1 left-1.5 text-[10px] leading-none opacity-70">{Number(d.date.slice(8))}</span>
-                <span className="mt-2 text-base leading-tight font-semibold tabular-nums">{d.trip || '–'}</span>
-                <span className="text-[10px] leading-tight tabular-nums opacity-70">{d.rit ? `${d.rit} rit` : ''}</span>
-                {/* the days behind the headline's Bengkel %: trucks in the workshop that day and not running */}
-                {d.workshop > 0 && <span className="absolute top-1 right-1 flex items-center gap-0.5 rounded-full bg-orange-500 px-1 py-px text-[9px] leading-none font-semibold text-white"><Wrench className="size-2.5" />{d.workshop}</span>}
+                <span className="absolute top-1 left-1.5 text-[11px] leading-none text-foreground/60">{Number(d.date.slice(8))}</span>
+                <span className="mt-1.5 text-lg leading-tight font-semibold tabular-nums">{d.trip || '–'}</span>
+                {/* a day with trucks in the workshop (running or not): the count is in the tooltip */}
+                {d.workshop > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-orange-500" />}
               </TooltipTrigger>
               <TooltipContent className="block w-52 max-w-none p-3">
                 <div className="text-xs opacity-70">{long(d.date)}</div>
