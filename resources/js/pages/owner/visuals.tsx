@@ -3,6 +3,7 @@ import { Link, router } from '@inertiajs/react'
 import { ArrowRight, Check, Wrench } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Facts } from '@/components/facts'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -279,7 +280,7 @@ export function FleetDays({ days, detail = {} }: { days: FleetDay[]; detail?: Re
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div>
           <div className="flex items-baseline gap-2"><span className="text-3xl font-semibold tracking-tight tabular-nums">{pct(sum.trip / n, 0, false)}</span><span className="text-sm text-muted-foreground">truk jalan</span></div>
-          <div className="text-xs text-muted-foreground">rata-rata {num(sum.trip / days.length, 1)} dari {num(fleet)} truk per hari · {num(rit)} rit</div>
+          <Facts text={`rata-rata ${num(sum.trip / days.length, 1)} dari ${num(fleet)} truk per hari · ${num(rit)} rit`} className="text-xs text-muted-foreground" />
         </div>
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
           <span>Nganggur <b className="font-semibold text-foreground tabular-nums">{pct(sum.idle / n, 0, false)}</b></span>
@@ -524,7 +525,7 @@ export function TopCustomers({ rows, href }: { rows: CustomerIncome[]; href: (id
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
         <span className="flex items-baseline gap-1.5"><span className="text-2xl font-semibold tracking-tight tabular-nums">{share(top(1))}</span><span className="text-xs text-muted-foreground">dari {rows[0].name}</span></span>
         {rows.length > 3 && <span className="flex items-baseline gap-1.5"><span className="text-2xl font-semibold tracking-tight tabular-nums text-muted-foreground">{share(top(3))}</span><span className="text-xs text-muted-foreground">dari 3 terbesar</span></span>}
-        <span className="text-xs text-muted-foreground">{rows.length} pelanggan · {jt(all)} · masih berutang {jt(owed)}</span>
+        <Facts text={`${rows.length} pelanggan · ${jt(all)} · masih berutang ${jt(owed)}`} className="text-xs text-muted-foreground" />
       </div>
       <ul className="grid gap-3">
         {rows.map((r, i) => {

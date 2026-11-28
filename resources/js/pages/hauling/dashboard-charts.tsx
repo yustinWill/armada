@@ -2,6 +2,7 @@
 // Calm palette (user, 2026-11-26): one blue, green or red only for laba. A click opens what explains the bar.
 import { Link, router } from '@inertiajs/react'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Facts } from '@/components/facts'
 import { Panel } from '@/components/panel'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { jt, num, pct, rp } from '@/lib/format'
@@ -64,6 +65,40 @@ export function RouteChart({ rows, href, detail }: { rows: RouteIncome[]; href: 
   )
 }
 
+export type TruckProfitRow = { id: number; truck: string; profit: number; income: number; trips: number }
+export type TruckProfitData = { total: number; loss: number; avg: number; rows: TruckProfitRow[] }
+
+/** Laba of each truck that ran, best first (over ten trucks: the best seven and the worst three); green above zero, red below. A bar opens the truck for the same scope. */
+export function TruckProfitChart({ data, href, detail }: { data: TruckProfitData; href: (id: number) => string; detail: string }) {
+  const { rows, total, loss, avg } = data
+  return (
+    <Panel title="Laba per truk" href={detail}
+      explain={`Laba tiap truk yang jalan di rentang ini (pendapatan dikurangi upah, solar, bengkel, biaya lain dan leasing), dari yang terbesar. Bila truknya lebih dari 10, yang tampil 7 terbaik dan 3 terburuk. Klik sebuah batang untuk membuka truknya.`}>
+      {rows.length ? (
+        <div className="grid gap-2">
+          <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <Facts text={`${total} truk jalan · rata-rata ${jt(avg)} per truk`} />
+            {loss ? <span className="rounded-md bg-red-100 px-1.5 py-px font-medium text-red-700 tabular-nums">{loss} rugi</span> : <span>tidak ada yang rugi</span>}
+          </span>
+          <ChartContainer config={config} className="h-64 w-full">
+            <BarChart data={rows} layout="vertical" margin={{ right: 64 }} className="cursor-pointer" onClick={e => { const r = rows.find(x => x.truck === e?.activeLabel); if (r) router.visit(href(r.id)) }}>
+              <CartesianGrid horizontal={false} />
+              <XAxis type="number" hide />
+              <YAxis type="category" dataKey="truck" {...axis} width={74} />
+              <ReferenceLine x={0} stroke={INK} />
+              <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => <span className="grid w-full gap-0.5"><span className="font-medium">{item.payload.truck}</span><span className="flex justify-between gap-4 tabular-nums"><span>{num(item.payload.trips)} rit · {jt(item.payload.income)}</span><span>{rp(Number(v))}</span></span></span>} />} />
+              <Bar dataKey="profit" radius={3} barSize={14}>
+                {rows.map(r => <Cell key={r.id} fill={r.profit < 0 ? '#ef4444' : '#22c55e'} />)}
+                <LabelList dataKey="profit" position="right" fontSize={11} fill={INK} formatter={(v: unknown) => jt(Number(v))} />
+              </Bar>
+            </BarChart>
+          </ChartContainer>
+        </div>
+      ) : <Empty>Belum ada truk yang jalan di rentang ini.</Empty>}
+    </Panel>
+  )
+}
+
 /** Trucks that used more solar than the standard of their routes, with the tolerance as a line; a bar opens the truck's claims. */
 export function FuelChart({ rows, tolerance, href, detail }: { rows: FuelTruck[]; tolerance: number; href: (truck: string) => string; detail: string }) {
   return (
@@ -101,7 +136,7 @@ export function DriverBoard({ drivers, query, detail }: { drivers: { total: numb
       explain="Lima sopir dengan rit selesai terbanyak di rentang ini, lengkap dengan tonase, hari kerja dan pendapatan yang dibawanya. Klik satu sopir untuk melihat perhitungannya.">
       {top.length === 0 ? <Empty>Belum ada sopir yang jalan di rentang ini.</Empty> : (
         <div className="grid gap-3">
-          <p className="text-xs text-muted-foreground">{total} sopir jalan · rata-rata {num(avgTrips, 1)} rit per sopir</p>
+          <Facts text={`${total} sopir jalan · rata-rata ${num(avgTrips, 1)} rit per sopir`} className="text-xs text-muted-foreground" />
           <ul className="grid gap-1">
             {top.map((r, i) => {
               const [, code, name] = r.driver.match(/^\[(.+?)\]\s*(.*)$/) ?? [null, null, r.driver]
@@ -115,7 +150,7 @@ export function DriverBoard({ drivers, query, detail }: { drivers: { total: numb
                         <span className="shrink-0 text-sm tabular-nums"><b className="font-semibold">{num(r.trips)}</b> <span className="text-xs text-muted-foreground">rit</span></span>
                       </span>
                       <span className="h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-sky-400" style={{ width: `${(r.trips / most) * 100}%` }} /></span>
-                      <span className="text-xs text-muted-foreground">{num(r.tonnes, 0)} ton · {r.days} hari kerja · {jt(r.income)}</span>
+                      <Facts text={`${num(r.tonnes, 0)} ton · ${r.days} hari kerja · ${jt(r.income)}`} className="text-xs text-muted-foreground" />
                     </span>
                   </Link>
                 </li>

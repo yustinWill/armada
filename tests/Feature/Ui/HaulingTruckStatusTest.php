@@ -43,12 +43,12 @@ class HaulingTruckStatusTest extends TestCase
 
         $this->actingAs($user)->get('/HL')->assertInertia(fn (Page $p) => $p->component('hauling/dashboard')->where('tolerance', 0.1)
             ->where('trucks', fn ($trucks) => collect($trucks)->map(fn ($t) => [$t['code'], $t['status'], $t['detail'], $t['since'], $t['idleLong']])->all() === [
-                ['T1', 'trip', "{$open->number} · Pit → Port · Sopir", '20 Okt', false],
+                ['T1', 'trip', "{$open->number} · Pit → Port · sopir Sopir", '20 Okt', false],
                 ['T2', 'workshop', 'WO-1 · Rem blong', '2026-10-19T06:00:00Z', false], // an instant: the browser shows it in the viewer's zone
                 ['T3', 'idle', 'Jalan terakhir 5 hari lalu', null, true],
                 ['T4', 'inactive', 'Tidak dipakai', null, false],
                 ['T5', 'idle', 'Belum pernah jalan', null, false],
-                ['T6', 'trip', "{$stuck->number} · Pit → Port · Sopir", '18 Okt', false],
+                ['T6', 'trip', "{$stuck->number} · Pit → Port · sopir Sopir", '18 Okt', false],
             ])
             // a surat tugas open 2 days or more is flagged; T1's, out today, is not
             ->where('trucks', fn ($trucks) => collect($trucks)->where('stuck', true)->pluck('code')->all() === ['T6'])

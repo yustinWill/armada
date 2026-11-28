@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { ArrowRight, Ban, Check, Fuel, Gauge, History, Lock, type LucideIcon, MapPinCheck, Pencil, Scissors, Trash2, Truck } from 'lucide-react'
+import { Facts } from '@/components/facts'
 import { InfoTip } from '@/components/info-tip'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ago, clock, dayLabel, stamp, zoneName } from '@/lib/format'
@@ -77,8 +78,8 @@ export function ActivityFeed({ items, rows, all }: { items: Activity[]; rows?: n
                             {dayLabel(a.at) === 'Hari ini' ? clock(a.at) : stamp(a.at, { year: false, zone: false })}
                           </span>
                         </span>
-                        <span className="block truncate text-sm text-muted-foreground">{a.detail}</span>
-                        <span className="block text-xs text-muted-foreground/80">{label} · {a.who ?? 'tidak tercatat'}</span>
+                        <Facts text={a.detail} className="mt-0.5 text-sm text-muted-foreground" />
+                        <span className="mt-0.5 block text-xs text-muted-foreground/80"><span className="font-medium text-foreground/70">{label}</span>{a.who && ` · ${a.who}`}</span>
                       </span>
                     </Row>
                   </li>

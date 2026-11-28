@@ -65,6 +65,18 @@ class HaulingDashboardTest extends TestCase
             ->where('kpis.todo.trips', [])->where('kpis.todo.claims', [])->where('kpis.todo.invoices', [])); // the named items behind the counts
     }
 
+    /** Laba per truk is the same rows as the Laba truk tile: ten trucks or fewer add up to it, best first. */
+    public function test_laba_per_truk_ties_to_the_profit_tile(): void
+    {
+        $profit = null;
+        $this->get('/HL?view=all')->assertInertia(fn (Page $p) => $p->where('kpis.profit', function ($v) use (&$profit) { $profit = $v; return true; })
+            ->where('truckProfit', function ($t) use (&$profit) {
+                $rows = collect($t['rows']);
+
+                return $t['total'] === 2 && $rows->count() === 2 && $rows[0]['profit'] >= $rows[1]['profit'] && $rows->sum('profit') == $profit;
+            }));
+    }
+
     /** The truck × day grid (Kinerja Truk's Hari per truk tab) is the profit rows and the Dasbor's own days (user, 2026-11-24, moved 2026-11-27). */
     public function test_the_fleet_grid_ties_to_the_figures(): void
     {

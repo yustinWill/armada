@@ -1,6 +1,6 @@
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
 import { type DayDetail, type FleetDay, FleetDays } from '../owner/visuals'
-import { DriverBoard, type DriverRow, FuelChart, type FuelTruck, MoneyFlow, type Money, RouteChart, type RouteIncome } from './dashboard-charts'
+import { DriverBoard, type DriverRow, FuelChart, type FuelTruck, MoneyFlow, type Money, RouteChart, type RouteIncome, TruckProfitChart, type TruckProfitData } from './dashboard-charts'
 import { Link, router } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { Banknote, Fuel, TrendingUp, Truck } from 'lucide-react'
@@ -31,6 +31,7 @@ type Props = {
   routes: RouteIncome[]
   drivers: { total: number; avgTrips: number; top: DriverRow[] }
   fuelByTruck: FuelTruck[]
+  truckProfit: TruckProfitData
   activity: Activity[]
   /** the same totals just before (previous period or an equally long range); null for all time or nothing before */
   compare: { label: string; trips: number; tonnes: number; income: number; profit: number } | null
@@ -47,7 +48,7 @@ const chartConfig = {
   t: { label: 'Ton', color: '#0369a1' },
 } satisfies ChartConfig
 
-export default function Dashboard({ scope, periods, kpis: k, chart, money, routes, drivers, fuelByTruck, compare, activity, trucks, tolerance, fleetDays, dayDetail }: Props) {
+export default function Dashboard({ scope, periods, kpis: k, chart, money, routes, drivers, fuelByTruck, truckProfit, compare, activity, trucks, tolerance, fleetDays, dayDetail }: Props) {
   const inPeriod = scope.view === 'period' && scope.period ? { period: scope.period } : {} // list pages filter by period only
   // bars of rit with the tonnes as a line on its own axis, as on Ringkasan (user, 2026-11-27: the 7-day average was confusing)
   // today is not over: its trips are not in yet, so it would read as a dip to nothing
@@ -127,8 +128,11 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
         <Panel className="xl:col-span-2" title="Truk jalan per hari" href={route('hauling.trucks.status', inPeriod)}
           explain="Semua truk × semua hari yang sudah lewat di periode ini. Berapa dari armada yang kerja tiap hari: angka besar di tanggal = berapa truk berbeda yang jalan (makin pekat makin banyak), angka kecil = jumlah rit hari itu; – = tidak ada yang jalan. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka; sisanya nganggur."><FleetDays days={fleetDays} detail={dayDetail} /></Panel>
       </div>
-      <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-4">
-        <MoneyFlow money={money} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} />
+      <div className="grid gap-5 xl:grid-cols-5">
+        <div className="xl:col-span-3"><TruckProfitChart data={truckProfit} href={id => route('hauling.trucks.show', { truck: id, ...inPeriod })} detail={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} /></div>
+        <div className="xl:col-span-2"><MoneyFlow money={money} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} /></div>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <RouteChart rows={routes} detail={route('hauling.reports.show', { report: 'rute', ...inPeriod })} href={id => route('hauling.routes.show', id)} />
         <DriverBoard drivers={drivers} query={inPeriod} detail={route('hauling.reports.show', { report: 'sopir', ...inPeriod })} />
         <FuelChart rows={fuelByTruck} tolerance={tolerance} detail={route('hauling.fuel-claims.index', { tab: 'all', ...inPeriod })} href={truck => route('hauling.fuel-claims.index', { tab: 'all', q: truck })} />

@@ -4,6 +4,7 @@
 import { Link } from '@inertiajs/react'
 import { ArrowRight, CircleCheck, Fuel, type LucideIcon, Receipt, Send, Truck } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Facts } from '@/components/facts'
 import { Panel } from '@/components/panel'
 import { ago, jt, num, pct, when } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -36,7 +37,7 @@ function Tile({ icon: Icon, title, ok, count, all, items }: { icon: LucideIcon; 
               <li key={i.key}>
                 <Link href={i.href} className="grid gap-1 rounded-lg px-2 py-1.5 transition-colors hover:bg-card">
                   <span className="flex items-center justify-between gap-3 text-sm">
-                    <span className="min-w-0"><span className="block truncate">{i.main}</span>{i.sub && <span className="block truncate text-xs text-muted-foreground">{i.sub}</span>}</span>
+                    <span className="min-w-0"><span className="block truncate">{i.main}</span>{i.sub && <span className="block text-xs text-muted-foreground">{i.sub}</span>}</span>
                     <span className="shrink-0 text-right text-xs tabular-nums">{i.end}</span>
                   </span>
                   {i.bar !== undefined && <span className="h-1 rounded-full bg-foreground/5"><span className="block h-full rounded-full bg-amber-400" style={{ width: `${Math.max(6, Math.min(1, i.bar) * 100)}%` }} /></span>}
@@ -70,7 +71,7 @@ export function Worklist({ todo, trucks, counts }: { todo: Todo; trucks: TruckRo
           items={todo.invoices.map(i => ({ key: i.id, href: route('hauling.invoices.show', i.id), main: <b className="font-semibold">{i.customer ?? '–'}</b>, sub: i.number, bar: i.late / 30,
             end: <><span className="font-semibold">{jt(i.left)}</span><div className={cn('font-medium', i.late > 14 ? 'text-red-600' : 'text-amber-700')}>telat {num(i.late)} hari</div></> }))} />
         <Tile icon={Truck} title="Truk perlu dilihat" ok="Semua truk jalan atau terpakai." count={parked.length} all={route('hauling.trucks.status', { status: 'idleLong' })}
-          items={parked.map(t => ({ key: t.id, href: route('hauling.trucks.show', { truck: t.id }), main: <b className="font-semibold">{t.code}</b>, sub: t.detail,
+          items={parked.map(t => ({ key: t.id, href: route('hauling.trucks.show', { truck: t.id }), main: <b className="font-semibold">{t.code}</b>, sub: <Facts text={t.detail} />,
             end: <><span className="font-semibold text-amber-700">{t.idleLong ? 'nganggur' : 'belum ditutup'}</span>{t.since && <div className="text-muted-foreground">sejak {when(t.since, { year: false })}</div>}</> }))} />
       </div>
     </Panel>

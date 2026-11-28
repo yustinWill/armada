@@ -42,7 +42,7 @@ class TruckStatus
             $idle = isset($last[$t->id]) ? (int) BusinessTime::today()->diffInDays($last[$t->id], true) : null;
             [$status, $detail, $since] = match (true) {
                 ! $t->active => ['inactive', 'Tidak dipakai', null],
-                (bool) $trip => ['trip', "{$trip->number} · {$trip->route->origin->name} → {$trip->route->destination->name} · {$trip->driver->name}", $trip->date->translatedFormat('j M')],
+                (bool) $trip => ['trip', "{$trip->number} · {$trip->route->origin->name} → {$trip->route->destination->name} · sopir {$trip->driver->name}", $trip->date->translatedFormat('j M')],
                 (bool) $job => ['workshop', "{$job->number}".($job->complaint ? " · {$job->complaint}" : ''), BusinessTime::iso($job->in_at)],
                 default => ['idle', $idle === null ? 'Belum pernah jalan' : ($idle === 0 ? 'Jalan terakhir hari ini' : "Jalan terakhir {$idle} hari lalu"), null],
             };

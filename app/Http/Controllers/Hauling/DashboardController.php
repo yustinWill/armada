@@ -70,12 +70,25 @@ class DashboardController extends Controller
             'drivers' => $this->drivers($company, $from, $to),
             'fuelByTruck' => $rows->where('standard_liters', '>', 0)->where('fuel_variance', '>', 0)->sortByDesc('fuel_variance')->take(8)->values()
                 ->map(fn ($r) => ['truck' => $r['truck'], 'variance' => round($r['fuel_variance'], 4), 'liters' => round($r['fuel_liters'] - $r['standard_liters'])]),
+            'truckProfit' => $this->truckProfit($rows),
             'compare' => $from ? $this->compare($company, $view, $period, $from, $to) : null,
             ...$this->fleet($company, $rows, $from, $to),
             'activity' => Activity::latest(6),
             'trucks' => TruckStatus::all($rows),
             'tolerance' => $tolerance,
         ]);
+    }
+
+    /** Laba per truk that ran in the scope, best first; over ten trucks it is the best seven and the worst three, so the losers are never cut off. */
+    private function truckProfit(Collection $rows): array
+    {
+        $ran = $rows->where('trips', '>', 0)->sortByDesc('profit')->values();
+        $shown = $ran->count() > 10 ? $ran->take(7)->concat($ran->slice(-3)) : $ran;
+
+        return [
+            'total' => $ran->count(), 'loss' => $ran->where('profit', '<', 0)->count(), 'avg' => $ran->count() ? round($ran->avg('profit')) : 0,
+            'rows' => $shown->map(fn ($r) => ['id' => $r['truck_id'], 'truck' => $r['truck'], 'profit' => round($r['profit']), 'income' => round($r['income']), 'trips' => $r['trips']])->values(),
+        ];
     }
 
     /** The routes that earned most in the scope: trips, tonnes and income. */

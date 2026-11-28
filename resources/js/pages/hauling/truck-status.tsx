@@ -2,6 +2,7 @@
 import { Link, router } from '@inertiajs/react'
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Fuel, Search, TrendingDown, Truck as TruckIcon, Wrench } from 'lucide-react'
 import { cloneElement, type ReactNode, useState } from 'react'
+import { Facts } from '@/components/facts'
 import { StatusChip, type StatusStyle } from '@/components/status-board'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -104,7 +105,7 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
       )}
     </Tooltip>
   ))
-  const detail = (t: TruckRow) => <>{t.detail}{t.since && <span className="text-muted-foreground"> · sejak {when(t.since, { year: false })}</span>}</>
+  const detail = (t: TruckRow) => <Facts text={t.detail + (t.since ? ` · sejak ${when(t.since, { year: false })}` : '')} className="text-muted-foreground" />
 
   return (
     <Card className="gap-0 pb-0">
