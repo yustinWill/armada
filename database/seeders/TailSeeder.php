@@ -46,6 +46,7 @@ class TailSeeder extends Seeder
         $kt = Company::where('code', Company::KANTIN)->firstOrFail();
 
         $this->restock($ws, WorkOrder::withoutGlobalScopes()->where('company_id', $ws->id)->where('number', 'like', 'TA-%')->with('lines')->get()->flatMap->lines, 0.9);
+        $this->settleSeptember($ws);
         $this->restock($kt, Sale::withoutGlobalScopes()->where('company_id', $kt->id)->with('lines')->get()->flatMap->lines, 0.6);
         $stays = $this->workshop($ws);
         $this->hauling($hl, $stays);
@@ -61,21 +62,44 @@ class TailSeeder extends Seeder
     private function restock(Company $company, $lines, float $factor): void
     {
         $items = Item::where('company_id', $company->id)->where('kind', '!=', 'service')->where('buy_price', '>', 0)->get()->keyBy('id'); // the sheet has no buy price for many parts: those stay as they are
-        $week = $lines->filter(fn ($l) => isset($items[$l->item_id]))->groupBy('item_id')->map(fn ($g) => (int) ceil($g->sum('qty') * $factor));
+        $week = $lines->filter(fn ($l) => isset($items[$l->item_id]))->groupBy('item_id')->map(fn ($g) => $g->sum('qty') * $factor);
         $suppliers = Purchase::withoutGlobalScopes()->where('company_id', $company->id)->distinct()->pluck('contact_id')->values();
+        // terms by company: the workshop's parts houses give 30 days, the grosir 14; what was paid, when, as a share of the bill, by week
+        $workshop = $company->code === Company::WORKSHOP;
+        $terms = $workshop ? 30 : 14;
+        $paid = $workshop ? [0 => [27, 1.0], 1 => [29, 0.6]] : [0 => [13, 1.0], 1 => [14, 1.0], 3 => [14, 1.0]];
+        $busy = [1.0, 1.15, 0.95, 1.2, 1.05, 1.1]; // no two weeks buy the same: a busier week, a quiet one, and each part a little different
 
         foreach (['2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05', '2026-11-12', '2026-11-19'] as $w => $date) {
             $credit = $w % 3 !== 2;
             $purchase = Purchase::create(['company_id' => $company->id, 'number' => Numbers::next(Purchase::class, $company->id, 'PB', $date),
                 'supplier_invoice' => 'INV-'.str_replace('-', '', substr($date, 2)).'-'.$company->id, 'date' => $date,
                 'contact_id' => $suppliers[$w % $suppliers->count()], 'payment' => $credit ? 'credit' : 'cash',
-                'due_on' => $credit ? Carbon::parse($date)->addDays(14)->toDateString() : null]);
+                'due_on' => $credit ? Carbon::parse($date)->addDays($terms)->toDateString() : null]);
             foreach ($week as $itemId => $qty) {
-                $purchase->lines()->create(['item_id' => $itemId, 'qty' => $qty, 'price' => $items[$itemId]->buy_price]);
+                $jitter = 1 + ((crc32("{$itemId}-{$w}") % 21) - 10) / 100; // ±10 %, the same every seed
+                $purchase->lines()->create(['item_id' => $itemId, 'qty' => max(1, (int) ceil($qty * $busy[$w] * $jitter)), 'price' => $items[$itemId]->buy_price]);
             }
             $purchase->post();
-            if ($credit && $w < 2) {
-                PurchasePayment::create(['purchase_id' => $purchase->id, 'date' => Carbon::parse($date)->addDays(12)->toDateString(), 'amount' => round($purchase->fresh()->total / 2, -3), 'note' => 'Cicilan']);
+            if ($credit && isset($paid[$w])) {
+                [$after, $share] = $paid[$w];
+                PurchasePayment::create(['purchase_id' => $purchase->id, 'date' => Carbon::parse($date)->addDays($after)->toDateString(),
+                    'amount' => $share < 1 ? round($purchase->fresh()->total * $share, -3) : $purchase->fresh()->total, 'note' => $share < 1 ? 'Cicilan' : 'Lunas']);
+            }
+        }
+    }
+
+    /**
+     * September's credit purchases (from the sheet, none paid there) as a workshop really pays: most settled around their due
+     * date (late ones a week or two after), the big one in two instalments, a small one forgotten. [purchase number => [date, amount|null for all]]
+     */
+    private function settleSeptember(Company $ws): void
+    {
+        $pay = ['PB-2609-0001' => [['2026-10-21', null]], 'PB-2609-0002' => [['2026-10-24', null]], 'PB-2609-0004' => [['2026-10-27', null]],
+            'PB-2609-0005' => [['2026-11-05', null]], 'PB-2609-0007' => [['2026-10-21', 30000000], ['2026-11-05', 10000000]]];
+        foreach (Purchase::withoutGlobalScopes()->where('company_id', $ws->id)->whereIn('number', array_keys($pay))->get() as $purchase) {
+            foreach ($pay[$purchase->number] as [$date, $amount]) {
+                PurchasePayment::create(['purchase_id' => $purchase->id, 'date' => $date, 'amount' => $amount ?? $purchase->total, 'note' => $amount ? 'Cicilan' : 'Lunas']);
             }
         }
     }

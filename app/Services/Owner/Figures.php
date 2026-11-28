@@ -8,6 +8,7 @@ use App\Models\Hauling\Expense;
 use App\Models\Hauling\Invoice;
 use App\Models\Kantin\Sale;
 use App\Models\Period;
+use App\Models\Purchase;
 use App\Models\Shared\Employee;
 use App\Models\Shared\OperatingCost;
 use App\Models\Shared\PaySlip;
@@ -246,9 +247,7 @@ class Figures
         $row = fn (string $company, string $contact, string $doc, $date, $due, float $amount, float $paid, bool $ic = false, ?string $note = null) => [
             'company' => $company, 'contact' => $contact, 'doc' => $doc, 'date' => $date->toDateString(), 'due' => $due->toDateString(),
             'amount' => $amount, 'paid' => $paid, 'open' => round($amount - $paid, 2), 'late' => $late = (int) $due->diffInDays(BusinessTime::today(), false),
-            'age' => match (true) {
-                $late <= 0 => 'current', $late <= 30 => 'd30', $late <= 60 => 'd60', $late <= 90 => 'd90', default => 'older'
-            },
+            'age' => self::age($late),
             'ic' => $ic, 'note' => $note,
         ];
         $hl = Invoice::withoutGlobalScopes()->where('company_id', $this->companies[Company::HAULING]->id)->with('customer')->withSum('payments', 'amount')->get()
@@ -261,6 +260,45 @@ class Figures
             ->map(fn (Sale $s) => $row(Company::KANTIN, $s->contact?->label ?? 'Umum', $s->number, $s->date, $s->date, $s->total, 0.0));
 
         return $hl->concat($ws)->concat($kt)->sortByDesc('late')->values();
+    }
+
+    /** The aging bucket (a key of AGES) of a document that is `$late` days past its due date. */
+    public static function age(int $late): string
+    {
+        return match (true) {
+            $late <= 0 => 'current', $late <= 30 => 'd30', $late <= 60 => 'd60', $late <= 90 => 'd90', default => 'older'
+        };
+    }
+
+    /** Every open credit purchase (Hutang) of Bengkel and Kantin as of today, aged like receivables(): what the owner owes suppliers. */
+    public function payables(): Collection
+    {
+        return collect([Company::WORKSHOP, Company::KANTIN])->flatMap(fn (string $co) => Purchase::withoutGlobalScopes()->where('company_id', $this->companies[$co]->id)->unpaid()->get()
+            ->map(fn (Purchase $p) => ['company' => $co, 'contact' => $p->contact->label, 'doc' => $p->number, 'open' => round($p->total - $p->paid, 2),
+                'late' => $late = (int) ($p->due_on ?? $p->date)->diffInDays(BusinessTime::today(), false), 'age' => self::age($late)]))->values();
+    }
+
+    /**
+     * What falls due, as the owner sees the weeks ahead: customer receivables to collect (`in`) and supplier purchases to pay (`out`)
+     * by due date: already late, each of the next four weeks from today, and later. Their documents are the open ones of
+     * receivables() and payables(), so the buckets add up to Piutang and Hutang. Not cash: salaries and the day a payment really comes are not in it.
+     */
+    public function dueSchedule(): array
+    {
+        $today = BusinessTime::today();
+        $slot = fn (int $late) => $late > 0 ? 'late' : (-$late < 28 ? 'w'.(intdiv(-$late, 7) + 1) : 'later');
+        $side = fn (Collection $rows) => $rows->groupBy(fn ($r) => $slot($r['late']))->map(fn ($g) => [
+            'sum' => (float) $g->sum('open'), 'docs' => $g->count(),
+            'top' => $g->groupBy('contact')->map(fn ($c, $name) => ['name' => $name, 'open' => (float) $c->sum('open')])->sortByDesc('open')->take(3)->values()->all(),
+        ]);
+        $in = $side($this->receivables());
+        $out = $side($this->payables());
+        $span = fn (int $w) => $today->copy()->addDays(7 * ($w - 1))->translatedFormat('j M').'–'.$today->copy()->addDays(7 * $w - 1)->translatedFormat('j M');
+
+        return collect(['late' => 'Sudah lewat', 'w1' => $span(1), 'w2' => $span(2), 'w3' => $span(3), 'w4' => $span(4), 'later' => 'Setelah '.$today->copy()->addDays(27)->translatedFormat('j M')])
+            ->map(fn ($label, $key) => ['key' => $key, 'label' => $label,
+                'in' => $in[$key]['sum'] ?? 0.0, 'inDocs' => $in[$key]['docs'] ?? 0, 'inTop' => $in[$key]['top'] ?? [],
+                'out' => $out[$key]['sum'] ?? 0.0, 'outDocs' => $out[$key]['docs'] ?? 0, 'outTop' => $out[$key]['top'] ?? []])->values()->all();
     }
 
     /**

@@ -75,6 +75,15 @@ class OwnerPagesTest extends TestCase
             $this->assertEqualsWithDelta($co[$code]['receivable'], collect($props['aging'])->firstWhere('code', $code)['current']
                 + collect($props['aging'])->where('code', $code)->sum(fn ($r) => $r['d30'] + $r['d60'] + $r['d90'] + $r['older']), 0.01, "{$code} aging");
         }
+        // what falls due, week by week, adds up to Piutang (all three companies) and to the open credit purchases (Hutang): nothing is lost between the buckets
+        $owed = \App\Models\Purchase::withoutGlobalScopes()->unpaid()->get()->sum(fn ($p) => $p->total - $p->paid);
+        $this->assertGreaterThan(0, $owed);
+        $this->assertSame(['late', 'w1', 'w2', 'w3', 'w4', 'later'], collect($props['upcoming'])->pluck('key')->all());
+        $this->assertEqualsWithDelta($owed, collect($props['upcoming'])->sum('out'), 0.01, 'hutang by due week');
+        $this->assertEqualsWithDelta(collect($props['perCompany'])->sum('receivable'), collect($props['upcoming'])->sum('in'), 0.01, 'piutang by due week');
+        $this->assertEqualsWithDelta(collect($props['perCompany'])->sum('overdue'), $props['upcoming'][0]['in'], 0.01, 'the late column is the overdue piutang');
+        $this->assertEqualsWithDelta(collect($props['fleet'])->sum('income'), collect($props['customers'])->sum('income'), 0.01, 'the customers split the trucks\' income');
+        $this->assertSame(collect($props['customers'])->pluck('income')->sortDesc()->values()->all(), collect($props['customers'])->pluck('income')->values()->all(), 'biggest first');
         $this->assertArrayNotHasKey('trend', $props, 'the page shows the picked period only, no other periods');
         $this->assertEqualsWithDelta($co['HL']['margin'], collect($props['fleet'])->sum('profit'), 0.01);
         $this->assertSame((int) collect($props['fleet'])->sum('trips'), (int) collect($props['fleetDays'])->sum('rit'), 'the rit of each day add up to the rit of the trucks');

@@ -4,7 +4,7 @@ import { Panel } from '@/components/panel'
 import { Badge } from '@/components/ui/badge'
 import { jt } from '@/lib/format'
 import { OwnerLayout, OwnerPeriodPicker, useOwnerRoute } from './parts'
-import { type AgingRow, type DayDetail, type FleetDay, FleetDays, CompanyChart, Receivables, RitTrend, RitSmoothed } from './visuals'
+import { type AgingRow, type CustomerIncome, type DueWeek, type DayDetail, type FleetDay, FleetDays, CompanyChart, CostBreakdown, DueSchedule, Receivables, RitTrend, TopCustomers, RitSmoothed } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
@@ -17,12 +17,14 @@ type Props = {
   tonnesByDay: Record<string, number>
   costs: { label: string; amount: number; company: string }[]
   fleetDays: FleetDay[]
+  customers: CustomerIncome[]
   dayDetail: Record<string, DayDetail>
   aging: AgingRow[]
+  upcoming: DueWeek[]
   ages: Record<string, string>
 }
 
-export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, tonnesByDay, costs, fleetDays, dayDetail, aging, ages }: Props) {
+export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, tonnesByDay, costs, fleetDays, customers, dayDetail, aging, upcoming, ages }: Props) {
   const to = useOwnerRoute()
   // the trucks are Hauling's page (user, 2026-11-26: one page per topic), opened on the same period
 
@@ -34,6 +36,10 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
           <Receivables companies={perCompany} aging={aging} ages={ages} overdue={overdue}
             companyHref={code => (code === 'HL' ? route('hauling.invoices.index', { company: 'HL', status: 'open' }) : code === 'WS' ? route('workshop.receivables.index', { company: 'WS' }) : route('kantin.debts.index', { company: 'KT' }))}
             contactHref={contact => to('owner.receivables', { cari: contact })} />
+        </Panel>
+        <Panel title="Jatuh tempo ke depan" href={to('owner.receivables')}
+          explain="Yang jatuh tempo minggu demi minggu dari hari ini: batang ke atas = piutang pelanggan yang jatuh tempo (masuk), batang ke bawah = hutang ke pemasok yang jatuh tempo (keluar), angka di bawah = selisihnya. Kolom merah = yang sudah lewat jatuh tempo; kolom terakhir = lebih dari 4 minggu lagi. Jumlah semua kolom = Piutang di atas dan Hutang Bengkel dan Kantin. Ini tanggal jatuh tempo, bukan kas: gaji dan tanggal bayar sebenarnya tidak termasuk. Arahkan ke batang untuk melihat siapa yang terbesar; klik membuka Piutang atau Hutang.">
+          <DueSchedule weeks={upcoming} receivablesHref={to('owner.receivables')} payablesHref={route('shared.payables.index', { company: 'WS' })} />
         </Panel>
       </Section>
 
@@ -56,6 +62,16 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
           <Panel className="xl:col-span-2" title="Tren rit" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
             explain="Arah rit di periode ini: rit per hari dihaluskan rata-rata 3 hari (garis tebal) terhadap rata-rata periode (garis putus-putus), dan rit tiap truk yang jalan (garis putus-putus biru: naik berarti truknya lebih giat, bukan sekadar lebih banyak truk), lalu rata-rata rit tiap hari dalam seminggu. Hari tersibuk ada di grafik sebelahnya.">
             <RitSmoothed days={fleetDays} />
+          </Panel>
+        </div>
+        <div className="grid gap-5 xl:grid-cols-5">
+          <Panel className="xl:col-span-3" title="Pelanggan terbesar" href={route('hauling.customers.index', { company: 'HL' })}
+            explain="Dari pelanggan mana pendapatan Hauling periode ini datang, terbesar dulu: persen dari yang terbesar dan tiga terbesar menunjukkan seberapa bergantung pada sedikit pelanggan, tiap pelanggan dengan rute utamanya, jumlah truk, rit, tonase, tarif per ton, dan sisa piutangnya (merah = yang sudah telat). Pendapatan sama dengan pendapatan truk di grafik atas. Klik nama membuka halaman pelanggannya.">
+            <TopCustomers rows={customers} href={id => route('hauling.customers.show', { company: 'HL', contact: id })} />
+          </Panel>
+          <Panel className="xl:col-span-2" title="Ke mana biaya pergi" href={to('owner.profit')}
+            explain="Biaya di grafik pertama dibuka satu per satu: biaya Hauling per jenis (solar, gaji sopir, bengkel, …), HPP Bengkel dan Kantin, dan leasing, terbesar dulu dengan porsinya dari seluruh biaya. Klik satu baris untuk melihat Laba Rugi perusahaannya. Gaji, Biaya Operasional dan bagian mitra ada di Laba Rugi.">
+            <CostBreakdown costs={costs} href={code => to('owner.profit', { co: code })} />
           </Panel>
         </div>
       </Section>

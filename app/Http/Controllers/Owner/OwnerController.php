@@ -85,6 +85,8 @@ class OwnerController extends Controller implements HasMiddleware
             'aging' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->map(fn ($co) => ['code' => $co]
                 + collect(array_keys(Figures::AGES))->mapWithKeys(fn ($age) => [$age => (float) $open($co)->where('age', $age)->sum('open')])->all()),
             'ages' => Figures::AGES,
+            // what falls due to collect and to pay, late and week by week from today (Hutang is Bengkel's and Kantin's: Hauling has no purchases)
+            'upcoming' => $this->figures->dueSchedule(),
             // not 'companies': that name is the shared list the top bar's switch reads
             'perCompany' => collect([
                 [Company::HAULING, $trucks->sum('income'), $trucks->sum('profit'), 'laba truk'],
@@ -109,6 +111,17 @@ class OwnerController extends Controller implements HasMiddleware
             'tonnesByDay' => $period ? \App\Models\Hauling\Trip::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'done')
                 ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->groupBy('date')
                 ->selectRaw('date, SUM(billed_kg) / 1000.0 t')->toBase()->get()->mapWithKeys(fn ($r) => [substr((string) $r->date, 0, 10) => round((float) $r->t, 1)]) : (object) [],
+            // who the period's income came from (the trucks' income, split by customer), biggest first, with what each still owes
+            'customers' => $period ? \App\Models\Hauling\Trip::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'done')->with('customer:id,code,name', 'route.origin', 'route.destination')
+                ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get()->groupBy('customer_id')
+                ->map(function ($t) use ($receivables) {
+                    $owed = $receivables->where('company', Company::HAULING)->where('contact', $t[0]->customer?->label);
+
+                    return ['id' => $t[0]->customer_id, 'name' => $t[0]->customer?->label ?? '–', 'trips' => $t->count(), 'trucks' => $t->pluck('truck_id')->unique()->count(),
+                        'tonnes' => round($t->sum('billed_kg') / 1000, 1), 'income' => (float) $t->sum('income'),
+                        'route' => ($r = $t->groupBy('route_id')->sortByDesc(fn ($g) => $g->sum('income'))->first()->first()->route) ? "{$r->origin?->name} → {$r->destination?->name}" : null,
+                        'open' => (float) $owed->sum('open'), 'late' => (float) $owed->where('late', '>', 0)->sum('open'), 'lateDays' => (int) $owed->max('late')];
+                })->sortByDesc('income')->values() : [],
             'lossTrucks' => $trucks->where('profit', '<', 0)->sortBy('profit')->values()->map(fn ($r) => Arr::only($r, ['truck', 'partner', 'profit'])),
             'overdue' => $receivables->where('late', '>', 0)->groupBy(fn ($r) => "{$r['company']}|{$r['contact']}")
                 ->map(fn ($rows) => ['company' => $rows[0]['company'], 'contact' => $rows[0]['contact'], 'ic' => $rows[0]['ic'],

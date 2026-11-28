@@ -505,6 +505,131 @@ export function Receivables({ companies, aging, ages, overdue, companyHref, cont
   )
 }
 
+export type CustomerIncome = { id: number; name: string; trips: number; trucks: number; tonnes: number; income: number; route: string | null; open: number; late: number; lateDays: number }
+
+/**
+ * Who the period's Hauling income came from (user, 2026-11-28): one block per customer, biggest first: its income, share, main
+ * route, trucks, rit, tonnes and rate per ton, and what it still owes (late in red). On top how concentrated the income is
+ * (top 1 and top 3). A name opens that customer's page.
+ */
+export function TopCustomers({ rows, href }: { rows: CustomerIncome[]; href: (id: number) => string }) {
+  const all = rows.reduce((n, r) => n + r.income, 0)
+  if (all === 0) return <p className="py-6 text-center text-sm text-muted-foreground">belum ada pendapatan di periode ini</p>
+  const share = (n: number) => pct(n / all, 0, false)
+  const top = (n: number) => rows.slice(0, n).reduce((a, r) => a + r.income, 0)
+  const biggest = rows[0].income
+  const owed = rows.reduce((n, r) => n + r.open, 0)
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+        <span className="flex items-baseline gap-1.5"><span className="text-2xl font-semibold tracking-tight tabular-nums">{share(top(1))}</span><span className="text-xs text-muted-foreground">dari {rows[0].name}</span></span>
+        {rows.length > 3 && <span className="flex items-baseline gap-1.5"><span className="text-2xl font-semibold tracking-tight tabular-nums text-muted-foreground">{share(top(3))}</span><span className="text-xs text-muted-foreground">dari 3 terbesar</span></span>}
+        <span className="text-xs text-muted-foreground">{rows.length} pelanggan · {jt(all)} · masih berutang {jt(owed)}</span>
+      </div>
+      <ul className="grid gap-3">
+        {rows.map((r, i) => {
+          const tone = SHADES[i % SHADES.length][0]
+          return (
+            <li key={r.id} className="grid gap-1.5 rounded-xl bg-muted/40 p-3 ring-1 ring-foreground/5">
+              <div className="flex items-baseline justify-between gap-3">
+                <Link href={href(r.id)} className="min-w-0 truncate text-sm font-medium hover:underline">{r.name}</Link>
+                <span className="shrink-0 tabular-nums"><b className="text-sm font-semibold">{jt(r.income)}</b> <span className="text-xs text-muted-foreground">{share(r.income)}</span></span>
+              </div>
+              <span className="h-2 rounded-full bg-foreground/5"><span className="block h-full rounded-full" style={{ width: `${Math.max(2, (r.income / biggest) * 100)}%`, backgroundColor: tone }} /></span>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                <span title="Rute dengan pendapatan terbesar">{r.route ?? '–'} · {num(r.trucks)} truk · {num(r.trips)} rit · {num(r.tonnes, 0)} t · {rp(Math.round(r.income / Math.max(1, r.tonnes * 1000)) * 1000)}/t</span>
+                <span>{r.open === 0 ? 'lunas' : <>piutang <b className="font-semibold text-foreground">{jt(r.open)}</b>{r.late > 0 && <span className="font-medium text-red-600"> · {jt(r.late)} telat {num(r.lateDays)} hari</span>}</>}</span>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+export type CostLine = { label: string; amount: number; company: string }
+
+/**
+ * Where the period's costs went (user, 2026-11-28): the Biaya of the chart opened up, one line per cost, biggest first, with the
+ * company that bears it and its share; the small ones past eight are summed. A line opens that company's Laba Rugi.
+ */
+export function CostBreakdown({ costs, href }: { costs: CostLine[]; href: (code: string) => string }) {
+  const all = costs.reduce((n, c) => n + c.amount, 0)
+  if (all === 0) return <p className="py-6 text-center text-sm text-muted-foreground">belum ada biaya di periode ini</p>
+  const shown = costs.slice(0, 8), rest = costs.slice(8).reduce((n, c) => n + c.amount, 0)
+  const biggest = costs[0].amount
+  return (
+    <div className="grid gap-3">
+      <div className="flex items-baseline gap-2"><span className="text-2xl font-semibold tracking-tight tabular-nums">{jt(all)}</span><span className="text-xs text-muted-foreground">biaya · {pct(costs[0].amount / all, 0, false)} dari {costs[0].label}</span></div>
+      <ul className="grid gap-1">
+        {shown.map(c => (
+          <li key={`${c.company}-${c.label}`} className="grid grid-cols-[2rem_minmax(0,1fr)_5rem_2.5rem] items-center gap-x-3 gap-y-0.5 py-0.5 text-sm">
+            <Co code={c.company} />
+            <Link href={href(c.company)} className="truncate hover:underline">{c.label}</Link>
+            <span className="text-right font-semibold tabular-nums">{jt(c.amount)}</span>
+            <span className="text-right text-xs text-muted-foreground tabular-nums">{pct(c.amount / all, 0, false)}</span>
+            <span className="col-span-4 -mt-0.5 h-1 rounded-full bg-foreground/5"><span className="block h-full rounded-full bg-slate-400" style={{ width: `${Math.max(1.5, (c.amount / biggest) * 100)}%` }} /></span>
+          </li>
+        ))}
+        {rest > 0 && <li className="flex justify-between border-t pt-1.5 text-xs text-muted-foreground"><span>{costs.length - 8} lainnya</span><span className="tabular-nums">{jt(rest)} · {pct(rest / all, 0, false)}</span></li>}
+      </ul>
+    </div>
+  )
+}
+
+const DEBT = { masuk: '#3b82f6', keluar: '#64748b' }
+
+export type DueWeek = { key: string; label: string; in: number; inDocs: number; inTop: { name: string; open: number }[]; out: number; outDocs: number; outTop: { name: string; open: number }[] }
+
+/**
+ * What falls due, week by week from today (user, 2026-11-28; the forward side of Piutang's aging): bars up for what customers
+ * owe and is due in that week, bars down for what is due to suppliers, the net under each week, and the late ones first. A bar
+ * opens Piutang or Hutang (the company owing most). Due dates, not cash: salaries and the day payment really comes are not in it.
+ */
+export function DueSchedule({ weeks, receivablesHref, payablesHref }: { weeks: DueWeek[]; receivablesHref: string; payablesHref: string }) {
+  const ahead = weeks.filter(w => w.key !== 'late' && w.key !== 'later')
+  const sum = (ws: DueWeek[], k: 'in' | 'out') => ws.reduce((n, w) => n + w[k], 0)
+  const biggest = Math.max(1, ...weeks.map(w => Math.max(w.in, w.out)))
+  const half = 84 // px of bar for the biggest amount, up and down
+  const high = (v: number) => (v > 0 ? Math.max(3, (v / biggest) * half) : 0)
+  const net = sum(ahead, 'in') - sum(ahead, 'out')
+  const peak = [...ahead].sort((a, b) => b.out - a.out)[0]
+  const tip = (w: DueWeek, side: 'in' | 'out') => `${side === 'in' ? 'Piutang' : 'Hutang'} ${w.label} · ${rp(w[side])} · ${side === 'in' ? w.inDocs : w.outDocs} dokumen\n${(side === 'in' ? w.inTop : w.outTop).map(t => `${t.name} ${jt(t.open)}`).join('\n')}`
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
+        <div><div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Masuk 4 minggu ke depan</div><div className="text-xl font-semibold tracking-tight tabular-nums" style={{ color: DEBT.masuk }}>{jt(sum(ahead, 'in'))}</div></div>
+        <div><div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Keluar (hutang)</div><div className="text-xl font-semibold tracking-tight tabular-nums" style={{ color: DEBT.keluar }}>{jt(sum(ahead, 'out'))}</div></div>
+        <div><div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Selisih</div><div className={cn('text-xl font-semibold tracking-tight tabular-nums', net < 0 && 'text-red-600')}>{net < 0 ? '−' : '+'}{jt(Math.abs(net))}</div></div>
+        <span className="ml-auto text-xs text-muted-foreground">
+          {sum([weeks[0]], 'in') + sum([weeks[0]], 'out') > 0 && <>sudah lewat: <b className="font-semibold text-red-600">{jt(weeks[0].in)}</b> ditagih · <b className="font-semibold text-red-600">{jt(weeks[0].out)}</b> dibayar</>}
+          {peak && peak.out > 0 && <><br />hutang terbesar minggu {peak.label}: {jt(peak.out)}</>}
+        </span>
+      </div>
+      <div className="grid grid-cols-6 gap-2 max-sm:grid-cols-3">
+        {weeks.map(w => (
+          <div key={w.key} className={cn('grid justify-items-stretch rounded-xl px-2 pb-2 pt-1.5', w.key === 'late' ? 'bg-red-50 dark:bg-red-500/10' : 'bg-muted/40')}>
+            <div className={cn('text-center text-xs leading-tight font-medium', w.key === 'late' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground')}>{w.label}</div>
+            <div className="flex flex-col items-center justify-end pt-1" style={{ height: half + 20 }}>
+              {w.in > 0 && <span className="mb-0.5 text-[11px] font-semibold tabular-nums">{jt(w.in)}</span>}
+              <button type="button" disabled={!w.in} title={w.in ? tip(w, 'in') : undefined} onClick={() => router.visit(receivablesHref)}
+                className="w-3/5 rounded-t-md enabled:cursor-pointer enabled:hover:opacity-80" style={{ height: high(w.in), backgroundColor: DEBT.masuk }} />
+            </div>
+            <div className="h-px bg-foreground/20" />
+            <div className="flex flex-col items-center justify-start pb-1" style={{ height: half / 3 + 20 }}>
+              <button type="button" disabled={!w.out} title={w.out ? tip(w, 'out') : undefined} onClick={() => router.visit(payablesHref)}
+                className="w-3/5 rounded-b-md enabled:cursor-pointer enabled:hover:opacity-80" style={{ height: Math.min(high(w.out), half / 3), backgroundColor: DEBT.keluar }} />
+              {w.out > 0 && <span className="mt-0.5 text-[11px] font-semibold tabular-nums">{jt(w.out)}</span>}
+            </div>
+            <div className={cn('text-center text-[11px] tabular-nums', w.in - w.out < 0 ? 'font-medium text-red-600' : 'text-muted-foreground')}>{w.in || w.out ? `${w.in - w.out < 0 ? '−' : '+'}${jt(Math.abs(w.in - w.out))}` : '–'}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** How late, in the same steps as the aging buckets: up to 30 days amber, to 60 orange, beyond red. */
 const LATE = (days: number) => (days > 60 ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : days > 30 ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300')
 
