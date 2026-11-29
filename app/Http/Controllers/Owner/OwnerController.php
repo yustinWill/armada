@@ -61,6 +61,39 @@ class OwnerController extends Controller implements HasMiddleware
         return $this->figures->periodCode($request->query('bulan') ?? $request->query('periode'));
     }
 
+    /**
+     * Pendapatan and laba per company in the periods (or months) the owner compares with, as the chart counts them (user, 2026-11-29):
+     * `?banding=2026-10-P1,2026-09-P2`, by default the one just before. `options` is every earlier one to pick from; null when there is none.
+     */
+    private function versus(Request $request, ?string $code): ?array
+    {
+        $options = $this->figures->earlier($code);
+        if ($options->isEmpty()) {
+            return null;
+        }
+        $asked = array_filter(explode(',', (string) $request->query('banding')));
+        $picked = $options->filter(fn ($o) => in_array($o['value'], $asked, true))->take(4)->values();
+        $picked = $picked->isEmpty() ? $options->take(1) : $picked;
+
+        return [
+            'options' => $options,
+            'items' => $picked->map(function ($o) {
+                $trucks = $this->figures->trucks($o['value']);
+                $ws = $this->figures->workshop($o['value']);
+                $kt = $this->figures->kantin($o['value']);
+
+                return [
+                    'code' => $o['value'], 'name' => $o['short'],
+                    'companies' => [
+                        Company::HAULING => ['sales' => $trucks->sum('income'), 'margin' => $trucks->sum('profit')],
+                        Company::WORKSHOP => ['sales' => $ws['sales'] ?? 0, 'margin' => $ws['margin'] ?? 0],
+                        Company::KANTIN => ['sales' => $kt['amount'] ?? 0, 'margin' => $kt['margin'] ?? 0],
+                    ],
+                ];
+            })->values(),
+        ];
+    }
+
     public function index(Request $request)
     {
         $code = $this->code($request);
@@ -86,7 +119,6 @@ class OwnerController extends Controller implements HasMiddleware
                 + collect(array_keys(Figures::AGES))->mapWithKeys(fn ($age) => [$age => (float) $open($co)->where('age', $age)->sum('open')])->all()),
             'ages' => Figures::AGES,
             // what falls due to collect and to pay, late and week by week from today (Hutang is Bengkel's and Kantin's: Hauling has no purchases)
-            'upcoming' => $this->figures->dueSchedule(),
             // not 'companies': that name is the shared list the top bar's switch reads
             'perCompany' => collect([
                 [Company::HAULING, $trucks->sum('income'), $trucks->sum('profit'), 'laba truk'],
@@ -97,6 +129,8 @@ class OwnerController extends Controller implements HasMiddleware
                 'receivable' => $open($c[0])->sum('open'), 'overdue' => $open($c[0])->where('late', '>', 0)->sum('open'),
                 'potong' => $deductions->where('company', $c[0])->sum('amount'),
             ]),
+            // the same sales and laba for the period (or month) just before, to read "am I doing better" (user, 2026-11-29)
+            'versus' => $this->versus($request, $code),
             // partner trucks are in the truck total but are the partner's in Laba Rugi (settlement): the page bridges the two
             'hauling' => ['trips' => $trucks->sum('trips'), 'tonnes' => $trucks->sum('tonnes'), 'trucks' => $trucks->count(), 'partner' => $trucks->where('own', false)->sum('profit')],
             // where the costs went, as the chart's Biaya counts them (Hauling's truck costs, Bengkel's and Kantin's HPP), biggest first;

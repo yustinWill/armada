@@ -1,10 +1,13 @@
 // The charts of Ringkasan (not a page). Colours: one per company as its badge; jalan / bengkel / nganggur as Status Truk.
 import { Link, router } from '@inertiajs/react'
-import { ArrowRight, Check, Wrench } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Wrench } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Change } from '@/components/change'
 import { Facts } from '@/components/facts'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
@@ -574,55 +577,93 @@ export function CostBreakdown({ costs, href }: { costs: CostLine[]; href: (code:
       </ul>
     </div>
   )
+
 }
+export type Versus = { options: { value: string; label: string; short: string }[]; items: { code: string; name: string; companies: Record<string, { sales: number; margin: number }> }[] }
+type Sales = { code: string; name: string; sales: number; margin: number }
+type Figures3 = { sales: number; cost: number; margin: number }
 
-const DEBT = { masuk: '#3b82f6', keluar: '#64748b' }
-
-export type DueWeek = { key: string; label: string; in: number; inDocs: number; inTop: { name: string; open: number }[]; out: number; outDocs: number; outTop: { name: string; open: number }[] }
+/** This period first, then what it is compared with: one colour each, shared by the chips, the bars and the dots in the table. */
+const VERSUS_COLORS = ['#0369a1', '#7dd3fc', '#a5b4fc', '#fcd34d', '#cbd5e1']
+const MAX_VERSUS = 4
 
 /**
- * What falls due, week by week from today (user, 2026-11-28; the forward side of Piutang's aging): bars up for what customers
- * owe and is due in that week, bars down for what is due to suppliers, the net under each week, and the late ones first. A bar
- * opens Piutang or Hutang (the company owing most). Due dates, not cash: salaries and the day payment really comes are not in it.
+ * This period against others (user, 2026-11-29: "am I doing better?", the ones to compare with picked by the owner, by default the one just
+ * before, up to four): the total pendapatan, biaya and laba as grouped bars, one bar per period, and each company's figures with the change
+ * against every period picked, in that period's colour. Biaya is pendapatan − laba, as the chart counts it, and a rise in it is red. Laba
+ * shows its change in rupiah: next to zero a percentage says nothing. The pick is in the address (`?banding=`), so a reload keeps it.
  */
-export function DueSchedule({ weeks, receivablesHref, payablesHref }: { weeks: DueWeek[]; receivablesHref: string; payablesHref: string }) {
-  const ahead = weeks.filter(w => w.key !== 'late' && w.key !== 'later')
-  const sum = (ws: DueWeek[], k: 'in' | 'out') => ws.reduce((n, w) => n + w[k], 0)
-  const biggest = Math.max(1, ...weeks.map(w => Math.max(w.in, w.out)))
-  const half = 84 // px of bar for the biggest amount, up and down
-  const high = (v: number) => (v > 0 ? Math.max(3, (v / biggest) * half) : 0)
-  const net = sum(ahead, 'in') - sum(ahead, 'out')
-  const peak = [...ahead].sort((a, b) => b.out - a.out)[0]
-  const tip = (w: DueWeek, side: 'in' | 'out') => `${side === 'in' ? 'Piutang' : 'Hutang'} ${w.label} · ${rp(w[side])} · ${side === 'in' ? w.inDocs : w.outDocs} dokumen\n${(side === 'in' ? w.inTop : w.outTop).map(t => `${t.name} ${jt(t.open)}`).join('\n')}`
+export function VersusPrevious({ companies, versus, now }: { companies: Sales[]; versus: Versus; now: string }) {
+  const picked = versus.items.map(i => i.code)
+  const pick = (codes: string[]) => router.get(window.location.pathname, { ...Object.fromEntries(new URLSearchParams(window.location.search)), banding: codes.join(',') },
+    { preserveScroll: true, preserveState: true, replace: true, only: ['versus'] })
+  const figures = (get: (c: Sales) => { sales: number; margin: number }): Figures3 => {
+    const sales = companies.reduce((n, c) => n + get(c).sales, 0), margin = companies.reduce((n, c) => n + get(c).margin, 0)
+    return { sales, cost: sales - margin, margin }
+  }
+  const was = (code: string, c: Sales) => versus.items.find(i => i.code === code)?.companies[c.code] ?? { sales: 0, margin: 0 }
+  const series = [{ key: 's0', name: now, ...figures(c => c) }, ...versus.items.map((i, k) => ({ key: `s${k + 1}`, name: i.name, ...figures(c => was(i.code, c)) }))]
+  const config = Object.fromEntries(series.map((x, k) => [x.key, { label: x.name, color: VERSUS_COLORS[k] }])) satisfies ChartConfig
+  const data = [['Pendapatan', 'sales'], ['Biaya', 'cost'], ['Laba', 'margin']].map(([metric, key]) => ({ metric, ...Object.fromEntries(series.map(x => [x.key, x[key as keyof Figures3]])) }))
+  const dot = (k: number) => <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: VERSUS_COLORS[k] }} />
+  // a value with its change against each period compared with, each marked by that period's dot
+  const cell = (value: number, then: (code: string) => number, kind: 'sales' | 'cost' | 'margin', strong?: boolean) => (
+    <td className="py-2 text-right align-top">
+      <div className={cn('tabular-nums', strong && 'font-semibold', kind === 'margin' && value < 0 && 'text-red-600')}>{jt(value)}</div>
+      <div className="mt-0.5 flex flex-col items-end gap-0.5">
+        {versus.items.map((i, k) => <span key={i.code} className="inline-flex items-center gap-1.5">{dot(k + 1)}<Change now={value} before={then(i.code)} money={kind === 'margin'} lowerIsBetter={kind === 'cost'} /></span>)}
+      </div>
+    </td>
+  )
+  const row = (key: string, label: ReactNode, mine: Figures3, theirs: (code: string) => Figures3, strong?: boolean) => (
+    <tr key={key} className={cn('border-b last:border-0', strong && 'border-t-2 bg-muted/40')}>
+      <td className={cn('px-1 py-2 align-top', strong && 'font-semibold')}>{label}</td>
+      {cell(mine.sales, c => theirs(c).sales, 'sales', strong)}{cell(mine.cost, c => theirs(c).cost, 'cost', strong)}{cell(mine.margin, c => theirs(c).margin, 'margin', strong)}
+    </tr>
+  )
+  const of = (f: { sales: number; margin: number }): Figures3 => ({ sales: f.sales, cost: f.sales - f.margin, margin: f.margin })
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
-        <div><div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Masuk 4 minggu ke depan</div><div className="text-xl font-semibold tracking-tight tabular-nums" style={{ color: DEBT.masuk }}>{jt(sum(ahead, 'in'))}</div></div>
-        <div><div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Keluar (hutang)</div><div className="text-xl font-semibold tracking-tight tabular-nums" style={{ color: DEBT.keluar }}>{jt(sum(ahead, 'out'))}</div></div>
-        <div><div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Selisih</div><div className={cn('text-xl font-semibold tracking-tight tabular-nums', net < 0 && 'text-red-600')}>{net < 0 ? '−' : '+'}{jt(Math.abs(net))}</div></div>
-        <span className="ml-auto text-xs text-muted-foreground">
-          {sum([weeks[0]], 'in') + sum([weeks[0]], 'out') > 0 && <>sudah lewat: <b className="font-semibold text-red-600">{jt(weeks[0].in)}</b> ditagih · <b className="font-semibold text-red-600">{jt(weeks[0].out)}</b> dibayar</>}
-          {peak && peak.out > 0 && <><br />hutang terbesar minggu {peak.label}: {jt(peak.out)}</>}
-        </span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <span className="flex items-center gap-1.5 font-medium">{dot(0)}{now}</span>
+        <span className="text-muted-foreground">dibanding</span>
+        {versus.items.map((i, k) => <span key={i.code} className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5">{dot(k + 1)}{i.name}</span>)}
+        <Popover>
+          <PopoverTrigger render={<Button variant="outline" size="sm" />}>Pilih periode <ChevronDown /></PopoverTrigger>
+          <PopoverContent align="start" className="max-h-72 w-72 gap-1 overflow-y-auto p-2">
+            <p className="px-2 pb-1 text-xs text-muted-foreground">Sampai {MAX_VERSUS} sekaligus.</p>
+            {versus.options.map(o => {
+              const on = picked.includes(o.value)
+              return (
+                <label key={o.value} className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted', ((on && picked.length === 1) || (!on && picked.length >= MAX_VERSUS)) && 'cursor-not-allowed opacity-50')}>
+                  <Checkbox checked={on} disabled={(on && picked.length === 1) || (!on && picked.length >= MAX_VERSUS)} onCheckedChange={() => pick(on ? picked.filter(c => c !== o.value) : [...picked, o.value])} />
+                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                </label>
+              )
+            })}
+          </PopoverContent>
+        </Popover>
       </div>
-      <div className="grid grid-cols-6 gap-2 max-sm:grid-cols-3">
-        {weeks.map(w => (
-          <div key={w.key} className={cn('grid justify-items-stretch rounded-xl px-2 pb-2 pt-1.5', w.key === 'late' ? 'bg-red-50 dark:bg-red-500/10' : 'bg-muted/40')}>
-            <div className={cn('text-center text-xs leading-tight font-medium', w.key === 'late' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground')}>{w.label}</div>
-            <div className="flex flex-col items-center justify-end pt-1" style={{ height: half + 20 }}>
-              {w.in > 0 && <span className="mb-0.5 text-[11px] font-semibold tabular-nums">{jt(w.in)}</span>}
-              <button type="button" disabled={!w.in} title={w.in ? tip(w, 'in') : undefined} onClick={() => router.visit(receivablesHref)}
-                className="w-3/5 rounded-t-md enabled:cursor-pointer enabled:hover:opacity-80" style={{ height: high(w.in), backgroundColor: DEBT.masuk }} />
-            </div>
-            <div className="h-px bg-foreground/20" />
-            <div className="flex flex-col items-center justify-start pb-1" style={{ height: half / 3 + 20 }}>
-              <button type="button" disabled={!w.out} title={w.out ? tip(w, 'out') : undefined} onClick={() => router.visit(payablesHref)}
-                className="w-3/5 rounded-b-md enabled:cursor-pointer enabled:hover:opacity-80" style={{ height: Math.min(high(w.out), half / 3), backgroundColor: DEBT.keluar }} />
-              {w.out > 0 && <span className="mt-0.5 text-[11px] font-semibold tabular-nums">{jt(w.out)}</span>}
-            </div>
-            <div className={cn('text-center text-[11px] tabular-nums', w.in - w.out < 0 ? 'font-medium text-red-600' : 'text-muted-foreground')}>{w.in || w.out ? `${w.in - w.out < 0 ? '−' : '+'}${jt(Math.abs(w.in - w.out))}` : '–'}</div>
-          </div>
-        ))}
+      <div className="grid gap-x-8 gap-y-5 lg:grid-cols-5">
+        <ChartContainer config={config} className="aspect-auto h-64 w-full lg:col-span-2">
+          <BarChart data={data} barCategoryGap="18%" barGap={2}>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="metric" tickLine={false} axisLine={false} fontSize={12} />
+            <YAxis tickLine={false} axisLine={false} width={44} fontSize={11} tickFormatter={v => `${Math.round(v / 1e6)} jt`} />
+            <ReferenceLine y={0} stroke="var(--color-muted-foreground)" strokeOpacity={0.5} />
+            <ChartTooltip cursor={{ fill: 'var(--muted)', opacity: 0.5 }} content={<ChartTooltipContent hideLabel={false} formatter={(v, name) => <>
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: config[name as keyof typeof config]?.color }} />
+              <span className="text-muted-foreground">{config[name as keyof typeof config]?.label}</span><span className="ml-auto font-medium tabular-nums">{jt(Number(v))}</span></>} />} />
+            {series.map(x => <Bar key={x.key} dataKey={x.key} fill={`var(--color-${x.key})`} radius={[3, 3, 0, 0]} />)}
+          </BarChart>
+        </ChartContainer>
+        <table className="w-full self-start text-sm lg:col-span-3">
+          <thead><tr className="border-b text-xs text-muted-foreground"><th className="px-1 py-1.5 text-left font-medium">Perusahaan</th><th className="py-1.5 text-right font-medium">Pendapatan</th><th className="py-1.5 text-right font-medium">Biaya</th><th className="py-1.5 text-right font-medium">Laba</th></tr></thead>
+          <tbody>
+            {companies.map(c => row(c.code, <span className="flex items-center gap-2"><Co code={c.code} />{c.name}</span>, of(c), code => of(was(code, c))))}
+            {row('total', 'Total', series[0], code => series[1 + picked.indexOf(code)], true)}
+          </tbody>
+        </table>
       </div>
     </div>
   )

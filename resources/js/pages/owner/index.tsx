@@ -1,10 +1,10 @@
-import { Link } from '@inertiajs/react'
+import { Link, usePage } from '@inertiajs/react'
 import { Section } from '@/components/dash-section'
 import { Panel } from '@/components/panel'
 import { Badge } from '@/components/ui/badge'
 import { jt } from '@/lib/format'
-import { OwnerLayout, OwnerPeriodPicker, useOwnerRoute } from './parts'
-import { type AgingRow, type CustomerIncome, type DueWeek, type DayDetail, type FleetDay, FleetDays, CompanyChart, CostBreakdown, DueSchedule, Receivables, RitTrend, TopCustomers, RitSmoothed } from './visuals'
+import { OwnerLayout, OwnerPeriodPicker, type OwnerProps, useOwnerRoute } from './parts'
+import { type AgingRow, type CustomerIncome, type DayDetail, type FleetDay, FleetDays, CompanyChart, CostBreakdown, Receivables, RitTrend, TopCustomers, RitSmoothed, type Versus, VersusPrevious } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
@@ -20,12 +20,14 @@ type Props = {
   customers: CustomerIncome[]
   dayDetail: Record<string, DayDetail>
   aging: AgingRow[]
-  upcoming: DueWeek[]
   ages: Record<string, string>
+  versus: Versus | null
 }
 
-export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, tonnesByDay, costs, fleetDays, customers, dayDetail, aging, upcoming, ages }: Props) {
+export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, tonnesByDay, costs, fleetDays, customers, dayDetail, aging, ages, versus }: Props) {
   const to = useOwnerRoute()
+  const { scope, choices, period } = usePage<OwnerProps>().props
+  const now = scope.view === 'range' ? scope.label : choices.find(c => c.id === period)?.name ?? scope.label // what the comparison card calls this period
   // the trucks are Hauling's page (user, 2026-11-26: one page per topic), opened on the same period
 
   return (
@@ -36,10 +38,6 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
           <Receivables companies={perCompany} aging={aging} ages={ages} overdue={overdue}
             companyHref={code => (code === 'HL' ? route('hauling.invoices.index', { company: 'HL', status: 'open' }) : code === 'WS' ? route('workshop.receivables.index', { company: 'WS' }) : route('kantin.debts.index', { company: 'KT' }))}
             contactHref={contact => to('owner.receivables', { cari: contact })} />
-        </Panel>
-        <Panel title="Jatuh tempo ke depan" href={to('owner.receivables')}
-          explain="Yang jatuh tempo minggu demi minggu dari hari ini: batang ke atas = piutang pelanggan yang jatuh tempo (masuk), batang ke bawah = hutang ke pemasok yang jatuh tempo (keluar), angka di bawah = selisihnya. Kolom merah = yang sudah lewat jatuh tempo; kolom terakhir = lebih dari 4 minggu lagi. Jumlah semua kolom = Piutang di atas dan Hutang Bengkel dan Kantin. Ini tanggal jatuh tempo, bukan kas: gaji dan tanggal bayar sebenarnya tidak termasuk. Arahkan ke batang untuk melihat siapa yang terbesar; klik membuka Piutang atau Hutang.">
-          <DueSchedule weeks={upcoming} receivablesHref={to('owner.receivables')} payablesHref={route('shared.payables.index', { company: 'WS' })} />
         </Panel>
       </Section>
 
@@ -52,7 +50,7 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
             <CompanyChart data={perCompany} partnerProfit={hauling.partner} costs={costs} href={code => to('owner.profit', { co: code })} />
           </Panel>
           <Panel className="xl:col-span-3" title="Truk jalan per hari" href={route('hauling.trucks.status', { company: 'HL', ...scopeQuery.HL })}
-            explain="Semua truk × semua hari yang sudah lewat di periode ini. Berapa dari armada yang kerja tiap hari: angka besar di tanggal = berapa truk berbeda yang jalan (makin pekat makin banyak), angka kecil = jumlah rit hari itu; – = tidak ada yang jalan. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka; sisanya nganggur."><FleetDays days={fleetDays} detail={dayDetail} /></Panel>
+            explain="Semua truk × semua hari yang sudah lewat di periode ini. Berapa dari armada yang kerja tiap hari: angka di tanggal = berapa truk berbeda yang jalan (makin pekat makin banyak), titik oranye = ada truk di bengkel hari itu; – = tidak ada yang jalan. Arahkan ke tanggal untuk rit dan rinciannya. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka; sisanya nganggur."><FleetDays days={fleetDays} detail={dayDetail} /></Panel>
         </div>
         <div className="grid gap-5 xl:grid-cols-5">
           <Panel className="xl:col-span-3" title="Rit dan tonase per hari" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
@@ -74,6 +72,12 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
             <CostBreakdown costs={costs} href={code => to('owner.profit', { co: code })} />
           </Panel>
         </div>
+        {versus && (
+          <Panel title="Dibanding periode lain" href={to('owner.profit')}
+            explain="Periode ini dibanding satu atau beberapa periode (atau bulan) sebelumnya yang dipilih, secara bawaan yang tepat sebelumnya, sampai empat sekaligus. Grafik: total pendapatan, biaya dan laba, satu batang per periode. Tabel: tiap perusahaan dan totalnya dengan perubahannya terhadap setiap pembanding, bertanda warna periode itu. Biaya = pendapatan − laba seperti di grafik pertama; biaya naik berwarna merah, laba diubah dalam rupiah karena persen di dekat nol tidak berarti. Periode yang masih berjalan dibanding periode yang sudah penuh.">
+            <VersusPrevious companies={perCompany} versus={versus} now={now} />
+          </Panel>
+        )}
       </Section>
     </OwnerLayout>
   )

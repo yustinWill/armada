@@ -25,7 +25,7 @@ export function OwnerLayout({ title, description, hideTitle, active, withPeriod 
   title: string; description?: ReactNode; hideTitle?: boolean; active: string; withPeriod?: boolean; actions?: ReactNode; children: ReactNode
 }) {
   return (
-    <AppLayout title={title} description={description} hideTitle={hideTitle} active={active} actions={actions || withPeriod ? <>{actions}{withPeriod && <OwnerPeriodPicker />}</> : undefined}>
+    <AppLayout title={title} description={description} hideTitle={hideTitle} active={active} pin={withPeriod} actions={actions || withPeriod ? <>{actions}{withPeriod && <OwnerPeriodPicker />}</> : undefined}>
       {children}
     </AppLayout>
   )

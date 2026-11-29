@@ -66,6 +66,29 @@ class OwnerPagesTest extends TestCase
         }
     }
 
+    /** "Dibanding periode lalu" is what the period before shows on its own page: same sales, same laba, per company. */
+    public function test_ringkasan_compares_with_the_period_before(): void
+    {
+        $sales = fn (array $companies, string $key) => collect($companies)->mapWithKeys(fn ($c, $k) => [is_int($k) ? $c['code'] : $k => round($c[$key], 2)])->all();
+        $page = fn (string $query) => $this->asOwner()->get("/pemilik?{$query}")->assertOk()->viewData('page')['props'];
+
+        $now = $page('periode=2026-10-P2');
+        $then = $page('periode=2026-10-P1');
+        $this->assertSame(['2026-10-P1'], array_column($now['versus']['items'], 'code'), 'the period just before, unless others are picked');
+        $this->assertSame($sales($then['perCompany'], 'sales'), $sales($now['versus']['items'][0]['companies'], 'sales'));
+        $this->assertSame($sales($then['perCompany'], 'margin'), $sales($now['versus']['items'][0]['companies'], 'margin'));
+
+        // several at once, each its own period's figures; a code that is not earlier (or the period itself) is ignored
+        $many = $page('periode=2026-10-P2&banding=2026-09-P2,2026-10-P2,2026-10-P1,nope')['versus'];
+        $this->assertSame(['2026-10-P1', '2026-09-P2'], array_column($many['items'], 'code'), 'newest first');
+        $this->assertSame($sales($page('periode=2026-09-P2')['perCompany'], 'sales'), $sales($many['items'][1]['companies'], 'sales'));
+        $this->assertSame(['2026-10-P1', '2026-09-P2'], array_column($many['options'], 'value'), 'only earlier ones to pick from');
+
+        $this->assertSame($sales($page('bulan=2026-09')['perCompany'], 'sales'), $sales($page('bulan=2026-10')['versus']['items'][0]['companies'], 'sales'), 'a month against the month before');
+        $this->assertSame(['2026-09'], array_column($page('bulan=2026-10')['versus']['options'], 'value'), 'a month is compared with months');
+        $this->assertNull($page('periode=2026-09-P2')['versus'], 'the first period has nothing before it');
+    }
+
     /** The visuals of Ringkasan show the page's own figures (user, 2026-11-24). */
     public function test_ringkasans_charts_tie_to_its_figures(): void
     {
@@ -75,13 +98,6 @@ class OwnerPagesTest extends TestCase
             $this->assertEqualsWithDelta($co[$code]['receivable'], collect($props['aging'])->firstWhere('code', $code)['current']
                 + collect($props['aging'])->where('code', $code)->sum(fn ($r) => $r['d30'] + $r['d60'] + $r['d90'] + $r['older']), 0.01, "{$code} aging");
         }
-        // what falls due, week by week, adds up to Piutang (all three companies) and to the open credit purchases (Hutang): nothing is lost between the buckets
-        $owed = \App\Models\Purchase::withoutGlobalScopes()->unpaid()->get()->sum(fn ($p) => $p->total - $p->paid);
-        $this->assertGreaterThan(0, $owed);
-        $this->assertSame(['late', 'w1', 'w2', 'w3', 'w4', 'later'], collect($props['upcoming'])->pluck('key')->all());
-        $this->assertEqualsWithDelta($owed, collect($props['upcoming'])->sum('out'), 0.01, 'hutang by due week');
-        $this->assertEqualsWithDelta(collect($props['perCompany'])->sum('receivable'), collect($props['upcoming'])->sum('in'), 0.01, 'piutang by due week');
-        $this->assertEqualsWithDelta(collect($props['perCompany'])->sum('overdue'), $props['upcoming'][0]['in'], 0.01, 'the late column is the overdue piutang');
         $this->assertEqualsWithDelta(collect($props['fleet'])->sum('income'), collect($props['customers'])->sum('income'), 0.01, 'the customers split the trucks\' income');
         $this->assertSame(collect($props['customers'])->pluck('income')->sortDesc()->values()->all(), collect($props['customers'])->pluck('income')->values()->all(), 'biggest first');
         $this->assertArrayNotHasKey('trend', $props, 'the page shows the picked period only, no other periods');

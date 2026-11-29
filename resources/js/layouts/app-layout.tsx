@@ -130,11 +130,13 @@ function NavList({ nav, dasbor, here }: { nav: SharedProps['nav']; dasbor: strin
 }
 
 /** The page frame: a slim top bar (company, user) over the menu sidebar and the content. */
-export default function AppLayout({ title, description, hideTitle, facts, actions, active, children }: {
+export default function AppLayout({ title, description, hideTitle, facts, actions, pin, active, children }: {
   title: string
   description?: ReactNode
   /** a dashboard shows no heading or description (user, 2026-11-27: they only take space): the title stays for the tab and screen readers */
   hideTitle?: boolean
+  /** the title row (with a period picker in its actions) stays under the top bar while the page scrolls */
+  pin?: boolean
   /** a document's key facts (date, truck, driver, …) as [label, value]: shown big under the title, not as a grey line (user, 2026-11-03) */
   facts?: [string, ReactNode][]
   actions?: ReactNode
@@ -232,7 +234,7 @@ export default function AppLayout({ title, description, hideTitle, facts, action
         {/* the actions stay on the right on every page: a long description wraps beside them instead of pushing them under it */}
         {hideTitle && <h1 className="sr-only">{title}</h1>}
         {(!hideTitle || actions) && (
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className={cn('flex flex-wrap items-end justify-between gap-3', pin && 'sticky top-14 z-30 -mx-4 -my-2 border-b bg-[color-mix(in_oklch,var(--muted)_40%,var(--background))] px-4 py-2 md:-mx-6 md:px-6')}>
             {!hideTitle && (
               <div className="min-w-0 flex-[1_1_20rem]">
                 <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>

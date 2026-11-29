@@ -88,7 +88,7 @@ export default function DriverShow({ driver: d, scope, periods, days, trips, cla
     { key: 'paid', label: 'Status', cell: s => s.paid ? <Badge variant="secondary">Dibayar</Badge> : <Badge variant="outline">Belum dibayar</Badge> },
   ]
   return (
-    <AppLayout title={d.name} active="Laporan" description={[d.code, d.phone, !d.active && 'nonaktif'].filter(Boolean).join(' · ')}
+    <AppLayout title={d.name} active="Laporan" pin description={[d.code, d.phone, !d.active && 'nonaktif'].filter(Boolean).join(' · ')}
       actions={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
       <Figures items={[
         { label: 'Rit', value: num(done.length), note: `${num(tonnes, 1)} ton · ${done.length ? num(tonnes / done.length, 2) : '–'} ton/rit` },

@@ -8,7 +8,6 @@ use App\Models\Hauling\Expense;
 use App\Models\Hauling\Invoice;
 use App\Models\Kantin\Sale;
 use App\Models\Period;
-use App\Models\Purchase;
 use App\Models\Shared\Employee;
 use App\Models\Shared\OperatingCost;
 use App\Models\Shared\PaySlip;
@@ -85,6 +84,22 @@ class Figures
         }
 
         return $codes->contains($code) ? $code : $codes->first();
+    }
+
+    /**
+     * What this code can be compared with, newest first, as select options: the periods before a period, the months before a month
+     * (user, 2026-11-29). The first of them is the one just before.
+     */
+    public function earlier(?string $code): Collection
+    {
+        $periods = Period::withoutGlobalScopes()->orderBy('starts_on')->get()->unique('code')->values();
+        if (self::isMonth($code)) {
+            return $periods->map(fn (Period $p) => substr($p->code, 0, 7))->unique()->filter(fn ($m) => $m < $code)->sortDesc()
+                ->map(fn ($m) => ['value' => $m, 'label' => ($name = Carbon::parse("{$m}-01")->translatedFormat('F Y')), 'short' => $name])->values();
+        }
+        $i = $periods->search(fn (Period $p) => $p->code === $code);
+
+        return $i ? $periods->slice(0, $i)->reverse()->map(fn (Period $p) => ['value' => $p->code, 'label' => self::label($p), 'short' => $p->name])->values() : collect();
     }
 
     /** A code of the form 2026-10 (a calendar month) rather than 2026-10-P1 (one period). */
@@ -268,37 +283,6 @@ class Figures
         return match (true) {
             $late <= 0 => 'current', $late <= 30 => 'd30', $late <= 60 => 'd60', $late <= 90 => 'd90', default => 'older'
         };
-    }
-
-    /** Every open credit purchase (Hutang) of Bengkel and Kantin as of today, aged like receivables(): what the owner owes suppliers. */
-    public function payables(): Collection
-    {
-        return collect([Company::WORKSHOP, Company::KANTIN])->flatMap(fn (string $co) => Purchase::withoutGlobalScopes()->where('company_id', $this->companies[$co]->id)->unpaid()->get()
-            ->map(fn (Purchase $p) => ['company' => $co, 'contact' => $p->contact->label, 'doc' => $p->number, 'open' => round($p->total - $p->paid, 2),
-                'late' => $late = (int) ($p->due_on ?? $p->date)->diffInDays(BusinessTime::today(), false), 'age' => self::age($late)]))->values();
-    }
-
-    /**
-     * What falls due, as the owner sees the weeks ahead: customer receivables to collect (`in`) and supplier purchases to pay (`out`)
-     * by due date: already late, each of the next four weeks from today, and later. Their documents are the open ones of
-     * receivables() and payables(), so the buckets add up to Piutang and Hutang. Not cash: salaries and the day a payment really comes are not in it.
-     */
-    public function dueSchedule(): array
-    {
-        $today = BusinessTime::today();
-        $slot = fn (int $late) => $late > 0 ? 'late' : (-$late < 28 ? 'w'.(intdiv(-$late, 7) + 1) : 'later');
-        $side = fn (Collection $rows) => $rows->groupBy(fn ($r) => $slot($r['late']))->map(fn ($g) => [
-            'sum' => (float) $g->sum('open'), 'docs' => $g->count(),
-            'top' => $g->groupBy('contact')->map(fn ($c, $name) => ['name' => $name, 'open' => (float) $c->sum('open')])->sortByDesc('open')->take(3)->values()->all(),
-        ]);
-        $in = $side($this->receivables());
-        $out = $side($this->payables());
-        $span = fn (int $w) => $today->copy()->addDays(7 * ($w - 1))->translatedFormat('j M').'–'.$today->copy()->addDays(7 * $w - 1)->translatedFormat('j M');
-
-        return collect(['late' => 'Sudah lewat', 'w1' => $span(1), 'w2' => $span(2), 'w3' => $span(3), 'w4' => $span(4), 'later' => 'Setelah '.$today->copy()->addDays(27)->translatedFormat('j M')])
-            ->map(fn ($label, $key) => ['key' => $key, 'label' => $label,
-                'in' => $in[$key]['sum'] ?? 0.0, 'inDocs' => $in[$key]['docs'] ?? 0, 'inTop' => $in[$key]['top'] ?? [],
-                'out' => $out[$key]['sum'] ?? 0.0, 'outDocs' => $out[$key]['docs'] ?? 0, 'outTop' => $out[$key]['top'] ?? []])->values()->all();
     }
 
     /**

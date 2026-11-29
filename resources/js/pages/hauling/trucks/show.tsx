@@ -164,7 +164,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
   const tone = (b: number) => (cap !== null && b > cap ? 'font-medium text-red-600' : b < 0 ? 'text-amber-600' : undefined)
 
   return (
-    <AppLayout title={`Truk ${t.code}`} active="Master"
+    <AppLayout title={`Truk ${t.code}`} active="Master" pin={tab === 'period'}
       actions={<>
         <TruckActions t={t} onTankCheck={() => setChecking(true)} />
         {tab === 'period' && <PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}

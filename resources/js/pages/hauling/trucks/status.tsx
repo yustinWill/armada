@@ -32,7 +32,7 @@ export default function KinerjaTruk({ scope, periods, trucks, tolerance, status,
   }
 
   return (
-    <AppLayout title="Kinerja Truk" description="Status tiap truk sekarang, labanya di periode terpilih, dan labanya sejak data ada." active="Harian"
+    <AppLayout title="Kinerja Truk" description="Status tiap truk sekarang, labanya di periode terpilih, dan labanya sejak data ada." active="Harian" pin={tab !== 'riwayat'}
       actions={<>
         {tab === 'laba' && scope.view === 'period' && scope.period && (
           <Button variant="outline" render={<a href={route('hauling.reports.csv', { report: 'laba-truk', period: scope.period })} />}><Download /> Excel (CSV)</Button>
