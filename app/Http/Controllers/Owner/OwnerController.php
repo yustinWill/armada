@@ -113,6 +113,18 @@ class OwnerController extends Controller implements HasMiddleware
         $days = $period ? collect(TruckStory::days($hl->id, $period->starts_on->toDateString(), $period->ends_on->toDateString(), $fleet)) : collect();
         $count = fn ($rows) => collect(['trip', 'workshop', 'idle'])->mapWithKeys(fn ($st) => [$st => collect($rows)->where('status', $st)->count()])->all();
 
+        // the day with the most rit (today is not over) and the customer most of that day's rit were for (user, 2026-11-30)
+        $peakDay = $days->flatten(1)->where('status', '!=', 'future')->where('date', '!=', BusinessTime::today()->toDateString())->groupBy('date')
+            ->map(fn ($rows) => (int) collect($rows)->sum(fn ($r) => $r['trips'] ?? 0))->filter()->sortDesc()->take(1);
+        $peak = $peakDay->isEmpty() ? null : (function () use ($peakDay, $hl) {
+            $date = $peakDay->keys()->first();
+            $top = \App\Models\Hauling\Trip::withoutGlobalScopes()->with('customer')->where('company_id', $hl->id)->where('status', 'done')->whereDate('date', $date)->get()
+                ->groupBy('customer_id')->map->count()->sortDesc()->take(1);
+
+            return ['label' => Carbon::parse($date)->translatedFormat('j M'), 'rit' => $peakDay->first(),
+                'customer' => $top->isEmpty() ? null : \App\Models\Contact::withoutGlobalScopes()->find($top->keys()->first())?->label, 'customerRit' => $top->first() ?? 0];
+        })();
+
         return $this->render('index', $request, [
             // one row per truck: its laba and what it did with the period's days (user, 2026-11-24)
             'fleet' => $trucks->sortByDesc('profit')->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit', 'income']) + ['days' => $count($days[$r['truck_id']] ?? [])]),
@@ -135,6 +147,7 @@ class OwnerController extends Controller implements HasMiddleware
             ]),
             // the same sales and laba for the period (or month) just before, to read "am I doing better" (user, 2026-11-29)
             'versus' => $this->versus($request, $code),
+            'ritPeak' => $peak,
             // partner trucks are in the truck total but are the partner's in Laba Rugi (settlement): the page bridges the two
             'hauling' => ['trips' => $trucks->sum('trips'), 'tonnes' => $trucks->sum('tonnes'), 'trucks' => $trucks->count(), 'partner' => $trucks->where('own', false)->sum('profit')],
             // where the costs went, as the chart's Biaya counts them (Hauling's truck costs, Bengkel's and Kantin's HPP), biggest first;

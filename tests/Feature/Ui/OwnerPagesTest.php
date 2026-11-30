@@ -112,6 +112,12 @@ class OwnerPagesTest extends TestCase
         $this->assertArrayNotHasKey('trend', $props, 'the page shows the picked period only, no other periods');
         $this->assertEqualsWithDelta($co['HL']['margin'], collect($props['fleet'])->sum('profit'), 0.01);
         $this->assertSame((int) collect($props['fleet'])->sum('trips'), (int) collect($props['fleetDays'])->sum('rit'), 'the rit of each day add up to the rit of the trucks');
+        // Tren rit's headline: the busiest day's rit is the tallest bar, and its customer made part of them (user, 2026-11-30)
+        $peak = $props['ritPeak'];
+        $this->assertSame(collect($props['fleetDays'])->max('rit'), $peak['rit'], 'the busiest day is the tallest bar');
+        $this->assertGreaterThan(0, $peak['customerRit']);
+        $this->assertLessThanOrEqual($peak['rit'], $peak['customerRit']);
+        $this->assertNotEmpty($peak['customer']);
         // the cost breakdown adds up to the chart's Biaya (pendapatan − laba), biggest line first
         $this->assertEqualsWithDelta(collect($props['perCompany'])->sum('sales') - collect($props['perCompany'])->sum('margin'), collect($props['costs'])->sum('amount'), 1, 'the cost lines are the chart Biaya');
         $this->assertSame(collect($props['costs'])->pluck('amount')->sortDesc()->values()->all(), collect($props['costs'])->pluck('amount')->values()->all());
