@@ -4,7 +4,7 @@ import { Panel } from '@/components/panel'
 import { Badge } from '@/components/ui/badge'
 import { jt } from '@/lib/format'
 import { OwnerLayout, OwnerPeriodPicker, useOwnerRoute } from './parts'
-import { type AgingRow, type CustomerIncome, type DayDetail, type FleetDay, FleetDays, CompanyChart, CostBreakdown, Receivables, RitTrend, TopCustomers, RitSmoothed, type Versus, VersusPrevious } from './visuals'
+import { type AgingRow, type CustomerIncome, type DayDetail, type FleetDay, FleetDays, CompanyChart, CostBreakdown, Receivables, RitTrend, TopCustomers, RitSmoothed, type RitPeak, type Versus, VersusPrevious } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
@@ -22,9 +22,10 @@ type Props = {
   aging: AgingRow[]
   ages: Record<string, string>
   versus: Versus | null
+  ritPeak: RitPeak | null
 }
 
-export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, tonnesByDay, costs, fleetDays, customers, dayDetail, aging, ages, versus }: Props) {
+export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, tonnesByDay, costs, fleetDays, customers, dayDetail, aging, ages, versus, ritPeak }: Props) {
   const to = useOwnerRoute()
   // the trucks are Hauling's page (user, 2026-11-26: one page per topic), opened on the same period
 
@@ -52,12 +53,12 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
         </div>
         <div className="grid gap-5 xl:grid-cols-5">
           <Panel className="xl:col-span-3" title="Rit dan tonase per hari" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
-            explain="Rit selesai dan tonase yang diangkut tiap hari di periode ini; batangnya rit (sumbu kiri), garisnya tonase (sumbu kanan). Tanda di atas membandingkan 7 hari terakhir dengan 7 hari sebelumnya. Klik sebuah batang untuk melihat surat tugas hari itu.">
+            explain="Rit selesai dan tonase yang diangkut tiap hari di periode ini; batangnya rit (sumbu kiri), garisnya tonase (sumbu kanan). Klik sebuah batang untuk melihat surat tugas hari itu.">
             <RitTrend days={fleetDays} tonnes={tonnesByDay} />
           </Panel>
           <Panel className="xl:col-span-2" title="Tren rit" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
-            explain="Arah rit di periode ini: rit per hari dihaluskan rata-rata 3 hari (garis tebal) terhadap rata-rata periode (garis putus-putus), dan rit tiap truk yang jalan (garis putus-putus biru: naik berarti truknya lebih giat, bukan sekadar lebih banyak truk), lalu rata-rata rit tiap hari dalam seminggu. Hari tersibuk ada di grafik sebelahnya.">
-            <RitSmoothed days={fleetDays} />
+            explain="Angka besar: hari dengan rit terbanyak di periode ini dan pelanggan yang paling banyak dilayani hari itu. Grafik: arah rit di periode ini: rit per hari dihaluskan rata-rata 3 hari (garis tebal) terhadap rata-rata periode (garis putus-putus), dan rit tiap truk yang jalan (garis putus-putus biru: naik berarti truknya lebih giat, bukan sekadar lebih banyak truk), lalu rata-rata rit tiap hari dalam seminggu.">
+            <RitSmoothed days={fleetDays} peak={ritPeak} />
           </Panel>
         </div>
         <div className="grid gap-5 xl:grid-cols-5">

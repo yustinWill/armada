@@ -153,8 +153,6 @@ export function RitTrend({ days: all, tonnes }: { days: FleetDay[]; tonnes: Reco
   if (!days.length) return <p className="text-sm text-muted-foreground">Belum ada hari di periode ini.</p>
   const sum = (list: typeof days, f: (d: (typeof days)[number]) => number) => list.reduce((n, d) => n + f(d), 0)
   const rit = (d: { rit: number }) => d.rit
-  const last = days.slice(-7), before = days.slice(-14, -7)
-  const change = before.length === 7 && last.length === 7 && sum(before, rit) > 0 ? sum(last, rit) / sum(before, rit) - 1 : null
   const open = openDay
   return (
     <div className="flex h-full flex-col gap-3">
@@ -164,11 +162,6 @@ export function RitTrend({ days: all, tonnes }: { days: FleetDay[]; tonnes: Reco
           <span className="flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight tabular-nums text-muted-foreground">{num(sum(days, d => d.ton), 0)}</span><span className="text-sm text-muted-foreground">ton</span></span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {change !== null && (
-            <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium tabular-nums', change >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700')}>
-              {change >= 0 ? '▲' : '▼'} {pct(Math.abs(change), 0, false)} <span className="font-normal opacity-80">rit 7 hari terakhir vs 7 sebelumnya</span>
-            </span>
-          )}
           <span className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm" style={{ backgroundColor: ritConfig.rit.color }} />Rit</span>
             <span className="flex items-center gap-1"><span className="h-0.5 w-3 rounded" style={{ backgroundColor: ritConfig.ton.color }} />Ton</span>
@@ -202,7 +195,9 @@ const trendConfig = { rit: { label: 'Rit (rata-rata 3 hari)', color: '#38bdf8' }
  * comparison, those come later): the rit of each day smoothed over three days, against the period's average, and the rit each running truck
  * made, which says whether a rise is more trucks or harder-working ones; then the average rit of each weekday, the best one dark.
  */
-export function RitSmoothed({ days: all }: { days: FleetDay[] }) {
+export type RitPeak = { label: string; rit: number; customer: string | null; customerRit: number }
+
+export function RitSmoothed({ days: all, peak }: { days: FleetDay[]; peak: RitPeak | null }) {
   const days = all.filter(d => d.date !== today()) // today is not over
   if (days.length < 3) return <p className="py-6 text-center text-sm text-muted-foreground">Belum cukup hari di periode ini untuk melihat tren.</p>
   const avg = (list: number[]) => list.reduce((n, v) => n + v, 0) / list.length
@@ -212,15 +207,16 @@ export function RitSmoothed({ days: all }: { days: FleetDay[] }) {
     return { label: d.label, rit: +avg(w.map(x => x.rit)).toFixed(1), perTruck: trucks ? +(w.reduce((n, x) => n + x.rit, 0) / trucks).toFixed(2) : 0 }
   })
   const mean = avg(days.map(d => d.rit))
-  const trucks = days.reduce((n, d) => n + d.trip, 0)
   const byDow = WEEKDAY.map((name, i) => { const list = days.filter(d => dow(d.date) === i); return { name, avg: list.length ? avg(list.map(d => d.rit)) : null } })
   const mostDow = Math.max(1, ...byDow.map(d => d.avg ?? 0))
   return (
     <div className="flex h-full flex-col gap-3">
-      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        <span className="flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight tabular-nums">{num(mean, 1)}</span><span className="text-sm text-muted-foreground">rit per hari</span></span>
-        <span className="flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight tabular-nums text-muted-foreground">{trucks ? num(days.reduce((n, d) => n + d.rit, 0) / trucks, 1) : '–'}</span><span className="text-sm text-muted-foreground">rit per truk jalan</span></span>
-      </div>
+      {peak && (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <span className="flex items-baseline gap-1.5"><span className="text-3xl font-semibold tracking-tight tabular-nums">{num(peak.rit)}</span><span className="text-sm text-muted-foreground">rit terbanyak sehari · {peak.label}</span></span>
+          {peak.customer && <span className="grid min-w-0"><span className="truncate text-sm font-medium">{peak.customer}</span><span className="text-xs text-muted-foreground">pelanggan terbanyak hari itu · {num(peak.customerRit)} rit</span></span>}
+        </div>
+      )}
       <ChartContainer config={trendConfig} className="aspect-auto min-h-52 w-full flex-1">
         <ComposedChart data={points}>
           <CartesianGrid vertical={false} />
