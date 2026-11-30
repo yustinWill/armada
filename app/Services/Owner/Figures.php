@@ -87,19 +87,18 @@ class Figures
     }
 
     /**
-     * What this code can be compared with, newest first, as select options: the periods before a period, the months before a month
-     * (user, 2026-11-29). The first of them is the one just before.
+     * The periods (or, for a month code, the months) that have started and can be compared, newest first, as select options (user,
+     * 2026-11-29: both the one compared and what it is compared with are picked).
      */
-    public function earlier(?string $code): Collection
+    public function comparable(?string $code): Collection
     {
-        $periods = Period::withoutGlobalScopes()->orderBy('starts_on')->get()->unique('code')->values();
+        $periods = Period::withoutGlobalScopes()->where('starts_on', '<=', BusinessTime::today()->toDateString())->orderByDesc('starts_on')->get()->unique('code');
         if (self::isMonth($code)) {
-            return $periods->map(fn (Period $p) => substr($p->code, 0, 7))->unique()->filter(fn ($m) => $m < $code)->sortDesc()
+            return $periods->map(fn (Period $p) => substr($p->code, 0, 7))->unique()
                 ->map(fn ($m) => ['value' => $m, 'label' => ($name = Carbon::parse("{$m}-01")->translatedFormat('F Y')), 'short' => $name])->values();
         }
-        $i = $periods->search(fn (Period $p) => $p->code === $code);
 
-        return $i ? $periods->slice(0, $i)->reverse()->map(fn (Period $p) => ['value' => $p->code, 'label' => self::label($p), 'short' => $p->name])->values() : collect();
+        return $periods->map(fn (Period $p) => ['value' => $p->code, 'label' => self::label($p), 'short' => $p->name])->values();
     }
 
     /** A code of the form 2026-10 (a calendar month) rather than 2026-10-P1 (one period). */

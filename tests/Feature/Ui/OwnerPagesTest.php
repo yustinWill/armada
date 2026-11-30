@@ -74,19 +74,28 @@ class OwnerPagesTest extends TestCase
 
         $now = $page('periode=2026-10-P2');
         $then = $page('periode=2026-10-P1');
-        $this->assertSame(['2026-10-P1'], array_column($now['versus']['items'], 'code'), 'the period just before, unless others are picked');
+        $this->assertSame('2026-10-P2', $now['versus']['base']['code'], 'the period looked at is the picked one unless another is chosen');
+        $this->assertSame($sales($now['perCompany'], 'sales'), $sales($now['versus']['base']['companies'], 'sales'));
+        $this->assertSame(['2026-10-P1'], array_column($now['versus']['items'], 'code'), 'compared with the period just before, unless others are picked');
         $this->assertSame($sales($then['perCompany'], 'sales'), $sales($now['versus']['items'][0]['companies'], 'sales'));
         $this->assertSame($sales($then['perCompany'], 'margin'), $sales($now['versus']['items'][0]['companies'], 'margin'));
 
-        // several at once, each its own period's figures; a code that is not earlier (or the period itself) is ignored
+        // several at once, each its own period's figures; the base itself and a code that is not a period are ignored
         $many = $page('periode=2026-10-P2&banding=2026-09-P2,2026-10-P2,2026-10-P1,nope')['versus'];
         $this->assertSame(['2026-10-P1', '2026-09-P2'], array_column($many['items'], 'code'), 'newest first');
         $this->assertSame($sales($page('periode=2026-09-P2')['perCompany'], 'sales'), $sales($many['items'][1]['companies'], 'sales'));
-        $this->assertSame(['2026-10-P1', '2026-09-P2'], array_column($many['options'], 'value'), 'only earlier ones to pick from');
+
+        // another period as the base: its own figures, and by default the one just before it
+        $old = $page('periode=2026-10-P2&dasar=2026-10-P1')['versus'];
+        $this->assertSame('2026-10-P1', $old['base']['code']);
+        $this->assertSame($sales($then['perCompany'], 'sales'), $sales($old['base']['companies'], 'sales'));
+        $this->assertSame(['2026-09-P2'], array_column($old['items'], 'code'));
+        $this->assertSame(['2026-10-P1'], array_column($page('periode=2026-10-P2&dasar=2026-09-P2')['versus']['items'], 'code'), 'the oldest has nothing before: it is compared with the one after');
+        $this->assertSame('2026-09-P2', $page('periode=2026-10-P2&dasar=2026-09-P2')['versus']['base']['code']);
+        $this->assertNotContains('2026-10-P2', array_column($page('periode=2026-10-P2&dasar=2026-10-P2&banding=2026-10-P2')['versus']['items'], 'code'));
 
         $this->assertSame($sales($page('bulan=2026-09')['perCompany'], 'sales'), $sales($page('bulan=2026-10')['versus']['items'][0]['companies'], 'sales'), 'a month against the month before');
-        $this->assertSame(['2026-09'], array_column($page('bulan=2026-10')['versus']['options'], 'value'), 'a month is compared with months');
-        $this->assertNull($page('periode=2026-09-P2')['versus'], 'the first period has nothing before it');
+        $this->assertSame(['2026-10', '2026-09'], array_column($page('bulan=2026-10')['versus']['choices'], 'value'), 'a month is compared with months');
     }
 
     /** The visuals of Ringkasan show the page's own figures (user, 2026-11-24). */

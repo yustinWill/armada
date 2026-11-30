@@ -1,9 +1,9 @@
-import { Link, usePage } from '@inertiajs/react'
+import { Link } from '@inertiajs/react'
 import { Section } from '@/components/dash-section'
 import { Panel } from '@/components/panel'
 import { Badge } from '@/components/ui/badge'
 import { jt } from '@/lib/format'
-import { OwnerLayout, OwnerPeriodPicker, type OwnerProps, useOwnerRoute } from './parts'
+import { OwnerLayout, OwnerPeriodPicker, useOwnerRoute } from './parts'
 import { type AgingRow, type CustomerIncome, type DayDetail, type FleetDay, FleetDays, CompanyChart, CostBreakdown, Receivables, RitTrend, TopCustomers, RitSmoothed, type Versus, VersusPrevious } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
@@ -26,8 +26,6 @@ type Props = {
 
 export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, tonnesByDay, costs, fleetDays, customers, dayDetail, aging, ages, versus }: Props) {
   const to = useOwnerRoute()
-  const { scope, choices, period } = usePage<OwnerProps>().props
-  const now = scope.view === 'range' ? scope.label : choices.find(c => c.id === period)?.name ?? scope.label // what the comparison card calls this period
   // the trucks are Hauling's page (user, 2026-11-26: one page per topic), opened on the same period
 
   return (
@@ -74,8 +72,8 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
         </div>
         {versus && (
           <Panel title="Dibanding periode lain" href={to('owner.profit')}
-            explain="Periode ini dibanding satu atau beberapa periode (atau bulan) sebelumnya yang dipilih, secara bawaan yang tepat sebelumnya, sampai empat sekaligus. Grafik: total pendapatan, biaya dan laba, satu batang per periode. Tabel: tiap perusahaan dan totalnya dengan perubahannya terhadap setiap pembanding, bertanda warna periode itu. Biaya = pendapatan − laba seperti di grafik pertama; biaya naik berwarna merah, laba diubah dalam rupiah karena persen di dekat nol tidak berarti. Periode yang masih berjalan dibanding periode yang sudah penuh.">
-            <VersusPrevious companies={perCompany} versus={versus} now={now} />
+            explain="Satu periode (atau bulan) dibanding satu atau beberapa lainnya, sampai empat sekaligus. Yang dilihat secara bawaan periode yang dipilih di atas, dan pembandingnya periode tepat sebelumnya; keduanya bisa diganti. Grafik: total pendapatan, biaya dan laba, satu batang per periode. Tabel: tiap perusahaan dan totalnya dengan perubahannya terhadap setiap pembanding, bertanda warna periode itu. Biaya = pendapatan − laba seperti di grafik pertama; biaya naik berwarna merah, laba diubah dalam rupiah karena persen di dekat nol tidak berarti. Periode yang masih berjalan dibanding periode yang sudah penuh.">
+            <VersusPrevious companies={perCompany} versus={versus} />
           </Panel>
         )}
       </Section>
