@@ -62,36 +62,40 @@ class OwnerController extends Controller implements HasMiddleware
     }
 
     /**
-     * Pendapatan and laba per company in the periods (or months) the owner compares with, as the chart counts them (user, 2026-11-29):
-     * `?banding=2026-10-P1,2026-09-P2`, by default the one just before. `options` is every earlier one to pick from; null when there is none.
+     * Pendapatan and laba per company of one period (or month) and of the ones compared with it, as the chart counts them (user, 2026-11-29):
+     * `?dasar=` is the one looked at, by default the picked period, and `?banding=2026-10-P1,2026-09-P2` the ones compared with it, by default
+     * the one just before it (the one just after when it is the first). `choices` is everything that can be picked; null with only one to pick.
      */
     private function versus(Request $request, ?string $code): ?array
     {
-        $options = $this->figures->earlier($code);
-        if ($options->isEmpty()) {
+        $all = $this->figures->comparable($code);
+        if ($all->count() < 2) {
             return null;
         }
+        $base = $all->firstWhere('value', $request->query('dasar')) ?? $all->firstWhere('value', $code) ?? $all->first();
+        $others = $all->where('value', '!=', $base['value'])->values();
         $asked = array_filter(explode(',', (string) $request->query('banding')));
-        $picked = $options->filter(fn ($o) => in_array($o['value'], $asked, true))->take(4)->values();
-        $picked = $picked->isEmpty() ? $options->take(1) : $picked;
+        $picked = $others->filter(fn ($o) => in_array($o['value'], $asked, true))->take(4)->values();
+        if ($picked->isEmpty()) { // the one just before the base, else (it is the oldest) the one just after
+            $i = $all->search(fn ($o) => $o['value'] === $base['value']);
+            $picked = collect([$all[$i + 1] ?? $all[$i - 1]]);
+        }
+        $figures = function (array $o) {
+            $trucks = $this->figures->trucks($o['value']);
+            $ws = $this->figures->workshop($o['value']);
+            $kt = $this->figures->kantin($o['value']);
 
-        return [
-            'options' => $options,
-            'items' => $picked->map(function ($o) {
-                $trucks = $this->figures->trucks($o['value']);
-                $ws = $this->figures->workshop($o['value']);
-                $kt = $this->figures->kantin($o['value']);
+            return [
+                'code' => $o['value'], 'name' => $o['short'],
+                'companies' => [
+                    Company::HAULING => ['sales' => $trucks->sum('income'), 'margin' => $trucks->sum('profit')],
+                    Company::WORKSHOP => ['sales' => $ws['sales'] ?? 0, 'margin' => $ws['margin'] ?? 0],
+                    Company::KANTIN => ['sales' => $kt['amount'] ?? 0, 'margin' => $kt['margin'] ?? 0],
+                ],
+            ];
+        };
 
-                return [
-                    'code' => $o['value'], 'name' => $o['short'],
-                    'companies' => [
-                        Company::HAULING => ['sales' => $trucks->sum('income'), 'margin' => $trucks->sum('profit')],
-                        Company::WORKSHOP => ['sales' => $ws['sales'] ?? 0, 'margin' => $ws['margin'] ?? 0],
-                        Company::KANTIN => ['sales' => $kt['amount'] ?? 0, 'margin' => $kt['margin'] ?? 0],
-                    ],
-                ];
-            })->values(),
-        ];
+        return ['choices' => $all, 'base' => $figures($base), 'items' => $picked->map($figures)->values()];
     }
 
     public function index(Request $request)

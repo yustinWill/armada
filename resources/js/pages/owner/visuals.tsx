@@ -579,7 +579,8 @@ export function CostBreakdown({ costs, href }: { costs: CostLine[]; href: (code:
   )
 
 }
-export type Versus = { options: { value: string; label: string; short: string }[]; items: { code: string; name: string; companies: Record<string, { sales: number; margin: number }> }[] }
+type VersusItem = { code: string; name: string; companies: Record<string, { sales: number; margin: number }> }
+export type Versus = { choices: { value: string; label: string; short: string }[]; base: VersusItem; items: VersusItem[] }
 type Sales = { code: string; name: string; sales: number; margin: number }
 type Figures3 = { sales: number; cost: number; margin: number }
 
@@ -593,16 +594,18 @@ const MAX_VERSUS = 4
  * against every period picked, in that period's colour. Biaya is pendapatan − laba, as the chart counts it, and a rise in it is red. Laba
  * shows its change in rupiah: next to zero a percentage says nothing. The pick is in the address (`?banding=`), so a reload keeps it.
  */
-export function VersusPrevious({ companies, versus, now }: { companies: Sales[]; versus: Versus; now: string }) {
+export function VersusPrevious({ companies, versus }: { companies: Sales[]; versus: Versus }) {
   const picked = versus.items.map(i => i.code)
-  const pick = (codes: string[]) => router.get(window.location.pathname, { ...Object.fromEntries(new URLSearchParams(window.location.search)), banding: codes.join(',') },
+  const go = (query: Record<string, string>) => router.get(window.location.pathname, { ...Object.fromEntries(new URLSearchParams(window.location.search)), ...query },
     { preserveScroll: true, preserveState: true, replace: true, only: ['versus'] })
+  const pick = (codes: string[]) => go({ banding: codes.join(',') })
+  const others = versus.choices.filter(o => o.value !== versus.base.code)
   const figures = (get: (c: Sales) => { sales: number; margin: number }): Figures3 => {
     const sales = companies.reduce((n, c) => n + get(c).sales, 0), margin = companies.reduce((n, c) => n + get(c).margin, 0)
     return { sales, cost: sales - margin, margin }
   }
   const was = (code: string, c: Sales) => versus.items.find(i => i.code === code)?.companies[c.code] ?? { sales: 0, margin: 0 }
-  const series = [{ key: 's0', name: now, ...figures(c => c) }, ...versus.items.map((i, k) => ({ key: `s${k + 1}`, name: i.name, ...figures(c => was(i.code, c)) }))]
+  const series = [{ key: 's0', name: versus.base.name, ...figures(c => versus.base.companies[c.code] ?? { sales: 0, margin: 0 }) }, ...versus.items.map((i, k) => ({ key: `s${k + 1}`, name: i.name, ...figures(c => was(i.code, c)) }))]
   const config = Object.fromEntries(series.map((x, k) => [x.key, { label: x.name, color: VERSUS_COLORS[k] }])) satisfies ChartConfig
   const data = [['Pendapatan', 'sales'], ['Biaya', 'cost'], ['Laba', 'margin']].map(([metric, key]) => ({ metric, ...Object.fromEntries(series.map(x => [x.key, x[key as keyof Figures3]])) }))
   const dot = (k: number) => <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: VERSUS_COLORS[k] }} />
@@ -625,14 +628,24 @@ export function VersusPrevious({ companies, versus, now }: { companies: Sales[];
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <span className="flex items-center gap-1.5 font-medium">{dot(0)}{now}</span>
+        <Popover>
+          <PopoverTrigger render={<Button variant="ghost" size="sm" className="-ml-2 gap-1.5 font-medium" />}>{dot(0)}{versus.base.name}<ChevronDown /></PopoverTrigger>
+          <PopoverContent align="start" className="max-h-72 w-72 gap-1 overflow-y-auto p-2">
+            <p className="px-2 pb-1 text-xs text-muted-foreground">Periode yang dilihat.</p>
+            {versus.choices.map(o => (
+              <button key={o.value} type="button" onClick={() => go({ dasar: o.value })} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
+                <span className="grid size-4 shrink-0 place-items-center">{o.value === versus.base.code && <Check className="size-4" />}</span><span className="min-w-0 flex-1 truncate">{o.label}</span>
+              </button>
+            ))}
+          </PopoverContent>
+        </Popover>
         <span className="text-muted-foreground">dibanding</span>
         {versus.items.map((i, k) => <span key={i.code} className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5">{dot(k + 1)}{i.name}</span>)}
         <Popover>
           <PopoverTrigger render={<Button variant="outline" size="sm" />}>Pilih periode <ChevronDown /></PopoverTrigger>
           <PopoverContent align="start" className="max-h-72 w-72 gap-1 overflow-y-auto p-2">
             <p className="px-2 pb-1 text-xs text-muted-foreground">Sampai {MAX_VERSUS} sekaligus.</p>
-            {versus.options.map(o => {
+            {others.map(o => {
               const on = picked.includes(o.value)
               return (
                 <label key={o.value} className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted', ((on && picked.length === 1) || (!on && picked.length >= MAX_VERSUS)) && 'cursor-not-allowed opacity-50')}>
@@ -660,7 +673,7 @@ export function VersusPrevious({ companies, versus, now }: { companies: Sales[];
         <table className="w-full self-start text-sm lg:col-span-3">
           <thead><tr className="border-b text-xs text-muted-foreground"><th className="px-1 py-1.5 text-left font-medium">Perusahaan</th><th className="py-1.5 text-right font-medium">Pendapatan</th><th className="py-1.5 text-right font-medium">Biaya</th><th className="py-1.5 text-right font-medium">Laba</th></tr></thead>
           <tbody>
-            {companies.map(c => row(c.code, <span className="flex items-center gap-2"><Co code={c.code} />{c.name}</span>, of(c), code => of(was(code, c))))}
+            {companies.map(c => row(c.code, <span className="flex items-center gap-2"><Co code={c.code} />{c.name}</span>, of(versus.base.companies[c.code] ?? { sales: 0, margin: 0 }), code => of(was(code, c))))}
             {row('total', 'Total', series[0], code => series[1 + picked.indexOf(code)], true)}
           </tbody>
         </table>
