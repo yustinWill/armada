@@ -7,6 +7,7 @@ import { Change } from '@/components/change'
 import { Facts } from '@/components/facts'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -583,6 +584,20 @@ type Figures3 = { sales: number; cost: number; margin: number }
 const VERSUS_COLORS = ['#0369a1', '#7dd3fc', '#a5b4fc', '#fcd34d', '#cbd5e1']
 const MAX_VERSUS = 4
 
+/** A list to choose from with a search box on top (user, 2026-11-30): it filters by what is typed in the label and says when nothing matches. */
+function Searchable<T extends { label: string }>({ items, hint, children }: { items: T[]; hint: string; children: (item: T) => ReactNode }) {
+  const [q, setQ] = useState('')
+  const shown = items.filter(i => i.label.toLowerCase().includes(q.trim().toLowerCase()))
+  return (
+    <>
+      <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Cari periode…" aria-label="Cari periode" className="h-8" />
+      <p className="px-2 py-1 text-xs text-muted-foreground">{hint}</p>
+      {shown.map(children)}
+      {!shown.length && <p className="px-2 py-3 text-center text-sm text-muted-foreground">Tidak ada yang cocok.</p>}
+    </>
+  )
+}
+
 /**
  * This period against others (user, 2026-11-29: "am I doing better?", the ones to compare with picked by the owner, by default the one just
  * before, up to four): the total pendapatan, biaya and laba as grouped bars, one bar per period, and each company's figures with the change
@@ -624,14 +639,15 @@ export function VersusPrevious({ companies, versus }: { companies: Sales[]; vers
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <Popover>
-          <PopoverTrigger render={<Button variant="ghost" size="sm" className="-ml-2 gap-1.5 font-medium" />}>{dot(0)}{versus.base.name}<ChevronDown /></PopoverTrigger>
+          <PopoverTrigger render={<Button variant="outline" size="sm" className="gap-1.5 font-medium" />}>{dot(0)}{versus.base.name}<ChevronDown /></PopoverTrigger>
           <PopoverContent align="start" className="max-h-72 w-72 gap-1 overflow-y-auto p-2">
-            <p className="px-2 pb-1 text-xs text-muted-foreground">Periode yang dilihat.</p>
-            {versus.choices.map(o => (
-              <button key={o.value} type="button" onClick={() => go({ dasar: o.value })} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
-                <span className="grid size-4 shrink-0 place-items-center">{o.value === versus.base.code && <Check className="size-4" />}</span><span className="min-w-0 flex-1 truncate">{o.label}</span>
-              </button>
-            ))}
+            <Searchable items={versus.choices} hint="Periode yang dilihat.">
+              {o => (
+                <button key={o.value} type="button" onClick={() => go({ dasar: o.value })} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
+                  <span className="grid size-4 shrink-0 place-items-center">{o.value === versus.base.code && <Check className="size-4" />}</span><span className="min-w-0 flex-1 truncate">{o.label}</span>
+                </button>
+              )}
+            </Searchable>
           </PopoverContent>
         </Popover>
         <span className="text-muted-foreground">dibanding</span>
@@ -639,16 +655,17 @@ export function VersusPrevious({ companies, versus }: { companies: Sales[]; vers
         <Popover>
           <PopoverTrigger render={<Button variant="outline" size="sm" />}>Pilih periode <ChevronDown /></PopoverTrigger>
           <PopoverContent align="start" className="max-h-72 w-72 gap-1 overflow-y-auto p-2">
-            <p className="px-2 pb-1 text-xs text-muted-foreground">Sampai {MAX_VERSUS} sekaligus.</p>
-            {others.map(o => {
-              const on = picked.includes(o.value)
-              return (
-                <label key={o.value} className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted', ((on && picked.length === 1) || (!on && picked.length >= MAX_VERSUS)) && 'cursor-not-allowed opacity-50')}>
-                  <Checkbox checked={on} disabled={(on && picked.length === 1) || (!on && picked.length >= MAX_VERSUS)} onCheckedChange={() => pick(on ? picked.filter(c => c !== o.value) : [...picked, o.value])} />
-                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                </label>
-              )
-            })}
+            <Searchable items={others} hint={`Sampai ${MAX_VERSUS} sekaligus.`}>
+              {o => {
+                const on = picked.includes(o.value), locked = (on && picked.length === 1) || (!on && picked.length >= MAX_VERSUS)
+                return (
+                  <label key={o.value} className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted', locked && 'cursor-not-allowed opacity-50')}>
+                    <Checkbox checked={on} disabled={locked} onCheckedChange={() => pick(on ? picked.filter(c => c !== o.value) : [...picked, o.value])} />
+                    <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                  </label>
+                )
+              }}
+            </Searchable>
           </PopoverContent>
         </Popover>
       </div>
