@@ -57,7 +57,7 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
             <RitTrend days={fleetDays} tonnes={tonnesByDay} />
           </Panel>
           <Panel className="xl:col-span-2" title="Tren rit" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
-            explain="Angka besar: hari dengan rit terbanyak di periode ini dan pelanggan yang paling banyak dilayani hari itu. Grafik: arah rit di periode ini: rit per hari dihaluskan rata-rata 3 hari (garis tebal) terhadap rata-rata periode (garis putus-putus), dan rit tiap truk yang jalan (garis putus-putus biru: naik berarti truknya lebih giat, bukan sekadar lebih banyak truk), lalu rata-rata rit tiap hari dalam seminggu.">
+            explain="Angka besar: hari dengan rit terbanyak di periode ini dan pelanggan yang paling banyak dilayani hari itu. Grafik: arah rit di periode ini: rit per hari dihaluskan rata-rata 3 hari (garis tebal) terhadap rata-rata periode (garis putus-putus), dan rit tiap truk yang jalan (garis putus-putus biru: naik berarti truknya lebih giat, bukan sekadar lebih banyak truk), lalu rata-rata rit tiap hari dalam seminggu sebagai angka (yang tertinggi berwarna biru).">
             <RitSmoothed days={fleetDays} peak={ritPeak} />
           </Panel>
         </div>

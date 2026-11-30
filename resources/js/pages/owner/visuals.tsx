@@ -235,13 +235,12 @@ export function RitSmoothed({ days: all, peak }: { days: FleetDay[]; peak: RitPe
         <span className="flex items-center gap-1.5"><span className="w-4 border-t border-dashed border-muted-foreground" />rata-rata periode</span>
       </span>
       <div className="grid gap-1.5 border-t pt-3">
-        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Rata-rata rit menurut hari</h3>
-        <div className="grid grid-cols-7 items-end gap-1.5">
+        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Rit per hari, rata-rata menurut hari</h3>
+        <div className="grid grid-cols-7 gap-1.5">
           {byDow.map(d => (
-            <div key={d.name} className="grid justify-items-center gap-1 text-xs text-muted-foreground" title={d.avg === null ? undefined : `rata-rata ${num(d.avg, 1)} rit`}>
-              <span className={cn('tabular-nums', d.avg === mostDow ? 'font-semibold text-foreground' : 'text-foreground')}>{d.avg === null ? '–' : num(d.avg, 1)}</span>
-              <span className="flex h-10 w-full items-end"><span className={cn('w-full rounded-t', d.avg === mostDow ? 'bg-sky-500' : 'bg-sky-300')} style={{ height: `${((d.avg ?? 0) / mostDow) * 100}%`, minHeight: d.avg ? 3 : 0 }} /></span>
-              <span className={cn(d.avg === mostDow && 'font-medium text-foreground')}>{d.name}</span>
+            <div key={d.name} className={cn('grid justify-items-center rounded-lg py-1.5', d.avg === mostDow ? 'bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-100' : 'bg-muted/40')}>
+              <span className="text-xs text-muted-foreground">{d.name}</span>
+              <span className="text-lg font-semibold tabular-nums">{d.avg === null ? '–' : num(d.avg, 1)}</span>
             </div>
           ))}
         </div>
