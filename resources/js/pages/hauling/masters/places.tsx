@@ -20,7 +20,7 @@ export default function Places({ places, kinds }: { places: Place[]; kinds: Opti
   const can = useCan()
   const [editing, setEditing] = useState<Place | 'new' | null>(null)
   return (
-    <AppLayout title="Pit & Pelabuhan" active="Master" description="Titik muat (pit tambang) dan titik bongkar (pelabuhan)."
+    <AppLayout title="Pit & Pelabuhan" active="Master"
       actions={can('masters') && <Button onClick={() => setEditing('new')}><Plus /> Tambah lokasi</Button>}>
       <Card className="gap-0 overflow-hidden py-0">
         <Table>

@@ -71,7 +71,6 @@ export default function RouteShow({ route: r, byTruck, trips, history, options }
 
       <section className="grid gap-2">
         <h2 className="text-lg font-semibold">Ritase</h2>
-        <p className="-mt-1 text-sm text-muted-foreground">300 terakhir, terbaru di atas; yang batal tidak ikut.</p>
         <ReportTable rows={trips} cols={tripCols} search="Cari surat tugas, truk, sopir…" empty="Belum ada ritase." />
       </section>
 

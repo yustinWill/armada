@@ -12,7 +12,7 @@ import { type LegendItem } from '@/components/status-legend'
 
 type Purchase = {
   id: number; number: string; date: string; supplier: string; supplierInvoice: string | null
-  payment: string; dueOn: string | null; overdue: boolean; total: number
+  payment: string; dueOn: string | null; overdue: boolean; total: number; lark: boolean
 }
 type Props = {
   purchases: Paginated<Purchase>
@@ -47,7 +47,7 @@ export default function Purchases({ purchases, total, filters, payments }: Props
   ]
 
   return (
-    <AppLayout title="Pembelian" active="Persediaan" description={<>Simpan pembelian = stok masuk pada harga beli. Total yang tampil <b className="text-foreground">{rp(total)}</b>.</>}
+    <AppLayout title="Pembelian" active="Persediaan" description={<>Total tersaring <b className="text-foreground">{rp(total)}</b></>}
       actions={can('entry') && <Button render={<Link href={route('shared.purchases.create')} />}><Plus /> Catat pembelian</Button>}>
       <DataTable
         rows={purchases}
@@ -62,7 +62,7 @@ export default function Purchases({ purchases, total, filters, payments }: Props
             </TabsList>
           </Tabs>
         }
-        actions={p => can('entry') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" render={<Link href={route('shared.purchases.edit', p.id)} />}><Pencil /></Button>}
+        actions={p => can('entry') && !p.lark && <Button size="icon-sm" variant="ghost" aria-label="Ubah" render={<Link href={route('shared.purchases.edit', p.id)} />}><Pencil /></Button>}
       />
     </AppLayout>
   )

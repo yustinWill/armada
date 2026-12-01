@@ -3,7 +3,7 @@ import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/panel'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AppLayout from '@/layouts/app-layout'
 import { type TruckRow, TruckStatusBoard } from '../truck-status'
@@ -32,7 +32,7 @@ export default function KinerjaTruk({ scope, periods, trucks, tolerance, status,
   }
 
   return (
-    <AppLayout title="Kinerja Truk" description="Status tiap truk sekarang, labanya di periode terpilih, dan labanya sejak data ada." active="Harian" pin={tab !== 'riwayat'}
+    <AppLayout title="Kinerja Truk" active="Harian" pin={tab !== 'riwayat'}
       actions={<>
         {tab === 'laba' && scope.view === 'period' && scope.period && (
           <Button variant="outline" render={<a href={route('hauling.reports.csv', { report: 'laba-truk', period: scope.period })} />}><Download /> Excel (CSV)</Button>
@@ -50,10 +50,9 @@ export default function KinerjaTruk({ scope, periods, trucks, tolerance, status,
         ? <TruckStatusBoard trucks={trucks} tolerance={tolerance} initial={status} sortBy={sortBy}
             scope={scope.view === 'period' ? 'periode ini' : scope.view === 'all' ? 'semua waktu' : 'rentang ini'} />
         : tab === 'hari'
-          ? <Card>
-              <CardHeader><CardTitle>Hari per truk</CardTitle><CardDescription>Tiap truk × tiap hari di periode terpilih; angka = rit, oranye = bengkel. Okupansi = hari dengan rit selesai ÷ semua hari. Klik truk untuk ceritanya.</CardDescription></CardHeader>
-              <CardContent><FleetGrid rows={profit.fleet} query={scope.view === 'period' && scope.period ? { period: scope.period } : {}} /></CardContent>
-            </Card>
+          ? <Panel title="Hari per truk" explain="Tiap truk × tiap hari di periode terpilih; angka = rit, oranye = bengkel. Okupansi = hari dengan rit selesai ÷ semua hari. Klik truk untuk ceritanya.">
+              <FleetGrid rows={profit.fleet} query={scope.view === 'period' && scope.period ? { period: scope.period } : {}} />
+            </Panel>
           : <TruckProfit tab={tab} profit={profit} tolerance={tolerance} />}
     </AppLayout>
   )

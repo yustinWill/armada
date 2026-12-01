@@ -24,7 +24,7 @@ export default function Routes({ routes, options }: Props) {
   const [editing, setEditing] = useState<Route | 'new' | null>(null)
   const [calibrating, setCalibrating] = useState(false)
   return (
-    <AppLayout title="Rute & Upah" active="Master" description="Jarak, standar solar per ritase, dan upah sopir per truk di tiap rute."
+    <AppLayout title="Rute & Upah" active="Master"
       actions={can('masters') && <>
         <Button variant="outline" onClick={() => setCalibrating(true)}><Gauge /> Kalibrasi standar solar</Button>
         <Button onClick={() => setEditing('new')}><Plus /> Tambah rute</Button>

@@ -141,7 +141,6 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
     <AppLayout
       title="Kasir"
       active="Harian"
-      description={KEYBOARD ? <>Ketik kode atau nama lalu <Kbd>Enter</Kbd>. <Kbd>3*</Kbd>teh = 3 sekaligus. <Kbd>F9</Kbd> simpan.</> : 'Ketuk barang untuk menambah. 3*teh = 3 sekaligus.'}
       actions={
         <Input type="date" value={date} max={today()} aria-label="Tanggal"
           onChange={e => e.target.value && router.get(location.pathname, { date: e.target.value }, { preserveState: true, preserveScroll: true, replace: true })} className="w-40" />
@@ -153,7 +152,7 @@ export default function Kasir({ date, items, buyers, payments, sales }: Props) {
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
               <Input ref={searchRef} autoFocus={KEYBOARD} value={search} onKeyDown={onSearchKey} onChange={e => (setSearch(e.target.value), setActive(0))}
-                placeholder={KEYBOARD ? 'Cari barang… (F2)' : 'Cari barang…'} aria-label="Cari barang" autoComplete="off" className="h-12 pl-10 text-lg md:text-lg" />
+                placeholder={KEYBOARD ? 'Cari barang, atau 3*teh… (F2)' : 'Cari barang, atau 3*teh…'} aria-label="Cari barang" autoComplete="off" className="h-12 pl-10 text-lg md:text-lg" />
               {query.qty !== 1 && <span className="absolute top-1/2 right-3 -translate-y-1/2 rounded bg-primary px-2 py-0.5 text-sm font-semibold text-primary-foreground">× {num(query.qty, 2)}</span>}
             </div>
             {/* two across on a phone; its own scroll only beside the cart, a phone scrolls the page */}

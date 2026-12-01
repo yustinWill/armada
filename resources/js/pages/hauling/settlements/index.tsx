@@ -30,7 +30,7 @@ export default function Settlements({ settlements, filters, periods, scope, choi
     { key: 'paid', label: 'Status', legend: LEGEND, render: s => s.paid ? <Badge variant="secondary">Dibayar</Badge> : s.net < 0 ? <Badge variant="destructive">Dibawa ke periode berikut</Badge> : <Badge variant="outline">Belum dibayar</Badge> },
   ]
   return (
-    <AppLayout title="Settlement Mitra" active="Periode" description="Laba truk mitra + rugi periode lalu − cicilan DP − potongan. Hasil minus tidak dibayar; dibawa ke settlement berikutnya."
+    <AppLayout title="Settlement Mitra" active="Periode"
       actions={can('period') && <GenerateButton label="Buat settlement periode" noun="settlement" routeName="hauling.settlements.generate" periods={periods} kantin />}>
       <DataTable rows={settlements} columns={columns} filters={filters} searchPlaceholder="Cari mitra…"
         toolbar={<PeriodFilter scope={scope} periods={choices} filters={filters} modes={['period', 'all']} />}

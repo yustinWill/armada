@@ -61,7 +61,7 @@ class Invoice extends Model
 
     public function status(): string
     {
-        return $this->balance() <= 0 ? 'Lunas' : ($this->paid() > 0 ? 'Sebagian' : ($this->due_on->lte(BusinessTime::today()) ? 'Lewat jatuh tempo' : 'Belum dibayar'));
+        return $this->balance() <= 0 ? 'Lunas' : ($this->paid() > 0 ? 'Sebagian' : (BusinessTime::overdue($this->due_on) ? 'Lewat jatuh tempo' : 'Belum dibayar'));
     }
 
     public function customer(): BelongsTo

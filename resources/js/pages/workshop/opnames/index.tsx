@@ -20,7 +20,7 @@ export default function Opnames({ opnames, filters }: { opnames: Paginated<Opnam
   ]
 
   return (
-    <AppLayout title="Stok Opname" active="Persediaan" description="Hitung fisik barang; selisihnya diposting sebagai penyesuaian stok dengan HPP rata-rata tanggal hitung."
+    <AppLayout title="Stok Opname" active="Persediaan"
       actions={can('approve') && <Button render={<Link href={route('shared.opnames.create')} />}><Plus /> Opname baru</Button>}>
       <DataTable rows={opnames} columns={columns} filters={filters} searchPlaceholder="Cari no., penghitung…" empty="Belum ada stok opname." />
     </AppLayout>

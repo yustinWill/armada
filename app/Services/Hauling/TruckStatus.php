@@ -23,8 +23,11 @@ class TruckStatus
 
     public const STUCK_DAYS = 2;
 
-    /** @param  Collection  $period  TruckProfit::forPeriod rows keyed by truck id (trips and profit this period) */
-    public static function all(Collection $period): array
+    /**
+     * @param  Collection  $period  TruckProfit::forPeriod rows keyed by truck id (trips and profit this period)
+     * @param  bool  $profit  false for a role without reports: no laba (user, 2026-12-01)
+     */
+    public static function all(Collection $period, bool $profit = true): array
     {
         $trucks = Truck::with('partner')->orderBy('code')->get();
         $open = Trip::with('route.origin', 'route.destination', 'driver')->where('status', 'open')->orderBy('date')->get()->keyBy('truck_id');
@@ -36,7 +39,7 @@ class TruckStatus
             ->whereHas('company', fn ($q) => $q->where('code', Company::WORKSHOP))
             ->orderBy('in_at')->get()->keyBy(fn (WorkOrder $wo) => $wo->vehicle->code);
 
-        return $trucks->map(function (Truck $t) use ($open, $last, $workshop, $period) {
+        return $trucks->map(function (Truck $t) use ($open, $last, $workshop, $period, $profit) {
             $trip = $open[$t->id] ?? null;
             $job = $workshop[$t->code] ?? null;
             $idle = isset($last[$t->id]) ? (int) BusinessTime::today()->diffInDays($last[$t->id], true) : null;
@@ -53,9 +56,9 @@ class TruckStatus
                 'status' => $status, 'detail' => $detail, 'since' => $since,
                 'idleLong' => $status === 'idle' && $idle !== null && $idle >= self::IDLE_DAYS,
                 'stuck' => $status === 'trip' && BusinessTime::today()->diffInDays($trip->date, true) >= self::STUCK_DAYS,
-                'trips' => $p['trips'] ?? 0, 'profit' => $p['profit'] ?? null, 'fuelVariance' => $p['fuel_variance'] ?? 0,
+                'trips' => $p['trips'] ?? 0, 'profit' => $profit ? ($p['profit'] ?? null) : null, 'fuelVariance' => $p['fuel_variance'] ?? 0,
                 // how the laba is made up, for its hover (user, 2026-11-16: the loss arrow compares with nothing but zero)
-                'profitParts' => $p ? array_map('floatval', array_intersect_key($p, array_flip(['income', 'wages', 'fuel', 'workshop', 'other', 'leasing']))) : null,
+                'profitParts' => $p && $profit ? array_map('floatval', array_intersect_key($p, array_flip(['income', 'wages', 'fuel', 'workshop', 'other', 'leasing']))) : null,
                 'tripId' => $trip?->id, 'workOrderId' => $job?->id,
             ];
         })->values()->all();

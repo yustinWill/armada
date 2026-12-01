@@ -31,11 +31,11 @@ export default function Slips({ slips, totals, filters, periods, scope, choices 
   ]
   return (
     <AppLayout title="Slip Sopir" active="Periode"
-      description={<>Upah − uang jalan − potongan (kantin, bengkel, kelebihan solar). Total dibayar: <b className="text-foreground">{rp(totals.net)}</b></>}
+      description={<>Total dibayar: <b className="text-foreground">{rp(totals.net)}</b></>}
       actions={can('period') && <GenerateButton label="Buat slip periode" noun="slip" routeName="hauling.slips.generate" periods={periods} kantin defaultPeriod={filters.period} />}>
       <DataTable rows={slips} columns={columns} filters={filters} searchPlaceholder="Cari sopir…"
         toolbar={<PeriodFilter scope={scope} periods={choices} filters={filters} modes={['period']} />}
-        empty="Belum ada slip untuk periode ini. Klik Buat slip periode."
+        empty={can('period') ? 'Belum ada slip untuk periode ini. Klik Buat slip periode.' : 'Belum ada slip untuk periode ini.'}
         actions={s => can('period') && s.net > 0 && <MarkPaid paid={!!s.paid} pay={route('hauling.slips.pay', s.id)} unpay={route('hauling.slips.unpay', s.id)} what={`slip ${s.number}`} net={s.net} />} />
     </AppLayout>
   )

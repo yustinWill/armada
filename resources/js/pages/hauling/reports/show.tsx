@@ -14,7 +14,7 @@ import { Figures } from '../period-tools'
 
 type Type = 'text' | 'num' | 'num1' | 'num2' | 'pct' | 'money' | 'profit' | 'variance' | 'jt'
 type Props = {
-  report: string; title: string; description: string; period: string; scope: ScopeValue; choices: PeriodChoice[]
+  report: string; title: string; period: string; scope: ScopeValue; choices: PeriodChoice[]
   columns: { key: string; label: string; type: Type }[]
   // Laba per Truk: each truck's routes (Lark's "Report Houling"), opened under its row
   rows: (Record<string, string | number | boolean | null> & { routes?: Record<string, string | number>[] })[]
@@ -22,7 +22,7 @@ type Props = {
 }
 
 /** A period report: totals on top, a sortable and searchable table, and a CSV for Excel. */
-export default function Report({ report, title, description, period, scope, choices, columns, rows, totals }: Props) {
+export default function Report({ report, title, period, scope, choices, columns, rows, totals }: Props) {
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
   const [open, setOpen] = useState<Set<unknown>>(new Set())
@@ -50,7 +50,7 @@ export default function Report({ report, title, description, period, scope, choi
   }
 
   return (
-    <AppLayout title={title} active="Laporan" description={description}
+    <AppLayout title={title} active="Laporan"
       actions={<>
         <PeriodFilter scope={scope} periods={choices} filters={{}} modes={['period']} />
         <Button variant="outline" render={<a href={route('hauling.reports.csv', { report, period })} />}><Download /> Excel (CSV)</Button>

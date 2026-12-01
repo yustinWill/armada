@@ -44,15 +44,15 @@ export default function Costs({ costs, total, filters, periods, scope, kinds }: 
 
   return (
     <AppLayout title="Biaya Operasional" active="Periode"
-      description={<>Listrik, sewa, bahan habis pakai dan biaya rutin lain; Laba Rugi menguranginya sebagai beban. Total tersaring: <b className="text-foreground">{rp(total)}</b></>}
+      description={<>Total tersaring <b className="text-foreground">{rp(total)}</b></>}
       actions={can('payments') && <Button onClick={() => setEditing('new')}><Plus /> Catat biaya</Button>}>
       <DataTable rows={costs} columns={columns} filters={filters} searchPlaceholder="Cari no., keterangan…"
         toolbar={<>
           <PeriodFilter scope={scope} periods={periods} filters={filters} />
-          <Select items={[{ value: '', label: 'Semua jenis' }, ...kinds]} value={filters.kind ?? ''} onValueChange={v => reload({ kind: String(v) || undefined })}>
+          <Select items={[{ value: 'all', label: 'Semua jenis' }, ...kinds]} value={filters.kind ?? 'all'} onValueChange={v => reload({ kind: v === 'all' ? undefined : String(v) })}>
             <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Semua jenis</SelectItem>
+              <SelectItem value="all">Semua jenis</SelectItem>
               {kinds.map(o => <SelectItem key={o.value} value={String(o.value)}>{o.label}</SelectItem>)}
             </SelectContent>
           </Select>

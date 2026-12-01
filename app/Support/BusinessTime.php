@@ -23,6 +23,12 @@ final class BusinessTime
         return Carbon::parse(Carbon::now(self::zone())->toDateString());
     }
 
+    /** Past its due date: the due day itself may still be paid on time, so late starts the day after (user, 2026-12-01). */
+    public static function overdue(?CarbonInterface $due): bool
+    {
+        return $due !== null && $due->lt(self::today());
+    }
+
     /** A wall-clock time in the business zone ("2026-10-01 10:00") as a UTC instant: sample data, imports. */
     public static function at(string $local): Carbon
     {

@@ -26,7 +26,7 @@ export default function Contacts({ contacts, filters, roles, inactive }: Props) 
   const [deleting, setDeleting] = useState<ContactRow | null>(null)
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
-  const roleItems = [{ value: '', label: 'Semua peran' }, ...Object.entries(roles).map(([value, label]) => ({ value, label }))]
+  const roleItems = [{ value: 'all', label: 'Semua peran' }, ...Object.entries(roles).map(([value, label]) => ({ value, label }))]
 
   const columns: Column<ContactRow>[] = [
     { key: 'code', label: 'Kode', sortable: true, render: c => <span className="font-mono text-xs">{c.code}</span> },
@@ -37,7 +37,7 @@ export default function Contacts({ contacts, filters, roles, inactive }: Props) 
   ]
 
   return (
-    <AppLayout title="Kontak" active="Master" description="Pelanggan, pemasok, sopir, mekanik, karyawan dan mitra truk: satu daftar untuk semua perusahaan."
+    <AppLayout title="Kontak" active="Master"
       actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Tambah kontak</Button>}>
       <DataTable
         rows={contacts}
@@ -52,7 +52,7 @@ export default function Contacts({ contacts, filters, roles, inactive }: Props) 
               <TabsTrigger value="all">Semua</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Select items={roleItems} value={filters.role ?? ''} onValueChange={v => reload({ role: String(v) || undefined })}>
+          <Select items={roleItems} value={filters.role ?? 'all'} onValueChange={v => reload({ role: v === 'all' ? undefined : String(v) })}>
             <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
             <SelectContent>{roleItems.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent>
           </Select>

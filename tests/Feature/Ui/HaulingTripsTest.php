@@ -101,6 +101,16 @@ class HaulingTripsTest extends TestCase
         $this->get("/HL/surat-tugas/{$trip->id}/cetak")->assertInertia(fn (Page $page) => $page->component('hauling/trips/print')->where('trip.number', $trip->number));
     }
 
+    public function test_the_driver_pages_day_link_finds_the_trips_by_driver_code(): void
+    {
+        $this->actingAs($this->admin);
+        $this->post('/HL/surat-tugas', ['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id, 'route_id' => $this->route->id, 'customer_id' => $this->customer->id]);
+
+        // drivers/show links a calendar day to the trip list searched by the driver's code
+        $this->get('/HL/surat-tugas?tab=all&q='.urlencode($this->driver->code))
+            ->assertInertia(fn (Page $page) => $page->has('trips.data', 1)->where('trips.data.0.driverId', $this->driver->id));
+    }
+
     public function test_validation_and_another_companys_records_are_refused(): void
     {
         // issued first: a request leaves its company bound in the test's app, which would scope this lookup

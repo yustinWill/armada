@@ -13,7 +13,7 @@ import { num, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 import { type Col, ReportTable } from '../../owner/parts'
-import { TruckLink } from '../links'
+import { RouteLink, TruckLink } from '../links'
 import { TRIP_LEGEND, TRIP_STATUS } from '../trips/index'
 import { type Rate, RateForm } from './rate-form'
 
@@ -51,7 +51,7 @@ export default function CustomerShow({ customer: c, rates, invoices, trips, hist
     { key: 'number', label: 'Surat tugas', cell: t => <Link href={route('hauling.trips.show', t.id)} className="font-mono text-xs text-primary hover:underline">{t.number}</Link> },
     { key: 'date', label: 'Tanggal' },
     { key: 'truck', label: 'Truk', cell: t => <TruckLink id={t.truckId} code={t.truck} /> },
-    { key: 'route', label: 'Rute', cell: t => t.route ? <Link href={route('hauling.routes.show', t.routeId)} className="hover:underline">{t.route}</Link> : '–' },
+    { key: 'route', label: 'Rute', cell: t => t.route ? <RouteLink id={t.routeId} code={t.route} /> : '–' },
     { key: 'tonnes', label: 'Ton', num: true, total: n => num(n, 1), cell: t => num(t.tonnes, 2) },
     { key: 'rate', label: 'Tarif', num: true, cell: t => rp(t.rate) },
     { key: 'income', label: 'Pendapatan', num: true, total: true, cell: t => rp(t.income) },
@@ -59,7 +59,7 @@ export default function CustomerShow({ customer: c, rates, invoices, trips, hist
     { key: 'status', label: 'Status', legend: TRIP_LEGEND, cell: t => <StatusPill style={TRIP_STATUS[t.status]} /> },
   ]
   return (
-    <AppLayout title={c.name} active="Master" description="Pelanggan Hauling">
+    <AppLayout title={c.name} active="Master">
       <Card className="px-5 py-4">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-max lg:grid-cols-none lg:gap-x-12">
           {facts.map(([label, value, sub]) => (
@@ -97,7 +97,6 @@ export default function CustomerShow({ customer: c, rates, invoices, trips, hist
 
       <section className="grid gap-2">
         <h2 className="text-lg font-semibold">Ritase</h2>
-        <p className="-mt-1 text-sm text-muted-foreground">300 terakhir, terbaru di atas; tarif tiap surat tugas diambil saat terbit.</p>
         <ReportTable rows={trips} cols={tripCols} search="Cari surat tugas, truk, rute…" empty="Belum ada ritase." />
       </section>
 

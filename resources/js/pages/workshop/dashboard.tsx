@@ -1,8 +1,10 @@
 import { NeedsAttention } from '@/components/attention'
 import { Change } from '@/components/change'
+import { InfoTip } from '@/components/info-tip'
 import { Kpi } from '@/components/kpi'
+import { StatusPill } from '@/components/status-pill'
 import { Link, router } from '@inertiajs/react'
-import { ArrowRight, Coins, Landmark, Percent, ShoppingBasket, Wrench } from 'lucide-react'
+import { ArrowRight, Coins, HandCoins, Landmark, PackageX, Percent, ShoppingBasket, Wrench } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -53,16 +55,15 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechani
       <NeedsAttention issues={k.zeroLines ? [{ title: 'Sparepart terjual tanpa HPP', count: `${num(k.zeroLines)} baris`, note: `${rp(k.zeroSales)} terjual tanpa harga beli di periode ini: margin terlalu tinggi`, href: route('shared.items.index', { flag: 'no_cost' }) }] : []} />
       <Section title="Saat ini" live note="Tidak tergantung periode.">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Stat label="Di bengkel sekarang" value={num(k.open)} note={`${k.working} dikerjakan · ${k.open - k.working} menunggu`} tone={k.open - k.working ? 'warn' : undefined} href={route('workshop.board.index')} />
-          <Stat label="Piutang belum lunas" value={jt(k.credit + k.potong)} note={`kredit ${rp(k.credit)} · potong ${rp(k.potong)}`} sub={k.creditHauling > 0 ? `${jt(k.creditHauling)} dari Hauling (antarperusahaan)` : undefined} href={route('workshop.receivables.index')} />
-          <Stat label="Stok di bawah minimum" value={num(k.lowStock)} note="suku cadang, termasuk yang habis / minus" tone={k.lowStock ? 'bad' : undefined} href={route('shared.items.index', { flag: 'low' })} />
+          <Stat icon={Wrench} label="Di bengkel sekarang" value={num(k.open)} note={`${k.working} dikerjakan · ${k.open - k.working} menunggu`} tone={k.open - k.working ? 'warn' : undefined} href={route('workshop.board.index')} />
+          <Stat icon={HandCoins} label="Piutang belum lunas" value={jt(k.credit + k.potong)} note={`kredit ${rp(k.credit)} · potong ${rp(k.potong)}`} sub={k.creditHauling > 0 ? `${jt(k.creditHauling)} dari Hauling (antarperusahaan)` : undefined} href={route('workshop.receivables.index')} />
+          <Stat icon={PackageX} label="Stok di bawah minimum" value={num(k.lowStock)} note="suku cadang, termasuk yang habis / minus" tone={k.lowStock ? 'bad' : undefined} href={route('shared.items.index', { flag: 'low' })} />
         </div>
 
         <div className="grid gap-5 xl:grid-cols-5">
           <Card className="xl:col-span-3">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Wrench className="size-4" /> Di bengkel sekarang</CardTitle>
-              <CardDescription>Urut dari yang paling lama masuk.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><Wrench className="size-4" /> Di bengkel sekarang <InfoTip>Urut dari yang paling lama masuk. Lama tinggal berwarna kuning berarti sudah lebih dari 3 hari.</InfoTip></CardTitle>
               <CardAction><Button variant="ghost" size="sm" render={<Link href={route('workshop.board.index')} />}>Papan mekanik <ArrowRight /></Button></CardAction>
             </CardHeader>
             <CardContent className="px-0">
@@ -87,7 +88,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechani
 
           <Card className="xl:col-span-2">
             <CardHeader>
-              <CardTitle>Mekanik</CardTitle>
+              <CardTitle className="flex items-center gap-2">Mekanik <InfoTip>Kerja = ditugaskan di work order yang belum selesai. Siap = bebas. Kuning = siap tetapi tidak ditugaskan 3 hari atau lebih.</InfoTip></CardTitle>
               <CardDescription>{mechanics.filter(m => m.status === 'working').length} kerja · {mechanics.filter(m => m.status === 'idle').length} siap</CardDescription>
               <CardAction><Button variant="ghost" size="sm" render={<Link href={route('workshop.board.index')} />}>Papan mekanik <ArrowRight /></Button></CardAction>
             </CardHeader>
@@ -100,7 +101,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechani
                       <TableCell className="pl-6">{m.name}</TableCell>
                       <TableCell className="max-w-44 truncate text-muted-foreground">{m.status === 'working' ? m.detail.split(' · ').slice(1).join(' · ') : m.idleLong ? 'nganggur ≥3 hari' : ''}</TableCell>
                       <TableCell className="pr-6 text-right">
-                        <span className={cn('inline-block rounded-md px-2 py-0.5 text-xs font-medium', m.status === 'working' ? 'bg-sky-100 text-sky-800' : m.idleLong ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800')}>{m.status === 'working' ? 'Kerja' : 'Siap'}</span>
+                        <StatusPill style={m.status === 'working' ? ['Kerja', 'bg-sky-100 text-sky-800'] : ['Siap', m.idleLong ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800']} />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -147,10 +148,10 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechani
             {top.length === 0 ? <p className="py-6 text-center text-muted-foreground">Belum ada work order selesai di rentang ini.</p> : (
               <ul className="grid gap-3">
                 {top.map(t => (
-                  <li key={t.id} className="grid gap-1">
+                  <li key={t.id} className="grid grid-cols-[minmax(0,1fr)] gap-1">
                     <div className="flex items-baseline justify-between gap-3">
-                      <span className="truncate">{t.label}{t.service && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">jasa</span>}</span>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">{num(t.qty)}× · <b className="font-medium text-foreground">{jt(t.amount)}</b></span>
+                      <span className="min-w-0 truncate">{t.label}{t.service && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">jasa</span>}</span>
+                      <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">{num(t.qty)}× · <b className="font-medium text-foreground">{jt(t.amount)}</b></span>
                     </div>
                     <div className="h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-sky-400" style={{ width: `${(t.amount / top[0].amount) * 100}%` }} /></div>
                   </li>

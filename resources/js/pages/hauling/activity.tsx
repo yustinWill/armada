@@ -16,7 +16,7 @@ export default function ActivityPage({ items, more, kind, before }: Props) {
   )
 
   return (
-    <AppLayout title="Aktivitas" description="Semua yang dicatat dan diubah di Hauling, terbaru di atas: siapa, kapan, dan nilai lama → baru untuk setiap perubahan.">
+    <AppLayout title="Aktivitas">
       <div className="flex flex-wrap gap-2">
         {chip(null, 'Semua')}
         {Object.entries(KIND).map(([key, [label]]) => chip(key, label))}

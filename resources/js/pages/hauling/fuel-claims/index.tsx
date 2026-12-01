@@ -86,7 +86,7 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
 
   return (
     <AppLayout title="Klaim Solar" active="Harian"
-      description={`Klaim dibanding standar liter rute; batas toleransi ${settings.toleranceLabel}${settings.toleranceLiters > 0 ? ', yang lebih besar' : ''}.`}
+      description={`Toleransi ${settings.toleranceLabel}${settings.toleranceLiters > 0 ? ', yang lebih besar' : ''}`}
       actions={<>
         {can('approve') && !!bulk?.ids.length && <Button variant="outline" onClick={() => setBulkOpen(true)}><CheckCheck /> Setujui {num(bulk.ids.length)} dalam toleransi</Button>}
         {can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Klaim baru</Button>}

@@ -3,7 +3,6 @@ import { AlertTriangle, ArrowLeft, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { DataTable, type Column } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
@@ -28,7 +27,7 @@ type Props = {
 export default function StockCard({ item: i, movements, filters, sources, options }: Props) {
   const can = useCan()
   const [editing, setEditing] = useState(false)
-  const sourceItems = [{ value: '', label: 'Semua sumber' }, ...Object.entries(sources).map(([value, label]) => ({ value, label }))]
+  const sourceItems = [{ value: 'all', label: 'Semua sumber' }, ...Object.entries(sources).map(([value, label]) => ({ value, label }))]
   const noCost = i.kind !== 'service' && i.buyPrice === 0 && i.avg === 0
 
   const columns: Column<Movement>[] = [
@@ -44,42 +43,27 @@ export default function StockCard({ item: i, movements, filters, sources, option
   ]
 
   return (
-    <AppLayout title={`Kartu stok ${i.label}`} active="Persediaan" description="Setiap mutasi dengan saldo berjalan; barang keluar dinilai pada HPP rata-rata sampai tanggalnya."
+    <AppLayout title={`Kartu stok ${i.label}`} active="Persediaan"
+      facts={[
+        ['Jenis', i.kindLabel],
+        ['Stok', <span className={cn(isLow(i) && 'text-destructive')}>{num(i.onHand, 2)} {i.unit}</span>],
+        ['Stok minimum', `${num(i.minStock, 2)} ${i.unit}`],
+        ['HPP rata-rata', noCost ? <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><AlertTriangle className="size-4" /> Rp 0 · harga beli belum ada</span> : rp(i.avg)],
+        ['Nilai stok', rp(i.stockValue)],
+        ['Harga jual', rp(i.sellPrice)],
+      ]}
       actions={<>
         <Button variant="ghost" render={<Link href={route('shared.items.index')} />}><ArrowLeft /> Barang & Stok</Button>
         {can('entry') && <Button variant="outline" onClick={() => setEditing(true)}><Pencil /> Ubah</Button>}
       </>}>
-      <Card size="sm" className="mb-5">
-        <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            ['Jenis', i.kindLabel],
-            ['Stok', `${num(i.onHand, 2)} ${i.unit}`],
-            ['Stok minimum', `${num(i.minStock, 2)} ${i.unit}`],
-            ['HPP rata-rata', rp(i.avg)],
-            ['Nilai stok', rp(i.stockValue)],
-            ['Harga jual', rp(i.sellPrice)],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <div className="text-xs text-muted-foreground">{label}</div>
-              <div className={cn('tabular-nums', label === 'Stok' && isLow(i) && 'font-semibold text-destructive')}>{value}</div>
-            </div>
-          ))}
-          {noCost && (
-            <div className="flex items-center gap-2 text-sm text-amber-700 sm:col-span-3 lg:col-span-6 dark:text-amber-300">
-              <AlertTriangle className="size-4" /> Harga beli belum ada: HPP Rp 0 sampai ada pembelian.
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
       <DataTable
         rows={movements}
         columns={columns}
         filters={filters}
         searchPlaceholder="Cari dokumen…"
         toolbar={
-          <Select items={sourceItems} value={filters.source ?? ''}
-            onValueChange={v => router.get(location.pathname, { ...filters, page: undefined, source: String(v) || undefined }, { preserveState: true, preserveScroll: true, replace: true })}>
+          <Select items={sourceItems} value={filters.source ?? 'all'}
+            onValueChange={v => router.get(location.pathname, { ...filters, page: undefined, source: v === 'all' ? undefined : String(v) }, { preserveState: true, preserveScroll: true, replace: true })}>
             <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
             <SelectContent>{sourceItems.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
           </Select>

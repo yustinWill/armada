@@ -2,9 +2,11 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Search } from 'lucide-re
 import { Fragment, useState } from 'react'
 import type { GridRow } from './fleet-grid'
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts'
+import { router } from '@inertiajs/react'
 import { InfoTip } from '@/components/info-tip'
+import { Panel } from '@/components/panel'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -138,7 +140,7 @@ function PeriodTable({ rows, tolerance, inWorkshop, tripsByTruck }: { rows: Row[
                   <TableCell className={cn('text-right tabular-nums', m !== null && m < 0 && 'text-red-600')}>{m === null ? '–' : pct(m, 0, false)}</TableCell>
                   <TableCell className="text-right tabular-nums">{pt === null ? '–' : <Signed v={Math.round(pt)} />}</TableCell>
                   <TableCell className="text-right tabular-nums">{pct(r.occupancy, 0, false)}<div className="text-xs text-muted-foreground">{num(r.active_days)} hari</div></TableCell>
-                  <TableCell className={cn('pr-4 text-right tabular-nums', r.fuel_variance > tolerance && 'font-medium text-amber-600')}>{r.standard_liters ? pct(r.fuel_variance, 1) : '–'}</TableCell>
+                  <TableCell className={cn('pr-4 text-right tabular-nums', r.fuel_variance > tolerance && 'font-medium text-red-600')}>{r.standard_liters ? pct(r.fuel_variance, 1) : '–'}</TableCell>
                 </TableRow>
                 {isOpen && (
                   <TableRow className="bg-muted/20 hover:bg-muted/20">
@@ -226,19 +228,20 @@ export function TruckProfit({ tab, profit, tolerance }: { tab: 'laba' | 'riwayat
     { key: 'lifetime', label: 'Seumur hidup', num: true, total: true, cell: r => <Signed v={r.lifetime} /> },
     { key: 'trend', label: 'Tren', num: true, cell: r => <Trend v={r.trend} /> },
   ]
-  const chart = (tab === 'laba' ? rows.map(r => ({ truck: r.truck, profit: Math.round(r.profit) })) : lifetime.map(r => ({ truck: r.truck, profit: Math.round(r.lifetime) })))
+  const chart = (tab === 'laba' ? rows.map(r => ({ id: r.truck_id, truck: r.truck, profit: Math.round(r.profit) })) : lifetime.map(r => ({ id: r.truck_id, truck: r.truck, profit: Math.round(r.lifetime) })))
     .sort((a, b) => a.profit - b.profit)
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>{tab === 'laba' ? 'Laba per truk' : 'Laba seumur hidup'}</CardTitle>
-          <CardDescription>{tab === 'laba' ? 'Periode terpilih, dari yang paling rugi.' : 'Semua periode sejak data ada, tidak ikut pilihan periode. Dari yang paling rugi.'}</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Panel title={tab === 'laba' ? 'Laba per truk' : 'Laba seumur hidup'}
+        explain={tab === 'laba'
+          ? 'Laba tiap truk di periode terpilih, dari yang paling rugi. Truk yang tidak jalan tetap muncul: leasingnya tetap biaya (truk mitra: ditanggung mitra lewat settlement). Klik batang untuk membuka truknya.'
+          : 'Laba tiap periode sejak data ada, tidak ikut pilihan periode, dari yang paling rugi. Tren = periode selesai terakhir dibanding sebelumnya; periode yang masih berjalan belum dihitung. Klik batang untuk membuka truknya.'}>
           <ChartContainer config={chartConfig} className="h-72 w-full">
-            <BarChart data={chart}>
+            <BarChart data={chart} className="cursor-pointer" onClick={e => {
+              const c = chart.find(x => x.truck === e?.activeLabel)
+              if (c) router.visit(route('hauling.trucks.show', { company: 'HL', truck: c.id }))
+            }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="truck" tickLine={false} axisLine={false} interval={0} angle={-40} textAnchor="end" height={50} fontSize={11} />
               <YAxis tickLine={false} axisLine={false} width={48} tickFormatter={v => num(v / 1e6) + ' jt'} />
@@ -246,16 +249,11 @@ export function TruckProfit({ tab, profit, tolerance }: { tab: 'laba' | 'riwayat
               <Bar dataKey="profit" radius={3}>{chart.map(c => <Cell key={c.truck} fill={c.profit < 0 ? '#dc2626' : 'var(--color-profit)'} />)}</Bar>
             </BarChart>
           </ChartContainer>
-        </CardContent>
-      </Card>
+      </Panel>
 
-      {tab === 'laba' ? <>
-        <PeriodTable rows={rows} tolerance={tolerance} inWorkshop={inWorkshop} tripsByTruck={tripsByTruck} />
-        <p className="text-sm text-muted-foreground">Truk yang tidak jalan tetap muncul: leasingnya tetap biaya (truk mitra: ditanggung mitra lewat settlement).</p>
-      </> : <>
-        <p className="text-sm text-muted-foreground">Laba tiap periode sejak data ada. Tren = periode selesai terakhir dibanding sebelumnya; periode yang masih berjalan belum dihitung.</p>
-        <ReportTable cols={lifeCols} rows={lifetime} search="Cari truk, mitra…" />
-      </>}
+      {tab === 'laba'
+        ? <PeriodTable rows={rows} tolerance={tolerance} inWorkshop={inWorkshop} tripsByTruck={tripsByTruck} />
+        : <ReportTable cols={lifeCols} rows={lifetime} search="Cari truk, mitra…" />}
     </>
   )
 }

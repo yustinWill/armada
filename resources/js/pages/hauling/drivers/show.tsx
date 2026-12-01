@@ -139,8 +139,8 @@ export default function DriverShow({ driver: d, scope, periods, days, trips, cla
                 const ton = tonnesOn(x.date)
                 const body = <>
                   <DayNo date={x.date} />
-                  <span className={cn('text-base font-semibold tabular-nums', !x.trips && 'text-muted-foreground/60')}>{x.trips || '–'}</span>
-                  {ton > 0 && <span className="text-[10px] leading-tight tabular-nums text-foreground/70">{num(ton, 0)} ton</span>}
+                  <span className={cn('text-base font-semibold tabular-nums', !x.trips && 'text-muted-foreground')}>{x.trips || '–'}</span>
+                  {ton > 0 && <span className="text-[10px] leading-tight tabular-nums text-muted-foreground">{num(ton, 0)} ton</span>}
                 </>
                 const title = `${x.label}: ${x.trips} rit${ton > 0 ? ` · ${num(ton, 1)} ton` : ''}`
                 if (x.trips > 0) {
@@ -166,8 +166,7 @@ export default function DriverShow({ driver: d, scope, periods, days, trips, cla
         <ReportTable rows={inMonth(claims)} cols={claimCols} search="Cari klaim, truk…" empty="Tidak ada klaim di rentang ini." />
       </section>
       <section className="grid gap-2">
-        <h2 className="text-lg font-semibold">Slip sopir</h2>
-        <p className="-mt-1 text-sm text-muted-foreground">Slip periode yang tercakup rentang ini.</p>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">Slip sopir <InfoTip>Slip periode yang tercakup rentang ini.</InfoTip></h2>
         <ReportTable rows={slips} cols={slipCols} search="Cari slip, periode…" empty="Tidak ada slip di rentang ini." />
       </section>
     </AppLayout>

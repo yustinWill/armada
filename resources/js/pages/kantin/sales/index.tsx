@@ -38,7 +38,7 @@ export default function Sales({ sales, sum, counts, filters }: Props) {
     <AppLayout
       title="Penjualan"
       active="Harian"
-      description={<>Semua nota dari Kasir. Nota tidak diubah: batalkan lalu input ulang. Total terpilih <b className="text-foreground tabular-nums">{rp(sum)}</b>.</>}
+      description={<>Total terpilih <b className="text-foreground tabular-nums">{rp(sum)}</b></>}
       actions={can('kasir') && <Button render={<Link href={route('kantin.kasir.index')} />}><Calculator /> Buka Kasir</Button>}
     >
       <DataTable

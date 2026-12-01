@@ -8,6 +8,7 @@ use App\Models\Deduction;
 use App\Models\Item;
 use App\Models\Kantin\Sale;
 use App\Models\Period;
+use App\Models\Shared\Employee;
 use App\Models\User;
 use App\Services\Kantin\Debts;
 use App\Services\Owner\Figures;
@@ -106,6 +107,22 @@ class KantinTest extends TestCase
         $this->get('/KT/siapa-berutang')->assertInertia(fn (Page $page) => $page->where('rows.data.0.credit', 3000)->has('settled', 0));
     }
 
+    public function test_siapa_berutang_names_every_pay_run_that_can_deduct_the_kredit(): void
+    {
+        $tea = $this->item('BR-TEH-RIO');
+        $staff = Contact::where('code', 'K-02')->first(); // Karyawan: cash only until a company puts them on Gaji Karyawan
+        $driver = Contact::where('code', 'D-03')->first();
+        $this->asKantin();
+        foreach ([$staff, $driver] as $c) {
+            $this->post('/KT/kasir', ['date' => '2026-10-05', 'contact_id' => $c->id, 'payment' => 'credit', 'lines' => [['item_id' => $tea->id, 'qty' => 1]]]);
+        }
+        $payrun = fn () => collect($this->get('/KT/siapa-berutang')->viewData('page')['props']['rows']['data'])->pluck('payrun', 'id');
+
+        $this->assertSame([null, 'Slip sopir'], [$payrun()[$staff->id], $payrun()[$driver->id]]); // was "– (bayar tunai)" for every Karyawan
+        Employee::withoutGlobalScopes()->create(['company_id' => Company::where('code', Company::WORKSHOP)->value('id'), 'contact_id' => $staff->id, 'base_pay' => 3000000]);
+        $this->assertSame('Gaji karyawan', $payrun()[$staff->id]); // Payroll::post offers it (Kantin\Debts)
+    }
+
     public function test_a_buyer_who_left_is_not_offered_at_the_till(): void
     {
         $buyer = Contact::where('code', 'D-03')->first();
@@ -127,7 +144,8 @@ class KantinTest extends TestCase
         $this->get('/KT/penjualan?q='.urlencode($a->contact->name))->assertInertia(fn (Page $page) => $page
             ->where('sales.data', fn ($rows) => collect($rows)->pluck('buyer')->unique()->values()->all() === [$a->contact->label]));
         $this->get("/KT/penjualan/{$a->id}")->assertInertia(fn (Page $page) => $page->component('kantin/sales/show')
-            ->where('sale.number', $a->number)->has('sale.lines', $a->lines()->count())->where('sale.settled', false));
+            ->where('sale.number', $a->number)->has('sale.lines', $a->lines()->count())->where('sale.settled', false)
+            ->where('sale.buyerCode', $a->contact->code)->where('sale.lines.0.itemId', $a->lines()->value('item_id'))); // the buyer and goods link to their pages
 
         $this->delete("/KT/penjualan/{$a->id}", ['to_list' => 1])->assertRedirect('/KT/penjualan')->assertSessionHas('success');
         $this->assertNull(Sale::find($a->id));

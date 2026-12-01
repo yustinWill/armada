@@ -37,7 +37,7 @@ class TripController extends Controller
             ->when($from, fn ($q) => $q->whereBetween('date', [$from, $to]));
 
         return Inertia::render('hauling/trips/index', [
-            'trips' => TableQuery::paginate($query, $request, ['number', 'do_number', 'truck.code', 'driver.name', 'route.code', 'customer.name'], ['date', 'number', 'income', 'destination_kg'], 'date')
+            'trips' => TableQuery::paginate($query, $request, ['number', 'do_number', 'truck.code', 'driver.code', 'driver.name', 'route.code', 'customer.name'], ['date', 'number', 'income', 'destination_kg'], 'date')
                 ->through(fn (Trip $t) => [
                     'id' => $t->id, 'number' => $t->number, 'date' => $t->date->toDateString(), 'dateLabel' => $t->date->translatedFormat('j M'),
                     'truckId' => $t->truck_id, 'truck' => $t->truck->code, 'driverId' => $t->driver_id, 'driver' => $t->driver->name,

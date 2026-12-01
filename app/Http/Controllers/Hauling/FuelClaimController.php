@@ -71,9 +71,9 @@ class FuelClaimController extends Controller
         }
 
         return Inertia::render('hauling/fuel-claims/show', ['claim' => $data + [
-            'truckId' => $claim->truck_id, 'portLiters' => $claim->port_liters, 'wstaLiters' => $claim->wsta_liters, 'liters' => $claim->liters(),
+            'truckId' => $claim->truck_id, 'driverId' => $claim->driver_id, 'portLiters' => $claim->port_liters, 'wstaLiters' => $claim->wsta_liters, 'liters' => $claim->liters(),
             'standard' => $claim->standard_liters, 'amount' => $claim->amount, 'excess' => $claim->excessAmount($s), 'note' => $claim->note,
-            'twins' => FuelClaim::sameDay([$claim])[$claim->id] ?? [],
+            'twins' => FuelClaim::sameDay([$claim])[$claim->id] ?? [], 'undoable' => $claim->undoable(),
         ]]);
     }
 
@@ -166,5 +166,17 @@ class FuelClaimController extends Controller
         $claim->deductExcess($s);
 
         return back()->with('success', "Kelebihan klaim {$claim->number} dipotong dari slip sopir berikutnya.");
+    }
+
+    public function undecide(Company $company, FuelClaim $claim)
+    {
+        if (! $claim->undoable()) {
+            return back()->with('error', $claim->status === 'pending'
+                ? "Klaim {$claim->number} belum diputuskan."
+                : "Potongan klaim {$claim->number} sudah masuk slip sopir, jadi keputusannya tidak bisa dibatalkan lagi.");
+        }
+        $claim->undecide();
+
+        return back()->with('success', "Keputusan klaim {$claim->number} dibatalkan; klaim menunggu lagi.");
     }
 }

@@ -9,6 +9,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useCan } from '@/lib/can'
 import { jt, num, pct, rp, when } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -43,6 +44,7 @@ type SortKey = 'code' | 'status' | 'trips' | 'profit' | 'fuelVariance'
 export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: { trucks: TruckRow[]; tolerance: number; scope: string; initial?: string | null; sortBy?: string | null }) {
   const [only, setOnly] = useState<string | null>(initial ?? null)
   const [q, setQ] = useState('')
+  const laba = useCan()('reports') // the server sends no laba without it (user, 2026-12-01)
   // a Dasbor link may open it sorted: ?urut=laba (biggest loss first) or ?urut=solar (most over first)
   const [sort, setSort] = useState<[SortKey, 'asc' | 'desc']>(sortBy === 'laba' ? ['profit', 'asc'] : sortBy === 'solar' ? ['fuelVariance', 'desc'] : ['status', 'asc'])
   const words = q.toUpperCase().split(/\s+/).filter(Boolean)
@@ -128,7 +130,7 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
           {head('status', 'Status', undefined, legend)}
           <TableHead className="hidden md:table-cell">Sedang apa</TableHead>
           {head('trips', `Rit ${scope}`, 'hidden text-right sm:table-cell')}
-          {head('profit', `Laba ${scope}`, 'hidden text-right sm:table-cell')}
+          {laba && head('profit', `Laba ${scope}`, 'hidden text-right sm:table-cell')}
           {head('fuelVariance', 'Solar vs standar', 'hidden pr-4 text-right sm:table-cell')}
         </TableRow></TableHeader>
         <TableBody>
@@ -144,13 +146,13 @@ export function TruckStatusBoard({ trucks, tolerance, scope, initial, sortBy }: 
               </TableCell>
               <TableCell className="hidden align-top whitespace-normal md:table-cell">{detail(t)}</TableCell>
               <TableCell className="hidden text-right align-top tabular-nums sm:table-cell">{num(t.trips)}</TableCell>
-              <TableCell className={cn('hidden text-right align-top tabular-nums whitespace-nowrap sm:table-cell', t.profit !== null && t.profit < 0 && 'font-medium text-red-600')}>{profit(t)}</TableCell>
+              {laba && <TableCell className={cn('hidden text-right align-top tabular-nums whitespace-nowrap sm:table-cell', t.profit !== null && t.profit < 0 && 'font-medium text-red-600')}>{profit(t)}</TableCell>}
               <TableCell className={cn('hidden pr-4 text-right align-top tabular-nums sm:table-cell', t.fuelVariance > tolerance && 'font-medium text-red-600')}>
                 {t.fuelVariance ? <span className="inline-flex items-center gap-1">{t.fuelVariance > tolerance && <Fuel className="size-3.5" />}{pct(t.fuelVariance, 1)}</span> : '–'}
               </TableCell>
             </TableRow>
           ))}
-          {rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">Tidak ada truk yang cocok.</TableCell></TableRow>}
+          {rows.length === 0 && <TableRow><TableCell colSpan={laba ? 6 : 5} className="py-10 text-center text-muted-foreground">Tidak ada truk yang cocok.</TableCell></TableRow>}
         </TableBody>
       </Table>
     </Card>

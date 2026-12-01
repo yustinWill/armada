@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { InfoTip } from '@/components/info-tip'
 import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
 
@@ -50,8 +51,9 @@ export default function PlaceShow({ place, routes }: Props) {
     <AppLayout title={place.name} active="Master" description={`${place.kindLabel} · ${place.code}`}>
       <Card>
         <CardHeader>
-          <CardTitle>{pit ? 'Ke mana muatan dari pit ini dibawa' : 'Dari mana muatan ke pelabuhan ini datang'}</CardTitle>
-          <CardDescription>Satu garis per rute; makin tebal makin sering dijalani 30 hari terakhir ({num(total.trips30)} rit). Garis putus-putus = tidak ada ritase.</CardDescription>
+          <CardTitle className="flex items-center gap-2">{pit ? 'Ke mana muatan dari pit ini dibawa' : 'Dari mana muatan ke pelabuhan ini datang'}
+            <InfoTip>Satu garis per rute; makin tebal makin sering dijalani 30 hari terakhir. Garis putus-putus = tidak ada ritase.</InfoTip></CardTitle>
+          <CardDescription>{num(total.trips30)} rit dalam 30 hari terakhir</CardDescription>
         </CardHeader>
         <CardContent>{routes.length ? <RouteMap place={place} routes={routes} /> : <p className="py-8 text-center text-sm text-muted-foreground">Belum ada rute {pit ? 'dari' : 'ke'} lokasi ini. Tambahkan di Rute & Upah.</p>}</CardContent>
       </Card>

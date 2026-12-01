@@ -34,7 +34,8 @@ class PurchaseController extends Controller
                 ->through(fn (Purchase $p) => [
                     'id' => $p->id, 'number' => $p->number, 'date' => $p->date->translatedFormat('j M Y'), 'supplier' => $p->contact->label,
                     'supplierInvoice' => $p->supplier_invoice, 'payment' => $p->payment, 'dueOn' => $p->due_on?->translatedFormat('j M Y'),
-                    'overdue' => $p->total > (float) $p->paid && $p->due_on?->lte(BusinessTime::today()), 'total' => $p->total,
+                    'overdue' => $p->total > (float) $p->paid && BusinessTime::overdue($p->due_on), 'total' => $p->total,
+                    'lark' => (bool) $p->source, // an opening balance from Lark: no Ubah (edit() refuses it)
                 ]),
             'total' => (float) (clone $query)->sum('total'),
             'filters' => ['payment' => $payment, 'q' => $q, 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
@@ -138,9 +139,9 @@ class PurchaseController extends Controller
 
         return Inertia::render('shared/purchases/show', ['purchase' => [
             'id' => $purchase->id, 'number' => $purchase->number, 'date' => $purchase->date->translatedFormat('j M Y'),
-            'supplier' => $purchase->contact->label, 'supplierInvoice' => $purchase->supplier_invoice,
+            'supplier' => $purchase->contact->label, 'supplierCode' => $purchase->contact->code, 'supplierInvoice' => $purchase->supplier_invoice,
             'payment' => Purchase::PAYMENTS[$purchase->payment] ?? $purchase->payment, 'credit' => $purchase->payment === 'credit',
-            'dueOn' => $purchase->due_on?->translatedFormat('j M Y'), 'overdue' => $purchase->total > (float) $purchase->paid && $purchase->due_on?->lte(BusinessTime::today()),
+            'dueOn' => $purchase->due_on?->translatedFormat('j M Y'), 'overdue' => $purchase->total > (float) $purchase->paid && BusinessTime::overdue($purchase->due_on),
             'note' => $purchase->note, 'total' => $purchase->total, 'paid' => (float) $purchase->paid, 'lark' => (bool) $purchase->source,
             'lines' => $purchase->lines->map(fn ($l) => [
                 'id' => $l->id, 'itemId' => $l->item_id, 'item' => $l->item->label, 'unit' => $l->item->unit, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount,

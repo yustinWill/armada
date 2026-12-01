@@ -140,6 +140,22 @@ class FuelClaim extends Model
         $this->update(['status' => 'approved', 'decided_at' => now(), 'decided_by' => auth()->id()]);
     }
 
+    /** Whether the decision can still be taken back: decided, and its potong (if any) on no slip yet. */
+    public function undoable(): bool
+    {
+        return $this->status !== 'pending' && ! $this->deduction?->settled_by;
+    }
+
+    /** Takes the decision back (user, 2026-12-01): the claim waits again and its potong row goes. */
+    public function undecide(): void
+    {
+        DB::transaction(function () {
+            $deduction = $this->deduction;
+            $this->update(['status' => 'pending', 'deduction_id' => null, 'decided_at' => null, 'decided_by' => null]);
+            $deduction?->delete();
+        });
+    }
+
     /**
      * The calculation behind the claim's Selisih, step by step, and its timeline, for the "why" panel.
      * Each step: [label, formula, result].

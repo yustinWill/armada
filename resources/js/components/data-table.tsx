@@ -83,7 +83,7 @@ export function DataTable<T extends { id: number | string }>({ rows, columns, fi
         <TableHeader className="bg-muted/50">
           <TableRow>
             {columns.map(c => (
-              <TableHead key={c.key} className={cn('first:pl-4', c.align === 'right' && 'text-right', c.className)}>
+              <TableHead key={c.key} className={cn('first:pl-4', c.align === 'right' && 'text-right') /* the column's className is for its cells: a muted one greyed the header as if disabled */}>
                 {c.sortable ? (
                   <span className="inline-flex items-center gap-1.5"><button type="button" onClick={() => sort(c.key)} className="inline-flex items-center gap-1 hover:text-foreground pointer-coarse:-my-2 pointer-coarse:py-2">
                     {c.label}

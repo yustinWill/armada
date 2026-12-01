@@ -27,7 +27,7 @@ export default function Items({ items, stockValue, filters, options }: Props) {
   const [editing, setEditing] = useState<ItemRow | 'new' | null>(null)
   const reload = (params: Record<string, string | undefined>) =>
     router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
-  const kindItems = [{ value: '', label: 'Semua jenis' }, ...Object.entries(options.kinds).map(([value, label]) => ({ value, label }))]
+  const kindItems = [{ value: 'all', label: 'Semua jenis' }, ...Object.entries(options.kinds).map(([value, label]) => ({ value, label }))]
 
   const costs = can('reports')
   const columns: Column<ItemRow>[] = [
@@ -50,7 +50,7 @@ export default function Items({ items, stockValue, filters, options }: Props) {
   ]
 
   return (
-    <AppLayout title="Barang & Stok" active="Persediaan" description={costs ? <>Stok dan HPP rata-rata bergerak dari kartu stok. Nilai seluruh stok <b className="text-foreground">{rp(stockValue ?? 0)}</b>.</> : 'Stok dan harga jual.'}
+    <AppLayout title="Barang & Stok" active="Persediaan" description={costs && <>Nilai seluruh stok <b className="text-foreground">{rp(stockValue ?? 0)}</b></>}
       actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Tambah barang</Button>}>
       <DataTable
         rows={items}
@@ -65,7 +65,7 @@ export default function Items({ items, stockValue, filters, options }: Props) {
               {costs && <TabsTrigger value="no_cost">Harga beli belum ada</TabsTrigger>}
             </TabsList>
           </Tabs>
-          <Select items={kindItems} value={filters.kind ?? ''} onValueChange={v => reload({ kind: String(v) || undefined })}>
+          <Select items={kindItems} value={filters.kind ?? 'all'} onValueChange={v => reload({ kind: v === 'all' ? undefined : String(v) })}>
             <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
             <SelectContent>{kindItems.map(k => <SelectItem key={k.value} value={k.value}>{k.label}</SelectItem>)}</SelectContent>
           </Select>

@@ -48,8 +48,7 @@ export default function OwnerHistory({ logs, actions, filters }: Props) {
   ]
 
   return (
-    <OwnerLayout title="Riwayat Perubahan" active="Kontrol" withPeriod={false}
-      description="Siapa menambah, mengubah atau menghapus apa, di semua perusahaan. Hanya bisa dibaca.">
+    <OwnerLayout title="Riwayat Perubahan" active="Kontrol" withPeriod={false}>
       <DataTable rows={logs} columns={columns} filters={filters} searchPlaceholder="Cari nomor, nama, pengguna…"
         toolbar={<>{pick('aksi', Object.entries(actions), 'Semua aksi')}{pick('co', [['HL', 'Hauling'], ['WS', 'Bengkel'], ['KT', 'Kantin']], 'Semua perusahaan')}</>}
         empty="Belum ada perubahan tercatat." />

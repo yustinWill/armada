@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Kantin\Sale;
+use App\Models\Shared\Employee;
 use App\Services\Kantin\Report;
 use App\Support\BusinessTime;
 use App\Support\TableQuery;
@@ -15,19 +16,23 @@ use Inertia\Inertia;
 
 /**
  * Siapa Berutang: open kantin kredit per person. It is paid here in cash, or deducted by a driver slip, partner
- * settlement or mechanic commission whose maker ticks the person (Kantin\Debts).
+ * settlement, mechanic commission or staff payroll whose maker ticks the person (Kantin\Debts).
  */
 class DebtController extends Controller
 {
     public function index(Request $request, Company $company)
     {
         $all = Report::owing($company->id)->get();
+        $staff = Employee::withoutGlobalScopes()->pluck('contact_id')->flip(); // on some company's Gaji Karyawan
 
         return Inertia::render('kantin/debts/index', [
             'rows' => TableQuery::paginate(Report::owing($company->id), $request, ['code', 'name'], ['credit', 'name'], 'credit')
                 ->through(fn (Contact $c) => [
-                    'id' => $c->id, 'label' => $c->label, 'credit' => (float) $c->credit,
+                    'id' => $c->id, 'label' => $c->label, 'code' => $c->code, 'credit' => (float) $c->credit,
                     'kind' => $c->is_driver ? 'Sopir' : ($c->is_mechanic ? 'Mekanik' : ($c->is_partner ? 'Mitra' : 'Karyawan')),
+                    // every pay run that offers this person's kantin kredit (Kantin\Debts::people): none = paid in cash only
+                    'payrun' => collect(['Slip sopir' => $c->is_driver, 'Komisi mekanik' => $c->is_mechanic, 'Settlement mitra' => $c->is_partner, 'Gaji karyawan' => $staff->has($c->id)])
+                        ->filter()->keys()->join(', ') ?: null,
                 ]),
             'totals' => ['people' => $all->count(), 'credit' => (float) $all->sum('credit')],
             'filters' => $request->only('q', 'sort', 'dir'),

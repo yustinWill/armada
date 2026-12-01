@@ -47,7 +47,7 @@ class CustomerController extends Controller
                 'rate' => isset($rates[$c->id]) ? self::rate($rates[$c->id]) : null,
                 'trips30' => (int) ($trips[$c->id]->n ?? 0), 'tonnes30' => round(($trips[$c->id]->kg ?? 0) / 1000, 1),
                 'receivable' => round(($open[$c->id] ?? collect())->sum(fn (Invoice $i) => max(0, $i->balance())), 2),
-                'overdue' => round(($open[$c->id] ?? collect())->filter(fn (Invoice $i) => $i->balance() > 0 && $i->due_on->lte(BusinessTime::today()))->sum(fn (Invoice $i) => $i->balance()), 2),
+                'overdue' => round(($open[$c->id] ?? collect())->filter(fn (Invoice $i) => $i->balance() > 0 && BusinessTime::overdue($i->due_on))->sum(fn (Invoice $i) => $i->balance()), 2),
             ])->values(),
             'bases' => collect(Rate::BASES)->map(fn ($label, $value) => compact('value', 'label'))->values(),
             'options' => Contact::role('customer')->orderBy('code')->get()->map->option(),
@@ -70,7 +70,7 @@ class CustomerController extends Controller
             'invoices' => $invoices->map(fn (Invoice $i) => [
                 'id' => $i->id, 'number' => $i->number, 'date' => $i->date->translatedFormat('j M Y'), 'period' => $i->period?->name,
                 'amount' => $i->amount, 'paid' => $i->paid(), 'balance' => $i->balance(), 'due' => $i->due_on->translatedFormat('j M Y'),
-                'overdue' => $i->balance() > 0 && $i->due_on->lte(BusinessTime::today()), 'status' => $i->status(),
+                'overdue' => $i->balance() > 0 && BusinessTime::overdue($i->due_on), 'status' => $i->status(),
             ]),
             'trips' => $trips->map(fn (Trip $t) => [
                 'id' => $t->id, 'number' => $t->number, 'date' => $t->date->translatedFormat('j M Y'), 'truckId' => $t->truck_id, 'truck' => $t->truck->code,

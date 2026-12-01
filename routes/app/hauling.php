@@ -37,6 +37,7 @@ Route::prefix('klaim-solar')->name('hauling.fuel-claims.')->controller(FuelClaim
     Route::put('/{claim}', 'update')->name('update');
     Route::post('/{claim}/setujui', 'approve')->name('approve');
     Route::post('/{claim}/potong', 'deduct')->name('deduct');
+    Route::post('/{claim}/batal-keputusan', 'undecide')->name('undecide');
 });
 
 Route::prefix('biaya')->name('hauling.expenses.')->controller(ExpenseController::class)->group(function () {

@@ -3,9 +3,10 @@ import { useForm } from '@/lib/use-form'
 import { AlertTriangle, Info, Loader2, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Field } from '@/components/field'
+import { InfoTip } from '@/components/info-tip'
 import { Pick } from '@/components/pick'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PHONE_ROW, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -85,7 +86,6 @@ export default function WorkOrderForm({ workOrder, options: o }: Props) {
     <AppLayout
       title={workOrder ? `Ubah ${workOrder.number}` : 'Kendaraan masuk'}
       active="Harian"
-      description="Keluar kosong = masih di bengkel. Diisi = selesai: stok keluar dan faktur diposting."
       actions={<>
         <Button variant="outline" render={<Link href={cancelHref} />}>Batal</Button>
         <Button type="submit" form="wo-form" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Simpan</Button>
@@ -182,8 +182,7 @@ export default function WorkOrderForm({ workOrder, options: o }: Props) {
 
         <Card className="gap-0 pb-0">
           <CardHeader className="pb-4">
-            <CardTitle>Jasa</CardTitle>
-            <CardDescription>Bagian mekanik {num(o.mechanicShare * 100)}% dari fee, dibagi rata bila dikerjakan bersama.</CardDescription>
+            <CardTitle className="flex items-center gap-2">Jasa <InfoTip>Bagian mekanik {num(o.mechanicShare * 100)}% dari fee, dibagi rata bila dikerjakan bersama.</InfoTip></CardTitle>
           </CardHeader>
           <Table className="max-md:block">
             <TableHeader className="bg-muted/50 max-md:hidden"><TableRow>

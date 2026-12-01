@@ -40,7 +40,7 @@ export default function OwnerReceivables({ rows, ages, today }: Props) {
 
   return (
     <OwnerLayout title="Piutang" active="Keuangan" withPeriod={false}
-      description={`Piutang pelanggan yang belum lunas di tiga perusahaan, umur per ${day(today)}. Kredit kantin tanpa termin: jatuh tempo di hari jualnya.`}>
+      description={`Umur per ${day(today)}`}>
       <Card className="gap-0 py-0">
         <Table>
           <TableHeader className="bg-muted/50"><TableRow>

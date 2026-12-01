@@ -49,6 +49,38 @@ class HaulingDailyTest extends TestCase
             'trip_ids' => [$a->id], 'port_liters' => 50, 'wsta_liters' => 0])->assertStatus(409);
     }
 
+    public function test_a_decision_is_taken_back_until_its_potong_is_on_a_slip(): void
+    {
+        $claim = FuelClaim::record(['date' => '2026-09-10', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id,
+            'trip_ids' => [$this->trip($this->own, '2026-09-10')->id], 'port_liters' => 80, 'wsta_liters' => 0], $this->hl->id);
+
+        $this->post("/HL/klaim-solar/{$claim->id}/batal-keputusan")->assertSessionHas('error'); // nothing decided yet
+        $this->post("/HL/klaim-solar/{$claim->id}/potong")->assertSessionHas('success');
+        $this->get("/HL/klaim-solar/{$claim->id}")->assertInertia(fn (Page $p) => $p->where('claim.undoable', true));
+
+        $this->post("/HL/klaim-solar/{$claim->id}/batal-keputusan")->assertSessionHas('success');
+        $this->assertSame(['pending', null, null], [$claim->fresh()->status, $claim->fresh()->deduction_id, $claim->fresh()->decided_at]);
+        $this->assertSame(0, Deduction::count());
+
+        // once a slip has netted the potong, the decision stays
+        $this->post("/HL/klaim-solar/{$claim->id}/potong");
+        Deduction::sole()->update(['settled_by' => 'slip:1', 'settled_at' => '2026-09-15']);
+        $this->post("/HL/klaim-solar/{$claim->id}/batal-keputusan")->assertSessionHas('error');
+        $this->assertSame(['deducted', 1], [$claim->fresh()->status, Deduction::count()]);
+        $this->get("/HL/klaim-solar/{$claim->id}")->assertInertia(fn (Page $p) => $p->where('claim.undoable', false));
+
+        // an approval goes back too, and an Admin can't take a decision back
+        $ok = FuelClaim::record(['date' => '2026-09-11', 'truck_id' => $this->own->id, 'driver_id' => $this->driver->id,
+            'trip_ids' => [$this->trip($this->own, '2026-09-11')->id], 'port_liters' => 50, 'wsta_liters' => 0], $this->hl->id);
+        $this->post("/HL/klaim-solar/{$ok->id}/setujui");
+        $admin = User::create(['name' => 'Admin', 'email' => 'a@test', 'password' => 'x']);
+        $admin->companies()->attach($this->hl, ['role' => 'admin']);
+        $this->actingAs($admin)->post("/HL/klaim-solar/{$ok->id}/batal-keputusan");
+        $this->assertSame('approved', $ok->fresh()->status);
+        $this->actingAs(User::where('email', 'h@test')->first())->post("/HL/klaim-solar/{$ok->id}/batal-keputusan")->assertSessionHas('success');
+        $this->assertSame('pending', $ok->fresh()->status);
+    }
+
     public function test_setujui_semua_approves_only_pending_claims_within_tolerance_and_not_doubled(): void
     {
         $claim = fn (string $date, float $liters, $truck = null) => FuelClaim::record(['date' => $date, 'truck_id' => ($truck ?? $this->own)->id,

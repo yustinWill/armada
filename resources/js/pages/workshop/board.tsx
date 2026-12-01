@@ -1,13 +1,15 @@
 import { Link, router } from '@inertiajs/react'
 import { useForm } from '@/lib/use-form'
 import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
-import { Loader2, Plus, UserPlus } from 'lucide-react'
+import { Gauge, HardHat, Hourglass, Loader2, Plus, UserPlus, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { DataTable, type Column } from '@/components/data-table'
 import { Field } from '@/components/field'
+import { InfoTip } from '@/components/info-tip'
+import { Kpi } from '@/components/kpi'
 import { Pick } from '@/components/pick'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import AppLayout from '@/layouts/app-layout'
@@ -34,17 +36,6 @@ type Props = {
 
 const pct = (v: number) => num(v * 100) + '%'
 
-function Stat({ label, value, note }: { label: string; value: string; note?: string | null }) {
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardDescription className="text-xs font-medium tracking-wide uppercase">{label}</CardDescription>
-        <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
-      </CardHeader>
-    </Card>
-  )
-}
 
 export default function Board({ stats, waiting, board, open, mechanics, log, filters, periods, scope, mechanicShare }: Props) {
   const can = useCan()
@@ -65,16 +56,16 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
   ]
 
   return (
-    <AppLayout title="Papan Mekanik" active="Harian" description="Siapa mengerjakan kendaraan apa, antrean, dan log kerja per mekanik."
+    <AppLayout title="Papan Mekanik" active="Harian"
       actions={<>
         {can('entry') && <Button variant="outline" onClick={() => setAssigning('any')} disabled={!open.length}><UserPlus /> Tugaskan mekanik</Button>}
         {can('entry') && <Button render={<Link href={route('workshop.work-orders.create')} />}><Plus /> Kendaraan masuk</Button>}
       </>}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Mekanik kerja" value={`${stats.mechanics - stats.idle.length} / ${stats.mechanics}`} note={stats.idle.length ? `Siap: ${stats.idle.join(', ')}` : 'Semua sedang bekerja'} />
-        <Stat label="Kendaraan menunggu" value={num(waiting.length)} note={waiting.length ? `Paling lama sejak ${stamp(waiting[0].inAt, { year: false })}` : 'Tidak ada antrean'} />
-        <Stat label="Di bengkel" value={num(stats.open)} note="work order belum keluar" />
-        <Stat label="Okupansi rata-rata" value={pct(stats.occupancy)} note={stats.period} />
+        <Kpi icon={HardHat} label="Mekanik kerja" value={`${stats.mechanics - stats.idle.length} / ${stats.mechanics}`} note={stats.idle.length ? `Siap: ${stats.idle.join(', ')}` : 'Semua sedang bekerja'} />
+        <Kpi icon={Hourglass} label="Kendaraan menunggu" value={num(waiting.length)} note={waiting.length ? `Paling lama sejak ${stamp(waiting[0].inAt, { year: false })}` : 'Tidak ada antrean'} />
+        <Kpi icon={Wrench} label="Di bengkel" value={num(stats.open)} note="work order belum keluar" />
+        <Kpi icon={Gauge} label="Okupansi rata-rata" value={pct(stats.occupancy)} note={stats.period} />
       </div>
 
       {waiting.length > 0 && (
@@ -98,8 +89,7 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
 
       <div className="grid gap-2">
         <div>
-          <h2 className="font-semibold">Log kerja</h2>
-          <p className="text-sm text-muted-foreground">Jasa per mekanik dari work order yang sudah keluar. Bagian = fee × {num(mechanicShare * 100)}% ÷ jumlah mekanik.</p>
+          <h2 className="flex items-center gap-2 font-semibold">Log kerja <InfoTip>Jasa per mekanik dari work order yang sudah keluar. Bagian = fee × {num(mechanicShare * 100)}% ÷ jumlah mekanik.</InfoTip></h2>
         </div>
         <DataTable
           rows={log}

@@ -3,9 +3,11 @@ import { useForm } from '@/lib/use-form'
 import { Banknote, ChevronDown, ChevronRight, Loader2, Search } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Field } from '@/components/field'
+import { InfoTip } from '@/components/info-tip'
+import { StatusPill } from '@/components/status-pill'
 import { PaymentList, type Payment } from '@/components/payment-list'
 import { Button } from '@/components/ui/button'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -49,11 +51,10 @@ export default function Receivables({ aging, buckets, groups, filters, creditDay
   const sum = (k: string) => aging.reduce((s, r) => s + Number(r[k]), 0)
 
   return (
-    <AppLayout title="Piutang" active="Periode" description={`Kredit = ${creditDays} hari dari tanggal keluar, kecuali diisi lain di WO. Potong ditutup di slip / settlement berikut.`}>
+    <AppLayout title="Piutang" active="Periode">
       <Card className="gap-0 overflow-hidden pb-0">
         <CardHeader className="pb-4">
-          <CardTitle>Umur piutang per pelanggan</CardTitle>
-          <CardDescription>Dihitung dari jatuh tempo per hari ini. {hauling} = antar-perusahaan.</CardDescription>
+          <CardTitle className="flex items-center gap-2">Umur piutang per pelanggan <InfoTip>Dihitung dari jatuh tempo per hari ini. {hauling} = antar-perusahaan.</InfoTip></CardTitle>
         </CardHeader>
         <Table>
           <TableHeader className="bg-muted/50"><TableRow>
@@ -123,8 +124,8 @@ export default function Receivables({ aging, buckets, groups, filters, creditDay
                     <TableCell className="text-right tabular-nums">{money(r.paid)}{r.receipts.length > 1 && <div className="text-xs text-muted-foreground">{r.receipts.length}× cicilan</div>}</TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">{rp(r.left)}</TableCell>
                     <TableCell>
-                      <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', r.left <= 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
-                        : r.late ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-muted text-muted-foreground')}>{r.age}</span>
+                      <StatusPill style={[r.age, r.left <= 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                        : r.late ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-muted text-muted-foreground']} />
                     </TableCell>
                     <TableCell className="pr-4 text-right">{can('payments') && (r.left > 0 || r.receipts.length > 0) && <Button size="sm" variant="outline" onClick={() => setReceiving(r)}><Banknote /> {r.left > 0 ? 'Catat bayar' : 'Pembayaran'}</Button>}</TableCell>
                   </TableRow>

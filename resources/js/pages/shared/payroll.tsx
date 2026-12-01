@@ -32,7 +32,7 @@ type Extras = Record<number, { overtime: string; bonus: string }>
 
 const STATUS = {
   paid: ['Dibayar', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'],
-  posted: ['Hutang', 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
+  posted: ['Belum dibayar', 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
   open: ['Belum diposting', 'bg-muted text-muted-foreground'],
 } as const
 
@@ -63,7 +63,6 @@ export default function Payroll({ period, rows, scope, choices, candidates }: Pr
 
   return (
     <AppLayout title="Gaji Karyawan" active="Periode"
-      description="Gaji pokok + lembur + bonus − potongan, sebulan sekali di periode 15–akhir. Lembur dan bonus diisi sebelum posting; potongan terbuka (bengkel, solar, dll.) ikut dinetkan, utang kantin hanya yang dicentang."
       actions={can('period') && <>
         <Button variant="outline" onClick={() => setEditing('new')}><UserPlus /> Tambah karyawan</Button>
         <Button disabled={!period || !open.length} onClick={() => (setKantin([]), setPosting(true))}><CheckCheck /> Posting gaji periode</Button>
@@ -92,7 +91,7 @@ export default function Payroll({ period, rows, scope, choices, candidates }: Pr
                   <TableCell className="text-right tabular-nums">{r.deductions ? rp(-r.deductions) : '–'}</TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums" title="Dipotong hanya jika dicentang saat posting">{r.kantin ? rp(r.kantin) : '–'}</TableCell>
                   <TableCell className={cn('text-right font-semibold tabular-nums', net(r) < 0 && 'text-destructive')}>{rp(net(r))}</TableCell>
-                  <TableCell><span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', tone)}>{label}</span></TableCell>
+                  <TableCell><StatusPill style={[label, tone]} /></TableCell>
                   <TableCell className="pr-4 text-right whitespace-nowrap">
                     {can('period') && r.slipId && <MarkPaid paid={r.paid} pay={route('shared.payroll.pay', r.slipId)} unpay={route('shared.payroll.unpay', r.slipId)} what={`gaji ${r.employee}`} net={r.net ?? 0} />}
                     {can('period') && !r.posted && r.employeeId && <>

@@ -56,9 +56,10 @@ class SaleController extends Controller
 
         return Inertia::render('kantin/sales/show', ['sale' => self::row($sale) + ($costs ? ['hpp' => $sale->hpp, 'margin' => $sale->total - $sale->hpp] : []) + [
             'createdAt' => BusinessTime::iso($sale->created_at),
+            'buyerCode' => $sale->contact?->code,
             'settled' => (bool) $sale->deduction?->settled_at,
             'lines' => $sale->lines->map(fn ($l) => [
-                'id' => $l->id, 'item' => $l->item->label, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount,
+                'id' => $l->id, 'item' => $l->item->label, 'itemId' => $l->item_id, 'qty' => $l->qty, 'price' => $l->price, 'amount' => $l->amount,
             ] + ($costs ? ['cost' => $l->cost, 'hpp' => $l->hpp] : [])),
         ]]);
     }

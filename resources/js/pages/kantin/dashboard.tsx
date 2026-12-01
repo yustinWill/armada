@@ -5,7 +5,8 @@ import { ArrowRight, Calculator, Clock, Landmark, Percent, Receipt, ShoppingBask
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { InfoTip } from '@/components/info-tip'
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Section } from '@/components/dash-section'
@@ -30,7 +31,7 @@ type Props = {
   costs: { operating: number; net: number | null }
   /** the same totals for an equally long range just before; null for all time */
   compare: { label: string; amount: number; margin: number; count: number } | null
-  daily: { day: string; amount: number; margin: number }[]
+  daily: { date: string; day: string; amount: number; margin: number }[]
   owing: { people: number; credit: number; top: { id: number; label: string; credit: number }[] }
   lowStock: { id: number; label: string; onHand: number }[]
   overpriced: Overpriced[]
@@ -46,8 +47,7 @@ function Shift({ shift: s }: { shift: Props['shift'] }) {
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="border-b py-4">
-        <CardTitle>Transaksi</CardTitle>
-        <CardDescription>Nota yang dicatat kasir pada tanggal dan jam yang dipilih, misalnya satu giliran jaga.</CardDescription>
+        <CardTitle className="flex items-center gap-2">Transaksi <InfoTip>Nota yang dicatat kasir pada tanggal dan jam yang dipilih, misalnya satu giliran jaga, dengan jumlahnya per cara bayar untuk serah terima kas.</InfoTip></CardTitle>
         <div className="flex flex-wrap items-center gap-2 pt-2">
           <Input type="date" aria-label="Tanggal" value={s.date} onChange={e => e.target.value && reload({ tanggal: e.target.value })} className="w-40" />
           <Clock className="ml-1 size-4 text-muted-foreground" />
@@ -159,11 +159,14 @@ export default function Dashboard({ scope, periods, sum, top, pay, noted, costs,
         </div>
         {compare && <p className="-mt-1 text-right text-xs text-muted-foreground">Perubahan dibanding {compare.label}</p>}
         <div className="grid gap-5 xl:grid-cols-5">
-          <Card className="xl:col-span-3">
-            <CardHeader><CardTitle>Penjualan per hari</CardTitle><CardDescription>{scope.label}</CardDescription></CardHeader>
-            <CardContent>
+          <Panel title="Penjualan per hari" className="xl:col-span-3"
+            explain={<>Penjualan (nota kasir dan rekap harian dari sheet) dan laba kotor tiap hari yang sudah lewat; hari ini belum dihitung.{can('reports') && ' Klik batang: Laba Rugi periode hari itu, rinci per hari.'}</>}>
               <ChartContainer config={chartConfig} className="h-64 w-full">
-                <BarChart data={daily}>
+                <BarChart data={daily} className={cn(can('reports') && 'cursor-pointer')} onClick={e => {
+                  const d = daily.find(x => x.day === e?.activeLabel)
+                  const p = d && periods.find(x => x.from <= d.date && d.date <= x.to)
+                  if (p && can('reports')) router.visit(route('kantin.profit.index', { period: p.id }))
+                }}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="day" tickLine={false} axisLine={false} />
                   <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={v => num(v / 1000) + 'rb'} />
@@ -173,8 +176,7 @@ export default function Dashboard({ scope, periods, sum, top, pay, noted, costs,
                   <Bar dataKey="margin" fill="var(--color-margin)" radius={4} />
                 </BarChart>
               </ChartContainer>
-            </CardContent>
-          </Card>
+          </Panel>
           <div className="grid gap-5 xl:col-span-2">
             <Panel title="Terlaris" href={profit} detail="Laba Rugi"
               explain={`Lima barang dengan penjualan terbesar di nota kasir periode ini. Nota kasir ${sum.amount ? pct0(noted / sum.amount) : '–'} dari penjualan; sisanya rekap harian dari sheet, yang tidak memuat barang.`}>
@@ -213,7 +215,7 @@ export default function Dashboard({ scope, periods, sum, top, pay, noted, costs,
         </div>
       </Section>
 
-      <Section title="Transaksi per giliran" note="Tanggal dan jam dipilih sendiri di bawah.">
+      <Section title="Transaksi per giliran">
         <Shift shift={shift} />
       </Section>
       <FetchedAt />

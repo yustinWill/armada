@@ -1,5 +1,7 @@
 import { type PeriodChoice, PeriodFilter, type ScopeValue } from '@/components/period-picker'
+import { Kpi } from '@/components/kpi'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Landmark, Package, Percent, ShoppingBasket } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
@@ -28,7 +30,6 @@ export default function Profit({ period, scope, choices, days, total: t, overpri
     <AppLayout
       title="Laba Rugi Kantin"
       active="Laporan"
-      description="Laba kotor = penjualan − HPP rata-rata bergerak. Laba bersih = laba kotor − gaji karyawan (Gaji Karyawan; perkiraan gaji pokok sampai diposting) − Biaya Operasional."
       actions={
         <PeriodFilter scope={scope} periods={choices} filters={{}} modes={['period']} />
       }
@@ -36,18 +37,11 @@ export default function Profit({ period, scope, choices, days, total: t, overpri
       <PriceNotice items={overpriced} />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {([
-          ['Penjualan', rp(t.amount), `${num(t.count)} nota · ${t.days} hari`, false],
-          ['HPP', rp(t.hpp), 'rata-rata bergerak', false],
-          ['Laba kotor', rp(t.margin), `margin ${margin(t)}`, t.margin < 0],
-          ['Laba bersih', rp(t.net ?? t.margin), `setelah gaji ${rp(t.salaries ?? 0)}${t.estimate ? ` (termasuk perkiraan ${rp(t.estimate)})` : ''} dan biaya operasional ${rp(t.costs ?? 0)}`, (t.net ?? t.margin) < 0],
-        ] as const).map(([label, value, note, bad]) => (
-          <Card key={label} size="sm"><CardHeader>
-            <CardDescription className="text-xs font-medium tracking-wide uppercase">{label}</CardDescription>
-            <div className={cn('text-2xl font-semibold tracking-tight tabular-nums', bad && 'text-destructive')}>{value}</div>
-            <p className="text-xs text-muted-foreground">{note}</p>
-          </CardHeader></Card>
-        ))}
+        <Kpi icon={ShoppingBasket} label="Penjualan" value={rp(t.amount)} note={`${num(t.count)} nota · ${t.days} hari`} />
+        <Kpi icon={Package} label="HPP" value={rp(t.hpp)} note="rata-rata bergerak" />
+        <Kpi icon={Percent} label="Laba kotor" value={rp(t.margin)} note={`margin ${margin(t)}`} tone={t.margin < 0 ? 'bad' : undefined} />
+        <Kpi icon={Landmark} label="Laba bersih" value={rp(t.net ?? t.margin)} tone={(t.net ?? t.margin) < 0 ? 'bad' : undefined}
+          note={`setelah gaji ${rp(t.salaries ?? 0)}${t.estimate ? ` (termasuk perkiraan ${rp(t.estimate)})` : ''} dan biaya operasional ${rp(t.costs ?? 0)}`} />
       </div>
 
       <Card className="gap-0 py-0">
