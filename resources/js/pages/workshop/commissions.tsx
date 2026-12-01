@@ -10,7 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
 import { num, rp } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 import { useCan } from '@/lib/can'
 import { MarkPaid } from '@/components/mark-paid'
@@ -25,7 +24,7 @@ type Props = { period: { id: string; name: string } | null; rows: Row[]; scope: 
 
 const STATUS = {
   paid: ['Dibayar', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'],
-  posted: ['Hutang', 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
+  posted: ['Belum dibayar', 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'],
   open: ['Belum diposting', 'bg-muted text-muted-foreground'],
 } as const
 
@@ -46,7 +45,6 @@ export default function Commissions({ period, rows, scope, choices, mechanicShar
 
   return (
     <AppLayout title="Komisi Mekanik" active="Periode"
-      description={`Komisi = ${num(mechanicShare * 100)}% × fee jasa yang dikerjakan (dibagi rata antar mekanik satu jasa) + rekap sheet sebelum sistem. Bersih = komisi − potongan terbuka − utang kantin yang dicentang saat posting.`}
       actions={can('period') && <Button disabled={!period || !unposted} onClick={() => (setKantin([]), setPosting(true))}><CheckCheck /> Posting komisi periode</Button>}>
       <Card className="gap-0 overflow-hidden py-0">
         <div className="flex flex-wrap items-center gap-3 border-b p-3">
@@ -76,7 +74,7 @@ export default function Commissions({ period, rows, scope, choices, mechanicShar
                   <TableCell className="text-right tabular-nums">{r.deductions ? rp(-r.deductions) : '–'}</TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums" title="Dipotong hanya jika dicentang saat posting">{!r.posted && r.kantin ? rp(r.kantin) : '–'}</TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">{rp(r.net)}</TableCell>
-                  <TableCell><span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', tone)}>{label}</span></TableCell>
+                  <TableCell><StatusPill style={[label, tone]} /></TableCell>
                   <TableCell className="pr-4 text-right">{can('period') && r.commission_id && <MarkPaid paid={r.paid} pay={route('workshop.commissions.pay', r.commission_id)} unpay={route('workshop.commissions.unpay', r.commission_id)} what={`komisi ${r.mechanic}`} net={r.net} />}</TableCell>
                 </TableRow>
               )
@@ -100,8 +98,8 @@ export default function Commissions({ period, rows, scope, choices, mechanicShar
           </DialogHeader>
           <KantinDebts people={owing} value={kantin} onChange={setKantin} />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPosting(false)}>Tidak</Button>
-            <Button onClick={() => router.post(route('workshop.commissions.post'), { period: period!.id, kantin }, done)}>Ya</Button>
+            <Button variant="outline" onClick={() => setPosting(false)}>Batal</Button>
+            <Button onClick={() => router.post(route('workshop.commissions.post'), { period: period!.id, kantin }, done)}>Posting</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

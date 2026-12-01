@@ -57,6 +57,7 @@ class Access
         'hauling.fuel-claims.approve' => 'approve',
         'hauling.fuel-claims.approve-many' => 'approve',
         'hauling.fuel-claims.deduct' => 'approve',
+        'hauling.fuel-claims.undecide' => 'approve',
         'hauling.trucks.tank-checks.*' => 'approve', // before hauling.trucks.*: it changes how every later claim reads
         'hauling.trips.cancel' => 'approve',
         'kantin.sales.destroy' => 'approve',

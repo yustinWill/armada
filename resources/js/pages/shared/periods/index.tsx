@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react'
 import { DataTable, type Column } from '@/components/data-table'
 import { Field } from '@/components/field'
 import { Button } from '@/components/ui/button'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { InfoTip } from '@/components/info-tip'
+import { StatusPill } from '@/components/status-pill'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import AppLayout from '@/layouts/app-layout'
 import { num, rp, today } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
 import { useCan } from '@/lib/can'
 import { type LegendItem } from '@/components/status-legend'
@@ -19,9 +20,14 @@ type Period = { id: number; code: string; name: string; startsOn: string; endsOn
 type Next = { code: string; name: string; starts_on: string; ends_on: string }
 type Props = { periods: Paginated<Period>; next: Next; lockedUntil: string | null; lockedLabel: string | null; filters: { q: string; sort: string | null; dir: string | null } }
 
+const STATUS = {
+  open: ['Terbuka', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'],
+  locked: ['Terkunci', 'bg-muted text-muted-foreground'],
+} as const
+
 const LEGEND: LegendItem[] = [
-  [<span className="rounded-md px-2 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">Terbuka</span>, 'Data di periode ini masih bisa ditambah dan diubah.'],
-  [<span className="rounded-md px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground">Terkunci</span>, 'Sudah lewat tanggal penguncian: data di dalamnya tidak bisa ditambah, diubah atau dihapus.'],
+  [<StatusPill style={STATUS.open} />, 'Data di periode ini masih bisa ditambah dan diubah.'],
+  [<StatusPill style={STATUS.locked} />, 'Sudah lewat tanggal penguncian: data di dalamnya tidak bisa ditambah, diubah atau dihapus.'],
 ]
 
 export default function Periods({ periods, next, lockedUntil, lockedLabel, filters }: Props) {
@@ -37,21 +43,20 @@ export default function Periods({ periods, next, lockedUntil, lockedLabel, filte
     { key: 'days', label: 'Hari', align: 'right', render: p => num(p.days) },
     {
       key: 'locked', label: 'Status', legend: LEGEND,
-      render: p => <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', p.locked ? 'bg-muted text-muted-foreground' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300')}>{p.locked ? 'Terkunci' : 'Terbuka'}</span>,
+      render: p => <StatusPill style={STATUS[p.locked ? 'locked' : 'open']} />,
     },
   ]
 
   return (
-    <AppLayout title="Periode" active="Pengaturan" description="Periode gaji dan settlement perusahaan ini (biasanya 1–15 dan 16–akhir bulan)."
+    <AppLayout title="Periode" active="Pengaturan"
       actions={can('masters') && <Button onClick={() => setEditing('new')}><Plus /> Tambah periode</Button>}>
       <Card className="gap-0 py-4">
         <CardHeader className="flex flex-wrap items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-3">
             {lockedUntil ? <Lock className="size-5 shrink-0 text-muted-foreground" /> : <LockOpen className="size-5 shrink-0 text-muted-foreground" />}
-            <div>
-              <CardTitle>{lockedUntil ? `Dikunci sampai ${lockedLabel}` : 'Belum dikunci'}</CardTitle>
-              <CardDescription>Data bertanggal sampai tanggal penguncian tidak bisa ditambah, diubah atau dihapus. Pembayaran hari ini atas data lama tetap bisa.</CardDescription>
-            </div>
+            <CardTitle className="flex items-center gap-2">{lockedUntil ? `Dikunci sampai ${lockedLabel}` : 'Belum dikunci'}
+              <InfoTip>Data bertanggal sampai tanggal penguncian tidak bisa ditambah, diubah atau dihapus. Pembayaran hari ini atas data lama tetap bisa.</InfoTip>
+            </CardTitle>
           </div>
           {can('lock') && <Button variant="outline" onClick={() => setLocking(true)}><Lock /> Ubah penguncian</Button>}
         </CardHeader>

@@ -95,7 +95,6 @@ export default function Trips({ trips, counts, filters, periods, scope, options 
     <AppLayout
       title="Surat Tugas & Ritase"
       active="Harian"
-      description="Berangkat: admin pit menerbitkan surat tugas (uang jalan dibayar) dengan netto tambang. Tiba: admin pelabuhan mencatat netto tujuan dan solar yang diisi di sana."
       actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Buat surat tugas</Button>}
     >
       <DataTable

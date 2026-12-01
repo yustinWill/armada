@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { Confirm } from '@/components/confirm'
 import { DataTable, type Column } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { InfoTip } from '@/components/info-tip'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableFooter, TableRow } from '@/components/ui/table'
 import AppLayout from '@/layouts/app-layout'
@@ -13,7 +14,7 @@ import type { Paginated } from '@/types'
 import { statusClass, type SaleRow } from '../parts'
 import { useCan } from '@/lib/can'
 
-type Row = { id: number; label: string; kind: string; credit: number }
+type Row = { id: number; label: string; code: string; kind: string; credit: number; payrun: string | null }
 type Notes = { contact: number; sales: SaleRow[] }
 type Settled = { contactId: number; label: string; paidAt: string; when: string; notes: number; amount: number }
 type Props = {
@@ -23,9 +24,6 @@ type Props = {
   notes?: Notes
   settled: Settled[]
 }
-
-/** Where the person's kredit can be deducted, if whoever makes that pay run ticks them. */
-const PAY_RUN: Record<string, string> = { Sopir: 'Slip sopir', Mekanik: 'Komisi mekanik', Mitra: 'Settlement mitra' }
 
 export default function Debts({ rows, totals: t, filters, notes, settled }: Props) {
   const can = useCan()
@@ -42,14 +40,14 @@ export default function Debts({ rows, totals: t, filters, notes, settled }: Prop
     { key: 'name', label: 'Nama', sortable: true, render: r => <button type="button" className="text-left font-medium hover:underline" onClick={() => showNotes(r)}>{r.label}</button> },
     { key: 'kind', label: 'Jenis', render: r => <span className="text-muted-foreground">{r.kind}</span> },
     { key: 'credit', label: 'Kredit', align: 'right', sortable: true, render: r => <b>{rp(r.credit)}</b> },
-    { key: 'payrun', label: 'Bisa dipotong di', render: r => <span className="text-muted-foreground">{PAY_RUN[r.kind] ?? '– (bayar tunai)'}</span> },
+    { key: 'payrun', label: 'Bisa dipotong di', render: r => <span className="text-muted-foreground">{r.payrun ?? '– (bayar tunai)'}</span> },
   ]
 
   return (
     <AppLayout
       title="Siapa Berutang"
       active="Laporan"
-      description={<>Kredit kantin <b className="text-foreground">{rp(t.credit)}</b> dari {t.people} orang. Dibayar tunai di sini, atau dipotong saat slip sopir, settlement mitra atau komisi mekanik dibuat, jika pembuatnya mencentang orang itu.</>}
+      description={<>Kredit belum dibayar hari ini <b className="text-foreground">{rp(t.credit)}</b> dari {t.people} orang</>}
     >
       <DataTable
         rows={rows}
@@ -66,8 +64,7 @@ export default function Debts({ rows, totals: t, filters, notes, settled }: Prop
       {can('payments') && settled.length > 0 && (
         <Card className="gap-0 py-0">
           <CardHeader className="border-b py-4">
-            <CardTitle>Pelunasan 30 hari terakhir</CardTitle>
-            <CardDescription>Salah orang atau belum benar-benar dibayar? Batalkan, notanya kembali belum dibayar.</CardDescription>
+            <CardTitle className="flex items-center gap-2">Pelunasan 30 hari terakhir <InfoTip>Salah orang atau belum benar-benar dibayar? Batalkan: notanya kembali belum dibayar.</InfoTip></CardTitle>
           </CardHeader>
           <Table>
             <TableBody>

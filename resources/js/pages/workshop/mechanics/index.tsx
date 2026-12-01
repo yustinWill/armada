@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { StatusPill } from '@/components/status-pill'
 import AppLayout from '@/layouts/app-layout'
 import type { Paginated } from '@/types'
 import { useCan } from '@/lib/can'
@@ -25,14 +26,14 @@ export default function Mechanics({ mechanics, filters, nextCode }: Props) {
     {
       key: 'busy', label: 'Sekarang',
       render: m => m.busy
-        ? <span className="rounded-md bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">Kerja · {m.busy}</span>
-        : m.active ? <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">Siap</span>
-          : <span className="rounded-md border px-2 py-0.5 text-xs text-muted-foreground">Nonaktif</span>,
+        ? <StatusPill style={[`Kerja · ${m.busy}`, 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300']} />
+        : m.active ? <StatusPill style={['Siap', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300']} />
+          : <StatusPill style={['Nonaktif', 'bg-muted text-muted-foreground']} />,
     },
   ]
 
   return (
-    <AppLayout title="Mekanik" active="Master" description="Mekanik tidak login; pekerjaannya dicatat lewat work order."
+    <AppLayout title="Mekanik" active="Master"
       actions={can('masters') && <Button onClick={() => setEditing('new')}><Plus /> Tambah mekanik</Button>}>
       <DataTable rows={mechanics} columns={columns} filters={filters} searchPlaceholder="Cari kode, nama…"
         actions={m => can('masters') && <Button size="icon-sm" variant="ghost" aria-label="Ubah" onClick={() => setEditing(m)}><Pencil /></Button>} />

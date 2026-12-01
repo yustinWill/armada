@@ -32,7 +32,7 @@ export const SALE_LEGEND: LegendItem[] = [
   [<span className={statusClass('cash')}>Tunai</span>, 'Dibayar di kasir.'],
   [<span className={statusClass('credit')}>Kredit · belum dibayar</span>, 'Dicatat atas nama pembeli; muncul di Siapa Berutang.'],
   [<span className={statusClass('credit')}>Kredit · lunas</span>, 'Dilunasi tunai di Siapa Berutang.'],
-  [<span className={statusClass('credit')}>Kredit · dipotong gaji</span>, 'Dipotong di slip sopir, settlement mitra atau komisi mekanik.'],
+  [<span className={statusClass('credit')}>Kredit · dipotong gaji</span>, 'Dipotong di slip sopir, settlement mitra, komisi mekanik atau gaji karyawan.'],
 ]
 
 /** Confirm and cancel a sale; `toList` sends the browser back to Penjualan (from the sale's own page). */

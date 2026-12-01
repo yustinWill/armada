@@ -17,7 +17,7 @@ export default function Customers({ customers, bases, options }: { customers: Cu
   const can = useCan()
   const [adding, setAdding] = useState(false)
   return (
-    <AppLayout title="Pelanggan" active="Master" description="Pelanggan Hauling dengan tarif yang berlaku hari ini, ritase 30 hari terakhir, dan piutangnya. Buka pelanggan untuk riwayat tarif, tagihan, ritase, dan perubahannya."
+    <AppLayout title="Pelanggan" active="Master"
       actions={can('masters') && <Button onClick={() => setAdding(true)}><Plus /> Tambah tarif</Button>}>
       <Card className="gap-0 overflow-hidden py-0">
         <Table>

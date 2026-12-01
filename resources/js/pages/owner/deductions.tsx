@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ReceiptText, Scissors } from 'lucide-react'
 import { rp } from '@/lib/format'
 import { Co, type Col, OwnerLayout, ReportTable, Stat } from './parts'
 
@@ -25,11 +26,10 @@ export default function OwnerDeductions({ rows }: { rows: Row[] }) {
   const byNets = Object.entries(rows.reduce<Record<string, number>>((s, r) => ({ ...s, [r.nets]: (s[r.nets] ?? 0) + r.amount }), {})).sort((a, b) => b[1] - a[1])
 
   return (
-    <OwnerLayout title="Potongan" active="Keuangan" withPeriod={false}
-      description="Potong terbuka lintas perusahaan: orang atau mitra berutang ke salah satu perusahaan, dinetto otomatis di slip sopir, settlement mitra atau komisi mekanik berikutnya.">
+    <OwnerLayout title="Potongan" active="Keuangan" withPeriod={false}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Potong terbuka" value={rp(rows.reduce((s, r) => s + r.amount, 0))} note={`${groups.length} orang · ${rows.length} baris`} />
-        {byNets.slice(0, 3).map(([nets, amount]) => <Stat key={nets} label={nets} value={rp(amount)} tone={nets.startsWith('Belum') ? 'warn' : undefined}
+        <Stat icon={Scissors} label="Potong terbuka" value={rp(rows.reduce((s, r) => s + r.amount, 0))} note={`${groups.length} orang · ${rows.length} baris`} />
+        {byNets.slice(0, 3).map(([nets, amount]) => <Stat key={nets} icon={ReceiptText} label={nets} value={rp(amount)} tone={nets.startsWith('Belum') ? 'warn' : undefined}
           note={`${groups.filter(g => g.rows[0].nets === nets).length} orang`} />)}
       </div>
       <ReportTable cols={cols} groups={groups} search="Cari nama, asal, HL/WS/KT…" empty="Tidak ada potong terbuka." />

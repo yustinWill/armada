@@ -142,8 +142,7 @@ export default function OwnerProfit({ perCompany, intercompany, tab: initial, sc
     : perCompany.some(c => c.pnl) ? combined(perCompany, intercompany) : null
 
   return (
-    <OwnerLayout title="Laba Rugi" active="Ikhtisar"
-      description={<>Satu periode atau satu bulan, dipilih di kanan atas: {scope.label}. Tiap baris menjelaskan dari mana angkanya.</>}>
+    <OwnerLayout title="Laba Rugi" active="Ikhtisar" description={scope.label}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Tabs value={tab} onValueChange={v => setTab(String(v))}>
           <TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto">

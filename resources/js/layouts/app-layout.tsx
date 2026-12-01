@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { GuideButton } from '@/components/guide'
 import { Toaster } from '@/components/ui/sonner'
 import { cn } from '@/lib/utils'
 import { setTheme } from '@/lib/theme'
@@ -185,7 +186,8 @@ export default function AppLayout({ title, description, hideTitle, facts, action
             : <span className="px-2 text-sm font-semibold">{company?.name}</span>)}
 
 
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <GuideButton title={title} />
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="rounded-full" aria-label="Akun" />}>
                 <span className="grid size-8 place-items-center rounded-full bg-muted text-xs font-semibold">{initials}</span>

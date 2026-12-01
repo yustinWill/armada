@@ -86,7 +86,7 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
             <TableBody>
               {w.parts.map(l => (
                 <TableRow key={l.id}>
-                  <TableCell className="pl-6"><Ref href={route('shared.items.show', l.itemId)}>{l.item}</Ref></TableCell>
+                  <TableCell className="pl-6"><Ref href={can('reports') ? route('shared.items.show', l.itemId) : null}>{l.item}</Ref></TableCell>
                   <TableCell className="text-right tabular-nums">{num(l.qty, 2)}</TableCell>
                   <TableCell className="text-right tabular-nums">{rp(l.price)}</TableCell>
                   <TableCell className="text-right tabular-nums">{rp(l.amount)}</TableCell>
@@ -111,7 +111,7 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
             <TableBody>
               {w.services.map(l => (
                 <TableRow key={l.id}>
-                  <TableCell className="pl-6"><Ref href={route('shared.items.show', l.itemId)}>{l.item}</Ref></TableCell>
+                  <TableCell className="pl-6"><Ref href={can('reports') ? route('shared.items.show', l.itemId) : null}>{l.item}</Ref></TableCell>
                   <TableCell>{l.mechanics.length ? mechanics(l.mechanics) : '–'}</TableCell>
                   <TableCell className="text-right tabular-nums">{num(l.qty, 2)}</TableCell>
                   <TableCell className="text-right tabular-nums">{rp(l.price)}</TableCell>

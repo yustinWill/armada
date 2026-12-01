@@ -178,7 +178,13 @@ class SharedPagesTest extends TestCase
         $this->assertSame(1, StockMovement::where('source', 'purchase')->count());
 
         $this->get("/WS/pembelian/{$purchase->id}")->assertInertia(fn (Page $p) => $p->component('shared/purchases/show')
-            ->where('purchase.credit', true)->where('purchase.lines.0.item', '[BR-1] Oli')->where('purchase.lines.0.amount', 5000));
+            ->where('purchase.credit', true)->where('purchase.lines.0.item', '[BR-1] Oli')->where('purchase.lines.0.amount', 5000)
+            ->where('purchase.supplierCode', 'S-01')->where('purchase.lines.0.itemId', $this->oli->id)); // the facts link to them
+
+        // Lark's opening balance can't be edited: the list offers no Ubah for it (it used to, and edit() answered 409)
+        $purchase->update(['source' => 'lark']);
+        $this->get('/WS/pembelian')->assertInertia(fn (Page $p) => $p->where('purchases.data.0.lark', true));
+        $this->get("/WS/pembelian/{$purchase->id}/ubah")->assertStatus(409);
         $this->get("/WS/barang/{$this->oli->id}")->assertInertia(fn (Page $p) => $p->where('movements.data.1.href', url("/WS/pembelian/{$purchase->id}")));
         $this->get("/KT/pembelian/{$purchase->id}")->assertNotFound();
         $this->get('/HL/pembelian')->assertNotFound();

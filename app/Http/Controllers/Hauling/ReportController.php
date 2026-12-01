@@ -22,9 +22,9 @@ class ReportController extends Controller
     use PeriodDocuments;
 
     private const REPORTS = [
-        'laba-truk' => ['Laba per Truk', 'Pendapatan − upah − solar − bengkel − biaya lain − leasing per truk.'],
-        'sopir' => ['Produktivitas Sopir', 'Ritase, tonase, hari kerja, dan solar dibanding standar per sopir.'],
-        'rute' => ['Produktivitas Rute', 'Ritase, tonase, dan pendapatan per rute.'],
+        'laba-truk' => ['Laba per Truk'],
+        'sopir' => ['Produktivitas Sopir'],
+        'rute' => ['Produktivitas Rute'],
     ];
 
     public function show(Request $request, Company $company, string $report)
@@ -37,7 +37,7 @@ class ReportController extends Controller
         $rows = $period ? $this->rows($report, $period) : collect();
 
         return Inertia::render('hauling/reports/show', [
-            'report' => $report, 'title' => self::REPORTS[$report][0], 'description' => self::REPORTS[$report][1],
+            'report' => $report, 'title' => self::REPORTS[$report][0],
             'period' => (string) $period?->id, 'scope' => Scope::prop('period', $period, $from, $to), 'choices' => Scope::periods(),
             'columns' => $this->columns($report), 'rows' => $rows->values(), 'totals' => $this->totals($report, $rows),
         ]);

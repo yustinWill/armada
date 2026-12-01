@@ -79,7 +79,7 @@ export function ActivityFeed({ items, rows, all }: { items: Activity[]; rows?: n
                           </span>
                         </span>
                         <Facts text={a.detail} className="mt-0.5 text-sm text-muted-foreground" />
-                        <span className="mt-0.5 block text-xs text-muted-foreground/80"><span className="font-medium text-foreground/70">{label}</span>{a.who && ` · ${a.who}`}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground"><span className="font-medium text-foreground">{label}</span>{a.who && ` · ${a.who}`}</span>
                       </span>
                     </Row>
                   </li>

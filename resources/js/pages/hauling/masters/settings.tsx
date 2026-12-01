@@ -3,7 +3,8 @@ import { Loader2 } from 'lucide-react'
 import { ChangeHistory, type HistoryRow } from '@/components/change-history'
 import { Field } from '@/components/field'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { InfoTip } from '@/components/info-tip'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import AppLayout from '@/layouts/app-layout'
 import { useCan } from '@/lib/can'
@@ -35,8 +36,7 @@ export default function HaulingSettings({ settings, history }: { settings: Setti
     <AppLayout title="Pengaturan Hauling" active="Pengaturan">
       <Card className="max-w-2xl">
         <CardHeader>
-          <CardTitle>Sopir & solar</CardTitle>
-          <CardDescription>Berlaku untuk surat tugas dan klaim yang dibuat sesudah perubahan; yang lama tetap.</CardDescription>
+          <CardTitle className="flex items-center gap-2">Sopir & solar <InfoTip>Uang jalan dan harga solar berlaku untuk surat tugas dan klaim yang dibuat sesudah perubahan; yang lama tetap. Toleransi solar memakai angka terbaru.</InfoTip></CardTitle>
         </CardHeader>
         <CardContent>
           <form id="settings-form" onSubmit={e => (e.preventDefault(), form.put(route('hauling.settings.update')))} className="grid gap-4 sm:grid-cols-2">

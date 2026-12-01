@@ -45,7 +45,7 @@ export default function Trucks({ trucks, filters, options }: Props) {
     { key: 'active', label: 'Status', legend: LEGEND, render: t => t.active ? 'Aktif' : <span className="text-muted-foreground">Nonaktif</span> },
   ]
   return (
-    <AppLayout title="Truk" active="Master" description="Truk sendiri dan truk mitra; ritase dan pendapatan dihitung sejak mulai beroperasi."
+    <AppLayout title="Truk" active="Master"
       actions={can('masters') && <Button onClick={() => setEditing('new')}><Plus /> Tambah truk</Button>}>
       <DataTable rows={trucks} columns={columns} filters={filters} searchPlaceholder="Cari kode, no. polisi, tipe…"
         toolbar={<Tabs value={filters.own ?? ''} onValueChange={v => router.get(location.pathname, { ...filters, own: String(v) || undefined }, { preserveState: true, replace: true })}>

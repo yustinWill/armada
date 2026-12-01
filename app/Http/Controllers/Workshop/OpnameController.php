@@ -73,7 +73,7 @@ class OpnameController extends Controller
         return Inertia::render('workshop/opnames/show', ['opname' => [
             'number' => $opname->number, 'date' => $opname->date->translatedFormat('j M Y'), 'countedBy' => $opname->counted_by, 'value' => $opname->value,
             'lines' => $opname->lines->map(fn ($l) => [
-                'id' => $l->id, 'item' => $l->item->label, 'system' => $l->system_qty, 'counted' => $l->counted_qty, 'diff' => $l->diff,
+                'id' => $l->id, 'item' => $l->item->label, 'itemId' => $l->item_id, 'system' => $l->system_qty, 'counted' => $l->counted_qty, 'diff' => $l->diff,
                 'unitCost' => $l->unit_cost, 'value' => $l->diff * $l->unit_cost,
             ]),
         ]]);

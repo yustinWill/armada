@@ -27,6 +27,21 @@ class HaulingDashboardTest extends TestCase
         $this->actingAs($user);
     }
 
+    public function test_laba_is_only_for_roles_with_reports(): void
+    {
+        $sep = "?period={$this->sep->id}";
+        $this->get("/HL{$sep}")->assertInertia(fn (Page $p) => $p->whereNot('kpis.profit', null)->whereNot('money', null)->whereNot('truckProfit', null));
+        $this->get("/HL/status-truk{$sep}")->assertInertia(fn (Page $p) => $p->whereNot('trucks.0.profit', null)->whereNot('profit', null));
+
+        $kasir = User::create(['name' => 'Kasir', 'email' => 'k@test', 'password' => 'x']);
+        $kasir->companies()->attach($this->hl, ['role' => 'kasir']);
+        $this->actingAs($kasir);
+        $this->get("/HL{$sep}")->assertInertia(fn (Page $p) => $p->where('kpis.profit', null)->where('kpis.lossTrucks', 0)
+            ->where('money', null)->where('truckProfit', null)->where('kpis.income', fn ($v) => $v > 0)); // the work stays
+        $this->get("/HL/status-truk{$sep}")->assertInertia(fn (Page $p) => $p->where('profit', null)
+            ->where('trucks', fn ($trucks) => collect($trucks)->every(fn ($t) => $t['profit'] === null && $t['profitParts'] === null)));
+    }
+
     public function test_the_figures_follow_the_chosen_scope(): void
     {
         $this->get('/HL')->assertInertia(fn (Page $p) => $p->component('hauling/dashboard')

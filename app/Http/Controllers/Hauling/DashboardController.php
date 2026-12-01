@@ -15,6 +15,7 @@ use App\Services\Hauling\Productivity;
 use App\Services\Hauling\TruckProfit;
 use App\Services\Hauling\TruckStatus;
 use App\Services\Hauling\TruckStory;
+use App\Support\Access;
 use App\Support\BusinessTime;
 use App\Support\Scope;
 use Carbon\CarbonPeriod;
@@ -50,13 +51,19 @@ class DashboardController extends Controller
         [$view, $period, $from, $to] = Scope::read($request, 'month', first: fn () => Trip::where('status', 'done')->min('date'));
         $rows = $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to)) : collect();
         $tolerance = Setting::for($company->id)->fuel_tolerance_pct;
+        // laba is for the roles with reports (user, 2026-12-01): a Kasir sees the work, not what a truck earned
+        $costs = Access::allows($request->user(), $company, 'reports');
+        $compare = $from ? $this->compare($company, $view, $period, $from, $to) : null;
+        if ($compare && ! $costs) {
+            $compare['profit'] = null;
+        }
 
         return Inertia::render('hauling/dashboard', [
             'scope' => Scope::prop($view, $period, $from, $to),
             'periods' => Scope::periods(),
             'kpis' => [
                 'trips' => $rows->sum('trips'), 'tonnes' => round($rows->sum('tonnes')), 'trucks' => $rows->where('trips', '>', 0)->count(),
-                'income' => round($rows->sum('income')), 'profit' => round($rows->sum('profit')), 'lossTrucks' => $rows->where('profit', '<', 0)->count(),
+                'income' => round($rows->sum('income')), 'profit' => $costs ? round($rows->sum('profit')) : null, 'lossTrucks' => $costs ? $rows->where('profit', '<', 0)->count() : 0,
                 'fuelVariance' => $rows->sum('standard_liters') ? ($rows->sum('fuel_liters') - $rows->sum('standard_liters')) / $rows->sum('standard_liters') : 0,
                 'fuelLiters' => round($rows->sum('fuel_liters')),
                 // right now, whatever the scope
@@ -64,17 +71,17 @@ class DashboardController extends Controller
             ],
             'chart' => $from ? $this->chart($from, $to) : ['by' => 'day', 'points' => []],
             // where the money went, what the routes earned and which trucks burn above standard, in the scope (user, 2026-11-26)
-            'money' => collect(['income', 'wages', 'fuel', 'workshop', 'other', 'leasing', 'profit'])->mapWithKeys(fn ($k) => [$k => round($rows->sum($k))]),
+            'money' => $costs ? collect(['income', 'wages', 'fuel', 'workshop', 'other', 'leasing', 'profit'])->mapWithKeys(fn ($k) => [$k => round($rows->sum($k))]) : null,
             'routes' => $this->routeIncome($from, $to),
             // the drivers who hauled most in the scope (user, 2026-11-27: here, not on the owner's Ringkasan)
             'drivers' => $this->drivers($company, $from, $to),
             'fuelByTruck' => $rows->where('standard_liters', '>', 0)->where('fuel_variance', '>', 0)->sortByDesc('fuel_variance')->take(8)->values()
                 ->map(fn ($r) => ['truck' => $r['truck'], 'variance' => round($r['fuel_variance'], 4), 'liters' => round($r['fuel_liters'] - $r['standard_liters'])]),
-            'truckProfit' => $this->truckProfit($rows),
-            'compare' => $from ? $this->compare($company, $view, $period, $from, $to) : null,
+            'truckProfit' => $costs ? $this->truckProfit($rows) : null,
+            'compare' => $compare,
             ...$this->fleet($company, $rows, $from, $to),
             'activity' => Activity::latest(6),
-            'trucks' => TruckStatus::all($rows),
+            'trucks' => TruckStatus::all($rows, $costs),
             'tolerance' => $tolerance,
         ]);
     }
@@ -113,7 +120,7 @@ class DashboardController extends Controller
         $pending = FuelClaim::where('status', 'pending')->withCount('trips')->with('truck:id,code', 'driver')->get();
         $over = $pending->filter(fn (FuelClaim $c) => $c->isOver($s));
         $unpaid = Invoice::withSum('payments', 'amount')->with('customer')->get()->map(fn (Invoice $i) => ['i' => $i, 'left' => max(0, $i->amount - $i->payments_sum_amount)])->where('left', '>', 0);
-        $overdue = $unpaid->filter(fn ($u) => $u['i']->due_on->lte(BusinessTime::today()));
+        $overdue = $unpaid->filter(fn ($u) => BusinessTime::overdue($u['i']->due_on));
         $today = BusinessTime::today();
 
         return [

@@ -165,7 +165,7 @@ function Days({ days, onPick }: { days: Day[]; onPick: (p: Panel) => void }) {
             d.status === 'future' && 'border border-dashed text-muted-foreground')}
           style={d.status === 'trip' ? { backgroundColor: `color-mix(in oklch, var(--color-sky-500) ${15 + 55 * (d.trips / most)}%, transparent)` } : undefined}>
           <DayNo date={d.date} />
-          <span className={cn('text-base font-semibold tabular-nums', (d.status === 'idle' || d.status === 'future') && 'text-muted-foreground/60')}>{d.status === 'trip' ? d.trips : d.status === 'workshop' ? 'B' : '–'}</span>
+          <span className={cn('text-base font-semibold tabular-nums', (d.status === 'idle' || d.status === 'future') && 'text-muted-foreground')}>{d.status === 'trip' ? d.trips : d.status === 'workshop' ? 'B' : '–'}</span>
           {d.status === 'trip' && <span className="text-[10px] leading-tight text-foreground/70">rit</span>}
         </button>
       )} />
@@ -449,7 +449,7 @@ function Peers({ story: s, of }: { story: Story; of: Compared }) {
     <div className="grid w-full gap-1.5 text-left text-xs">
       <p>Truk lain = {s.peers.length} truk lain yang jalan di rentang ini, milik sendiri dan mitra.</p>
       <ul className="grid gap-0.5">
-        {rows.map(r => <li key={r.truck} className="flex justify-between gap-4"><span>{r.truck}{of !== 'trips' && <span className="opacity-60"> · {r.trips} rit</span>}</span><span className="tabular-nums">{show(r.value)}{perRit && '/rit'}</span></li>)}
+        {rows.map(r => <li key={r.truck} className="flex justify-between gap-4"><span>{r.truck}{of !== 'trips' && <span className="text-muted-foreground"> · {r.trips} rit</span>}</span><span className="tabular-nums">{show(r.value)}{perRit && '/rit'}</span></li>)}
       </ul>
       <p className="flex justify-between gap-4 border-t border-current/20 pt-1.5 font-semibold"><span>Median</span><span className="tabular-nums">{show(mid)}{perRit && '/rit'}</span></p>
       {perRit && <p className="flex justify-between gap-4"><span>× {s.trips} rit truk ini</span><span className="tabular-nums">{rp(mid * s.trips)}</span></p>}

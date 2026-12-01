@@ -60,7 +60,6 @@ export default function WorkOrders({ workOrders, counts, filters, payments }: Pr
     <AppLayout
       title="Work Order"
       active="Harian"
-      description="Kendaraan masuk, barang dan jasa dicatat; saat keluar stok berkurang dan faktur diposting."
       actions={can('entry') && <Button render={<Link href={route('workshop.work-orders.create')} />}><Plus /> Kendaraan masuk</Button>}
     >
       <DataTable
@@ -76,11 +75,11 @@ export default function WorkOrders({ workOrders, counts, filters, payments }: Pr
               <TabsTrigger value="all">Semua</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Select items={[{ value: '', label: 'Semua pembayaran' }, ...Object.entries(payments).map(([value, label]) => ({ value, label }))]}
-            value={filters.payment ?? ''} onValueChange={v => reload({ payment: String(v) || undefined })}>
+          <Select items={[{ value: 'all', label: 'Semua pembayaran' }, ...Object.entries(payments).map(([value, label]) => ({ value, label }))]}
+            value={filters.payment ?? 'all'} onValueChange={v => reload({ payment: v === 'all' ? undefined : String(v) })}>
             <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Semua pembayaran</SelectItem>
+              <SelectItem value="all">Semua pembayaran</SelectItem>
               {Object.entries(payments).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
@@ -107,7 +106,7 @@ export function FinishDialog({ workOrder, onClose }: { workOrder: { id: number; 
           <DialogDescription>{workOrder?.number}: stok barang keluar dengan HPP rata-rata dan faktur diposting.</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Tidak</Button>
+          <Button variant="outline" onClick={onClose}>Batal</Button>
           <Button onClick={() => router.post(route('workshop.work-orders.finish', workOrder!.id), {}, { preserveScroll: true, onSuccess: onClose })}><CheckCircle2 /> Ya, selesai</Button>
         </DialogFooter>
       </DialogContent>

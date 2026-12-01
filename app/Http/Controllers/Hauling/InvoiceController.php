@@ -29,7 +29,7 @@ class InvoiceController extends Controller
                 ->through(fn (Invoice $i) => $this->row($i)),
             'totals' => [
                 'receivable' => $all->sum(fn (Invoice $i) => max(0, $i->balance())),
-                'overdue' => $all->filter(fn (Invoice $i) => $i->balance() > 0 && $i->due_on->lte(BusinessTime::today()))->sum(fn (Invoice $i) => $i->balance()),
+                'overdue' => $all->filter(fn (Invoice $i) => $i->balance() > 0 && BusinessTime::overdue($i->due_on))->sum(fn (Invoice $i) => $i->balance()),
             ],
             'filters' => $request->only('q', 'sort', 'dir') + ['status' => $open ? 'open' : 'all'],
             'periods' => $this->periodOptions(),
@@ -41,7 +41,7 @@ class InvoiceController extends Controller
         return [
             'id' => $i->id, 'number' => $i->number, 'date' => $i->date->translatedFormat('j M Y'), 'customer' => $i->customer->name,
             'period' => $i->period?->name, 'amount' => $i->amount, 'paid' => $i->paid(), 'balance' => $i->balance(),
-            'due' => $i->due_on->translatedFormat('j M Y'), 'overdue' => $i->balance() > 0 && $i->due_on->lte(BusinessTime::today()), 'status' => $i->status(),
+            'due' => $i->due_on->translatedFormat('j M Y'), 'overdue' => $i->balance() > 0 && BusinessTime::overdue($i->due_on), 'status' => $i->status(),
         ];
     }
 

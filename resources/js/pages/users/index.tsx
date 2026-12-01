@@ -23,7 +23,7 @@ export default function Users({ users, companies, roles }: Props) {
   const [editing, setEditing] = useState<User | 'new' | null>(null)
   const label = (v: string) => roles.find(r => r.value === v)?.label ?? v
   return (
-    <AppLayout title="Pengguna & peran" description="Pemilik dan akuntan melihat semua perusahaan. Yang lain diberi peran per perusahaan: Kepala menyetujui dan menutup periode, Admin mencatat transaksi harian, Kasir hanya kasir kantin."
+    <AppLayout title="Pengguna & peran"
       actions={<Button onClick={() => setEditing('new')}><Plus /> Tambah pengguna</Button>}>
       <Card className="gap-0 overflow-hidden py-0">
         <Table>

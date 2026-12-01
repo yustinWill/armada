@@ -41,15 +41,16 @@ class TruckController extends Controller
     {
         [$view, $period, $from, $to] = Scope::read($request, 'month', first: fn () => Trip::where('status', 'done')->min('date'));
         $rows = $from ? ($period ? TruckProfit::forPeriod($period) : TruckProfit::forRange($company->id, $from, $to)) : collect();
+        $costs = Access::allows($request->user(), $company, 'reports');
 
         return Inertia::render('hauling/trucks/status', [
             'scope' => Scope::prop($view, $period, $from, $to),
             'periods' => Scope::periods(),
-            'trucks' => TruckStatus::all($rows),
+            'trucks' => TruckStatus::all($rows, $costs),
             'tolerance' => (float) Setting::for($company->id)->fuel_tolerance_pct,
             'status' => $request->query('status'),
             'sortBy' => $request->query('urut'),
-            'profit' => Access::allows($request->user(), $company, 'reports') ? $this->profitViews($company, $rows, $from, $to) : null,
+            'profit' => $costs ? $this->profitViews($company, $rows, $from, $to) : null,
         ]);
     }
 

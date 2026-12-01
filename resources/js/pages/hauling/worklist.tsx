@@ -28,7 +28,7 @@ function Tile({ icon: Icon, title, ok, count, all, items }: { icon: LucideIcon; 
       <div className="flex items-center gap-2.5">
         <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', count ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300')}><Icon className="size-4" /></span>
         <h3 className="min-w-0 flex-1 text-sm leading-tight font-medium">{title}</h3>
-        <span className={cn('text-2xl font-semibold tracking-tight tabular-nums', !count && 'text-muted-foreground/50')}>{num(count)}</span>
+        <span className={cn('text-2xl font-semibold tracking-tight tabular-nums', !count && 'text-muted-foreground')}>{num(count)}</span>
       </div>
       {count ? (
         <>
@@ -70,7 +70,7 @@ export function Worklist({ todo, trucks, counts }: { todo: Todo; trucks: TruckRo
         <Tile icon={Receipt} title="Tagihan lewat jatuh tempo" ok="Tidak ada tagihan yang telat." count={counts.overdue} all={route('hauling.invoices.index', { status: 'open' })}
           items={todo.invoices.map(i => ({ key: i.id, href: route('hauling.invoices.show', i.id), main: <b className="font-semibold">{i.customer ?? '–'}</b>, sub: i.number, bar: i.late / 30,
             end: <><span className="font-semibold">{jt(i.left)}</span><div className={cn('font-medium', i.late > 14 ? 'text-red-600' : 'text-amber-700')}>telat {num(i.late)} hari</div></> }))} />
-        <Tile icon={Truck} title="Truk perlu dilihat" ok="Semua truk jalan atau terpakai." count={parked.length} all={route('hauling.trucks.status', { status: 'idleLong' })}
+        <Tile icon={Truck} title="Truk perlu dilihat" ok="Semua truk jalan atau terpakai." count={parked.length} all={route('hauling.trucks.status', { status: parked.every(t => t.idleLong) ? 'idleLong' : parked.every(t => t.stuck) ? 'stuck' : undefined })}
           items={parked.map(t => ({ key: t.id, href: route('hauling.trucks.show', { truck: t.id }), main: <b className="font-semibold">{t.code}</b>, sub: <Facts text={t.detail} />,
             end: <><span className="font-semibold text-amber-700">{t.idleLong ? 'nganggur' : 'belum ditutup'}</span>{t.since && <div className="text-muted-foreground">sejak {when(t.since, { year: false })}</div>}</> }))} />
       </div>

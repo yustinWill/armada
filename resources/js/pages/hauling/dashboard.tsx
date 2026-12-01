@@ -23,18 +23,18 @@ type Point = { label: string; from: string; to: string; t: number; trips: number
 type Props = {
   scope: ScopeValue
   periods: PeriodChoice[]
-  kpis: { trips: number; tonnes: number; trucks: number; income: number; profit: number; lossTrucks: number; fuelVariance: number; fuelLiters: number
+  kpis: { trips: number; tonnes: number; trucks: number; income: number; /** null without the reports ability */ profit: number | null; lossTrucks: number; fuelVariance: number; fuelLiters: number
     openTrips: number; openOldest: string | null; /* ISO */ openLate: number; pendingClaims: number; pendingAmount: number; pendingOver: number; pendingOldest: string | null
     receivable: number; receivableCustomers: number; overdue: number; overdueInvoices: number; todo: Todo }
   chart: { by: 'day' | 'month'; points: Point[] }
-  money: Money
+  money: Money | null
   routes: RouteIncome[]
   drivers: { total: number; avgTrips: number; top: DriverRow[] }
   fuelByTruck: FuelTruck[]
-  truckProfit: TruckProfitData
+  truckProfit: TruckProfitData | null
   activity: Activity[]
   /** the same totals just before (previous period or an equally long range); null for all time or nothing before */
-  compare: { label: string; trips: number; tonnes: number; income: number; profit: number } | null
+  compare: { label: string; trips: number; tonnes: number; income: number; profit: number | null } | null
   trucks: TruckRow[]
   tolerance: number
   fleetDays: FleetDay[]
@@ -85,8 +85,8 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
             change={compare && <Change now={k.trips} before={compare.trips} />} />
           <Stat icon={Banknote} label="Pendapatan" value={jt(k.income)} note={`${num(k.income / Math.max(1, k.trips) / 1e6, 1)} jt per rit · per truk di Kinerja Truk`} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
             change={compare && <Change now={k.income} before={compare.income} />} />
-          <Stat icon={TrendingUp} label="Laba truk" value={jt(k.profit)} note={`${pct(k.income ? k.profit / k.income : 0, 0, false)} dari pendapatan`} tone={k.profit < 0 ? 'bad' : 'good'} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
-            change={compare && <Change now={k.profit} before={compare.profit} money />} />
+          {k.profit !== null && <Stat icon={TrendingUp} label="Laba truk" value={jt(k.profit)} note={`${pct(k.income ? k.profit / k.income : 0, 0, false)} dari pendapatan`} tone={k.profit < 0 ? 'bad' : 'good'} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
+            change={compare?.profit != null && <Change now={k.profit} before={compare.profit} money />} />}
           <Stat icon={Fuel} label="Solar vs standar" value={pct(k.fuelVariance)} note={`${num(k.fuelLiters)} L diklaim`} tone={k.fuelVariance > tolerance ? 'bad' : 'good'} href={route('hauling.fuel-claims.index', { tab: 'all', ...inPeriod })} />
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -128,10 +128,12 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
         <Panel className="xl:col-span-2" title="Truk jalan per hari" href={route('hauling.trucks.status', inPeriod)}
           explain="Semua truk × semua hari yang sudah lewat di periode ini. Berapa dari armada yang kerja tiap hari: angka di tanggal = berapa truk berbeda yang jalan (makin pekat makin banyak), titik oranye = ada truk di bengkel hari itu; – = tidak ada yang jalan. Arahkan ke tanggal untuk rit dan rinciannya. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka; sisanya nganggur."><FleetDays days={fleetDays} detail={dayDetail} /></Panel>
       </div>
-      <div className="grid gap-5 xl:grid-cols-5">
-        <div className="xl:col-span-3"><TruckProfitChart data={truckProfit} href={id => route('hauling.trucks.show', { truck: id, ...inPeriod })} detail={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} /></div>
-        <div className="xl:col-span-2"><MoneyFlow money={money} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} /></div>
-      </div>
+      {truckProfit && money && (
+        <div className="grid gap-5 xl:grid-cols-5">
+          <div className="xl:col-span-3"><TruckProfitChart data={truckProfit} href={id => route('hauling.trucks.show', { truck: id, ...inPeriod })} detail={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} /></div>
+          <div className="xl:col-span-2"><MoneyFlow money={money} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} /></div>
+        </div>
+      )}
       <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <RouteChart rows={routes} detail={route('hauling.reports.show', { report: 'rute', ...inPeriod })} href={id => route('hauling.routes.show', id)} />
         <DriverBoard drivers={drivers} query={inPeriod} detail={route('hauling.reports.show', { report: 'sopir', ...inPeriod })} />

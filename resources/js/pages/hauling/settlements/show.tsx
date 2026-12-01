@@ -9,10 +9,11 @@ import { cn } from '@/lib/utils'
 import { Figures } from '../period-tools'
 import { MarkPaid } from '@/components/mark-paid'
 import { TruckLink } from '../links'
+import { Ref } from '@/components/ref'
 import { printAs } from '@/lib/print'
 
 type Line = { truck: string; truck_id: number; trips: number; tonnes: number; income: number; wages: number; fuel: number; workshop: number; other: number; leasing: number; profit: number }
-type Props = { settlement: { id: number; number: string; partner: string; period: string; profit: number; carried: number; dp: number; deductions: number; net: number; paid: string | null; lines: Line[]; gaps: Gap[] } }
+type Props = { settlement: { id: number; number: string; partner: string; partnerCode: string; period: string; profit: number; carried: number; dp: number; deductions: number; net: number; paid: string | null; lines: Line[]; gaps: Gap[] } }
 type Gap = { truck: string; field: keyof Line; saved: number; now: number }
 
 const money: [keyof Line, string][] = [['income', 'Pendapatan'], ['wages', 'Upah sopir'], ['fuel', 'Solar'], ['workshop', 'Bengkel'], ['other', 'Biaya lain'], ['leasing', 'Leasing'], ['profit', 'Laba']]
@@ -21,7 +22,7 @@ export default function SettlementShow({ settlement: s }: Props) {
   const can = useCan()
   const sum = (k: keyof Line) => s.lines.reduce((t, l) => t + (l[k] as number), 0)
   return (
-    <AppLayout title={`Settlement ${s.partner}`} active="Periode" facts={[['No.', s.number], ['Mitra', s.partner], ['Periode', s.period], ['Dibayar', s.paid ?? <span className="text-amber-600">belum</span>]]}
+    <AppLayout title={`Settlement ${s.partner}`} active="Periode" facts={[['No.', s.number], ['Mitra', <Ref href={route('shared.contacts.index', { q: s.partnerCode })}>{s.partner}</Ref>], ['Periode', s.period], ['Dibayar', s.paid ?? <span className="text-amber-600">belum</span>]]}
       actions={<>
         <Button variant="outline" onClick={() => printAs('Settlement Mitra', s.number, s.partner)}><Printer /> Cetak</Button>
         {can('period') && s.net > 0 && <MarkPaid size="default" paid={!!s.paid} pay={route('hauling.settlements.pay', s.id)} unpay={route('hauling.settlements.unpay', s.id)} what={`settlement ${s.number}`} net={s.net} />}

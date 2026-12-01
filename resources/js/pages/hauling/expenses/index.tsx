@@ -63,7 +63,7 @@ export default function Expenses({ expenses, total, filters, periods, scope, kin
 
   return (
     <AppLayout title="Biaya Lain" active="Harian"
-      description={<>Biaya jalan per truk; tagihan Bengkel WSTA masuk otomatis dari work order. Total tersaring: <b className="text-foreground">{rp(total)}</b></>}
+      description={<>Total tersaring: <b className="text-foreground">{rp(total)}</b></>}
       actions={can('entry') && <Button onClick={() => setEditing('new')}><Plus /> Catat biaya</Button>}>
       <DataTable rows={expenses} columns={columns} filters={filters} searchPlaceholder="Cari no., truk, keterangan…"
         toolbar={<><PeriodFilter scope={scope} periods={periods} filters={filters} />{select('kind', 'Semua jenis', kinds)}</>}

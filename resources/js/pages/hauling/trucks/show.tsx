@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine,
 import { type ReactNode, useState } from 'react'
 import { Confirm } from '@/components/confirm'
 import { Field } from '@/components/field'
+import { Ref, useOpens } from '@/components/ref'
 import { StatusPill } from '@/components/status-pill'
 import { type PeriodChoice, PeriodPicker, type ScopeValue } from '@/components/period-picker'
 import { Badge } from '@/components/ui/badge'
@@ -130,6 +131,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
   const billed = jobs.reduce((n, j) => n + (j.out ? j.total : 0), 0) + outside.reduce((n, o) => n + o.amount, 0)
   const inWorkshop = jobs.filter(j => !j.out).length
   const can = useCan()
+  const opensCompany = useOpens()
   const [panel, setPanel] = useState<Panel | null>(null)
   // a figure opens its breakdown; without a story (nothing in the scope) it jumps to its section as before
   const opens = (p: Panel) => (story?.profit != null ? { onClick: () => setPanel(p) } : {})
@@ -269,7 +271,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
             { key: 'date', label: 'Tanggal' }, { key: 'driver', label: 'Sopir', cell: c => <DriverLink id={c.driverId} name={c.driver} /> },
             { key: 'liters', label: 'Diklaim (L)', num: true, total: n => num(n), cell: c => num(c.liters) },
             { key: 'standard', label: 'Standar rute (L)', num: true, total: n => num(n), cell: c => num(c.standard) },
-            { key: 'variance', label: 'Selisih', num: true, cell: c => <span className={cn('whitespace-nowrap tabular-nums', c.over && 'font-medium text-amber-600')}>{litersOver(c.liters, c.standard)} <span className="text-xs text-muted-foreground">{pct(c.variance, 1)}</span></span> },
+            { key: 'variance', label: 'Selisih', num: true, cell: c => <span className={cn('whitespace-nowrap tabular-nums', c.over && 'font-medium text-red-600')}>{litersOver(c.liters, c.standard)} <span className="text-xs text-muted-foreground">{pct(c.variance, 1)}</span></span> },
 
             { key: 'amount', label: 'Jumlah', num: true, total: true, cell: c => rp(c.amount) },
             { key: 'status', label: 'Status', legend: CLAIM_LEGEND, cell: c => <StatusPill style={CLAIM_STATUS[c.status]} /> },
@@ -283,8 +285,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       </div>
 
       <div id="ritase" className="scroll-mt-20">
-        <h2 className="text-lg font-semibold">Ritase</h2>
-        <p className="text-sm text-muted-foreground">{scope.label}, terbaru di atas. Surat tugas yang masih jalan ikut tampil; yang batal tidak.</p>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">Ritase <InfoTip>{scope.label}, terbaru di atas. Surat tugas yang masih jalan ikut tampil; yang batal tidak.</InfoTip></h2>
       </div>
       <ReportTable<Trip> rows={trips.filter(r => (tripStatus === 'all' || r.status === tripStatus) && (!unclaimed || !r.claimId))} search="Cari surat tugas, rute, sopir…" empty="Tidak ada ritase."
         tools={<>
@@ -307,15 +308,14 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       ]} />
 
       <div id="servis" className="scroll-mt-20">
-        <h2 className="text-lg font-semibold">Servis</h2>
-        <p className="text-sm text-muted-foreground">Work order Bengkel WSTA (yang masih di bengkel selalu tampil) dan tagihan bengkel luar, {scope.label}.</p>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">Servis <InfoTip>Work order Bengkel WSTA (yang masih di bengkel selalu tampil) dan tagihan bengkel luar, {scope.label}.</InfoTip></h2>
       </div>
       {jobs.length === 0 && outside.length === 0 && <Card><CardContent><Empty>Tidak ada servis.</Empty></CardContent></Card>}
       <div className="grid gap-5 lg:grid-cols-2">
         {jobs.map(j => (
           <Card key={j.id} size="sm">
             <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2">{j.number} {!j.out && <Badge variant="outline" className="border-orange-300 text-orange-700 dark:text-orange-300">masih di bengkel</Badge>}</CardTitle>
+              <CardTitle className="flex flex-wrap items-center gap-2"><Ref href={opensCompany('WS') ? route('workshop.work-orders.show', { company: 'WS', workOrder: j.id }) : null}>{j.number}</Ref> {!j.out && <Badge variant="outline" className="border-orange-300 text-orange-700 dark:text-orange-300">masih di bengkel</Badge>}</CardTitle>
               <CardDescription>Masuk {stamp(j.in)}{j.out ? ` · selesai ${j.out}` : ''}{j.mechanics && ` · ${j.mechanics}`}{j.complaint && <span className="block text-foreground">{j.complaint}</span>}</CardDescription>
             </CardHeader>
             <CardContent className="text-sm">

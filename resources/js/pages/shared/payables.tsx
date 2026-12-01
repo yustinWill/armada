@@ -5,7 +5,8 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Field } from '@/components/field'
 import { PaymentList, type Payment } from '@/components/payment-list'
 import { Button } from '@/components/ui/button'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { InfoTip } from '@/components/info-tip'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -47,11 +48,10 @@ export default function Payables({ aging, buckets, groups, filters }: Props) {
   const sum = (k: string) => aging.reduce((s, r) => s + Number(r[k]), 0)
 
   return (
-    <AppLayout title="Hutang" active="Periode" description="Pembelian kredit yang belum lunas ke pemasok.">
+    <AppLayout title="Hutang" active="Periode" description={<>Sisa hutang hari ini <b className="text-foreground">{rp(sum('total'))}</b></>}>
       <Card className="gap-0 overflow-hidden pb-0">
         <CardHeader className="pb-4">
-          <CardTitle>Umur hutang per pemasok</CardTitle>
-          <CardDescription>Dihitung dari jatuh tempo per hari ini.</CardDescription>
+          <CardTitle className="flex items-center gap-2">Umur hutang per pemasok, hari ini <InfoTip>Sisa hutang tiap pemasok, dikelompokkan menurut berapa hari lewat jatuh tempo per hari ini. Merah = lewat lebih dari 30 hari.</InfoTip></CardTitle>
         </CardHeader>
         <Table>
           <TableHeader className="bg-muted/50"><TableRow>
@@ -93,16 +93,16 @@ export default function Payables({ aging, buckets, groups, filters }: Props) {
         </div>
         <Table>
           <TableHeader className="bg-muted/50"><TableRow>
-            <TableHead className="pl-4">Pembelian</TableHead><TableHead>Faktur pemasok</TableHead><TableHead>Tanggal</TableHead><TableHead>Jatuh tempo</TableHead>
+            <TableHead className="pl-4">Pembelian · faktur pemasok</TableHead><TableHead>Tanggal</TableHead><TableHead>Jatuh tempo</TableHead>
             <TableHead className="text-right">Total</TableHead><TableHead className="text-right">Dibayar</TableHead><TableHead className="text-right">Sisa</TableHead>
             <TableHead><LegendHead label="Umur" items={AGE_LEGEND} /></TableHead><TableHead className="pr-4" />
           </TableRow></TableHeader>
           <TableBody>
-            {groups.length === 0 && <TableRow><TableCell colSpan={9} className="py-10 text-center text-muted-foreground">Tidak ada pembelian kredit.</TableCell></TableRow>}
+            {groups.length === 0 && <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">Tidak ada pembelian kredit.</TableCell></TableRow>}
             {groups.map(g => (
               <Fragment key={g.key}>
                 <TableRow className="cursor-pointer bg-muted/30 hover:bg-muted/60" onClick={() => setClosed(c => ({ ...c, [g.key]: !c[g.key] }))}>
-                  <TableCell colSpan={4} className="pl-4 font-semibold">
+                  <TableCell colSpan={3} className="pl-4 font-semibold">
                     <span className="inline-flex items-center gap-1">{closed[g.key] ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}{g.supplier}</span>
                     <span className="ml-2 text-xs font-normal text-muted-foreground">{g.rows.length} faktur</span>
                   </TableCell>
@@ -113,8 +113,7 @@ export default function Payables({ aging, buckets, groups, filters }: Props) {
                 </TableRow>
                 {!closed[g.key] && g.rows.map(r => (
                   <TableRow key={r.id}>
-                    <TableCell className="pl-9"><Link href={route('shared.purchases.show', r.id)} className="font-mono text-xs text-primary hover:underline">{r.number}</Link></TableCell>
-                    <TableCell>{r.supplierInvoice ?? '–'}</TableCell>
+                    <TableCell className="pl-9"><Link href={route('shared.purchases.show', r.id)} className="font-mono text-xs text-primary hover:underline">{r.number}</Link>{r.supplierInvoice && <div className="text-xs text-muted-foreground">{r.supplierInvoice}</div>}</TableCell>
                     <TableCell>{r.date}</TableCell>
                     <TableCell>{r.dueOn}</TableCell>
                     <TableCell className="text-right tabular-nums">{rp(r.total)}</TableCell>

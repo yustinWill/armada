@@ -68,7 +68,7 @@ class DashboardController extends Controller
         return $from > $last ? [] : collect(CarbonPeriod::create($from, $last))->map(function ($d) use ($by) {
             $r = $by[$d->toDateString()] ?? null;
 
-            return ['day' => $d->format('j/n'), 'amount' => round($r['amount'] ?? 0), 'margin' => round($r['margin'] ?? 0)];
+            return ['date' => $d->toDateString(), 'day' => $d->format('j/n'), 'amount' => round($r['amount'] ?? 0), 'margin' => round($r['margin'] ?? 0)];
         })->values()->all();
     }
 

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { ArrowLeft, Ban } from 'lucide-react'
 import { useState } from 'react'
+import { Ref } from '@/components/ref'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -10,8 +11,8 @@ import { cn } from '@/lib/utils'
 import { statusClass, VoidDialog, type SaleRow } from '../parts'
 import { useCan } from '@/lib/can'
 
-type Line = { id: number; item: string; qty: number; price: number; amount: number; cost?: number; hpp?: number }
-type Props = { sale: SaleRow & { margin?: number; createdAt: string; settled: boolean; lines: Line[] } }
+type Line = { id: number; item: string; itemId: number; qty: number; price: number; amount: number; cost?: number; hpp?: number }
+type Props = { sale: SaleRow & { margin?: number; createdAt: string; buyerCode: string | null; settled: boolean; lines: Line[] } }
 
 export default function Sale({ sale: s }: Props) {
   const can = useCan()
@@ -19,7 +20,7 @@ export default function Sale({ sale: s }: Props) {
   const [voiding, setVoiding] = useState(false)
   const facts: [string, React.ReactNode][] = [
     ['Tanggal', s.dateLabel],
-    ['Pembeli', s.buyer ?? 'Umum'],
+    ['Pembeli', s.buyerCode ? <Ref href={route('shared.contacts.index', { q: s.buyerCode })}>{s.buyer}</Ref> : 'Umum'],
     ['Pembayaran', <span className={statusClass(s.payment)}>{s.status}</span>],
     ['Dicatat', stamp(s.createdAt)],
     ['Total', <b className="text-lg">{rp(s.total)}</b>],
@@ -33,9 +34,11 @@ export default function Sale({ sale: s }: Props) {
     <AppLayout
       title={`Penjualan ${s.number}`}
       active="Harian"
-      description={<Link href={route('kantin.sales.index')} className="inline-flex items-center gap-1 hover:text-foreground"><ArrowLeft className="size-3.5" /> Penjualan</Link>}
       facts={facts}
-      actions={can('approve') && !s.settled && <Button variant="outline" className="text-destructive" onClick={() => setVoiding(true)}><Ban /> Batalkan</Button>}
+      actions={<>
+        <Button variant="ghost" render={<Link href={route('kantin.sales.index')} />}><ArrowLeft /> Penjualan</Button>
+        {can('approve') && !s.settled && <Button variant="outline" className="text-destructive" onClick={() => setVoiding(true)}><Ban /> Batalkan</Button>}
+      </>}
     >
 
       <Card className="gap-0 py-0">
@@ -48,7 +51,7 @@ export default function Sale({ sale: s }: Props) {
           <TableBody>
             {s.lines.map(l => (
               <TableRow key={l.id}>
-                <TableCell className="pl-4">{l.item}</TableCell>
+                <TableCell className="pl-4"><Ref href={costs ? route('shared.items.show', l.itemId) : null}>{l.item}</Ref></TableCell>
                 <TableCell className="text-right tabular-nums">{num(l.qty, 2)}</TableCell>
                 <TableCell className="text-right tabular-nums">{rp(l.price)}</TableCell>
                 <TableCell className={cn('text-right tabular-nums', !costs && 'pr-4')}>{rp(l.amount)}</TableCell>
@@ -66,7 +69,6 @@ export default function Sale({ sale: s }: Props) {
           </TableRow></TableFooter>
         </Table>
       </Card>
-      {s.settled && <p className="text-sm text-muted-foreground">Kredit nota ini sudah dipotong gaji (slip, settlement atau komisi), jadi nota tidak bisa dibatalkan.</p>}
       <VoidDialog sale={voiding ? s : null} toList onClose={() => setVoiding(false)} />
     </AppLayout>
   )

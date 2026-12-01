@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { CircleCheck, CircleDot, Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { InfoTip } from '@/components/info-tip'
 import { Badge } from '@/components/ui/badge'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -78,7 +79,9 @@ export function ClaimExplain({ data: d }: { data: Explain }) {
         </ul>
       </section>
       <section className="grid gap-2">
-        <h3 className="text-sm font-semibold">Perhitungan</h3>
+        <h3 className="flex items-center gap-2 text-sm font-semibold">Perhitungan
+          <InfoTip>Standar tiap ritase diambil dari rute saat surat tugasnya terbit. Di atas batas toleransi ({d.toleranceLabel}), klaim bisa disetujui seluruhnya atau kelebihannya dipotong dari slip sopir.</InfoTip>
+        </h3>
         <ol className="grid gap-2">
           {d.steps.map(([label, formula, result], i) => (
             <li key={label} className="grid grid-cols-[1.5rem_1fr_auto] items-baseline gap-x-2 rounded-lg border p-2.5">
@@ -88,13 +91,11 @@ export function ClaimExplain({ data: d }: { data: Explain }) {
             </li>
           ))}
         </ol>
-        <p className="text-xs text-muted-foreground">
-          Standar tiap ritase diambil dari rute saat surat tugasnya terbit. Di atas batas toleransi ({d.toleranceLabel}), klaim bisa disetujui seluruhnya
-          atau kelebihannya dipotong dari slip sopir.
-        </p>
       </section>
       <section className="grid gap-2">
-        <h3 className="text-sm font-semibold">Estimasi solar di tangki truk</h3>
+        <h3 className="flex items-center gap-2 text-sm font-semibold">Estimasi solar di tangki truk
+          <InfoTip>Estimasi = semua solar yang diisi truk ini (klaim dan Tiba) − standar semua ritasenya, sampai hari itu. Lihat jalannya di halaman truk.</InfoTip>
+        </h3>
         <p className="rounded-lg border p-2.5 text-sm">
           Akhir hari {d.date}: <b className={cn('tabular-nums', d.tank.capacity !== null && d.tank.level > d.tank.capacity && 'text-red-600')}>{num(d.tank.level)} L</b>
           {d.tank.capacity !== null && <> dari kapasitas {num(d.tank.capacity)} L</>}.{' '}
@@ -102,7 +103,6 @@ export function ClaimExplain({ data: d }: { data: Explain }) {
             : d.tank.level > d.tank.capacity ? <span className="font-medium text-red-600">Melebihi kapasitas {num(d.tank.level - d.tank.capacity)} L: setidaknya sebanyak itu terpakai di atas standar.</span>
             : <span className="text-emerald-700 dark:text-emerald-400">Masih muat di tangki: selisih klaim ini bisa jadi isi ulang sisa yang terpakai sebelumnya, bukan boros.</span>}
         </p>
-        <p className="text-xs text-muted-foreground">Estimasi = semua solar yang diisi truk ini (klaim dan Tiba) − standar semua ritasenya, sampai hari itu. Lihat jalannya di halaman truk.</p>
       </section>
       <section className="grid gap-2">
         <h3 className="text-sm font-semibold">Riwayat</h3>

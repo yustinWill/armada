@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react'
 import { FileText, Pencil, Printer, Scale, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Confirm } from '@/components/confirm'
+import { Ref } from '@/components/ref'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,7 +12,6 @@ import { num, pct, rp, stamp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Figures } from '../period-tools'
 import { TRIP_STATUS, WeighForm } from './index'
-import { CustomerLink, DriverLink, RouteLink } from '../links'
 
 type Doc = { id: number; number: string; href: string } | null
 type File = { id: number; name: string; image: boolean; size: number; url: string; by: string | null; at: string }
@@ -68,10 +68,10 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
     <AppLayout title={`Surat tugas ${t.number}`} active="Harian"
       facts={[
         ['Tanggal', t.date],
-        ['Truk', <><Link href={route('hauling.trucks.show', t.truck.id)} className="text-primary hover:underline">{t.truck.code}</Link> <span className="text-sm font-normal text-muted-foreground">{t.truck.plate ?? ''} · {t.truck.owner}</span></>],
-        ['Sopir', <DriverLink id={t.driverId} name={t.driver} />],
-        ['Rute', <><RouteLink id={t.routeId} code={t.route.split(' · ').pop()!} /> <span className="text-sm font-normal text-muted-foreground">{num(t.km)} km</span></>],
-        ['Pelanggan', <CustomerLink id={t.customerId} name={t.customer} />],
+        ['Truk', <><Ref href={route('hauling.trucks.show', t.truck.id)}>{t.truck.code}</Ref> <span className="text-sm font-normal text-muted-foreground">{t.truck.plate ?? ''} · {t.truck.owner}</span></>],
+        ['Sopir', <Ref href={route('hauling.drivers.show', t.driverId)}>{t.driver}</Ref>],
+        ['Rute', <><Ref href={route('hauling.routes.show', t.routeId)}>{t.route.split(' · ').pop()}</Ref> <span className="text-sm font-normal text-muted-foreground">{num(t.km)} km</span></>],
+        ['Pelanggan', <Ref href={route('hauling.customers.show', t.customerId)}>{t.customer}</Ref>],
         ['No. DO', t.doNumber ?? '–'],
       ]}
       actions={<>
@@ -96,7 +96,7 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
         <Card>
           <CardHeader>
             <CardTitle>Tiba</CardTitle>
-            <CardDescription>{t.lark ? LARK : t.arrived ? `Dicatat di pelabuhan · ${who(t.arrived)}` : 'Belum tiba: admin pelabuhan mencatat netto tujuan dan solar.'}</CardDescription>
+            <CardDescription>{t.lark ? LARK : t.arrived ? `Dicatat di pelabuhan · ${who(t.arrived)}` : 'Belum tiba'}</CardDescription>
             {t.correctable && can('approve') && <CardAction><Button variant="ghost" size="sm" onClick={() => setArriving(true)}><Pencil /> Koreksi</Button></CardAction>}
           </CardHeader>
           <CardContent className="grid gap-4">

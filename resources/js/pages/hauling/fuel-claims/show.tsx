@@ -1,7 +1,8 @@
 import { Link, router } from '@inertiajs/react'
-import { Check, Scissors } from 'lucide-react'
+import { Check, Scissors, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Confirm } from '@/components/confirm'
+import { Ref } from '@/components/ref'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -13,21 +14,21 @@ import { Figures } from '../period-tools'
 import { CLAIM_STATUS, type Twin } from './index'
 
 type Claim = Explain & {
-  status: keyof typeof CLAIM_STATUS; truckId: number; portLiters: number; wstaLiters: number; liters: number; standard: number; amount: number; excess: number; note: string | null; twins: Twin[]
+  status: keyof typeof CLAIM_STATUS; truckId: number; driverId: number; portLiters: number; wstaLiters: number; liters: number; standard: number; amount: number; excess: number; note: string | null; twins: Twin[]; undoable: boolean
 }
 
 /** One fuel claim (user, 2026-11-03): what was filled, against which trips, the calculation, the truck's tank and the decision. */
 export default function FuelClaimShow({ claim: c }: { claim: Claim }) {
   const can = useCan()
-  const [deciding, setDeciding] = useState<'approve' | 'deduct' | null>(null)
+  const [deciding, setDeciding] = useState<'approve' | 'deduct' | 'undecide' | null>(null)
   const over = c.over
 
   return (
     <AppLayout title={`Klaim solar ${c.number}`} active="Harian"
       facts={[
         ['Tanggal', c.date],
-        ['Truk', <Link href={route('hauling.trucks.show', c.truckId)} className="text-primary hover:underline">{c.truck}</Link>],
-        ['Sopir', <Link href={route('hauling.fuel-claims.index', { tab: 'all', q: c.driver })} className="text-primary hover:underline" title={`Semua klaim ${c.driver}`}>{c.driver}</Link>],
+        ['Truk', <Ref href={route('hauling.trucks.show', c.truckId)}>{c.truck}</Ref>],
+        ['Sopir', <Ref href={route('hauling.drivers.show', c.driverId)}>{c.driver}</Ref>],
         ['Ritase', `${c.trips.length} ritase`],
       ]}
       actions={<>
@@ -36,6 +37,7 @@ export default function FuelClaimShow({ claim: c }: { claim: Claim }) {
           <Button variant="outline" onClick={() => setDeciding('approve')}><Check /> Setujui</Button>
           {c.excess > 0 && <Button variant="outline" className="text-destructive" onClick={() => setDeciding('deduct')}><Scissors /> Potong kelebihan</Button>}
         </>}
+        {can('approve') && c.undoable && <Button variant="outline" onClick={() => setDeciding('undecide')}><Undo2 /> Batal keputusan</Button>}
       </>}>
       <Figures items={[
         { label: 'Diklaim', value: `${num(c.liters)} L`, note: `${num(c.portLiters)} L pelabuhan + ${num(c.wstaLiters)} L tangki WSTA` },
@@ -54,9 +56,10 @@ export default function FuelClaimShow({ claim: c }: { claim: Claim }) {
         </div>
       )}
       <Card><CardContent><ClaimExplain data={c} /></CardContent></Card>
-      <Confirm open={!!deciding} destructive={deciding === 'deduct'} confirmLabel={deciding === 'deduct' ? 'Potong' : 'Setujui'}
-        title={deciding === 'deduct' ? `Potong kelebihan ${c.number}?` : `Setujui ${c.number}?`}
-        description={deciding === 'deduct' ? `Kelebihan di atas standar + toleransi sebesar ${rp(c.excess)} dipotong dari slip sopir berikutnya.`
+      <Confirm open={!!deciding} destructive={deciding === 'deduct'} confirmLabel={deciding === 'deduct' ? 'Potong' : deciding === 'undecide' ? 'Batalkan keputusan' : 'Setujui'}
+        title={deciding === 'deduct' ? `Potong kelebihan ${c.number}?` : deciding === 'undecide' ? `Batalkan keputusan ${c.number}?` : `Setujui ${c.number}?`}
+        description={deciding === 'undecide' ? (c.status === 'deducted' ? 'Klaim menunggu keputusan lagi, dan potongannya tidak jadi masuk slip sopir.' : 'Klaim menunggu keputusan lagi.')
+          : deciding === 'deduct' ? `Kelebihan di atas standar + toleransi sebesar ${rp(c.excess)} dipotong dari slip sopir berikutnya.`
           : over ? `Klaim ini ${pct(c.variance)} dari standar. Setujui seluruhnya tanpa potongan?` : 'Klaim disetujui seluruhnya.'}
         onCancel={() => setDeciding(null)}
         onConfirm={() => router.post(route(`hauling.fuel-claims.${deciding!}`, c.id), {}, { preserveScroll: true, onSuccess: () => setDeciding(null) })} />

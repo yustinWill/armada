@@ -48,7 +48,6 @@ export default function PurchaseForm({ purchase, options: o }: Props) {
     <AppLayout
       title={purchase ? `Ubah ${purchase.number}` : 'Catat pembelian'}
       active="Persediaan"
-      description={purchase ? 'Simpan = barang dan stok masuk diposting ulang pada harga beli baru.' : 'Simpan = stok masuk pada harga beli; HPP rata-rata ikut bergerak.'}
       actions={<>
         <Button variant="outline" render={<Link href={cancelHref} />}>Batal</Button>
         <Button type="submit" form="purchase-form" disabled={form.processing}>{form.processing && <Loader2 className="animate-spin" />} Simpan</Button>
