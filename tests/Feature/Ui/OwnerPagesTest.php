@@ -118,6 +118,15 @@ class OwnerPagesTest extends TestCase
         $this->assertGreaterThan(0, $peak['customerRit']);
         $this->assertLessThanOrEqual($peak['rit'], $peak['customerRit']);
         $this->assertNotEmpty($peak['customer']);
+        // and the routes run most (user, 2026-12-07: counts, not a weekday average): most rit first, within the period's rit
+        $routes = collect($props['topRoutes']);
+        $this->assertNotEmpty($routes);
+        $this->assertLessThanOrEqual(3, $routes->count());
+        $this->assertSame($routes->pluck('rit')->sortDesc()->values()->all(), $routes->pluck('rit')->all(), 'most rit first');
+        $this->assertLessThanOrEqual(collect($props['customers'])->sum('trips'), $routes->sum('rit'));
+        $this->assertSame((int) collect($props['fleetDays'])->sum('rit'), collect($props['customers'])->sum('trips'), 'the customers split the period\'s rit');
+        $this->assertNotEmpty($routes[0]['customer']);
+        $this->assertGreaterThan(0, $routes[0]['trucks']);
         // the cost breakdown adds up to the chart's Biaya (pendapatan − laba), biggest line first
         $this->assertEqualsWithDelta(collect($props['perCompany'])->sum('sales') - collect($props['perCompany'])->sum('margin'), collect($props['costs'])->sum('amount'), 1, 'the cost lines are the chart Biaya');
         $this->assertSame(collect($props['costs'])->pluck('amount')->sortDesc()->values()->all(), collect($props['costs'])->pluck('amount')->values()->all());
