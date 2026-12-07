@@ -2,7 +2,7 @@
 import { Link, router } from '@inertiajs/react'
 import { ArrowRight, Check, ChevronDown, Wrench } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { Change } from '@/components/change'
 import { Facts } from '@/components/facts'
 import { Button } from '@/components/ui/button'
@@ -187,18 +187,18 @@ export function RitTrend({ days: all, tonnes }: { days: FleetDay[]; tonnes: Reco
   )
 }
 
-const WEEKDAY = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
-const dow = (date: string) => (new Date(`${date}T00:00`).getDay() + 6) % 7
 const trendConfig = { rit: { label: 'Rit (rata-rata 3 hari)', color: '#38bdf8' }, perTruck: { label: 'Rit per truk jalan', color: '#0369a1' } } satisfies ChartConfig
 
 /**
  * The trend of the rit through the period (user, 2026-11-27: the busiest days are already the tall bars of the chart beside it, and no
  * comparison, those come later): the rit of each day smoothed over three days, against the period's average, and the rit each running truck
- * made, which says whether a rise is more trucks or harder-working ones; then the average rit of each weekday, the best one dark.
+ * made, which says whether a rise is more trucks or harder-working ones; then the routes run most (user, 2026-12-07: counts, not a weekday
+ * average), each with its main customer, trucks and tonnes, a name opening the route.
  */
 export type RitPeak = { label: string; rit: number; customer: string | null; customerRit: number }
+export type TopRoute = { id: number; code: string | null; name: string; rit: number; tonnes: number; trucks: number; customer: string | null }
 
-export function RitSmoothed({ days: all, peak }: { days: FleetDay[]; peak: RitPeak | null }) {
+export function RitSmoothed({ days: all, peak, routes, routeHref }: { days: FleetDay[]; peak: RitPeak | null; routes: TopRoute[]; routeHref: (id: number) => string }) {
   const days = all.filter(d => d.date !== today()) // today is not over
   if (days.length < 3) return <p className="py-6 text-center text-sm text-muted-foreground">Belum cukup hari di periode ini untuk melihat tren.</p>
   const avg = (list: number[]) => list.reduce((n, v) => n + v, 0) / list.length
@@ -208,8 +208,7 @@ export function RitSmoothed({ days: all, peak }: { days: FleetDay[]; peak: RitPe
     return { label: d.label, rit: +avg(w.map(x => x.rit)).toFixed(1), perTruck: trucks ? +(w.reduce((n, x) => n + x.rit, 0) / trucks).toFixed(2) : 0 }
   })
   const mean = avg(days.map(d => d.rit))
-  const byDow = WEEKDAY.map((name, i) => { const list = days.filter(d => dow(d.date) === i); return { name, avg: list.length ? avg(list.map(d => d.rit)) : null } })
-  const mostDow = Math.max(1, ...byDow.map(d => d.avg ?? 0))
+  const totalRit = all.reduce((n, d) => n + d.rit, 0)
   return (
     <div className="flex h-full flex-col gap-3">
       {peak && (
@@ -235,17 +234,23 @@ export function RitSmoothed({ days: all, peak }: { days: FleetDay[]; peak: RitPe
         <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ backgroundColor: trendConfig.perTruck.color }} />{trendConfig.perTruck.label}</span>
         <span className="flex items-center gap-1.5"><span className="w-4 border-t border-dashed border-muted-foreground" />rata-rata periode</span>
       </span>
-      <div className="grid gap-1.5 border-t pt-3">
-        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Rit per hari, rata-rata menurut hari</h3>
-        <div className="grid grid-cols-7 gap-1.5">
-          {byDow.map(d => (
-            <div key={d.name} className={cn('grid justify-items-center rounded-lg py-1.5', d.avg === mostDow ? 'bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-100' : 'bg-muted/40')}>
-              <span className="text-xs text-muted-foreground">{d.name}</span>
-              <span className="text-lg font-semibold tabular-nums">{d.avg === null ? '–' : num(d.avg, 1)}</span>
-            </div>
-          ))}
+      {routes.length > 0 && (
+        <div className="grid gap-2 border-t pt-3">
+          <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Rute dengan rit terbanyak</h3>
+          <ul className="grid gap-2.5">
+            {routes.map((r, i) => (
+              <li key={r.id} className="grid gap-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <Link href={routeHref(r.id)} className={cn('min-w-0 truncate text-sm hover:underline', i === 0 && 'font-semibold')}>{r.name}</Link>
+                  <span className="shrink-0 tabular-nums"><b className="text-sm font-semibold">{num(r.rit)}</b> <span className="text-xs text-muted-foreground">rit · {pct(r.rit / Math.max(1, totalRit), 0, false)}</span></span>
+                </div>
+                <span className="h-1.5 rounded-full bg-foreground/5"><span className="block h-full rounded-full" style={{ width: `${(r.rit / routes[0].rit) * 100}%`, backgroundColor: trendConfig.rit.color }} /></span>
+                <span className="truncate text-xs text-muted-foreground">{[r.customer, `${num(r.trucks)} truk`, `${num(r.tonnes, 0)} ton`].filter(Boolean).join(' · ')}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
+      )}
     </div>
   )
 }
@@ -502,44 +507,54 @@ export function Receivables({ companies, aging, ages, overdue, companyHref, cont
   )
 }
 
-export type CustomerIncome = { id: number; name: string; trips: number; trucks: number; tonnes: number; income: number; route: string | null; open: number; late: number; lateDays: number }
+export type CustomerIncome = { id: number; name: string; trips: number; income: number }
+
+const MAX_CUSTOMERS = 4
+const REST_COLOR = '#cbd5e1'
 
 /**
- * Who the period's Hauling income came from (user, 2026-11-28): one block per customer, biggest first: its income, share, main
- * route, trucks, rit, tonnes and rate per ton, and what it still owes (late in red). On top how concentrated the income is
- * (top 1 and top 3). A name opens that customer's page.
+ * Who the period's Hauling income came from (user, 2026-12-07: tidier, just the share): a donut of the income by customer, total in
+ * the middle, and beside it one line per customer (its income, share and rit), biggest first. Past four the rest is one "Lainnya" slice.
+ * A name opens that customer's page, where its routes, trucks and piutang are.
  */
 export function TopCustomers({ rows, href }: { rows: CustomerIncome[]; href: (id: number) => string }) {
   const all = rows.reduce((n, r) => n + r.income, 0)
   if (all === 0) return <p className="py-6 text-center text-sm text-muted-foreground">belum ada pendapatan di periode ini</p>
-  const share = (n: number) => pct(n / all, 0, false)
-  const top = (n: number) => rows.slice(0, n).reduce((a, r) => a + r.income, 0)
-  const biggest = rows[0].income
-  const owed = rows.reduce((n, r) => n + r.open, 0)
+  const shown = rows.length > MAX_CUSTOMERS + 1 ? rows.slice(0, MAX_CUSTOMERS) : rows // a single leftover keeps its name
+  const rest = rows.slice(shown.length)
+  const slices = [
+    ...shown.map((r, i) => ({ key: String(r.id), id: r.id as number | null, name: r.name, income: r.income, trips: r.trips, color: SHADES[i][0] })),
+    ...(rest.length ? [{ key: 'rest', id: null, name: `Lainnya (${rest.length} pelanggan)`, income: rest.reduce((n, r) => n + r.income, 0), trips: rest.reduce((n, r) => n + r.trips, 0), color: REST_COLOR }] : []),
+  ]
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-        <span className="flex items-baseline gap-1.5"><span className="text-2xl font-semibold tracking-tight tabular-nums">{share(top(1))}</span><span className="text-xs text-muted-foreground">dari {rows[0].name}</span></span>
-        {rows.length > 3 && <span className="flex items-baseline gap-1.5"><span className="text-2xl font-semibold tracking-tight tabular-nums text-muted-foreground">{share(top(3))}</span><span className="text-xs text-muted-foreground">dari 3 terbesar</span></span>}
-        <Facts text={`${rows.length} pelanggan · ${jt(all)} · masih berutang ${jt(owed)}`} className="text-xs text-muted-foreground" />
+    <div className="grid items-center gap-6 sm:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="relative mx-auto size-52">
+        <ChartContainer config={{}} className="aspect-square size-full">
+          <PieChart>
+            <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => <><span className="text-muted-foreground">{item.payload.name}</span><span className="ml-auto font-medium tabular-nums">{jt(Number(v))}</span></>} />} />
+            <Pie data={slices} dataKey="income" nameKey="name" innerRadius="70%" outerRadius="100%" stroke="var(--background)" strokeWidth={2} isAnimationActive={false}>
+              {slices.map(s => <Cell key={s.key} fill={s.color} />)}
+            </Pie>
+          </PieChart>
+        </ChartContainer>
+        <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+          <span className="text-lg font-semibold tracking-tight tabular-nums">{jt(all)}</span>
+          <span className="text-xs text-muted-foreground">{num(rows.length)} pelanggan</span>
+        </div>
       </div>
       <ul className="grid gap-3">
-        {rows.map((r, i) => {
-          const tone = SHADES[i % SHADES.length][0]
-          return (
-            <li key={r.id} className="grid gap-1.5 rounded-xl bg-muted/40 p-3 ring-1 ring-foreground/5">
-              <div className="flex items-baseline justify-between gap-3">
-                <Link href={href(r.id)} className="min-w-0 truncate text-sm font-medium hover:underline">{r.name}</Link>
-                <span className="shrink-0 tabular-nums"><b className="text-sm font-semibold">{jt(r.income)}</b> <span className="text-xs text-muted-foreground">{share(r.income)}</span></span>
-              </div>
-              <span className="h-2 rounded-full bg-foreground/5"><span className="block h-full rounded-full" style={{ width: `${Math.max(2, (r.income / biggest) * 100)}%`, backgroundColor: tone }} /></span>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
-                <span title="Rute dengan pendapatan terbesar">{r.route ?? '–'} · {num(r.trucks)} truk · {num(r.trips)} rit · {num(r.tonnes, 0)} t · {rp(Math.round(r.income / Math.max(1, r.tonnes * 1000)) * 1000)}/t</span>
-                <span>{r.open === 0 ? 'lunas' : <>piutang <b className="font-semibold text-foreground">{jt(r.open)}</b>{r.late > 0 && <span className="font-medium text-red-600"> · {jt(r.late)} telat {num(r.lateDays)} hari</span>}</>}</span>
-              </div>
-            </li>
-          )
-        })}
+        {slices.map(s => (
+          <li key={s.key} className="grid gap-0.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                {s.id ? <Link href={href(s.id)} className="truncate text-sm font-medium hover:underline">{s.name}</Link> : <span className="truncate text-sm text-muted-foreground">{s.name}</span>}
+              </span>
+              <span className="shrink-0 tabular-nums"><b className="text-sm font-semibold">{jt(s.income)}</b> <span className="text-xs text-muted-foreground">{pct(s.income / all, 0, false)}</span></span>
+            </div>
+            <span className="pl-[1.125rem] text-xs text-muted-foreground tabular-nums">{num(s.trips)} rit</span>
+          </li>
+        ))}
       </ul>
     </div>
   )

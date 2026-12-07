@@ -4,7 +4,7 @@ import { Panel } from '@/components/panel'
 import { Badge } from '@/components/ui/badge'
 import { jt } from '@/lib/format'
 import { OwnerLayout, OwnerPeriodPicker, useOwnerRoute } from './parts'
-import { type AgingRow, type CustomerIncome, type DayDetail, type FleetDay, FleetDays, CompanyChart, CostBreakdown, Receivables, RitTrend, TopCustomers, RitSmoothed, type RitPeak, type Versus, VersusPrevious } from './visuals'
+import { type AgingRow, type CustomerIncome, type DayDetail, type FleetDay, FleetDays, CompanyChart, CostBreakdown, Receivables, RitTrend, TopCustomers, RitSmoothed, type RitPeak, type TopRoute, type Versus, VersusPrevious } from './visuals'
 
 type Company = { code: string; name: string; sales: number; margin: number; marginNote: string; receivable: number; overdue: number; potong: number }
 
@@ -23,9 +23,10 @@ type Props = {
   ages: Record<string, string>
   versus: Versus | null
   ritPeak: RitPeak | null
+  topRoutes: TopRoute[]
 }
 
-export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, tonnesByDay, costs, fleetDays, customers, dayDetail, aging, ages, versus, ritPeak }: Props) {
+export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, scopeQuery, tonnesByDay, costs, fleetDays, customers, dayDetail, aging, ages, versus, ritPeak, topRoutes }: Props) {
   const to = useOwnerRoute()
   // the trucks are Hauling's page (user, 2026-11-26: one page per topic), opened on the same period
 
@@ -57,13 +58,14 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
             <RitTrend days={fleetDays} tonnes={tonnesByDay} />
           </Panel>
           <Panel className="xl:col-span-2" title="Tren rit" href={route('hauling.trips.index', { company: 'HL', tab: 'done', ...scopeQuery.HL })}
-            explain="Angka besar: hari dengan rit terbanyak di periode ini dan pelanggan yang paling banyak dilayani hari itu. Grafik: arah rit di periode ini: rit per hari dihaluskan rata-rata 3 hari (garis tebal) terhadap rata-rata periode (garis putus-putus), dan rit tiap truk yang jalan (garis putus-putus biru: naik berarti truknya lebih giat, bukan sekadar lebih banyak truk), lalu rata-rata rit tiap hari dalam seminggu sebagai angka (yang tertinggi berwarna biru).">
-            <RitSmoothed days={fleetDays} peak={ritPeak} />
+            explain="Angka besar: hari dengan rit terbanyak di periode ini dan pelanggan yang paling banyak dilayani hari itu. Grafik: arah rit di periode ini: rit per hari dihaluskan rata-rata 3 hari (garis tebal) terhadap rata-rata periode (garis putus-putus), dan rit tiap truk yang jalan (garis putus-putus biru: naik berarti truknya lebih giat, bukan sekadar lebih banyak truk). Di bawahnya rute dengan rit selesai terbanyak di periode ini: jumlah rit dan porsinya dari semua rit, pelanggan utamanya, berapa truk yang menjalaninya dan tonasenya. Klik nama rute untuk membuka halamannya.">
+            <RitSmoothed days={fleetDays} peak={ritPeak} routes={topRoutes} routeHref={id => route('hauling.routes.show', { company: 'HL', route: id })} />
           </Panel>
         </div>
         <div className="grid gap-5 xl:grid-cols-5">
           <Panel className="xl:col-span-3" title="Pelanggan terbesar" href={route('hauling.customers.index', { company: 'HL' })}
-            explain="Dari pelanggan mana pendapatan Hauling periode ini datang, terbesar dulu: persen dari yang terbesar dan tiga terbesar menunjukkan seberapa bergantung pada sedikit pelanggan, tiap pelanggan dengan rute utamanya, jumlah truk, rit, tonase, tarif per ton, dan sisa piutangnya (merah = yang sudah telat). Pendapatan sama dengan pendapatan truk di grafik atas. Klik nama membuka halaman pelanggannya.">
+            explain="Dari pelanggan mana pendapatan Hauling periode ini datang: lingkaran = porsi tiap pelanggan, totalnya di tengah; daftar di sampingnya, terbesar dulu, dengan pendapatan, persen dan jumlah rit. Lebih dari empat pelanggan, sisanya digabung jadi Lainnya. Totalnya sama dengan pendapatan truk di grafik atas. Klik nama untuk membuka halaman pelanggannya (rute, truk dan piutangnya ada di sana).">
+
             <TopCustomers rows={customers} href={id => route('hauling.customers.show', { company: 'HL', contact: id })} />
           </Panel>
           <Panel className="xl:col-span-2" title="Ke mana biaya pergi" href={to('owner.profit')}
