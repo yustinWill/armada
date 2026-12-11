@@ -36,7 +36,7 @@ type Props = TruckProfitData & { tolerance: number }
 
 const Trend = ({ v }: { v: number | null }) => v === null ? <span className="text-muted-foreground">–</span> : <span className={cn('tabular-nums whitespace-nowrap', v < 0 ? 'text-red-600' : 'text-emerald-600')}>{v < 0 ? '▼' : '▲'} {jt(Math.abs(v))}</span>
 // a full page load: the truck page is Hauling's, and Ziggy's company default only refreshes on one
-const Truck = ({ r }: { r: { truck_id: number; truck: string; partner: string | null } }) => <span className="font-medium whitespace-nowrap"><a href={route('hauling.trucks.show', { company: 'HL', truck: r.truck_id })} className="text-primary hover:underline">{r.truck}</a> {r.partner && <Badge variant="secondary">{r.partner}</Badge>}</span>
+const Truck = ({ r }: { r: { truck_id: number; truck: string; partner: string | null } }) => <span className="font-medium whitespace-nowrap"><a href={route('hauling.trucks.show', { truck: r.truck_id })} className="text-primary hover:underline">{r.truck}</a> {r.partner && <Badge variant="secondary">{r.partner}</Badge>}</span>
 const chartConfig = { profit: { label: 'Laba', color: '#2563eb' } } satisfies ChartConfig
 
 /** A truck in the workshop now: its repair is not in its profit yet (user, 2026-10-31). */
@@ -184,7 +184,7 @@ function PeriodTable({ rows, tolerance, inWorkshop, tripsByTruck }: { rows: Row[
                                 <thead className="sticky top-0 bg-background text-xs text-muted-foreground"><tr><th className="px-2 py-1 text-left font-normal">Surat tugas</th><th className="px-2 py-1 text-left font-normal">Tgl</th><th className="px-2 py-1 text-left font-normal">Rute</th><th className="px-2 py-1 text-right font-normal">Ton</th><th className="px-2 py-1 text-right font-normal">Pendapatan</th><th className="px-2 py-1 text-right font-normal">Upah</th></tr></thead>
                                 <tbody>{trips.map(t => (
                                   <tr key={t.id} className="border-t">
-                                    <td className="px-2 py-1"><a href={route('hauling.trips.show', { company: 'HL', trip: t.id })} className="font-mono text-xs text-primary hover:underline">{t.number}</a></td>
+                                    <td className="px-2 py-1"><a href={route('hauling.trips.show', { trip: t.id })} className="font-mono text-xs text-primary hover:underline">{t.number}</a></td>
                                     <td className="px-2 py-1">{t.date}</td><td className="px-2 py-1">{t.route ?? '–'}</td>
                                     <td className="px-2 py-1 text-right">{num(t.tonnes, 2)}</td><td className="px-2 py-1 text-right">{rp(t.income)}</td><td className="px-2 py-1 text-right">{rp(t.wage)}</td>
                                   </tr>
@@ -240,7 +240,7 @@ export function TruckProfit({ tab, profit, tolerance }: { tab: 'laba' | 'riwayat
           <ChartContainer config={chartConfig} className="h-72 w-full">
             <BarChart data={chart} className="cursor-pointer" onClick={e => {
               const c = chart.find(x => x.truck === e?.activeLabel)
-              if (c) router.visit(route('hauling.trucks.show', { company: 'HL', truck: c.id }))
+              if (c) router.visit(route('hauling.trucks.show', { truck: c.id }))
             }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="truck" tickLine={false} axisLine={false} interval={0} angle={-40} textAnchor="end" height={50} fontSize={11} />

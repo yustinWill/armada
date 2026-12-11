@@ -17,8 +17,8 @@ class FeedDay extends Command
     public function handle(): int
     {
         $day = $this->option('date') ?: BusinessTime::today()->subDay()->toDateString();
-        foreach (Company::whereIn('code', [Company::KANTIN, Company::WORKSHOP])->get() as $company) {
-            $company->code === Company::KANTIN ? Feed::kantinDay($company, $day) : Feed::workshopDay($company, $day);
+        foreach (Company::whereIn('kind', [Company::KANTIN, Company::WORKSHOP])->get() as $company) {
+            $company->kind === Company::KANTIN ? Feed::kantinDay($company, $day) : Feed::workshopDay($company, $day);
         }
         $this->info("Ringkasan {$day} dikirim (saluran yang webhook-nya diisi).");
 

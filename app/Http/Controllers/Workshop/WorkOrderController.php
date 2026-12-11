@@ -11,6 +11,7 @@ use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
 use App\Models\Workshop\WorkOrderLine;
 use App\Services\Numbers;
+use App\Services\WorkshopBilling;
 use App\Support\BusinessTime;
 use App\Support\Feed;
 use App\Support\TableQuery;
@@ -196,8 +197,8 @@ class WorkOrderController extends Controller
         return Inertia::render('workshop/work-orders/show', ['workOrder' => [
             'id' => $wo->id, 'number' => $wo->number, 'vehicle' => $wo->vehicle->label, 'vehicleCode' => $wo->vehicle->code,
             // what the key points open: the hauling truck of an internal vehicle (same code), the driver, the billed contact, the mechanics
-            'truckId' => $wo->vehicle->type === 'internal' ? \App\Models\Hauling\Truck::withoutGlobalScopes()->where('code', $wo->vehicle->code)
-                ->whereIn('company_id', Company::where('code', Company::HAULING)->select('id'))->value('id') : null,
+            'truckId' => ($truck = $wo->vehicle->type === 'internal' ? WorkshopBilling::truck($wo->vehicle->code) : null)?->id,
+            'truckCompany' => $truck ? Company::cached($truck->company_id)->code : null,
             'driverId' => $wo->driver_id, 'contactId' => $wo->contact_id, 'contactCode' => $wo->contact?->code, 'done' => (bool) $wo->out_at, 'lark' => (bool) $wo->source,
             'inAt' => BusinessTime::iso($wo->in_at), 'outAt' => BusinessTime::iso($wo->out_at),
             'driver' => $wo->driver?->label, 'mechanics' => $wo->mechanics->map(fn ($m) => ['label' => $m->label, 'code' => $m->code])->values(), 'billTo' => $wo->bill_to,

@@ -10,17 +10,17 @@ class DashboardController extends Controller
 {
     public function __invoke(Company $company)
     {
-        if ($company->code === Company::WORKSHOP) {
+        if ($company->kind === Company::WORKSHOP) {
             return app(Workshop\DashboardController::class)(request(), $company);
         }
-        if ($company->code === Company::KANTIN) {
+        if ($company->kind === Company::KANTIN) {
             if (! Access::allows(request()->user(), $company, 'reports')) { // the Dasbor is sales and margin; Kasir opens on the till
                 return to_route('kantin.kasir.index', ['company' => $company->code]);
             }
 
             return app(Kantin\DashboardController::class)(request(), $company);
         }
-        abort_unless($company->code === Company::HAULING, 404);
+        abort_unless($company->kind === Company::HAULING, 404);
 
         return app(Hauling\DashboardController::class)(request(), $company);
     }

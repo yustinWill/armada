@@ -57,7 +57,7 @@ class User extends Authenticatable
     /** Owner and accountant see every company; anyone else the companies they have a role in. */
     public function accessibleCompanies(): Collection
     {
-        return $this->is_owner || $this->is_accountant ? Company::orderBy('id')->get() : $this->companies->sortBy('id')->values();
+        return $this->is_owner || $this->is_accountant ? Company::listed()->get() : $this->companies->sortBy(fn ($c) => [array_search($c->kind, array_keys(Company::KINDS)), $c->id])->values();
     }
 
     public function canOpen(Company $company): bool

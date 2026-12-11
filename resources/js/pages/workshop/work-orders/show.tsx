@@ -13,7 +13,7 @@ import { useCan } from '@/lib/can'
 
 type Mech = { label: string; code: string }
 type WorkOrder = {
-  id: number; number: string; vehicle: string; vehicleCode: string; truckId: number | null; driverId: number | null; contactId: number | null; contactCode: string | null
+  id: number; number: string; vehicle: string; vehicleCode: string; truckId: number | null; truckCompany: string | null; driverId: number | null; contactId: number | null; contactCode: string | null
   done: boolean; lark: boolean; inAt: string; outAt: string | null
   driver: string | null; mechanics: Mech[]; billTo: string; billing: 'hauling' | 'partner' | 'customer'; billingLabel: string; partner: string | null
   payment: string; credit: boolean; dueOn: string | null; complaint: string | null
@@ -32,9 +32,10 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
   const [finishing, setFinishing] = useState(false)
   const opens = useOpens()
   // key points open their detail: the truck and driver in Hauling (if this user may open it), the rest where they live
-  const truck = w.truckId && opens('HL') ? route('hauling.trucks.show', { company: 'HL', truck: w.truckId }) : null
+  const hauling = w.truckCompany ?? 'HL' // the truck's own Hauling; a driver without one opens in the first
+  const truck = w.truckId && opens(hauling) ? route('hauling.trucks.show', { company: hauling, truck: w.truckId }) : null
   const vehicle = <Ref href={truck ?? route('workshop.vehicles.index', { q: w.vehicleCode })}>{w.vehicle}</Ref>
-  const driver = w.driver && <Ref href={w.driverId && opens('HL') ? route('hauling.drivers.show', { company: 'HL', contact: w.driverId }) : null}>{w.driver}</Ref>
+  const driver = w.driver && <Ref href={w.driverId && opens(hauling) ? route('hauling.drivers.show', { company: hauling, contact: w.driverId }) : null}>{w.driver}</Ref>
   const billTo = <Ref href={w.contactCode ? route('shared.contacts.index', { q: w.contactCode }) : null}>{w.billTo}</Ref>
   const mechanics = (list: Mech[]) => list.map((m, i) => <span key={m.code}>{i > 0 && ', '}<Ref href={route('workshop.mechanics.index', { q: m.code })}>{m.label}</Ref></span>)
 

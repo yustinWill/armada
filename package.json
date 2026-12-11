@@ -5,7 +5,8 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test:browser": "playwright test"
+        "test:browser": "playwright test",
+        "simulate": "playwright test -c playwright.simulation.config.ts"
     },
     "devDependencies": {
         "@playwright/test": "^1.64.1",

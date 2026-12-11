@@ -26,7 +26,7 @@ class VehicleController extends Controller
             'vehicles' => TableQuery::paginate($query, $request, ['code', 'owner.name', 'owner.code'], ['code', 'work_orders_count', 'spend'], 'code', 'asc')
                 ->through(fn (Vehicle $v) => [
                     'id' => $v->id, 'code' => $v->code, 'type' => $v->type, 'contactId' => $v->contact_id, 'note' => $v->note,
-                    'billTo' => $v->owner?->label ?? Vehicle::HAULING,
+                    'billTo' => $v->owner?->label ?? Vehicle::haulingOf($v->code),
                     'billing' => $v->type === 'internal' ? WorkOrder::BILLINGS[$v->isPartnerTruck() ? 'partner' : 'hauling'] : null,
                     'inWorkshop' => (bool) $v->in_workshop, 'workOrders' => $v->work_orders_count, 'spend' => (float) $v->spend,
                 ]),

@@ -12,7 +12,6 @@ use App\Http\Controllers\Shared\PayrollController;
 use App\Http\Controllers\Shared\PeriodController;
 use App\Http\Controllers\Shared\PurchaseController;
 use App\Http\Controllers\Workshop\OpnameController;
-use App\Models\Company;
 use Illuminate\Support\Facades\Route;
 
 Route::name('shared.')->group(function () {
@@ -44,7 +43,7 @@ Route::name('shared.')->group(function () {
         Route::put('/{period}', 'update')->name('update');
     });
 
-    Route::where(['company' => Company::WORKSHOP.'|'.Company::KANTIN])->group(function () {
+    Route::group([], function () { // Bengkel and Kantin only (Access::AREAS)
         Route::prefix('barang')->name('items.')->controller(ItemController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');

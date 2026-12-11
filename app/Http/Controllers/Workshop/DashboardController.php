@@ -56,7 +56,7 @@ class DashboardController extends Controller
                 'zeroLines' => $zero->count(), 'zeroSales' => $zero->sum('amount'), 'partCover' => $parts->sum('amount') ? $known->sum('amount') / $parts->sum('amount') : null,
                 ...$this->bottomLine($request, $company, $period, $from, $to),
                 // work billed to Hauling in the scope: Bengkel's revenue and Hauling's cost, eliminated in the combined Laba Rugi
-                'toHauling' => $from ? (float) Expense::withoutGlobalScopes()->whereIn('company_id', Company::where('code', Company::HAULING)->select('id'))->whereNotNull('work_order_id')->whereBetween('date', [$from, $to])->sum('amount') : 0.0,
+                'toHauling' => $from ? (float) Expense::withoutGlobalScopes()->whereIn('work_order_id', WorkOrder::withoutGlobalScopes()->where('company_id', $company->id)->select('id'))->whereBetween('date', [$from, $to])->sum('amount') : 0.0,
             ],
             'inWorkshop' => $open->map(fn (WorkOrder $wo) => [
                 'id' => $wo->id, 'vehicle' => $wo->vehicle->code, 'complaint' => $wo->complaint, 'inAt' => BusinessTime::iso($wo->in_at),
@@ -109,7 +109,7 @@ class DashboardController extends Controller
     private function bottomLine(Request $request, Company $company, $period, ?string $from, ?string $to): array
     {
         $code = Scope::figuresCode($period, $from, $to);
-        $pnl = $code && Access::allows($request->user(), $company, 'reports') ? app(Figures::class)->pnl(Company::WORKSHOP, $code) : null;
+        $pnl = $code && Access::allows($request->user(), $company, 'reports') ? app(Figures::class)->pnl($company->code, $code) : null;
         if (! $pnl) {
             return ['commission' => null, 'net' => null];
         }

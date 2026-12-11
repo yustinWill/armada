@@ -22,9 +22,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * The owner's figures across HL, WS and KT. Each company has its own periods; the owner picks one period code
- * (2026-10-P1) and every company reads its period of that code. No company is bound here, so every query
- * filters by company itself. Truck figures come only from TruckProfit, kantin from Kantin\Report.
+ * The owner's figures across every company (HL, WS, KT and any second company of a kind). Each company has its own periods;
+ * the owner picks one period code (2026-10-P1) and every company reads its period of that code. Methods take a company's
+ * code and work by its kind. No company is bound here, so every query filters by company itself. Truck figures come only
+ * from TruckProfit, kantin from Kantin\Report.
  */
 class Figures
 {
@@ -37,12 +38,29 @@ class Figures
 
     public function __construct()
     {
-        $this->companies = Company::orderBy('id')->get()->keyBy('code')->all();
+        $this->companies = Company::listed()->get()->keyBy('code')->all();
     }
 
     public function company(string $code): Company
     {
         return $this->companies[$code];
+    }
+
+    /** Every company, kind by kind (HL, WS, KT), oldest first within a kind. */
+    public function all(): Collection
+    {
+        return collect($this->companies)->values();
+    }
+
+    /** The codes of the companies of a kind. */
+    public function codes(string $kind): array
+    {
+        return $this->all()->where('kind', $kind)->pluck('code')->all();
+    }
+
+    private function kind(string $company): ?string
+    {
+        return $this->companies[$company]->kind ?? null;
     }
 
     /** Period codes that have started (any company), newest first, as select options. */
@@ -165,10 +183,10 @@ class Figures
         return "{$p->name} · {$p->starts_on->translatedFormat('j M')}–{$p->ends_on->translatedFormat('j M Y')}";
     }
 
-    /** TruckProfit rows of HL's period with this code. */
-    public function trucks(?string $code): Collection
+    /** TruckProfit rows of a Hauling company's period with this code. */
+    public function trucks(string $company, ?string $code): Collection
     {
-        $period = $this->period(Company::HAULING, $code);
+        $period = $this->period($company, $code);
 
         return $period ? TruckProfit::forPeriod($period) : collect();
     }
@@ -177,10 +195,10 @@ class Figures
      * Per truck over every started HL period: profit per period (oldest first), lifetime, and the trend between the last
      * two finished periods (the running one is still filling up). No keep/sell verdict: the owner judges (user, 2026-11-13).
      */
-    public function truckLifetime(): Collection
+    public function truckLifetime(string $company): Collection
     {
         $today = BusinessTime::today()->toDateString();
-        $periods = Period::withoutGlobalScopes()->where('company_id', $this->companies[Company::HAULING]->id)
+        $periods = Period::withoutGlobalScopes()->where('company_id', $this->companies[$company]->id)
             ->where('starts_on', '<=', $today)->orderBy('starts_on')->get();
         $byPeriod = $periods->mapWithKeys(fn (Period $p) => [$p->code => TruckProfit::forPeriod($p)]);
         $finished = $periods->filter(fn (Period $p) => $p->ends_on->toDateString() < $today)->pluck('code');
@@ -196,10 +214,10 @@ class Figures
         })->sortBy('lifetime')->values();
     }
 
-    /** HL trucks with an open WSTA work order now, by truck code: its cost reaches the truck only once the work order is billed. */
+    /** Hauling trucks with an open work order in any Bengkel now, by truck code: its cost reaches the truck only once the work order is billed. */
     public function inWorkshop(): array
     {
-        return WorkOrder::withoutGlobalScopes()->where('company_id', $this->companies[Company::WORKSHOP]->id)->whereNull('out_at')
+        return WorkOrder::withoutGlobalScopes()->whereIn('company_id', $this->all()->where('kind', Company::WORKSHOP)->pluck('id'))->whereNull('out_at')
             ->with(['vehicle' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('in_at')->get()
             ->filter(fn (WorkOrder $wo) => $wo->vehicle?->type === 'internal')
             ->mapWithKeys(fn (WorkOrder $wo) => [$wo->vehicle->code => ['number' => $wo->number, 'since' => BusinessTime::day($wo->in_at, 'j M'), 'total' => (float) $wo->total]])->all();
@@ -212,10 +230,10 @@ class Figures
             ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]);
     }
 
-    /** Bengkel WSTA in its period of this code: finished work orders, part HPP, commission, what went to hauling. */
-    public function workshop(?string $code): ?array
+    /** A Bengkel in its period of this code: finished work orders, part HPP, commission, what it billed to Hauling. */
+    public function workshop(string $company, ?string $code): ?array
     {
-        $period = $this->period(Company::WORKSHOP, $code);
+        $period = $this->period($company, $code);
         if (! $period) {
             return null;
         }
@@ -229,27 +247,46 @@ class Figures
             'orders' => (clone $done)->count(), 'sales' => $sales, 'parts' => (float) (clone $done)->sum('parts_total'),
             'services' => (float) (clone $done)->sum('service_total'), 'hpp' => $cost, 'margin' => $sales - $cost,
             'commission' => (float) self::parts($period)->sum(fn (Period $p) => Commissions::forPeriod($p)->sum('share')),
-            'toHauling' => $this->intercompany($code),
+            'toHauling' => $this->billed($period),
             'zeroLines' => (clone $zero)->count(), 'zeroSales' => (float) (clone $zero)->sum('amount'),
             'open' => WorkOrder::withoutGlobalScopes()->where('company_id', $period->company_id)->whereNull('out_at')->count(),
         ];
     }
 
-    /** Workshop jobs billed to Armada Hauling in HL's period of this code: WS revenue = HL cost, eliminated in the combined P&L. */
+    /**
+     * Bengkel jobs billed to Hauling in each Hauling company's period of this code: Bengkel revenue = Hauling cost, eliminated
+     * in the combined P&L.
+     */
     public function intercompany(?string $code): float
     {
-        $period = $this->period(Company::HAULING, $code);
-
-        return $period ? (float) Expense::withoutGlobalScopes()->where('company_id', $period->company_id)->whereNotNull('work_order_id')
-            ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->sum('amount') : 0.0;
+        return collect($this->codes(Company::HAULING))->sum(fn ($co) => ($period = $this->period($co, $code)) ? $this->billed($period) : 0.0);
     }
 
-    /** Kantin in its period of this code: Kantin\Report totals (cashier + sheet day totals). */
-    public function kantin(?string $code): ?array
+    /**
+     * Bengkel bills dated in a period: for a Hauling company what its trucks were billed (its "Bengkel WSTA" cost), for a Bengkel
+     * what it billed to every Hauling.
+     */
+    private function billed(Period $period): float
     {
-        $period = $this->period(Company::KANTIN, $code);
+        $bills = Expense::withoutGlobalScopes()->whereNotNull('work_order_id')->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()]);
+        $this->kind($this->codeOf($period)) === Company::HAULING
+            ? $bills->where('company_id', $period->company_id)
+            : $bills->whereIn('work_order_id', WorkOrder::withoutGlobalScopes()->where('company_id', $period->company_id)->select('id'));
 
-        return $period ? ['period' => self::label($period)] + Report::total(Report::days($this->companies[Company::KANTIN], $period->starts_on, $period->ends_on)) : null;
+        return (float) $bills->sum('amount');
+    }
+
+    private function codeOf(Period $period): string
+    {
+        return collect($this->companies)->firstWhere('id', $period->company_id)->code;
+    }
+
+    /** A Kantin in its period of this code: Kantin\Report totals (cashier + sheet day totals). */
+    public function kantin(string $company, ?string $code): ?array
+    {
+        $period = $this->period($company, $code);
+
+        return $period ? ['period' => self::label($period)] + Report::total(Report::days($this->companies[$company], $period->starts_on, $period->ends_on)) : null;
     }
 
     /**
@@ -264,14 +301,16 @@ class Figures
             'age' => self::age($late),
             'ic' => $ic, 'note' => $note,
         ];
-        $hl = Invoice::withoutGlobalScopes()->where('company_id', $this->companies[Company::HAULING]->id)->with('customer')->withSum('payments', 'amount')->get()
+        $code = $this->all()->pluck('code', 'id');
+        $ids = fn (string $kind) => $this->all()->where('kind', $kind)->pluck('id');
+        $hl = Invoice::withoutGlobalScopes()->whereIn('company_id', $ids(Company::HAULING))->with('customer')->withSum('payments', 'amount')->get()
             ->filter(fn (Invoice $i) => $i->balance() > 0)
-            ->map(fn (Invoice $i) => $row(Company::HAULING, $i->customer->label, $i->number, $i->date, $i->due_on, $i->amount, $i->paid()));
-        $ws = WorkOrder::withoutGlobalScopes()->where('company_id', $this->companies[Company::WORKSHOP]->id)->unpaid()->get()
-            ->map(fn (WorkOrder $wo) => $row(Company::WORKSHOP, $wo->bill_to, $wo->number, $wo->date, $wo->due_on, $wo->total, (float) $wo->paid, $wo->contact_id === null, "Kendaraan {$wo->vehicle->code}"));
+            ->map(fn (Invoice $i) => $row($code[$i->company_id], $i->customer->label, $i->number, $i->date, $i->due_on, $i->amount, $i->paid()));
+        $ws = WorkOrder::withoutGlobalScopes()->whereIn('company_id', $ids(Company::WORKSHOP))->with(['vehicle' => fn ($q) => $q->withoutGlobalScopes()])->unpaid()->get()
+            ->map(fn (WorkOrder $wo) => $row($code[$wo->company_id], $wo->bill_to, $wo->number, $wo->date, $wo->due_on, $wo->total, (float) $wo->paid, $wo->contact_id === null, "Kendaraan {$wo->vehicle->code}"));
         // a kantin credit sale has no terms: it is due the day it is made
-        $kt = Sale::withoutGlobalScopes()->where('company_id', $this->companies[Company::KANTIN]->id)->where('payment', 'credit')->whereNull('paid_at')->with('contact')->get()
-            ->map(fn (Sale $s) => $row(Company::KANTIN, $s->contact?->label ?? 'Umum', $s->number, $s->date, $s->date, $s->total, 0.0));
+        $kt = Sale::withoutGlobalScopes()->whereIn('company_id', $ids(Company::KANTIN))->where('payment', 'credit')->whereNull('paid_at')->with('contact')->get()
+            ->map(fn (Sale $s) => $row($code[$s->company_id], $s->contact?->label ?? 'Umum', $s->number, $s->date, $s->date, $s->total, 0.0));
 
         return $hl->concat($ws)->concat($kt)->sortByDesc('late')->values();
     }
@@ -315,7 +354,7 @@ class Figures
     public function pnl(string $company, ?string $code): ?array
     {
         $pnl = $this->operating($company, $code);
-        if ($pnl && $company !== Company::HAULING && ($period = $this->period($company, $code))) {
+        if ($pnl && $this->kind($company) !== Company::HAULING && ($period = $this->period($company, $code))) {
             array_push($pnl['beban'], ...OperatingCost::forPeriod($period)); // Hauling's costs are per truck (Biaya Lain), already in operating()
         }
         if ($pnl && ($period = $this->period($company, $code)) && ($pay = $this->payroll($period))['total'] > 0) {
@@ -328,11 +367,11 @@ class Figures
     /** pnl() before staff salaries (App\Services\Payroll::cost). */
     private function operating(string $company, ?string $code): ?array
     {
-        if ($company === Company::HAULING) {
+        if ($this->kind($company) === Company::HAULING) {
             if (! $this->period($company, $code)) {
                 return null;
             }
-            $rows = $this->trucks($code);
+            $rows = $this->trucks($company, $code);
 
             return [
                 'pendapatan' => [['Pendapatan angkutan', $rows->sum('income')]],
@@ -340,8 +379,8 @@ class Figures
                 'beban' => [['Leasing truk', $rows->sum('leasing')], ['Bagian mitra (laba truk mitra)', $rows->where('own', false)->sum('profit')]],
             ];
         }
-        if ($company === Company::WORKSHOP) {
-            $w = $this->workshop($code);
+        if ($this->kind($company) === Company::WORKSHOP) {
+            $w = $this->workshop($company, $code);
 
             return $w ? [
                 'pendapatan' => [['Penjualan sparepart', $w['parts']], ['Jasa servis', $w['services']]],
@@ -349,7 +388,7 @@ class Figures
                 'beban' => [['Komisi mekanik', $w['commission']]],
             ] : null;
         }
-        $k = $this->kantin($code);
+        $k = $this->kantin($company, $code);
 
         return $k ? ['pendapatan' => [['Penjualan kantin', $k['amount']]], 'hpp' => [['HPP barang', $k['hpp']]], 'beban' => []] : null;
     }
@@ -372,8 +411,8 @@ class Figures
         $last = $parts->last()->id; // the pages kept per period (Gaji, Komisi) open the month's last
         $src = [];
 
-        if ($company === Company::HAULING) {
-            $rows = $this->trucks($code);
+        if ($this->kind($company) === Company::HAULING) {
+            $rows = $this->trucks($company, $code);
             $by = fn (callable $v, ?callable $note = null) => $keep($rows->map(fn ($r) => [$r['label'], $v($r), $note ? $note($r) : null, $link('hauling.trucks.show', ['truck' => $r['truck_id']] + $inScope)]));
             $src = [
                 'Pendapatan angkutan' => $by(fn ($r) => $r['income'], fn ($r) => number_format($r['trips']).' rit · '.number_format($r['tonnes'], 1, ',', '.').' ton'),
@@ -385,7 +424,7 @@ class Figures
                 'Leasing truk' => $by(fn ($r) => $r['leasing']),
                 'Bagian mitra' => $by(fn ($r) => $r['own'] ? 0 : $r['profit'], fn ($r) => $r['partner']),
             ];
-        } elseif ($company === Company::WORKSHOP) {
+        } elseif ($this->kind($company) === Company::WORKSHOP) {
             $orders = $this->doneOrders($period)->with('vehicle.owner', 'contact')->orderBy('date')->orderBy('number')->get();
             $by = fn (string $col) => $keep($orders->map(fn ($o) => [$o->number, (float) $o->$col, trim($day($o->date).' · '.$o->vehicle->label.' · '.$o->contact?->label, ' ·'), $link('workshop.work-orders.show', ['workOrder' => $o->id])]));
             $src = [
@@ -399,7 +438,7 @@ class Figures
             $src = ['Penjualan kantin' => $by('amount', true), 'HPP barang' => $by('hpp', false)];
         }
 
-        if ($company !== Company::HAULING) {
+        if ($this->kind($company) !== Company::HAULING) {
             $costs = OperatingCost::withoutGlobalScopes()->where('company_id', $period->company_id)->orderBy('date')->orderBy('number')
                 ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get();
             foreach ($costs->groupBy('kind') as $kind => $group) {

@@ -33,7 +33,7 @@ class GuidesTest extends TestCase
             $uri = str_replace('{report}', 'sopir', $route->uri());
             $urls = str_starts_with($uri, '{company}')
                 ? Company::all()->filter(fn ($c) => Access::inArea($c, $route->getName()))->map(fn ($c) => '/'.str_replace('{company}', $c->code, $uri))
-                : (str_starts_with($uri, 'pemilik') || $uri === 'pengguna' ? ['/'.$uri] : []);
+                : (str_starts_with($uri, 'pemilik') || in_array($uri, ['pengguna', 'perusahaan']) ? ['/'.$uri] : []);
 
             foreach ($urls as $url) {
                 $view = $this->get($url)->baseResponse->original ?? null; // a CSV, a print page or a redirect has no Inertia page

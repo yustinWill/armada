@@ -34,7 +34,7 @@ import { DriverLink, RouteLink } from '../links'
 
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; routeId: number; driver: string; driverId: number; tonnes: number; income: number; wage: number; claim: string | null; claimId: number | null }
-type Job = { id: number; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
+type Job = { id: number; company: string; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
 type TankRow = { date: string; kind: 'fill' | 'trip' | 'arrival' | 'check'; id: number; number: string; driver: string | null; driverId?: number; liters: number; balance: number; note?: string }
 type Claim = { id: number; twins: Twin[]; number: string; date: string; driver: string | null; driverId: number; liters: number; standard: number; variance: number; over: boolean; amount: number; status: keyof typeof CLAIM_STATUS }
 
@@ -315,7 +315,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         {jobs.map(j => (
           <Card key={j.id} size="sm">
             <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2"><Ref href={opensCompany('WS') ? route('workshop.work-orders.show', { company: 'WS', workOrder: j.id }) : null}>{j.number}</Ref> {!j.out && <Badge variant="outline" className="border-orange-300 text-orange-700 dark:text-orange-300">masih di bengkel</Badge>}</CardTitle>
+              <CardTitle className="flex flex-wrap items-center gap-2"><Ref href={opensCompany(j.company) ? route('workshop.work-orders.show', { company: j.company, workOrder: j.id }) : null}>{j.number}</Ref> {!j.out && <Badge variant="outline" className="border-orange-300 text-orange-700 dark:text-orange-300">masih di bengkel</Badge>}</CardTitle>
               <CardDescription>Masuk {stamp(j.in)}{j.out ? ` · selesai ${j.out}` : ''}{j.mechanics && ` · ${j.mechanics}`}{j.complaint && <span className="block text-foreground">{j.complaint}</span>}</CardDescription>
             </CardHeader>
             <CardContent className="text-sm">

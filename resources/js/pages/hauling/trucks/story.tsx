@@ -290,7 +290,7 @@ function StoryLog({ story: s, drivers }: { story: Story; drivers: TruckDriver[] 
               <ul className="grid gap-2.5">
                 {drivers.slice(0, 5).map(d => (
                   <li key={d.id}>
-                    <Link href={route('hauling.drivers.show', { company: 'HL', contact: d.id })} className="-mx-2 grid gap-1 rounded-lg px-2 py-1 hover:bg-muted/60">
+                    <Link href={route('hauling.drivers.show', { contact: d.id })} className="-mx-2 grid gap-1 rounded-lg px-2 py-1 hover:bg-muted/60">
                       <span className="flex items-baseline justify-between gap-3 text-sm"><span className="truncate font-medium">{d.name}</span><span className="shrink-0 tabular-nums text-muted-foreground"><b className="font-semibold text-foreground">{num(d.trips)}</b> rit · {num(d.tonnes, 0)} t</span></span>
                       <span className="h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-sky-400" style={{ width: `${(d.trips / Math.max(1, drivers[0].trips)) * 100}%` }} /></span>
                     </Link>

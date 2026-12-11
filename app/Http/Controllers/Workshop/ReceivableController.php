@@ -54,7 +54,7 @@ class ReceivableController extends Controller
                 $late = (int) $wo->due_on->diffInDays(BusinessTime::today(), false);
 
                 return [
-                    'id' => $wo->id, 'number' => $wo->number, 'contactKey' => $wo->contact_id ?? 0, 'billTo' => $wo->bill_to, 'vehicle' => $wo->vehicle->code,
+                    'id' => $wo->id, 'number' => $wo->number, 'contactKey' => $wo->contact_id ?? $wo->bill_to, 'billTo' => $wo->bill_to, 'vehicle' => $wo->vehicle->code,
                     'date' => $wo->date->translatedFormat('j M Y'), 'dueOn' => $wo->due_on->translatedFormat('j M Y'),
                     'total' => $wo->total, 'paid' => (float) $wo->paid, 'left' => $wo->total - $wo->paid,
                     'age' => $wo->total <= $wo->paid ? 'Lunas' : ($late > 0 ? "lewat {$late} hari" : ($late === 0 ? 'jatuh tempo hari ini' : (-$late).' hari lagi')),
@@ -72,7 +72,7 @@ class ReceivableController extends Controller
             ])->sortByDesc('left')->values(),
             'filters' => ['tab' => $tab, 'q' => $q],
             'creditDays' => WorkOrder::CREDIT_DAYS,
-            'hauling' => Vehicle::HAULING,
+            'hauling' => Company::ofKind(Company::HAULING)->get()->map(fn (Company $c) => "[{$c->code}] {$c->name}")->join(', ', ' dan '),
         ]);
     }
 

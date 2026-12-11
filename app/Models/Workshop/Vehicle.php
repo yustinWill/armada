@@ -3,7 +3,9 @@
 namespace App\Models\Workshop;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Company;
 use App\Models\Contact;
+use App\Services\WorkshopBilling;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +22,23 @@ class Vehicle extends Model
     public const TYPES = ['internal' => 'Internal', 'external' => 'Eksternal', 'franchise' => 'Franchise'];
 
     public const HAULING = '[HL] Armada Hauling';
+
+    /** The Hauling company that runs the truck with this code (WorkshopBilling::truck), once per request. */
+    public static function haulingCompany(string $code): ?Company
+    {
+        $all = app()->bound('vehicles.hauling') ? app('vehicles.hauling') : app()->instance('vehicles.hauling', new \ArrayObject);
+        if (! $all->offsetExists($code)) {
+            $all[$code] = ($truck = WorkshopBilling::truck($code)) ? Company::cached($truck->company_id) : null;
+        }
+
+        return $all[$code];
+    }
+
+    /** "[H2] Borneo Hauling": who an own truck's jobs are billed to. */
+    public static function haulingOf(string $code): string
+    {
+        return ($c = self::haulingCompany($code)) ? "[{$c->code}] {$c->name}" : self::HAULING;
+    }
 
     /** "kt1234xy" -> "KT 1234 XY", so one truck never gets two codes. */
     public static function plate(?string $code): string
@@ -40,7 +59,7 @@ class Vehicle extends Model
     /** "[HRN 12] Internal · Mitra A"; needs `owner` loaded. */
     public function getLabelAttribute(): string
     {
-        return "[{$this->code}] ".self::TYPES[$this->type].' · '.($this->owner?->name ?? 'Armada Hauling');
+        return "[{$this->code}] ".self::TYPES[$this->type].' · '.($this->owner?->name ?? self::haulingCompany($this->code)?->name ?? 'Armada Hauling');
     }
 
     /** A hauling truck owned by a partner: its jobs are paid potong from the partner's settlement. */

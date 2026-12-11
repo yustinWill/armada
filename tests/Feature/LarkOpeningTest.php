@@ -165,7 +165,7 @@ class LarkOpeningTest extends TestCase
         $ws = Company::where('code', 'WS')->sole();
         $ws->periods()->create(['code' => '2026-10-P1', 'name' => 'Okt periode 1', 'starts_on' => '2026-10-01', 'ends_on' => '2026-10-15']);
 
-        $this->assertSame(0.0, (new Figures)->workshop('2026-10-P1')['sales']);
+        $this->assertSame(0.0, (new Figures)->workshop('WS', '2026-10-P1')['sales']);
         $this->assertSame(11800.0, (float) (new Figures)->receivables()->where('company', 'WS')->sum('open'));
     }
 

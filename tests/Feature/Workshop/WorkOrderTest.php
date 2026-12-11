@@ -150,7 +150,7 @@ class WorkOrderTest extends TestCase
     {
         $wo = $this->order();
         $this->assertSame('hauling', $wo->billing);
-        $this->assertSame(Vehicle::HAULING, $wo->bill_to);
+        $this->assertSame('[HL] Hauling', $wo->bill_to, 'the Hauling that runs the truck, by its name');
     }
 
     public function test_an_outside_vehicle_bills_its_owner_and_never_reads_as_hauling(): void

@@ -66,7 +66,7 @@ class MasterController extends Controller
     {
         $money = ['required', 'numeric', 'min:0'];
         $data = $request->validate([
-            'code' => ['required', 'string', 'max:20', $this->unique('trucks', $company, $truck?->id)],
+            'code' => ['required', 'string', 'max:20', Rule::unique('trucks', 'code')->ignore($truck?->id)], // across every Hauling: a Bengkel job finds its truck by code
             'plate' => ['nullable', 'string', 'max:20'], 'model' => ['nullable', 'string', 'max:60'], 'tank_liters' => ['nullable', 'numeric', 'min:1', 'max:2000'],
             'partner_id' => ['nullable', Rule::exists('contacts', 'id')->where('is_partner', true)],
             'in_service_on' => ['nullable', 'date'], 'active' => ['boolean'],
