@@ -26,15 +26,15 @@ const total = (lines: readonly (readonly [string, number, ...unknown[]])[]) => l
 // by kind (HL, WS, KT); a second company of a kind is told apart by its code
 const SHORT: Record<string, string> = { HL: 'Hauling', WS: 'Bengkel', KT: 'Kantin' }
 const DETAIL: Record<string, string> = { HL: 'Rincian per truk', WS: 'Dasbor Bengkel', KT: 'Laba Rugi Kantin' }
-const ELIMINATION = 'Tagihan Bengkel WSTA ke truk Hauling ada di pendapatan Bengkel dan di harga pokok Hauling. Dikeluarkan dari keduanya supaya tidak dihitung dua kali; labanya tidak berubah.'
+const ELIMINATION = 'Tagihan Bengkel kita ke truk Hauling kita ada di pendapatan Bengkel dan di harga pokok Hauling. Dikeluarkan dari keduanya supaya tidak dihitung dua kali; labanya tidak berubah.'
 
 /** How each line is concluded, by its name (the text before " (" ). */
 const HOW: Record<string, string> = {
   'Pendapatan angkutan': 'Jumlah ongkos semua rit yang selesai di periode ini, semua truk.',
   'Upah sopir': 'Upah yang tercatat pada tiap rit selesai di periode ini.',
   'Solar': 'Klaim solar truk yang bertanggal di periode ini.',
-  'Bengkel WSTA': 'Tagihan Bengkel WSTA untuk truk Hauling di periode ini. Bengkel mencatatnya sebagai pendapatan, jadi di Gabungan dieliminasi.',
-  'Bengkel luar': 'Biaya bengkel di luar WSTA yang dicatat pada truk di periode ini.',
+  'Bengkel internal': 'Tagihan Bengkel kita (perusahaan Bengkel di aplikasi ini) untuk truk Hauling di periode ini. Bengkel mencatatnya sebagai pendapatan, jadi di Gabungan dieliminasi.',
+  'Bengkel luar': 'Biaya bengkel di luar perusahaan kita yang dicatat pada truk di periode ini.',
   'Biaya lain truk': 'Biaya Lain yang dicatat pada truk di periode ini, selain bengkel.',
   'Leasing truk': 'Cicilan leasing tiap truk. Cicilan bulanan dihitung separuh di periode setengah bulan; periode yang sudah ditutup memakai angka saat ditutup.',
   'Bagian mitra': 'Laba truk milik mitra. Itu hak mitra lewat settlement, jadi dikeluarkan dari laba Hauling.',
@@ -62,12 +62,12 @@ const howOf = (label: string) => HOW[name(label)] ?? HOW[Object.keys(HOW).find(k
 function combined(perCompany: Props['perCompany'], ic: number): Record<Section, Line[]> {
   const HOW_CO: Record<Section, Record<string, string>> = {
     pendapatan: { HL: 'Ongkos angkut semua rit selesai.', WS: 'Penjualan sparepart + jasa servis.', KT: 'Penjualan kasir + lembar harian kantin.' },
-    hpp: { HL: 'Upah sopir + solar + bengkel (WSTA dan luar) + biaya lain truk.', WS: 'HPP sparepart yang terjual.', KT: 'HPP barang yang terjual.' },
+    hpp: { HL: 'Upah sopir + solar + bengkel (internal dan luar) + biaya lain truk.', WS: 'HPP sparepart yang terjual.', KT: 'HPP barang yang terjual.' },
     beban: { HL: 'Leasing truk + bagian mitra + gaji karyawan.', WS: 'Komisi mekanik + Biaya Operasional + gaji karyawan.', KT: 'Biaya Operasional + gaji karyawan.' },
   }
   const short = (c: Props['perCompany'][number]) => SHORT[c.kind] + (perCompany.filter(o => o.kind === c.kind).length > 1 ? ` · ${c.code}` : '')
   const of = (key: Section) => perCompany.map(c => [short(c), total(c.pnl?.[key] ?? []), HOW_CO[key][c.kind], c.code] as Line)
-  const elim: Line[] = [['Eliminasi bengkel → hauling', -ic, ELIMINATION, undefined, perCompany.filter(c => c.kind === 'HL').flatMap(c => c.sources['Bengkel WSTA'] ?? []).map(([w, v, n, h]) => [w, -v, n, h] as Src)]]
+  const elim: Line[] = [['Eliminasi bengkel → hauling', -ic, ELIMINATION, undefined, perCompany.filter(c => c.kind === 'HL').flatMap(c => c.sources['Bengkel internal'] ?? []).map(([w, v, n, h]) => [w, -v, n, h] as Src)]]
   return { pendapatan: [...of('pendapatan'), ...elim], hpp: [...of('hpp'), ...elim], beban: of('beban') }
 }
 

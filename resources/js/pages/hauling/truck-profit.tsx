@@ -59,7 +59,7 @@ function lines(r: Row) {
   return [
     ['Upah sopir', r.wages, `${num(r.trips)} rit`],
     ['Solar', r.fuel, r.standard_liters ? `${num(r.fuel_liters)} L diklaim, standar ${num(r.standard_liters)} L (${pct(r.fuel_variance, 1)})` : 'belum ada klaim'],
-    ['Bengkel', r.workshop, r.wsta ? `${rp(r.wsta)} dari Bengkel WSTA, sisanya bengkel luar` : 'work order masuk setelah selesai dan ditagih'],
+    ['Bengkel', r.workshop, r.wsta ? `${rp(r.wsta)} dari Bengkel kita, sisanya bengkel luar` : 'work order masuk setelah selesai dan ditagih'],
     ['Biaya lain', r.other, 'Biaya Lain truk ini di periode'],
     ['Leasing', r.leasing, r.leasing ? 'separuh leasing bulanan per periode, jalan atau tidak' : 'tidak ada leasing'],
   ] as const
@@ -244,7 +244,7 @@ export function TruckProfit({ tab, profit, tolerance }: { tab: 'laba' | 'riwayat
             }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="truck" tickLine={false} axisLine={false} interval={0} angle={-40} textAnchor="end" height={50} fontSize={11} />
-              <YAxis tickLine={false} axisLine={false} width={48} tickFormatter={v => num(v / 1e6) + ' jt'} />
+              <YAxis tickLine={false} axisLine={false} width={48} tickFormatter={v => num(v / 1e6, 1) + ' jt'} />
               <ChartTooltip content={<ChartTooltipContent formatter={v => rp(Number(v))} />} />
               <Bar dataKey="profit" radius={3}>{chart.map(c => <Cell key={c.truck} fill={c.profit < 0 ? '#dc2626' : 'var(--color-profit)'} />)}</Bar>
             </BarChart>

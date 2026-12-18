@@ -10,7 +10,7 @@ export default {
       steps: [
         'Klik **Tambah kendaraan**.',
         'Isi **Kode / plat**. Penulisan diseragamkan, jadi hrn12 menjadi HRN 12.',
-        'Pilih **Jenis**. Untuk Internal, **Pemilik** diisi hanya bila truk mitra; kosong berarti truk Armada Hauling sendiri. Untuk jenis lain, pilih pelanggan pemiliknya.',
+        'Pilih **Jenis**. Untuk Internal, **Pemilik** diisi hanya bila truk mitra; kosong berarti truk Hauling kita sendiri. Untuk jenis lain, pilih pelanggan pemiliknya.',
         'Klik **Simpan**.',
       ],
       result: 'Kendaraan bisa dipilih di work order. Kendaraan juga bisa ditambah langsung dari formulir work order.',
@@ -32,7 +32,7 @@ export default {
     },
   ],
   terms: [
-    ['Jenis', 'Internal = truk Armada Hauling (sendiri atau milik mitra). Jenis lain = kendaraan pelanggan luar.'],
+    ['Jenis', 'Internal = truk Hauling kita (sendiri atau milik mitra). Jenis lain = kendaraan pelanggan luar.'],
     ['Ditagih ke', 'Pemilik kendaraan. Truk Internal ditagih ke Hauling; baris kecilnya menjelaskan antar-perusahaan langsung atau lewat settlement mitra.'],
     ['Sekarang', '**Di bengkel** bila ada work order yang belum keluar.'],
     ['WO · Total WO', 'Jumlah work order kendaraan itu dan total nilainya.'],

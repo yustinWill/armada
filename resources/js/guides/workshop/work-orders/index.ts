@@ -34,7 +34,7 @@ export default {
   ],
   terms: [
     ['Keluar · mekanik', 'Tanggal kendaraan keluar. Tulisan **Di bengkel** berarti belum keluar; di bawahnya nama mekanik atau "menunggu mekanik".'],
-    ['Ditagih ke', 'Pihak yang membayar. Truk Armada Hauling ditagih ke Hauling (antar-perusahaan), baris kecilnya menyebut caranya.'],
+    ['Ditagih ke', 'Pihak yang membayar. Truk Hauling kita ditagih ke Hauling yang menjalankannya (antar-perusahaan), baris kecilnya menyebut caranya.'],
     ['Tunai', 'Dibayar saat kendaraan keluar.'],
     ['Kredit', 'Ditagih ke pemilik dan masuk Piutang. Jatuh tempo 30 hari setelah keluar, kecuali diisi lain.'],
     ['Potong', 'Dipotong dari slip, settlement, komisi atau gaji orangnya saat pembayaran periode dibuat.'],

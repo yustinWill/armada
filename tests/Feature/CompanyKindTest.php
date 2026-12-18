@@ -84,8 +84,8 @@ class CompanyKindTest extends TestCase
             ->where('companyList.1', ['code' => 'H2', 'name' => 'Perusahaan H2', 'short' => 'H2', 'kind' => 'HL'])
             ->has('aging', 6));
         $this->get('/pemilik/laba-rugi?periode=2026-11-P2')->assertInertia(fn (Page $p) => $p->where('intercompany', 300000)
-            ->where('perCompany', fn ($rows) => collect(collect($rows)->firstWhere('code', 'H2')['pnl']['hpp'])->firstWhere(0, 'Bengkel WSTA')[1] == 300000
-                && collect(collect($rows)->firstWhere('code', 'HL')['pnl']['hpp'])->firstWhere(0, 'Bengkel WSTA')[1] == 0
+            ->where('perCompany', fn ($rows) => collect(collect($rows)->firstWhere('code', 'H2')['pnl']['hpp'])->firstWhere(0, 'Bengkel internal')[1] == 300000
+                && collect(collect($rows)->firstWhere('code', 'HL')['pnl']['hpp'])->firstWhere(0, 'Bengkel internal')[1] == 0
                 && collect($rows)->firstWhere('code', 'W2')['pnl']['pendapatan'][1][1] == 300000));
     }
 }

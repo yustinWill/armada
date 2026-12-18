@@ -22,7 +22,7 @@ export const USERS = [
   { email: 'kasir.k2@armada.test', name: 'Kasir Pelabuhan', company: 'K2', role: 'Kasir' },
 ] as const
 
-// ---- people (contacts are shared by every company; codes start with B so they never meet the sample's)
+// ---- people (contacts are shared by every company; codes start with B so they never meet the sample's). Made in setup.
 export const DRIVERS = [
   { code: 'BD-01', name: 'Agus Salim' },
   { code: 'BD-02', name: 'Budi Hartono' },
@@ -57,10 +57,12 @@ export const SUPPLIERS = [
 
 // ---- H2's trucks (a code is unique across every Hauling; W2 gets each as an internal vehicle)
 export const TRUCKS = [
-  { code: 'KT 8101 BR', plate: 'KT 8101 BR', model: 'Hino 500', partner: null },
-  { code: 'KT 8102 BR', plate: 'KT 8102 BR', model: 'Hino 500', partner: null },
-  { code: 'KT 8103 BR', plate: 'KT 8103 BR', model: 'Isuzu Giga', partner: null },
-  { code: 'KT 8104 BR', plate: 'KT 8104 BR', model: 'Fuso Fighter', partner: PARTNER.code },
+  // own trucks; one is on leasing (half the monthly instalment each period)
+  { code: 'KT 8101 BR', plate: 'KT 8101 BR', model: 'Hino 500', partner: null, tank: 300, leasingPerMonth: 12_000_000, leasingLeft: 180_000_000 },
+  { code: 'KT 8102 BR', plate: 'KT 8102 BR', model: 'Hino 500', partner: null, tank: 300, leasingPerMonth: 0, leasingLeft: 0 },
+  { code: 'KT 8103 BR', plate: 'KT 8103 BR', model: 'Isuzu Giga', partner: null, tank: 400, leasingPerMonth: 0, leasingLeft: 0 },
+  // the partner's truck: its laba is the partner's, settled each period
+  { code: 'KT 8104 BR', plate: 'KT 8104 BR', model: 'Fuso Fighter', partner: PARTNER.code, tank: 300, leasingPerMonth: 0, leasingLeft: 0 },
 ] as const
 
 /** Every day from `from` to `to`, as YYYY-MM-DD. */
@@ -74,3 +76,13 @@ export function days(from: string, to: string): string[] {
 export const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay()
 
 export const NOVEMBER = days('2026-11-01', '2026-11-30')
+
+/** Every contact setup makes, with its roles as the Kontak form names them. */
+export const CONTACTS: { code: string; name: string; roles: string[] }[] = [
+  ...DRIVERS.map(d => ({ ...d, roles: ['Sopir'] })),
+  { ...PARTNER, roles: ['Mitra truk'] },
+  ...CUSTOMERS.map(c => ({ ...c, roles: ['Pelanggan'] })),
+  ...STAFF.map(s => ({ code: s.code, name: s.name, roles: ['Karyawan'] })),
+  ...MECHANICS.map(m => ({ ...m, roles: ['Mekanik'] })),
+  ...SUPPLIERS.map(s => ({ code: s.code, name: s.name, roles: ['Pemasok'] })),
+]

@@ -689,7 +689,7 @@ export function VersusPrevious({ companies, versus }: { companies: Sales[]; vers
           <BarChart data={data} barCategoryGap="18%" barGap={2}>
             <CartesianGrid vertical={false} />
             <XAxis dataKey="metric" tickLine={false} axisLine={false} fontSize={12} />
-            <YAxis tickLine={false} axisLine={false} width={44} fontSize={11} tickFormatter={v => `${Math.round(v / 1e6)} jt`} />
+            <YAxis tickLine={false} axisLine={false} width={44} fontSize={11} tickFormatter={v => `${num(v / 1e6, 1)} jt`} />
             <ReferenceLine y={0} stroke="var(--color-muted-foreground)" strokeOpacity={0.5} />
             <ChartTooltip cursor={{ fill: 'var(--muted)', opacity: 0.5 }} content={<ChartTooltipContent hideLabel={false} formatter={(v, name) => <>
               <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: config[name as keyof typeof config]?.color }} />

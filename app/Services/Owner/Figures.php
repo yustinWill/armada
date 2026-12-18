@@ -263,7 +263,7 @@ class Figures
     }
 
     /**
-     * Bengkel bills dated in a period: for a Hauling company what its trucks were billed (its "Bengkel WSTA" cost), for a Bengkel
+     * Bengkel bills dated in a period: for a Hauling company what its trucks were billed (its "Bengkel internal" cost), for a Bengkel
      * what it billed to every Hauling.
      */
     private function billed(Period $period): float
@@ -375,7 +375,7 @@ class Figures
 
             return [
                 'pendapatan' => [['Pendapatan angkutan', $rows->sum('income')]],
-                'hpp' => [['Upah sopir', $rows->sum('wages')], ['Solar', $rows->sum('fuel')], ['Bengkel WSTA', $rows->sum('wsta')], ['Bengkel luar', $rows->sum('workshop') - $rows->sum('wsta')], ['Biaya lain truk', $rows->sum('other')]],
+                'hpp' => [['Upah sopir', $rows->sum('wages')], ['Solar', $rows->sum('fuel')], ['Bengkel internal', $rows->sum('wsta')], ['Bengkel luar', $rows->sum('workshop') - $rows->sum('wsta')], ['Biaya lain truk', $rows->sum('other')]],
                 'beban' => [['Leasing truk', $rows->sum('leasing')], ['Bagian mitra (laba truk mitra)', $rows->where('own', false)->sum('profit')]],
             ];
         }
@@ -418,7 +418,7 @@ class Figures
                 'Pendapatan angkutan' => $by(fn ($r) => $r['income'], fn ($r) => number_format($r['trips']).' rit · '.number_format($r['tonnes'], 1, ',', '.').' ton'),
                 'Upah sopir' => $by(fn ($r) => $r['wages'], fn ($r) => number_format($r['trips']).' rit'),
                 'Solar' => $by(fn ($r) => $r['fuel'], fn ($r) => number_format($r['fuel_liters'], 0, ',', '.').' L'),
-                'Bengkel WSTA' => $by(fn ($r) => $r['wsta']),
+                'Bengkel internal' => $by(fn ($r) => $r['wsta']),
                 'Bengkel luar' => $by(fn ($r) => $r['workshop'] - $r['wsta']),
                 'Biaya lain truk' => $by(fn ($r) => $r['other']),
                 'Leasing truk' => $by(fn ($r) => $r['leasing']),

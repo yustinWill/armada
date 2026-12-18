@@ -46,7 +46,8 @@ class Commissions
             ->toBase()->get()->keyBy('contact_id');
         $recaps = MechanicRecap::where('period_id', $period->id)->get()->keyBy('contact_id');
         $posted = Commission::where('period_id', $period->id)->get()->keyBy('contact_id');
-        $mechanics = Contact::role('mechanic')->orderBy('code')->get();
+        // this Bengkel's mechanics, and anyone with work, a recap or a posted commission here this period
+        $mechanics = Contact::mechanicsOf($period->company_id, $work->keys()->merge($recaps->keys())->merge($posted->keys()))->orderBy('code')->get();
         $kantin = collect(Debts::people($mechanics->pluck('id')->diff($posted->keys()), $to))->pluck('amount', 'id');
 
         return $mechanics->mapWithKeys(function (Contact $m) use ($work, $recaps, $posted, $periodDays, $to, $kantin) {

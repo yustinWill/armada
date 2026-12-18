@@ -69,8 +69,8 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
             <div className="flex gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 sm:col-span-2 lg:col-span-4 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
               <Info className="mt-0.5 size-4 shrink-0" />
               <span><b>{w.billingLabel}.</b> {w.billing === 'hauling'
-                ? <>Ditagihkan ke [HL] Armada Hauling dan ditandai ke truk <Ref href={truck}>{w.vehicleCode}</Ref> (masuk P&L truk).</>
-                : <>Ditagihkan ke [HL] Armada Hauling sebagai biaya truk <Ref href={truck}>{w.vehicleCode}</Ref>; mitra {w.partner} menanggungnya lewat laba truk di settlement.</>}</span>
+                ? <>Ditagihkan ke {w.billTo} dan ditandai ke truk <Ref href={truck}>{w.vehicleCode}</Ref> (masuk P&L truk).</>
+                : <>Ditagihkan ke {w.billTo} sebagai biaya truk <Ref href={truck}>{w.vehicleCode}</Ref>; mitra {w.partner} menanggungnya lewat laba truk di settlement.</>}</span>
             </div>
           )}
         </CardContent>

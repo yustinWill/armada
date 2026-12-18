@@ -38,7 +38,11 @@ for (const who of ROLES) {
       if (shots) await page.screenshot({ path: `${shots}/${who}${path.replace(/[/?=&]+/g, '_')}.png`, fullPage: true })
     }
 
-    for (const start of ['/HL', '/WS', '/KT', '/pemilik']) {
+    // every company the user may open (the switch's list), then the owner's pages; a full load, since an Inertia visit
+    // leaves the page data of the sign-in page in the document
+    await page.reload()
+    const companies = await page.evaluate(() => JSON.parse(document.querySelector('script[data-page]')!.textContent!).props.companies as { code: string }[])
+    for (const start of [...companies.map(c => `/${c.code}`), '/pemilik']) {
       // a role kept out of a company gets 403/404 here, as it should: only what it can open is walked
       const res = await page.request.get(start, { maxRedirects: 0 })
       if (res.status() >= 400) continue

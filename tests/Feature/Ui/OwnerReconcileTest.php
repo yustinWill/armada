@@ -131,9 +131,9 @@ class OwnerReconcileTest extends TestCase
                 }
                 $this->assertEqualsWithDelta(collect($company['pnl']['pendapatan'])->sum(1), $ringkasan[$company['code']]['sales'], 0.01, "{$code} {$company['code']}: pendapatan");
             }
-            // Hauling's "Bengkel WSTA" is what the workshop billed it, the same figure the combined P&L eliminates
-            $wsta = collect($hl['hpp'])->firstWhere(0, 'Bengkel WSTA')[1];
-            $this->assertEqualsWithDelta($props['intercompany'], $wsta, 0.01, "{$code}: Bengkel WSTA = antarperusahaan");
+            // Hauling's "Bengkel internal" is what the workshop billed it, the same figure the combined P&L eliminates
+            $wsta = collect($hl['hpp'])->firstWhere(0, 'Bengkel internal')[1];
+            $this->assertEqualsWithDelta($props['intercompany'], $wsta, 0.01, "{$code}: Bengkel internal = antarperusahaan");
             $intercompany += $props['intercompany'];
         }
         $this->assertGreaterThan(0, $intercompany);

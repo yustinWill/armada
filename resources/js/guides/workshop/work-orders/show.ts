@@ -34,7 +34,7 @@ export default {
     ['HPP', 'Harga beli rata-rata saat barang keluar. **Belum diposting** = kendaraan belum keluar. **HPP Rp 0** = harga beli belum diisi.'],
     ['Bagian per mekanik', 'Fee jasa × 60%, dibagi rata antar mekanik pada jasa itu.'],
     ['Sudah dibayar · Cicilan diterima', 'Hanya untuk Kredit: pembayaran yang sudah dicatat di Piutang.'],
-    ['Kotak biru', 'Truk Armada Hauling: faktur ditagihkan ke Hauling sebagai biaya truk (truk mitra: ditanggung mitra lewat laba truk di settlement).'],
+    ['Kotak biru', 'Truk Hauling kita: faktur ditagihkan ke Hauling yang menjalankannya sebagai biaya truk (truk mitra: ditanggung mitra lewat laba truk di settlement).'],
   ],
   notes: [
     'Pembayaran dicatat dan dihapus di halaman Piutang, bukan di sini.',

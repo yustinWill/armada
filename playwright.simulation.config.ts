@@ -8,7 +8,8 @@ import { defineConfig } from '@playwright/test'
 const db = process.env.SIM_DB || 'database/simulation.sqlite'
 const port = Number(process.env.SIM_PORT || 8098)
 const fresh = process.env.SIM_KEEP ? '' : `touch ${db} && DB_DATABASE="$PWD/${db}" php artisan migrate:fresh --seed --force --quiet && `
-const steps = ['setup', 'h2', 'w2', 'k2', 'close', 'check']
+// setup makes the companies, users, people and H2's trucks; each company's month needs only that; close needs all three
+const after: Record<string, string[]> = { setup: [], h2: ['setup'], w2: ['setup'], k2: ['setup'], close: ['h2', 'w2', 'k2'], check: ['close'] }
 
 export default defineConfig({
   testDir: 'tests/simulation',
@@ -17,7 +18,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [['list']],
   use: { baseURL: `http://127.0.0.1:${port}`, channel: process.env.PW_CHANNEL || undefined, actionTimeout: 15_000, trace: 'retain-on-failure' },
-  projects: steps.map((name, i) => ({ name, testMatch: `${name}.spec.ts`, dependencies: i ? [steps[i - 1]] : [] })),
+  projects: Object.entries(after).map(([name, dependencies]) => ({ name, testMatch: `${name}.spec.ts`, dependencies })),
   webServer: {
     command: `${fresh}DEV_LOGIN=false PHP_CLI_SERVER_WORKERS=4 DB_DATABASE="$PWD/${db}" php artisan serve --port=${port}`,
     url: `http://127.0.0.1:${port}/masuk`,

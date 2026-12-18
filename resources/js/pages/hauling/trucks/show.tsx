@@ -57,13 +57,13 @@ type Props = {
   story: Story | null
 }
 
-const money = { tickFormatter: (v: number) => `${num(v / 1e6)} jt`, width: 52 }
+const money = { tickFormatter: (v: number) => `${num(v / 1e6, 1)} jt`, width: 52 }
 const periodConfig = {
   income: { label: 'Pendapatan', color: '#64748b' },
   wages: { label: 'Upah sopir', color: '#94a3b8' }, fuel: { label: 'Solar', color: '#f59e0b' }, workshop: { label: 'Bengkel', color: '#f97316' },
   other: { label: 'Biaya lain', color: '#a78bfa' }, leasing: { label: 'Leasing', color: '#64748b' }, profit: { label: 'Laba', color: '#2563eb' },
 } satisfies ChartConfig
-const workshopConfig = { wsta: { label: 'Bengkel WSTA', color: '#f97316' }, outside: { label: 'Bengkel luar', color: '#fdba74' } } satisfies ChartConfig
+const workshopConfig = { wsta: { label: 'Bengkel internal', color: '#f97316' }, outside: { label: 'Bengkel luar', color: '#fdba74' } } satisfies ChartConfig
 const workConfig = { tonnes: { label: 'Ton', color: '#93c5fd' }, trips: { label: 'Rit', color: '#2563eb' } } satisfies ChartConfig
 const tankConfig = { balance: { label: 'Estimasi di tangki (L)', color: '#0ea5e9' } } satisfies ChartConfig
 const fuelConfig = { liters: { label: 'Solar diklaim (L)', color: '#f59e0b' }, standard: { label: 'Standar (L)', color: '#94a3b8' } } satisfies ChartConfig
@@ -308,7 +308,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       ]} />
 
       <div id="servis" className="scroll-mt-20">
-        <h2 className="flex items-center gap-2 text-lg font-semibold">Servis <InfoTip>Work order Bengkel WSTA (yang masih di bengkel selalu tampil) dan tagihan bengkel luar, {scope.label}.</InfoTip></h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">Servis <InfoTip>Work order Bengkel kita (yang masih di bengkel selalu tampil) dan tagihan bengkel luar, {scope.label}.</InfoTip></h2>
       </div>
       {jobs.length === 0 && outside.length === 0 && <Card><CardContent><Empty>Tidak ada servis.</Empty></CardContent></Card>}
       <div className="grid gap-5 lg:grid-cols-2">
@@ -366,7 +366,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       </Chart>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua.">
+        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel kita dan bengkel luar. Naik terus = truk mulai menua.">
           {byMonth.some(m => m.wsta || m.outside) ? (
             <ChartContainer config={workshopConfig} className="h-60 w-full">
               <BarChart data={byMonth} className="cursor-pointer" onClick={e => month(e?.activeLabel)}>

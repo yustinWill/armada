@@ -134,7 +134,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechani
                 <BarChart data={daily}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="day" tickLine={false} axisLine={false} minTickGap={12} />
-                  <YAxis tickLine={false} axisLine={false} width={40} tickFormatter={v => num(v / 1e6) + 'jt'} />
+                  <YAxis tickLine={false} axisLine={false} width={48} tickFormatter={v => num(v / 1e6, 1) + ' jt'} />
                   <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => <>{chartConfig[name as keyof typeof chartConfig].label} <b className="ml-auto tabular-nums">{rp(Number(v))}</b></>} />} />
                   <ChartLegend content={<ChartLegendContent />} />
                   <Bar dataKey="hauling" stackId="s" fill="var(--color-hauling)" />

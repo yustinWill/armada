@@ -1,7 +1,7 @@
 import type { Guide } from '@/lib/guide'
 
 export default {
-  purpose: 'Biaya di jalan yang dibebankan ke satu truk: tol, parkir, ban, tilang, derek. Tagihan Bengkel WSTA masuk ke sini sendiri dari work order.',
+  purpose: 'Biaya di jalan yang dibebankan ke satu truk: tol, parkir, ban, tilang, derek. Tagihan Bengkel kita masuk ke sini sendiri dari work order.',
   who: 'Admin dan Kepala Hauling mencatat; Pemilik dan Akuntan bisa melihat',
   tasks: [
     {
@@ -26,7 +26,7 @@ export default {
   ],
   terms: [
     ['Total tersaring', 'Jumlah semua biaya yang cocok dengan periode, jenis dan pencarian yang dipilih, bukan hanya halaman ini.'],
-    ['Tagihan bengkel', 'Biaya bengkel truk dari work order Bengkel WSTA, masuk sendiri saat work order ditagih ke Hauling.'],
+    ['Tagihan bengkel', 'Biaya bengkel truk dari work order Bengkel kita, masuk sendiri saat work order ditagih ke Hauling.'],
   ],
   notes: [
     'Di laba truk, Tagihan bengkel masuk baris Bengkel; jenis lainnya masuk Biaya lain.',

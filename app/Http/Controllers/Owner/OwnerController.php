@@ -178,7 +178,7 @@ class OwnerController extends Controller implements HasMiddleware
                 $pnl = $this->figures->pnl($co, $code);
 
                 return collect($pnl['hpp'] ?? [])->concat(collect($pnl['beban'] ?? [])->filter(fn ($l) => str_starts_with($l[0], 'Leasing')))
-                    ->map(fn ($l) => ['label' => $l[0] === 'Bengkel WSTA' ? 'Bengkel WSTA (antarperusahaan)' : $l[0], 'amount' => (float) $l[1], 'company' => $co]);
+                    ->map(fn ($l) => ['label' => $l[0] === 'Bengkel internal' ? 'Bengkel internal (antarperusahaan)' : $l[0], 'amount' => (float) $l[1], 'company' => $co]);
             })->filter(fn ($l) => $l['amount'] > 0)->sortByDesc('amount')->values(),
             // tonnes hauled per day in the span, beside each day's rit (the trend's Ton view)
             'tonnesByDay' => $periodTrips->isEmpty() ? (object) [] : $periodTrips->groupBy(fn ($t) => $t->date->toDateString())->sortKeys()

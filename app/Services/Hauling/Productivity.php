@@ -41,7 +41,7 @@ class Productivity
             ->where('hauling_trips.company_id', $period->company_id)->where('hauling_trips.status', 'done')
             ->whereBetween('hauling_trips.date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])
             ->where('c.standard_liters', '>', 0)->groupBy('hauling_trips.route_id')
-            ->selectRaw('hauling_trips.route_id, SUM((c.port_liters + c.wsta_liters) * hauling_trips.standard_liters / c.standard_liters) liters, SUM(hauling_trips.standard_liters) standard')
+            ->selectRaw('hauling_trips.route_id, SUM(1.0 * (c.port_liters + c.wsta_liters) * hauling_trips.standard_liters / c.standard_liters) liters, SUM(hauling_trips.standard_liters) standard')
             ->get()->keyBy('route_id');
 
         return self::trips($period)->groupBy('route_id')

@@ -24,8 +24,12 @@ class MechanicController extends Controller
         }
 
         return Inertia::render('workshop/mechanics/index', [
-            'mechanics' => TableQuery::paginate(Contact::role('mechanic'), $request, ['code', 'name', 'phone'], ['code', 'name'], 'code', 'asc')
-                ->through(fn (Contact $c) => ['id' => $c->id, 'code' => $c->code, 'name' => $c->name, 'phone' => $c->phone, 'busy' => $busy[$c->id] ?? null, 'active' => $c->active]),
+            // every mechanic (contacts are shared), each with the Bengkel(s) they work in: the only place to set them
+            'mechanics' => TableQuery::paginate(Contact::role('mechanic')->with('bengkels'), $request, ['code', 'name', 'phone'], ['code', 'name'], 'code', 'asc')
+                ->through(fn (Contact $c) => ['id' => $c->id, 'code' => $c->code, 'name' => $c->name, 'phone' => $c->phone, 'busy' => $busy[$c->id] ?? null, 'active' => $c->active,
+                    'bengkels' => $c->bengkels->sortBy('id')->pluck('id')->values()]),
+            'here' => $request->route('company')->id, // a new mechanic works here unless unticked
+            'bengkels' => Company::ofKind(Company::WORKSHOP)->get()->map(fn (Company $c) => ['value' => $c->id, 'label' => "[{$c->code}] {$c->name}"]),
             'filters' => ['q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')],
             'nextCode' => sprintf('M-%02d', Contact::role('mechanic')->count() + 1),
         ]);
@@ -38,12 +42,17 @@ class MechanicController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
             'active' => ['boolean'],
-        ], [], ['code' => 'kode', 'name' => 'nama', 'phone' => 'no. HP', 'active' => 'aktif']);
+            'bengkels' => ['required', 'array', 'min:1'],
+            'bengkels.*' => ['integer', Rule::exists('companies', 'id')->where('kind', Company::WORKSHOP)],
+        ], ['bengkels.required' => 'Pilih minimal satu bengkel.', 'bengkels.min' => 'Pilih minimal satu bengkel.'],
+            ['code' => 'kode', 'name' => 'nama', 'phone' => 'no. HP', 'active' => 'aktif', 'bengkels' => 'bengkel']);
     }
 
     public function store(Request $request)
     {
-        $mechanic = Contact::create($this->validated($request) + ['is_mechanic' => true]);
+        $data = $this->validated($request);
+        $mechanic = Contact::create(collect($data)->except('bengkels')->all() + ['is_mechanic' => true]);
+        $mechanic->bengkels()->sync($data['bengkels']);
 
         return back()->with('success', "Mekanik {$mechanic->name} ditambahkan.");
     }
@@ -51,7 +60,9 @@ class MechanicController extends Controller
     public function update(Request $request, Company $company, Contact $mechanic)
     {
         abort_unless($mechanic->is_mechanic, 404);
-        $mechanic->update($this->validated($request, $mechanic));
+        $data = $this->validated($request, $mechanic);
+        $mechanic->update(collect($data)->except('bengkels')->all());
+        $mechanic->bengkels()->sync($data['bengkels']);
 
         return back()->with('success', "Mekanik {$mechanic->name} disimpan.");
     }

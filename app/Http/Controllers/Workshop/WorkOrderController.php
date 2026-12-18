@@ -50,9 +50,9 @@ class WorkOrderController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Company $company)
     {
-        return Inertia::render('workshop/work-orders/form', ['workOrder' => null, 'options' => $this->options()]);
+        return Inertia::render('workshop/work-orders/form', ['workOrder' => null, 'options' => $this->options($company)]);
     }
 
     public function edit(Company $company, WorkOrder $workOrder)
@@ -71,12 +71,13 @@ class WorkOrderController extends Controller
                 'complaint' => $workOrder->complaint ?? '', 'mechanics' => $workOrder->mechanics->pluck('id'),
                 'parts' => $parts->map($line)->values(), 'services' => $services->map($line)->values(),
             ],
-            'options' => $this->options(),
+            'options' => $this->options($company, $workOrder->mechanics->pluck('id')->merge($workOrder->lines->flatMap->mechanics->pluck('id'))),
         ]);
     }
 
     /** Everything the form picks from, with the stock, average HPP and sell price it previews per line. */
-    private function options(): array
+    /** $keep: mechanics already on the job, offered even after they moved to another Bengkel. */
+    private function options(Company $company, iterable $keep = []): array
     {
         $contacts = fn (string ...$roles) => Contact::where(fn ($q) => collect($roles)->each(fn ($r) => $q->orWhere("is_{$r}", true)))
             ->orderBy('code')->get()->map->option();
@@ -84,10 +85,11 @@ class WorkOrderController extends Controller
         return [
             'vehicles' => Vehicle::with('owner')->orderBy('code')->get()->map(fn (Vehicle $v) => [
                 'value' => $v->id, 'label' => $v->label, 'code' => $v->code, 'type' => $v->type, 'ownerId' => $v->contact_id, 'partner' => $v->isPartnerTruck(),
+                'hauling' => $v->type === 'internal' ? Vehicle::haulingOf($v->code) : null, // who an internal job bills: the truck's own Hauling
             ]),
             'drivers' => $contacts('driver'),
             'billable' => $contacts('customer', 'partner', 'driver', 'staff'),
-            'mechanics' => $contacts('mechanic'),
+            'mechanics' => Contact::mechanicsOf($company->id, $keep)->orderBy('code')->get()->map->option(), // this Bengkel's (Mekanik)
             'parts' => Item::where('kind', '!=', 'service')->withSum('movements as on_hand', 'qty')->withSum('movements as stock_value', 'value')
                 ->orderBy('name')->get()->map(fn (Item $i) => [
                     'value' => $i->id, 'label' => $i->label, 'price' => $i->sell_price, 'onHand' => (float) $i->on_hand, 'service' => $i->service_item_id,

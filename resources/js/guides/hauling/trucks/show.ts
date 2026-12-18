@@ -42,7 +42,7 @@ export default {
     ['Estimasi solar di tangki', 'Diteruskan dari sebelumnya: + liter tiap pengisian (klaim dan solar pelabuhan saat Tiba), − standar rute tiap ritase. Cek tangki menyetelnya ke isi yang terbaca.'],
     ['Di atas kapasitas', 'Garis merah putus-putus = kapasitas tangki. Estimasi di atasnya berarti solar terpakai setidaknya sebanyak itu lebih dari standar.'],
     ['Di bawah nol', 'Ada ritase yang pengisiannya belum diklaim, atau pemakaian lebih irit dari standar.'],
-    ['Servis', 'Work order Bengkel WSTA dan tagihan bengkel luar. Yang **masih di bengkel** belum masuk laba sampai ditagih ke Hauling.'],
+    ['Servis', 'Work order Bengkel kita dan tagihan bengkel luar. Yang **masih di bengkel** belum masuk laba sampai ditagih ke Hauling.'],
   ],
   notes: [
     'Isi kapasitas tangki di Master → Truk agar pemakaian di atas standar bisa ditandai.',

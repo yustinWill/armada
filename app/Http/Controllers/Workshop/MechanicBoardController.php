@@ -24,7 +24,7 @@ class MechanicBoardController extends Controller
     {
         $open = WorkOrder::open()->with('vehicle', 'mechanics')->orderBy('in_at')->get();
         // one who has left drops off, unless still on an open job
-        $mechanics = Contact::role('mechanic')->orderBy('code')->get()->filter(fn ($m) => $m->active || $open->contains(fn ($wo) => $wo->mechanics->contains($m)))->values();
+        $mechanics = Contact::mechanicsOf($company->id, $open->flatMap(fn (WorkOrder $wo) => $wo->mechanics->pluck('id')))->orderBy('code')->get()->filter(fn ($m) => $m->active || $open->contains(fn ($wo) => $wo->mechanics->contains($m)))->values();
         $current = Commissions::defaultPeriod($company->id);
         $occupancy = $current ? Commissions::forPeriod($current)->pluck('occupancy', 'id') : collect();
         $job = fn (WorkOrder $wo) => [
