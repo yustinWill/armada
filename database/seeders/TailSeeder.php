@@ -201,6 +201,20 @@ class TailSeeder extends Seeder
         });
         $relief = Trip::withoutGlobalScopes()->distinct()->pluck('driver_id')->all();
 
+        // the partners' trucks, quiet in Lark's October (AK 1 not on the road at all), run most days from then on, about as much as a busy truck of our own, on the two routes that
+        // leave the most after fuel and wage, at or under standard: their settlements clear the loss carried from Lark and pay out (user, 2026-12-19)
+        $price = (Setting::for($hl->id)->fuel_price_port + Setting::for($hl->id)->fuel_price_wsta) / 2;
+        $best = Trip::withoutGlobalScopes()->whereBetween('date', ['2026-10-15', '2026-10-27'])->get()->groupBy(fn ($t) => $t->route_id.'|'.$t->customer_id)
+            ->filter(fn ($r) => $r->count() >= 15)
+            ->sortByDesc(fn ($r) => $r->avg('income') - $r->avg('standard_liters') * $price - $r->avg('wage'))->take(2)
+            ->map(fn ($r) => ['route' => $r->first()->route_id, 'customer' => $r->first()->customer_id, 'n' => $r->count()])->values();
+        $mains = $profile->map(fn ($p) => $p['drivers'][0])->all();
+        $spare = array_values(array_diff($relief, $mains));
+        foreach (Truck::where('company_id', $hl->id)->whereNotNull('partner_id')->orderBy('id')->get() as $i => $truck) {
+            $p = $profile[$truck->id] ?? ['kg' => 28000, 'burn' => 0.95, 'drivers' => [$spare[$i % count($spare)]]];
+            $profile[$truck->id] = ['ratio' => 0.55, 'per' => 1.3, 'kg' => max($p['kg'], 28000), 'burn' => min($p['burn'], 0.95), 'routes' => $best, 'drivers' => $p['drivers']];
+        }
+
         $made = [];
         for ($d = Carbon::parse(self::TRIPS_FROM); $d->lte(self::day(-1)); $d->addDay()) {
             $date = $d->toDateString();
