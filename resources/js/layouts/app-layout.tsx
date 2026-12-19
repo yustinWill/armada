@@ -233,17 +233,19 @@ export default function AppLayout({ title, description, hideTitle, facts, action
         </aside>
       )}
       <main className="mx-auto grid min-w-0 max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)] content-start gap-5 p-4 md:p-6">
-        {/* the actions stay on the right on every page: a long description wraps beside them instead of pushing them under it */}
+        {/* the actions stay on the right on every page: a long description wraps beside them instead of pushing them under it.
+            On a phone each action is its own item in the row (user, 2026-12-19): the first sits beside the title, a wide one (a period
+            picker) takes the next line, instead of the whole group dropping under the title and stacking */}
         {hideTitle && <h1 className="sr-only">{title}</h1>}
         {(!hideTitle || actions) && (
-          <div className={cn('flex flex-wrap items-end justify-between gap-3', pin && 'sticky top-14 z-30 -mx-4 -my-2 border-b bg-[color-mix(in_oklch,var(--muted)_40%,var(--background))] px-4 py-2 md:-mx-6 md:px-6')}>
+          <div className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:items-end', pin && 'sticky top-14 z-30 -mx-4 -my-2 border-b bg-[color-mix(in_oklch,var(--muted)_40%,var(--background))] px-4 py-2 md:-mx-6 md:px-6')}>
             {!hideTitle && (
-              <div className="min-w-0 flex-[1_1_20rem]">
-                <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+              <div className="min-w-0 flex-[1_1_9rem] sm:flex-[1_1_20rem]">
+                <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
                 {description && <div className="text-sm text-muted-foreground">{description}</div>}
               </div>
             )}
-            {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+            {actions && <div className="contents sm:ml-auto sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-2">{actions}</div>}
           </div>
         )}
         {facts && (
