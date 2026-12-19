@@ -7,7 +7,7 @@ export default {
     {
       title: 'Membaca laba rugi',
       steps: [
-        'Pilih **Per periode** atau **Per bulan** dan periodenya di kanan atas.',
+        'Halaman terbuka pada bulan berjalan. Pilih **Per periode** atau **Per bulan** dan periodenya di kanan atas.',
         'Pilih tab **Gabungan**, **Hauling**, **Bengkel** atau **Kantin**.',
         'Baca dari atas: pendapatan, harga pokok, laba kotor, beban, laba bersih. Di bawah tiap baris ada penjelasan cara menghitungnya.',
       ],

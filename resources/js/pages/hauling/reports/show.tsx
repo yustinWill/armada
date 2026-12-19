@@ -52,8 +52,8 @@ export default function Report({ report, title, period, scope, choices, columns,
   return (
     <AppLayout title={title} active="Laporan"
       actions={<>
-        <PeriodFilter scope={scope} periods={choices} filters={{}} modes={['period']} />
-        <Button variant="outline" render={<a href={route('hauling.reports.csv', { report, period })} />}><Download /> Excel (CSV)</Button>
+        <PeriodFilter scope={scope} periods={choices} filters={{}} modes={['period', 'month']} />
+        <Button variant="outline" render={<a href={route('hauling.reports.csv', period ? { report, period } : { report, view: 'range', from: scope.from, to: scope.to })} />}><Download /> Excel (CSV)</Button>
       </>}>
       <Figures items={totals.map(([label, value, type, tone]) => ({ label, value: type === 'variance' ? pct(value) : cell(type, value) as string, tone: tone ?? (type === 'variance' && value > 0.1 ? 'bad' : undefined) }))} />
       <Card className="gap-0 overflow-hidden py-0">
@@ -78,7 +78,7 @@ export default function Report({ report, title, period, scope, choices, columns,
             ))}
           </TableRow></TableHeader>
           <TableBody>
-            {shown.length === 0 && <TableRow><TableCell colSpan={columns.length} className="py-10 text-center text-muted-foreground">Tidak ada data untuk periode ini.</TableCell></TableRow>}
+            {shown.length === 0 && <TableRow><TableCell colSpan={columns.length} className="py-10 text-center text-muted-foreground">Tidak ada data di rentang ini.</TableCell></TableRow>}
             {shown.map((r, i) => {
               const k = r[columns[0].key]
               const routes = r.routes ?? []

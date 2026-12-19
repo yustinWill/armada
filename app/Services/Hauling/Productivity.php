@@ -35,16 +35,22 @@ class Productivity
 
     public static function byRoute(Period $period): Collection
     {
-        $routes = Route::with('origin', 'destination')->whereIn('id', self::trips($period)->distinct()->pluck('route_id'))->get()->keyBy('id');
+        return self::byRouteIn($period->company_id, $period->starts_on->toDateString(), $period->ends_on->toDateString());
+    }
+
+    /** The same over any date range (the report opens on a month). */
+    public static function byRouteIn(int $company, string $from, string $to): Collection
+    {
+        $routes = Route::with('origin', 'destination')->whereIn('id', self::trips($company, $from, $to)->distinct()->pluck('route_id'))->get()->keyBy('id');
         // fuel per route = each claim spread over its trips by their standard liters
         $fuel = Trip::withoutGlobalScopes()->join('hauling_fuel_claims as c', 'c.id', '=', 'hauling_trips.fuel_claim_id')
-            ->where('hauling_trips.company_id', $period->company_id)->where('hauling_trips.status', 'done')
-            ->whereBetween('hauling_trips.date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])
+            ->where('hauling_trips.company_id', $company)->where('hauling_trips.status', 'done')
+            ->whereBetween('hauling_trips.date', [$from, $to])
             ->where('c.standard_liters', '>', 0)->groupBy('hauling_trips.route_id')
             ->selectRaw('hauling_trips.route_id, SUM(1.0 * (c.port_liters + c.wsta_liters) * hauling_trips.standard_liters / c.standard_liters) liters, SUM(hauling_trips.standard_liters) standard')
             ->get()->keyBy('route_id');
 
-        return self::trips($period)->groupBy('route_id')
+        return self::trips($company, $from, $to)->groupBy('route_id')
             ->selectRaw('route_id, COUNT(*) trips, SUM(billed_kg) kg, SUM(income) income, SUM(wage) wages, COUNT(DISTINCT truck_id) trucks')
             ->get()->mapWithKeys(fn ($r) => [$r->route_id => self::row($r, $fuel[$r->route_id] ?? null) + [
                 'route' => $routes[$r->route_id]->label, 'km' => $routes[$r->route_id]->km, 'trucks' => (int) $r->trucks,

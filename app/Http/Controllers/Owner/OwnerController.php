@@ -84,8 +84,9 @@ class OwnerController extends Controller implements HasMiddleware
 
     private function code(Request $request): ?string
     {
-        // ?periode=2026-10-P1 is one period, ?bulan=2026-10 the month of both its periods (user, 2026-11-26)
-        return $this->figures->periodCode($request->query('bulan') ?? $request->query('periode'));
+        // ?periode=2026-10-P1 is one period, ?bulan=2026-10 the month of both its periods (user, 2026-11-26); with neither, the
+        // month of the newest period, not a period that may have started today (user, 2026-12-19)
+        return $this->figures->periodCode($request->query('bulan') ?? $request->query('periode') ?? substr((string) $this->figures->periodCode(null), 0, 7));
     }
 
     /**

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Hauling;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Period;
-use App\Services\Hauling\Periods;
 use App\Services\Hauling\Productivity;
 use App\Services\Hauling\TruckProfit;
 use App\Support\Scope;
@@ -33,12 +32,13 @@ class ReportController extends Controller
         if ($report === 'laba-truk') { // one page for the trucks (user, 2026-11-26); the CSV below stays
             return redirect()->route('hauling.trucks.status', ['company' => $company->code, 'tampil' => 'laba'] + $request->only('period', 'view', 'from', 'to'));
         }
-        [, $period, $from, $to] = Scope::read($request); // the reports are per period
-        $rows = $period ? $this->rows($report, $period) : collect();
+        // open on the month, not a period that may have started today (user, 2026-12-19); a single period is still a pick away
+        [$view, $period, $from, $to] = Scope::read($request, 'month');
+        $rows = $from ? $this->rows($report, $company->id, $from, $to, $period) : collect();
 
         return Inertia::render('hauling/reports/show', [
             'report' => $report, 'title' => self::REPORTS[$report][0],
-            'period' => (string) $period?->id, 'scope' => Scope::prop('period', $period, $from, $to), 'choices' => Scope::periods(),
+            'period' => (string) $period?->id, 'scope' => Scope::prop($view, $period, $from, $to), 'choices' => Scope::periods(),
             'columns' => $this->columns($report), 'rows' => $rows->values(), 'totals' => $this->totals($report, $rows),
         ]);
     }
@@ -46,9 +46,11 @@ class ReportController extends Controller
     public function csv(Request $request, Company $company, string $report)
     {
         abort_unless(isset(self::REPORTS[$report]), 404);
-        $period = Periods::find($request->query('period')) ?? abort(404);
+        [$view, $period, $from, $to] = Scope::read($request, 'month');
+        abort_unless($from && ($period || $report !== 'laba-truk'), 404); // Laba per Truk belongs to whole periods
         $columns = $this->columns($report);
-        $rows = $this->rows($report, $period);
+        $rows = $this->rows($report, $company->id, $from, $to, $period);
+        $name = $period ? $period->name : "{$from} {$to}";
 
         return response()->streamDownload(function () use ($columns, $rows) {
             $out = fopen('php://output', 'w');
@@ -59,17 +61,17 @@ class ReportController extends Controller
                 fputcsv($out, array_map(fn ($c) => is_float($r[$c['key']]) ? str_replace('.', ',', (string) round($r[$c['key']], 4)) : $r[$c['key']], $columns), ';');
             }
             fclose($out);
-        }, str(self::REPORTS[$report][0].' '.$period->name)->slug().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, str(self::REPORTS[$report][0].' '.$name)->slug().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    private function rows(string $report, Period $period): Collection
+    private function rows(string $report, int $company, string $from, string $to, ?Period $period): Collection
     {
         return match ($report) {
             'laba-truk' => (fn ($routes) => TruckProfit::forPeriod($period)->map(fn ($r) => $r + [
                 'owner' => $r['own'] ? 'Milik sendiri' : 'Mitra · '.$r['partner'], 'routes' => $routes[$r['truck_id']] ?? [],
             ]))(Productivity::routesByTruck($period)),
-            'sopir' => Productivity::byDriver($period),
-            'rute' => Productivity::byRoute($period),
+            'sopir' => Productivity::byDriverIn($company, $from, $to),
+            'rute' => Productivity::byRouteIn($company, $from, $to),
         };
     }
 
