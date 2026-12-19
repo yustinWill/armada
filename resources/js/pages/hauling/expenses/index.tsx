@@ -104,7 +104,7 @@ function ExpenseForm({ expense, kinds, trucks, trips, truckId, onClose }: { expe
           <DialogTitle>{expense ? `Ubah ${expense.number}` : 'Catat biaya'}</DialogTitle>
           <DialogDescription>Masuk ke laba truk pada periodenya.</DialogDescription>
         </DialogHeader>
-        <form id="expense-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="expense-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Tanggal" required error={form.errors.date}><Input type="date" value={d.date} onChange={e => form.setData('date', e.target.value)} /></Field>
           <Field label="Truk" required error={form.errors.truck_id}>
             <Pick options={trucks} value={d.truck_id} onChange={v => form.setData(f => ({ ...f, truck_id: v as number | null, trip_id: null }))} placeholder="Cari truk…" />

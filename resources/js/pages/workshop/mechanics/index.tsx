@@ -60,7 +60,7 @@ function MechanicForm({ mechanic, nextCode, bengkels, here, onClose }: { mechani
           <DialogTitle>{mechanic ? `Ubah ${mechanic.name}` : 'Tambah mekanik'}</DialogTitle>
           <DialogDescription>Kontak dengan peran mekanik; muncul di papan mekanik dan komisi bengkel yang dicentang.</DialogDescription>
         </DialogHeader>
-        <form id="mechanic-form" onSubmit={e => (e.preventDefault(), submit())} className="grid gap-4 sm:grid-cols-3">
+        <form id="mechanic-form" onSubmit={e => (e.preventDefault(), submit())} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Kode" required error={form.errors.code}><Input value={form.data.code} onChange={e => form.setData('code', e.target.value)} /></Field>
           <Field label="Nama" required error={form.errors.name} className="sm:col-span-2"><Input autoFocus value={form.data.name} onChange={e => form.setData('name', e.target.value)} /></Field>
           <Field label="No. HP" error={form.errors.phone} className="sm:col-span-3"><Input type="tel" value={form.data.phone} onChange={e => form.setData('phone', e.target.value)} /></Field>

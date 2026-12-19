@@ -72,14 +72,14 @@ export default function Payroll({ period, rows, scope, choices, candidates }: Pr
           <PeriodFilter scope={scope} periods={choices} filters={{}} modes={['period']} />
           <span className="text-sm text-muted-foreground">{open.length ? `${open.length} karyawan belum diposting` : rows.length ? 'Semua gaji periode ini sudah diposting' : ''}</span>
         </div>
-        <Table>
+        {/* an empty list says so in the card, not in a row as wide as nine columns (cut off on a phone) */}
+        {rows.length === 0 ? <p className="px-4 py-10 text-center text-sm text-muted-foreground">{period && !period.paysSalary ? 'Gaji dibayar sebulan sekali, di periode yang berakhir di akhir bulan (15–akhir). Pilih periode itu.' : 'Belum ada karyawan di daftar gaji. Tambahkan dengan "Tambah karyawan".'}</p> : <Table>
           <TableHeader className="bg-muted/50"><TableRow>
             <TableHead className="pl-4">Karyawan</TableHead><TableHead className="text-right">Gaji pokok</TableHead><TableHead className="text-right">Lembur</TableHead>
             <TableHead className="text-right">Bonus</TableHead><TableHead className="text-right">Potongan</TableHead><TableHead className="text-right">Utang kantin</TableHead>
             <TableHead className="text-right">Bersih</TableHead><TableHead><LegendHead items={LEGEND} /></TableHead><TableHead className="pr-4" />
           </TableRow></TableHeader>
           <TableBody>
-            {rows.length === 0 && <TableRow><TableCell colSpan={9} className="py-10 text-center text-muted-foreground">{period && !period.paysSalary ? 'Gaji dibayar sebulan sekali, di periode yang berakhir di akhir bulan (15–akhir). Pilih periode itu.' : 'Belum ada karyawan di daftar gaji. Tambahkan dengan "Tambah karyawan".'}</TableCell></TableRow>}
             {rows.map(r => {
               const [label, tone] = STATUS[r.paid ? 'paid' : r.posted ? 'posted' : 'open']
               return (
@@ -111,7 +111,7 @@ export default function Payroll({ period, rows, scope, choices, candidates }: Pr
               <TableCell className="text-right tabular-nums">{rp(total(net))}</TableCell><TableCell colSpan={2} />
             </TableRow></TableFooter>
           )}
-        </Table>
+        </Table>}
       </Card>
 
       <Dialog open={posting} onOpenChange={setPosting}>
@@ -146,7 +146,7 @@ function EmployeeForm({ row, candidates, onClose }: { row: Row | null; candidate
           <DialogTitle>{row ? `Gaji pokok ${row.employee}` : 'Tambah karyawan ke daftar gaji'}</DialogTitle>
           <DialogDescription>{row ? 'Berlaku untuk posting berikutnya; slip yang sudah diposting tidak berubah.' : 'Pilih kontak berperan Karyawan (tambahkan di Kontak bila belum ada).'}</DialogDescription>
         </DialogHeader>
-        <form id="employee-form" className="grid gap-4 sm:grid-cols-2"
+        <form id="employee-form" className="grid grid-cols-1 gap-4 sm:grid-cols-2"
           onSubmit={e => (e.preventDefault(), row ? form.put(route('shared.payroll.update', row.employeeId!), done) : form.post(route('shared.payroll.store'), done))}>
           {!row && (
             <Field label="Karyawan" required error={form.errors.contact_id} className="sm:col-span-2">

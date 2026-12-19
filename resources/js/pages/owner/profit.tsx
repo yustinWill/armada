@@ -145,7 +145,7 @@ export default function OwnerProfit({ perCompany, intercompany, tab: initial, sc
   return (
     <OwnerLayout title="Laba Rugi" active="Ikhtisar">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Tabs value={tab} onValueChange={v => setTab(String(v))}>
+        <Tabs value={tab} onValueChange={v => setTab(String(v))} className="min-w-0 max-w-full">
           <TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto">
             <TabsTrigger value="ALL">Gabungan</TabsTrigger>
             {perCompany.map(c => <TabsTrigger key={c.code} value={c.code}>{c.name}</TabsTrigger>)}

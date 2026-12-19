@@ -24,7 +24,7 @@ export function RateForm({ rate: r, bases, customers, customerId, onClose }: { r
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader><DialogTitle>{r ? 'Ubah tarif' : 'Tambah tarif'}</DialogTitle><DialogDescription>Tarif baru mulai berlaku pada tanggalnya; tarif lama tetap untuk tanggal sebelumnya.</DialogDescription></DialogHeader>
-        <form id="rate-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="rate-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {customers && <Field label="Pelanggan" required error={form.errors.customer_id}><Pick options={customers} value={d.customer_id} onChange={v => form.setData('customer_id', v as number | null)} /></Field>}
           <Field label="Berlaku mulai" required error={form.errors.valid_from}><Input type="date" value={d.valid_from} onChange={e => form.setData('valid_from', e.target.value)} /></Field>
           <Field label="Tarif (Rp per ton-km)" required error={form.errors.rate_ton_km}><Input type="number" value={d.rate_ton_km} onChange={e => form.setData('rate_ton_km', e.target.value)} /></Field>

@@ -149,7 +149,7 @@ function PayForm({ invoice: r, onClose }: { invoice: Invoice; onClose: () => voi
         </DialogHeader>
         <PaymentList items={r.payments} what={r.number} destroy={id => route('shared.payables.payments.destroy', { purchase: r.id, payment: id })} onDone={onClose} />
         {r.left > 0 && <form id="pay-form" onSubmit={e => (e.preventDefault(), form.post(route('shared.payables.pay', r.id), { preserveScroll: true, onSuccess: onClose }))}
-          className="grid gap-4 sm:grid-cols-2">
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Tanggal" required error={form.errors.date}><Input type="date" value={form.data.date} onChange={e => form.setData('date', e.target.value)} /></Field>
           <Field label="Jumlah (Rp)" required error={form.errors.amount}><Input type="number" inputMode="numeric" autoFocus value={form.data.amount} onChange={e => form.setData('amount', e.target.value)} /></Field>
           <Field label="Catatan" error={form.errors.note} className="sm:col-span-2"><Input value={form.data.note} placeholder="Mis. transfer BCA" onChange={e => form.setData('note', e.target.value)} /></Field>

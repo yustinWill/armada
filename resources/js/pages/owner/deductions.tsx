@@ -27,7 +27,7 @@ export default function OwnerDeductions({ rows }: { rows: Row[] }) {
 
   return (
     <OwnerLayout title="Potongan" active="Keuangan" withPeriod={false}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat icon={Scissors} label="Potong terbuka" value={rp(rows.reduce((s, r) => s + r.amount, 0))} note={`${groups.length} orang · ${rows.length} baris`} />
         {byNets.slice(0, 3).map(([nets, amount]) => <Stat key={nets} icon={ReceiptText} label={nets} value={rp(amount)} tone={nets.startsWith('Belum') ? 'warn' : undefined}
           note={`${groups.filter(g => g.rows[0].nets === nets).length} orang`} />)}

@@ -177,7 +177,7 @@ function TripForm({ trip, options: o, truckId, onClose }: { trip: Trip | null; o
           <DialogTitle>{trip ? `Ubah ${trip.number}` : 'Buat surat tugas'}</DialogTitle>
           <DialogDescription>Upah, uang jalan, dan tarif diambil dari master saat surat tugas terbit.</DialogDescription>
         </DialogHeader>
-        <form id="trip-form" onSubmit={e => (e.preventDefault(), submit(false))} className="grid gap-4 sm:grid-cols-3">
+        <form id="trip-form" onSubmit={e => (e.preventDefault(), submit(false))} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Tanggal" required error={form.errors.date}>
             <Input type="date" value={d.date} onChange={e => form.setData('date', e.target.value)} />
           </Field>
@@ -247,7 +247,7 @@ export function WeighForm({ trip, portPrice, onClose }: {
           <DialogTitle>Tiba {trip.number}</DialogTitle>
           <DialogDescription>{trip.truck} · {trip.driver} · {trip.route}{trip.pitKg !== null && ` · netto tambang ${num(trip.pitKg)} kg`}</DialogDescription>
         </DialogHeader>
-        <form id="weigh-form" onSubmit={e => (e.preventDefault(), form.post(route('hauling.trips.weigh', trip.id), { onSuccess: onClose }))} className="grid gap-4 sm:grid-cols-2">
+        <form id="weigh-form" onSubmit={e => (e.preventDefault(), form.post(route('hauling.trips.weigh', trip.id), { onSuccess: onClose }))} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {trip.pitKg === null && (
             <Field label="Netto tambang (kg)" required error={form.errors.pit_kg} hint="Belum diisi saat berangkat">
               <Input type="number" inputMode="numeric" value={d.pit_kg} onChange={e => form.setData('pit_kg', e.target.value)} />

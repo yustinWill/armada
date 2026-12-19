@@ -39,7 +39,7 @@ export default function HaulingSettings({ settings, history }: { settings: Setti
           <CardTitle className="flex items-center gap-2">Sopir & solar <InfoTip>Uang jalan dan harga solar berlaku untuk surat tugas dan klaim yang dibuat sesudah perubahan; yang lama tetap. Toleransi solar memakai angka terbaru.</InfoTip></CardTitle>
         </CardHeader>
         <CardContent>
-          <form id="settings-form" onSubmit={e => (e.preventDefault(), form.put(route('hauling.settings.update')))} className="grid gap-4 sm:grid-cols-2">
+          <form id="settings-form" onSubmit={e => (e.preventDefault(), form.put(route('hauling.settings.update')))} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {input('advance_pct', 'Uang jalan', 'Persen dari upah, dibayar saat berangkat dan dipotong di slip.', '%')}
             <div className="hidden sm:block" />
             {input('fuel_tolerance_pct', 'Toleransi solar', 'Persen dari standar liter rute.', '%')}

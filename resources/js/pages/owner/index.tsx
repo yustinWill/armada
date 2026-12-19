@@ -48,7 +48,7 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
 
       {/* two time bases, two sections (user, 2026-11-26): what the picker governs, and what is true today whatever it says */}
       <Section title="Periode" action={<OwnerPeriodPicker />}>
-        <div className="grid gap-5 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
           <Panel className="xl:col-span-2" title="Pendapatan, biaya dan laba" href={to('owner.profit')}
             badge={lossTrucks.length > 0 && <Badge variant="destructive" render={<Link href={inHauling('hauling.trucks.status', { tampil: 'laba' })} />}>{lossTrucks.length} truk rugi</Badge>}
             explain="Pendapatan periode ini dari perusahaan yang dipilih, lalu berapa persen jadi biaya dan berapa jadi laba. Laba Hauling = laba truk; Bengkel dan Kantin = penjualan − HPP.">
@@ -57,7 +57,7 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
           <Panel className="xl:col-span-3" title="Truk jalan per hari" href={inHauling('hauling.trucks.status')}
             explain="Semua truk × semua hari yang sudah lewat di periode ini. Berapa dari armada yang kerja tiap hari: angka di tanggal = berapa truk berbeda yang jalan (makin pekat makin banyak), titik oranye = ada truk di bengkel hari itu; – = tidak ada yang jalan. Arahkan ke tanggal untuk rit dan rinciannya. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka; sisanya nganggur."><FleetDays days={fleetDays} detail={dayDetail} /></Panel>
         </div>
-        <div className="grid gap-5 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
           <Panel className="xl:col-span-3" title="Rit dan tonase per hari" href={inHauling('hauling.trips.index', { tab: 'done' })}
             explain="Rit selesai dan tonase yang diangkut tiap hari di periode ini; batangnya rit (sumbu kiri), garisnya tonase (sumbu kanan). Klik sebuah batang untuk melihat surat tugas hari itu.">
             <RitTrend days={fleetDays} tonnes={tonnesByDay} />
@@ -67,7 +67,7 @@ export default function OwnerIndex({ perCompany, hauling, lossTrucks, overdue, s
             <RitSmoothed days={fleetDays} peak={ritPeak} routes={topRoutes} routeHref={(id, company) => route('hauling.routes.show', { company, route: id })} />
           </Panel>
         </div>
-        <div className="grid gap-5 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
           <Panel className="xl:col-span-3" title="Pelanggan terbesar" href={hl ? route('hauling.customers.index', { company: hl }) : to('owner.profit')}
             explain="Dari pelanggan mana pendapatan Hauling periode ini datang: lingkaran = porsi tiap pelanggan, totalnya di tengah; daftar di sampingnya, terbesar dulu, dengan pendapatan, persen dan jumlah rit. Lebih dari empat pelanggan, sisanya digabung jadi Lainnya. Totalnya sama dengan pendapatan truk di grafik atas. Klik nama untuk membuka halaman pelanggannya (rute, truk dan piutangnya ada di sana).">
 

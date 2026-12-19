@@ -93,7 +93,7 @@ export default function WorkOrderForm({ workOrder, options: o }: Props) {
     >
       <form id="wo-form" onSubmit={e => (e.preventDefault(), submit())} className="grid gap-5">
         <Card>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Kendaraan" required error={errors.vehicle_id} className="sm:col-span-2">
               <div className="flex gap-2">
                 <div className="flex-1"><Pick options={o.vehicles} value={d.vehicle_id} onChange={v => pickVehicle(v as number | null)} placeholder="Cari plat…" invalid={!!errors.vehicle_id} /></div>

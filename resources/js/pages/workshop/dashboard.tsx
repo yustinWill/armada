@@ -54,13 +54,13 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechani
     <AppLayout title="Dasbor" hideTitle>
       <NeedsAttention issues={k.zeroLines ? [{ title: 'Sparepart terjual tanpa HPP', count: `${num(k.zeroLines)} baris`, note: `${rp(k.zeroSales)} terjual tanpa harga beli di periode ini: margin terlalu tinggi`, href: route('shared.items.index', { flag: 'no_cost' }) }] : []} />
       <Section title="Saat ini" live note="Tidak tergantung periode.">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Stat icon={Wrench} label="Di bengkel sekarang" value={num(k.open)} note={`${k.working} dikerjakan · ${k.open - k.working} menunggu`} tone={k.open - k.working ? 'warn' : undefined} href={route('workshop.board.index')} />
           <Stat icon={HandCoins} label="Piutang belum lunas" value={jt(k.credit + k.potong)} note={`kredit ${rp(k.credit)} · potong ${rp(k.potong)}`} sub={k.creditHauling > 0 ? `${jt(k.creditHauling)} dari Hauling (antarperusahaan)` : undefined} href={route('workshop.receivables.index')} />
           <Stat icon={PackageX} label="Stok di bawah minimum" value={num(k.lowStock)} note="suku cadang, termasuk yang habis / minus" tone={k.lowStock ? 'bad' : undefined} href={route('shared.items.index', { flag: 'low' })} />
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
           <Card className="xl:col-span-3">
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><Wrench className="size-4" /> Di bengkel sekarang <InfoTip>Urut dari yang paling lama masuk. Lama tinggal berwarna kuning berarti sudah lebih dari 3 hari.</InfoTip></CardTitle>
@@ -113,7 +113,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechani
       </Section>
 
       <Section title="Periode" action={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat icon={ShoppingBasket} label="Penjualan" value={jt(k.sales)} note={`${k.orders} WO · jasa ${rp(k.services)}`} href={done} change={compare && <Change now={k.sales} before={compare.sales} />} />
           <Stat icon={Percent} label="Margin barang" value={k.partMargin === null ? '–' : num(k.partMargin * 100, 1) + '%'}
             note={k.partCover === null ? 'belum ada penjualan barang' : `harga belinya diketahui untuk ${num(k.partCover * 100, 0)}% penjualan barang`} tone={k.partCover !== null && k.partCover < 0.8 ? 'warn' : undefined} />
@@ -122,7 +122,7 @@ export default function Dashboard({ scope, periods, kpis: k, inWorkshop, mechani
             note={k.net === null ? 'pilih satu periode atau satu bulan penuh' : 'setelah komisi, gaji dan biaya operasional'} />
         </div>
         {compare && <p className="-mt-1 text-right text-xs text-muted-foreground">Perubahan penjualan dibanding {compare.label}</p>}
-        <div className="grid gap-5 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
           <Card className="xl:col-span-3">
             <CardHeader>
               <CardTitle>Penjualan per hari</CardTitle>

@@ -35,7 +35,7 @@ export function VehicleForm({ vehicle, options: o, onClose, onSaved }: {
           <DialogTitle>{vehicle ? `Ubah ${vehicle.code}` : 'Tambah kendaraan'}</DialogTitle>
           <DialogDescription>Internal = truk Hauling kita; WO-nya ditagihkan ke Hauling yang menjalankannya sebagai biaya truk.</DialogDescription>
         </DialogHeader>
-        <form id="vehicle-form" onSubmit={e => (e.preventDefault(), e.stopPropagation(), submit())} className="grid gap-4 sm:grid-cols-2">
+        <form id="vehicle-form" onSubmit={e => (e.preventDefault(), e.stopPropagation(), submit())} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Kode / plat" required error={form.errors.code} hint="Diseragamkan: hrn12 = HRN 12">
             <Input autoFocus value={form.data.code} placeholder="KT 1234 XY" onChange={e => form.setData('code', e.target.value)} onBlur={e => form.setData('code', plate(e.target.value))} />
           </Field>

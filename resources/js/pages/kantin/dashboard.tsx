@@ -104,7 +104,7 @@ export default function Dashboard({ scope, periods, sum, top, pay, noted, costs,
     >
       <PriceNotice items={overpriced} />
       <Section title="Saat ini" live note="Tidak tergantung periode.">
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Card className="gap-0 pb-0">
             <CardHeader className="pb-3">
               <CardTitle>Siapa berutang</CardTitle>
@@ -149,7 +149,7 @@ export default function Dashboard({ scope, periods, sum, top, pay, noted, costs,
       </Section>
 
       <Section title="Periode" action={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Kpi icon={ShoppingBasket} label="Penjualan" value={jt(sum.amount)} note={`${num(sum.count)} nota · ${sum.days} hari`} href={profit} change={compare && <Change now={sum.amount} before={compare.amount} />} />
           <Kpi icon={Percent} label="Laba kotor" value={jt(sum.margin)} note={`HPP ${jt(sum.hpp)}${pct}`} tone={sum.margin < 0 ? 'bad' : undefined} href={profit} change={compare && <Change now={sum.margin} before={compare.margin} />} />
           <Kpi icon={Receipt} label="Biaya operasional" value={jt(costs.operating)} note={sum.amount ? `${num((costs.operating / sum.amount) * 100, 1)}% dari penjualan` : undefined}
@@ -158,7 +158,7 @@ export default function Dashboard({ scope, periods, sum, top, pay, noted, costs,
             note={costs.net === null ? 'pilih satu periode atau satu bulan penuh' : 'setelah gaji dan biaya operasional'} href={costs.net === null ? undefined : profit} />
         </div>
         {compare && <p className="-mt-1 text-right text-xs text-muted-foreground">Perubahan dibanding {compare.label}</p>}
-        <div className="grid gap-5 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
           <Panel title="Penjualan per hari" className="xl:col-span-3"
             explain={<>Penjualan (nota kasir dan rekap harian dari sheet) dan laba kotor tiap hari yang sudah lewat; hari ini belum dihitung.{can('reports') && ' Klik batang: Laba Rugi periode hari itu, rinci per hari.'}</>}>
               <ChartContainer config={chartConfig} className="h-64 w-full">

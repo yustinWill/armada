@@ -55,7 +55,7 @@ export default function PurchaseForm({ purchase, options: o }: Props) {
     >
       <form id="purchase-form" onSubmit={e => (e.preventDefault(), submit())} className="grid gap-5">
         <Card>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Tanggal" required error={errors.date}>
               <Input type="date" value={d.date} onChange={e => form.setData('date', e.target.value)} />
             </Field>

@@ -85,7 +85,7 @@ export default function TripShow({ trip: t, portPrice }: { trip: Trip; portPrice
         { label: 'Upah sopir', value: rp(t.wage), note: t.lark ? 'dibayar di Lark' : `uang jalan ${rp(t.advance)}, sisa ${rp(t.wage - t.advance)} di slip` },
         { label: 'Solar', value: t.portLiters === null ? '–' : `${num(t.portLiters)} L`, note: `standar rute ${num(t.standard)} L${t.portLiters !== null ? ` · nota ${rp(t.portFuelAmount)}` : ''}` },
       ]} />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Berangkat</CardTitle><CardDescription>{t.lark ? LARK : <>Dicatat di pit · {who(t.departed)}</>}</CardDescription></CardHeader>
           <CardContent className="grid gap-4">

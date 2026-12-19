@@ -99,7 +99,7 @@ export default function DriverShow({ driver: d, scope, periods, days, trips, cla
         { label: 'Masih berutang · hari ini', value: rp(owes.potong + owes.kantin), tone: owes.potong + owes.kantin > 0 ? 'bad' : undefined, note: `potongan ${rp(owes.potong)} · kantin ${rp(owes.kantin)}` },
       ]} />
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2">Hitungan <InfoTip>Dari mana tiap angka di Produktivitas Sopir berasal.</InfoTip></CardTitle></CardHeader>
           <CardContent>

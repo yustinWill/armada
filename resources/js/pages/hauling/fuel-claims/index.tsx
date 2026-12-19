@@ -193,7 +193,7 @@ function ClaimForm({ claim, options, settings, truckId, onClose }: { claim: Clai
           <DialogTitle>{claim ? `Ubah ${claim.number}` : 'Klaim solar baru'}</DialogTitle>
           <DialogDescription>Satu klaim bisa mencakup beberapa ritase truk yang sama.</DialogDescription>
         </DialogHeader>
-        <form id="claim-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-4">
+        <form id="claim-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <Field label="Tanggal" required error={form.errors.date}><Input type="date" value={d.date} onChange={e => form.setData('date', e.target.value)} /></Field>
           <Field label="Truk" required error={form.errors.truck_id} className="sm:col-span-2">
             <Pick options={options.trucks} value={d.truck_id} onChange={v => form.setData('truck_id', v as number | null)} placeholder="Cari truk…" />

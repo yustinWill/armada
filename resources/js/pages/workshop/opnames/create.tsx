@@ -34,7 +34,7 @@ export default function CreateOpname({ parts }: { parts: Part[] }) {
       </>}>
       <form id="opname-form" onSubmit={e => (e.preventDefault(), counted ? setConfirming(true) : form.post(route('shared.opnames.store')))} className="grid gap-5">
         <Card>
-          <CardContent className="grid gap-4 sm:grid-cols-3">
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Tanggal hitung" required error={errors.date}><Input type="date" max={today()} value={form.data.date} onChange={e => form.setData('date', e.target.value)} /></Field>
             <Field label="Dihitung oleh" error={errors.counted_by} className="sm:col-span-2">
               <Input value={form.data.counted_by} placeholder="Mis. nama yang menghitung" onChange={e => form.setData('counted_by', e.target.value)} />

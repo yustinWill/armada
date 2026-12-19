@@ -54,7 +54,7 @@ function CompanyForm({ company: c, kinds, periodCodes, onClose }: { company: Com
           <DialogTitle>{c ? `Ubah ${c.name}` : 'Tambah perusahaan'}</DialogTitle>
           <DialogDescription>{c ? 'Kode dan jenis tidak bisa diubah.' : 'Perusahaan baru mendapat semua periode dari yang dipilih, dengan tanggal yang sama seperti perusahaan lain. Pengguna dan perannya diatur di Pengguna & peran.'}</DialogDescription>
         </DialogHeader>
-        <form id="company-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="company-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {!c && <Field label="Kode" required error={form.errors.code} hint="Huruf besar dan angka, 2–8 karakter; menjadi alamat /KODE">
             <Input className="font-mono" value={d.code} onChange={e => form.setData('code', e.target.value.toUpperCase())} />
           </Field>}

@@ -85,7 +85,7 @@ function CostForm({ cost, kinds, onClose }: { cost: Cost | null; kinds: Option[]
           <DialogTitle>{cost ? `Ubah ${cost.number}` : 'Catat biaya'}</DialogTitle>
           <DialogDescription>Masuk ke Laba Rugi pada periode tanggalnya.</DialogDescription>
         </DialogHeader>
-        <form id="cost-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="cost-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Tanggal" required error={form.errors.date}><Input type="date" value={d.date} onChange={e => form.setData('date', e.target.value)} /></Field>
           <Field label="Jenis" required error={form.errors.kind}>
             <Select items={kinds} value={d.kind || null} onValueChange={v => form.setData('kind', String(v ?? ''))}>

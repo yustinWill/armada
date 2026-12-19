@@ -58,7 +58,7 @@ function UserForm({ user: u, companies, roles, onClose }: { user: User | null; c
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader><DialogTitle>{u ? `Ubah ${u.name}` : 'Tambah pengguna'}</DialogTitle><DialogDescription>Sopir dan mekanik tidak perlu akun; mereka cukup sebagai kontak.</DialogDescription></DialogHeader>
-        <form id="user-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="user-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nama" required error={form.errors.name}><Input value={d.name} onChange={e => form.setData('name', e.target.value)} /></Field>
           <Field label="Email" required error={form.errors.email}><Input type="email" value={d.email} onChange={e => form.setData('email', e.target.value)} /></Field>
           <Field label={u ? 'Kata sandi baru' : 'Kata sandi'} required={!u} error={form.errors.password} hint={u ? 'Kosongkan bila tidak diganti' : 'Minimal 8 karakter'}>
