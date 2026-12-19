@@ -10,6 +10,7 @@ export default {
         'Lihat bagian **Saat ini** di atas. Isinya tidak ikut periode yang dipilih.',
         'Centang perusahaan yang ingin dihitung untuk melihat total, umur dan pelanggan penunggak terbesarnya.',
         'Klik nama perusahaan untuk membuka halaman piutangnya, atau nama pelanggan untuk membuka daftar **Piutang** yang sudah dicari ke pelanggan itu.',
+        'Di bawah total, label merah menunjukkan yang lewat jatuh tempo. Label kuning menunjukkan potong yang belum terpotong dari slip, settlement atau komisi; klik untuk membuka **Potongan**.',
       ],
     },
     {

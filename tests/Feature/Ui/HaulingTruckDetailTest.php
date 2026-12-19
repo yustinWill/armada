@@ -190,6 +190,13 @@ class HaulingTruckDetailTest extends TestCase
         $this->assertSame(Trip::whereBetween('date', [$current->starts_on->toDateString(), $current->ends_on->toDateString()])->count(), $count("&period={$current->id}"));
         $this->assertSame(Trip::whereBetween('date', ['2026-10-01', '2026-10-05'])->count(), $count('&view=range&from=2026-10-05&to=2026-10-01'), 'a range either way round');
         $this->get('/HL/surat-tugas')->assertInertia(fn (Page $p) => $p->where('scope.view', 'all')->where('scope.label', 'Semua waktu'));
+
+        // a tab's badge counts within the range on screen (user, 2026-12-19: "Menunggu tiba 3" over an empty day)
+        $day = Trip::where('status', 'done')->value('date')->toDateString();
+        $this->get("/HL/surat-tugas?tab=open&view=range&from={$day}&to={$day}")->assertInertia(fn (Page $p) => $p
+            ->where('counts.open', fn ($n) => (int) $n === Trip::where('status', 'open')->whereBetween('date', [$day, $day])->count())
+            ->where('counts.done', fn ($n) => (int) $n === Trip::where('status', 'done')->whereBetween('date', [$day, $day])->count())
+            ->where('trips.total', Trip::where('status', 'open')->whereBetween('date', [$day, $day])->count()));
     }
 
     public function test_status_truk_lists_the_whole_fleet_and_opens_on_the_status_asked(): void

@@ -46,7 +46,9 @@ class TripController extends Controller
                     'shrink' => $t->shrinkPct(), 'shrinkTolerance' => $t->shrink_tolerance_pct, 'shrinkOver' => $t->isShrinkOver(),
                     'advance' => $t->advance, 'income' => $t->income,
                 ]),
-            'counts' => Trip::selectRaw("SUM(status = 'open') open, SUM(status = 'done') done, COUNT(*) total")->first(),
+            // within the range on screen, so a tab's badge is what that tab lists
+            'counts' => Trip::selectRaw("SUM(status = 'open') open, SUM(status = 'done') done, COUNT(*) total")
+                ->when($from, fn ($q) => $q->whereBetween('date', [$from, $to]))->first(),
             'filters' => ['tab' => $tab, 'q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')] + $request->only('view', 'period', 'from', 'to'),
             'scope' => Scope::prop($view, $period, $from, $to),
             'periods' => Scope::periods(),

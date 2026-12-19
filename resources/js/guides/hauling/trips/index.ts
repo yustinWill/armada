@@ -42,6 +42,7 @@ export default {
     ['Pendapatan', 'Ton yang ditagih × jarak rute × tarif per ton-km pelanggan yang berlaku pada tanggal surat tugas. Ton yang ditagih memakai netto tambang atau netto tujuan, sesuai dasar timbang di kontrak pelanggan.'],
   ],
   notes: [
+    'Angka di setiap tab menghitung rentang tanggal yang sedang dipilih. Pindah tab kembali ke **Semua waktu**.',
     'Upah, uang jalan dan tarif diambil dari master saat surat tugas terbit; mengubah master sesudahnya tidak mengubah surat tugas yang sudah ada.',
     'Surat tugas di periode yang sudah dikunci tidak bisa diubah lagi.',
     'Pilih periode atau rentang di kanan atas tabel untuk melihat rit periode lain.',

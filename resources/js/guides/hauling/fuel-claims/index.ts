@@ -44,6 +44,7 @@ export default {
     ['Melewati batas', 'Centang untuk hanya menampilkan klaim di atas standar + toleransi.'],
   ],
   notes: [
+    'Angka di setiap tab menghitung rentang tanggal yang sedang dipilih. Pindah tab kembali ke **Semua waktu**.',
     'Hanya klaim yang masih **Menunggu** yang bisa diubah (ikon pensil).',
     'Setujui dan Potong dibatalkan dari halaman klaimnya (**Batal keputusan**), selama potongannya belum masuk slip sopir.',
     'Satu ritase hanya bisa masuk satu klaim.',

@@ -93,7 +93,7 @@ export default function FuelClaims({ claims, counts, bulk, filters, periods, sco
       </>}>
       <DataTable rows={claims} columns={columns} filters={filters} searchPlaceholder="Cari no., truk, sopir…"
         toolbar={<>
-          <Tabs value={filters.tab} onValueChange={v => reload({ tab: String(v) })}>
+          <Tabs value={filters.tab} onValueChange={v => reload({ tab: String(v), view: undefined, period: undefined, from: undefined, to: undefined })}>
             <TabsList>
               <TabsTrigger value="pending">Menunggu <Badge variant="secondary" className="ml-1">{num(counts.pending)}</Badge></TabsTrigger>
               <TabsTrigger value="approved">Disetujui</TabsTrigger>
