@@ -106,12 +106,13 @@ export default function Debts({ rows, totals: t, filters, notes, settled }: Prop
                     <TableRow key={s.id}>
                       <TableCell className="align-top whitespace-nowrap"><Link href={route('kantin.sales.show', s.id)} className="font-mono text-xs hover:underline">{s.number}</Link><div className="text-xs text-muted-foreground">{s.dateLabel}</div></TableCell>
                       <TableCell className="whitespace-normal">{s.items}</TableCell>
-                      <TableCell><span className={statusClass(s.payment)}>{s.status}</span></TableCell>
+                      {/* the same badge on every row: on a phone it only pushed the amount off the screen */}
+                      <TableCell className="hidden sm:table-cell"><span className={statusClass(s.payment)}>{s.status}</span></TableCell>
                       <TableCell className="text-right font-medium tabular-nums">{rp(s.total)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
-                <TableFooter><TableRow><TableCell colSpan={3}>Total</TableCell><TableCell className="text-right tabular-nums">{rp(open?.credit)}</TableCell></TableRow></TableFooter>
+                <TableFooter><TableRow><TableCell colSpan={2}>Total</TableCell><TableCell className="hidden sm:table-cell" /><TableCell className="text-right tabular-nums">{rp(open?.credit)}</TableCell></TableRow></TableFooter>
               </Table>
             </div>
           )}
