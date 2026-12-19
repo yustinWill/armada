@@ -16,7 +16,7 @@ export default {
     {
       title: 'Melihat satu periode atau satu bulan',
       steps: [
-        'Di bagian **Periode**, buka pilihan di kanan atas lalu pilih **Per periode** (setengah bulan) atau **Per bulan**.',
+        'Bagian **Periode** terbuka pada bulan berjalan. Buka pilihan di kanan atas untuk **Per periode** (setengah bulan) atau bulan lain.',
         'Pilih periodenya. Semua kartu di bawahnya berubah mengikutinya.',
         'Klik sebuah batang, baris atau judul kartu untuk membuka halaman yang menjelaskan angka itu (Laba Rugi, Kinerja Truk, Surat Tugas atau Pelanggan).',
       ],

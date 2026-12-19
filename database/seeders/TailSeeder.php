@@ -25,7 +25,11 @@ use App\Models\Shared\PaySlip;
 use App\Models\Workshop\Commission;
 use App\Models\User;
 use App\Models\Workshop\Vehicle;
+use App\Models\Workshop\Opname;
 use App\Models\Workshop\WorkOrder;
+use App\Models\ChangeLog;
+use App\Models\Hauling\Route;
+use Illuminate\Support\Facades\Auth;
 use App\Services\Numbers;
 use App\Services\Payroll;
 use App\Services\Workshop\Commissions;
@@ -79,6 +83,7 @@ class TailSeeder extends Seeder
         $ws = Company::where('code', Company::WORKSHOP)->firstOrFail();
         $kt = Company::where('code', Company::KANTIN)->firstOrFail();
 
+        $this->fillPriceGaps($ws, $kt);
         $this->restock($ws, WorkOrder::withoutGlobalScopes()->where('company_id', $ws->id)->where('number', 'like', 'TA-%')->with('lines')->get()->flatMap->lines, 0.9);
         $this->settleSeptember($ws);
         $this->restock($kt, Sale::withoutGlobalScopes()->where('company_id', $kt->id)->with('lines')->get()->flatMap->lines, 0.6);
@@ -89,6 +94,9 @@ class TailSeeder extends Seeder
         $this->roster($hl, $ws, $kt);
         $this->closeAll($hl, $ws, $kt);
         $this->invoices($hl);
+        $this->settleWorkshop($ws);
+        $this->opnames($ws, $kt);
+        $this->changes($hl, $ws, $kt);
     }
 
     /**
@@ -124,10 +132,17 @@ class TailSeeder extends Seeder
             $purchase->post();
             // paid a day or two either side of the due date if that is before today; one week part-paid, one forgotten (late today)
             [$after, $share] = [$terms - 3 + ($w % 5), $w === 1 ? 0.6 : 1.0];
-            $forgotten = $w === ($workshop ? 4 : 6);
+            $forgotten = ! $workshop && $w === 6; // one small kantin bill, late today
+            if ($workshop && $w === 4) {
+                $after = $terms + 27; // the workshop's one paid a month late
+            }
             if ($credit && ! $forgotten && Carbon::parse($date)->addDays($after)->lt(self::TODAY)) {
-                PurchasePayment::create(['purchase_id' => $purchase->id, 'date' => Carbon::parse($date)->addDays($after)->toDateString(),
-                    'amount' => $share < 1 ? round($purchase->fresh()->total * $share, -3) : $purchase->fresh()->total, 'note' => $share < 1 ? 'Cicilan' : 'Lunas']);
+                $total = $purchase->fresh()->total;
+                $first = $share < 1 ? round($total * $share, -3) : $total;
+                PurchasePayment::create(['purchase_id' => $purchase->id, 'date' => Carbon::parse($date)->addDays($after)->toDateString(), 'amount' => $first, 'note' => $share < 1 ? 'Cicilan' : 'Lunas']);
+                if ($share < 1 && Carbon::parse($date)->addDays($after + 25)->lt(self::TODAY)) {
+                    PurchasePayment::create(['purchase_id' => $purchase->id, 'date' => Carbon::parse($date)->addDays($after + 25)->toDateString(), 'amount' => $total - $first, 'note' => 'Lunas']);
+                }
             }
         }
     }
@@ -139,11 +154,26 @@ class TailSeeder extends Seeder
     private function settleSeptember(Company $ws): void
     {
         $pay = ['PB-2609-0001' => [['2026-10-21', null]], 'PB-2609-0002' => [['2026-10-24', null]], 'PB-2609-0004' => [['2026-10-27', null]],
-            'PB-2609-0005' => [['2026-11-05', null]], 'PB-2609-0007' => [['2026-10-21', 30000000], ['2026-11-05', 10000000]]];
+            'PB-2609-0005' => [['2026-11-05', null]], 'PB-2609-0007' => [['2026-10-21', 30000000], ['2026-11-05', 10000000], ['2026-11-20', 7750000]]];
         foreach (Purchase::withoutGlobalScopes()->where('company_id', $ws->id)->whereIn('number', array_keys($pay))->get() as $purchase) {
             foreach ($pay[$purchase->number] as [$date, $amount]) {
                 PurchasePayment::create(['purchase_id' => $purchase->id, 'date' => $date, 'amount' => $amount ?? $purchase->total, 'note' => $amount ? 'Cicilan' : 'Lunas']);
             }
+        }
+    }
+
+    /**
+     * The sheet's price gaps, mended from Okt on as a shop would once it noticed: the parts Lark had no purchase price for
+     * get one (70 % of the selling price, as the priced parts run), so the replay buys them and their HPP is known; the five
+     * drinks Lark sold below cost get a selling price a quarter above cost. September keeps what the sheet had.
+     */
+    private function fillPriceGaps(Company $ws, Company $kt): void
+    {
+        foreach (Item::where('company_id', $ws->id)->where('kind', '!=', 'service')->where('sell_price', '>', 0)->where(fn ($q) => $q->whereNull('buy_price')->orWhere('buy_price', 0))->get() as $item) {
+            $item->update(['buy_price' => round($item->sell_price * 0.7, -3)]);
+        }
+        foreach (Item::where('company_id', $kt->id)->where('sell_price', '>', 0)->whereColumn('buy_price', '>', 'sell_price')->get() as $item) {
+            $item->update(['sell_price' => ceil($item->buy_price * 1.25 / 500) * 500]);
         }
     }
 
@@ -277,6 +307,22 @@ class TailSeeder extends Seeder
         $cheap = $templates->filter(fn ($t) => $t->total < 1500000)->values();
         $heavy = $templates->filter(fn ($t) => $t->total > 5000000)->values();
         $outside = Vehicle::where('company_id', $ws->id)->whereIn('code', ['KT 8812 AB', 'KT 1934 CD'])->get()->values();
+        // a truck comes in as often as it runs (its rit 15–27 Okt), not on the truck September's job was on: replaying the same
+        // overhaul on one truck every two weeks drowned the mitra trucks' profit (user, 2026-12-19); its usual driver brings it
+        $vehicles = Vehicle::where('company_id', $ws->id)->get()->keyBy('code');
+        $use = Trip::withoutGlobalScopes()->whereBetween('date', ['2026-10-15', '2026-10-27'])->with('truck')->get()->groupBy('truck_id')
+            ->map(fn ($t) => ['vehicle' => $vehicles[$t->first()->truck->code] ?? null, 'driver' => $t->countBy('driver_id')->sortDesc()->keys()->first(), 'n' => $t->count()])
+            ->filter(fn ($u) => $u['vehicle'])->values();
+        $truck = function () use ($use) {
+            $x = $this->rnd() * $use->sum('n');
+            foreach ($use as $u) { // a plain loop: an arrow fn would subtract from a copy of $x and always land on the last truck
+                if (($x -= $u['n']) <= 0) {
+                    return $u;
+                }
+            }
+
+            return $use->last();
+        };
         $stays = [];
         $k = 0;
 
@@ -288,14 +334,15 @@ class TailSeeder extends Seeder
                 $external = $k % 5 === 0;
                 $long = ! $external && $k % 13 === 0;
                 $t = $external ? $cheap[$k % $cheap->count()] : ($long ? $heavy[$k % $heavy->count()] : $templates[$k % $templates->count()]);
-                $vehicle = $external ? $outside[$k % $outside->count()] : $t->vehicle;
+                $in = $external ? null : $truck();
+                $vehicle = $external ? $outside[$k % $outside->count()] : $in['vehicle'];
                 $r = $this->rnd();
                 $nights = $long ? 4 + ($k % 3) : ($external ? 0 : ($r < 0.6 ? 0 : ($r < 0.8 ? 1 : ($r < 0.92 ? 2 : 3))));
                 $nights = min($nights, (int) $d->diffInDays(self::day(-1))); // finished by yesterday at the latest, never later today
                 $payment = $external ? ($k % 2 ? 'cash' : 'credit') : 'credit';
                 $wo = WorkOrder::create([
                     'company_id' => $ws->id, 'number' => Numbers::next(WorkOrder::class, $ws->id, 'WO', $date), 'vehicle_id' => $vehicle->id,
-                    'contact_id' => $external ? $vehicle->contact_id : null, 'driver_id' => $external ? null : $t->driver_id,
+                    'contact_id' => $external ? $vehicle->contact_id : null, 'driver_id' => $external ? null : $in['driver'],
                     'in_at' => BusinessTime::at("$date 08:00"), 'out_at' => BusinessTime::at($d->copy()->addDays($nights)->toDateString().' 16:00'),
                     'payment' => $payment,
                 ]);
@@ -306,10 +353,6 @@ class TailSeeder extends Seeder
                 $wo->post();
                 if ($external && $payment === 'credit' && $date < self::day(-40)) {
                     $wo->receipts()->create(['date' => $wo->out_at->toDateString(), 'amount' => round($wo->total / 2, -3), 'note' => 'Cicilan']);
-                }
-                $out = Carbon::parse(BusinessTime::day($wo->out_at, 'Y-m-d'));
-                if (! $external && $out->copy()->addMonthNoOverflow()->day(10)->lt(self::TODAY)) { // Hauling settles a month's Bengkel bills on the 10th of the next month
-                    $wo->receipts()->create(['date' => $out->copy()->addMonthNoOverflow()->day(10)->toDateString(), 'amount' => $wo->total, 'note' => 'Lunas (transfer Hauling)']);
                 }
                 for ($n = 0; $n <= $nights && $nights > 0 && ! $external; $n++) { // overnight = off the road; a same-day visit still ran
                     $stays[$vehicle->code][$d->copy()->addDays($n)->toDateString()] = true;
@@ -370,20 +413,26 @@ class TailSeeder extends Seeder
 
     /**
      * Every closed period invoiced at its end (due 30 days on), paid the way the three customers pay, so every state is in view
-     * today: the first customer always late and part-paying, the others paying near the due date; Des periode 1 just due (one
-     * late), Des periode 2 not yet due (one paid early). Jan periode 1 is not closed yet, so not invoiced.
+     * today: the first customer pays late but pays (Nov periode 2 half paid, Des periode 1 two days late), the others near the due
+     * date; Des periode 2 not yet due (one paid early). Jan periode 1 is not closed yet, so not invoiced.
      */
     private function invoices(Company $hl): void
     {
+        // September's invoices (from the sheet, part-paid in October) were settled in November
+        foreach (Invoice::where('period_id', Period::where('company_id', $hl->id)->where('code', '2026-09-P2')->value('id'))->withSum('payments', 'amount')->get() as $invoice) {
+            if (($left = round($invoice->amount - $invoice->payments_sum_amount, 2)) > 0) {
+                InvoicePayment::create(['invoice_id' => $invoice->id, 'date' => '2026-11-25', 'method' => 'transfer', 'note' => 'Lunas', 'amount' => $left]);
+            }
+        }
         foreach (self::closed($hl) as $code) {
             Invoice::generate(Period::where('company_id', $hl->id)->where('code', $code)->firstOrFail());
         }
         // period => per invoice (in customer order): [[date, share of the invoice, note], ...]
-        $plan = [
-            '2026-10-P1' => [[['2026-11-12', 0.4, 'Cicilan ke-1'], ['2026-12-05', 0.3, 'Cicilan ke-2']], [['2026-11-12', 1, 'Lunas']], [['2026-11-13', 1, 'Lunas']]],
-            '2026-10-P2' => [[['2026-11-20', 0.25, 'Cicilan ke-1']], [['2026-11-28', 1, 'Lunas']], [['2026-12-01', 0.5, 'Cicilan ke-1'], ['2026-12-10', 0.5, 'Lunas']]],
-            '2026-11-P1' => [[['2027-01-05', 0.5, 'Cicilan ke-1']], [['2026-12-12', 1, 'Lunas']], [['2026-12-14', 0.6, 'Cicilan ke-1'], ['2027-01-08', 0.4, 'Lunas']]],
-            '2026-11-P2' => [[['2027-01-08', 0.3, 'Cicilan ke-1']], [['2026-12-16', 1, 'Lunas']], [['2026-12-30', 1, 'Lunas']]],
+        $plan = [ // the first customer pays two to four weeks late but pays; the others near the due date
+            '2026-10-P1' => [[['2026-11-12', 0.4, 'Cicilan ke-1'], ['2026-12-02', 0.6, 'Lunas']], [['2026-11-12', 1, 'Lunas']], [['2026-11-13', 1, 'Lunas']]],
+            '2026-10-P2' => [[['2026-11-20', 0.25, 'Cicilan ke-1'], ['2026-12-18', 0.75, 'Lunas']], [['2026-11-28', 1, 'Lunas']], [['2026-12-01', 0.5, 'Cicilan ke-1'], ['2026-12-10', 0.5, 'Lunas']]],
+            '2026-11-P1' => [[['2027-01-05', 1, 'Lunas']], [['2026-12-12', 1, 'Lunas']], [['2026-12-14', 0.6, 'Cicilan ke-1'], ['2027-01-08', 0.4, 'Lunas']]],
+            '2026-11-P2' => [[['2027-01-08', 0.5, 'Cicilan ke-1']], [['2026-12-16', 1, 'Lunas']], [['2026-12-30', 1, 'Lunas']]],
             '2026-12-P1' => [[], [['2027-01-12', 1, 'Lunas']], [['2027-01-13', 1, 'Lunas']]],
             '2026-12-P2' => [[], [['2027-01-14', 1, 'Lunas']], []],
         ];
@@ -442,6 +491,62 @@ class TailSeeder extends Seeder
                 }
                 $cp->update(['closed_at' => $paid(3)]);
             }
+        }
+    }
+
+    /**
+     * What is owed to the Bengkel, settled as it would be: Hauling pays a month's bills on the 10th of the next month (the
+     * sheet's September jobs too); an outside customer on credit pays the rest four weeks after the job.
+     */
+    private function settleWorkshop(Company $ws): void
+    {
+        foreach (WorkOrder::withoutGlobalScopes()->where('company_id', $ws->id)->whereNull('source')->where('payment', 'credit')->whereNotNull('out_at')->withSum('receipts', 'amount')->get() as $wo) {
+            $left = round($wo->total - $wo->receipts_sum_amount, 2);
+            $out = Carbon::parse(BusinessTime::day($wo->out_at, 'Y-m-d'));
+            $date = $wo->contact_id ? $out->copy()->addDays(28) : $out->copy()->addMonthNoOverflow()->day(10);
+            if ($left > 0 && $date->lt(self::TODAY)) {
+                $wo->receipts()->create(['date' => $date->toDateString(), 'amount' => $left, 'note' => $wo->contact_id ? 'Lunas' : 'Lunas (transfer Hauling)']);
+            }
+        }
+    }
+
+    /** A year-end count in the Bengkel and the Kantin: most lines tally, a few short, one over. */
+    private function opnames(Company $ws, Company $kt): void
+    {
+        foreach ([[$ws, 'Kepala gudang'], [$kt, 'Juru masak']] as [$company, $by]) {
+            $date = '2026-12-31';
+            $items = Item::where('company_id', $company->id)->where('kind', '!=', 'service')->orderBy('id')->get()->filter(fn (Item $i) => $i->onHand($date) >= 3)->take(12)->values();
+            $opname = Opname::create(['company_id' => $company->id, 'date' => $date, 'counted_by' => $by, 'number' => Numbers::next(Opname::class, $company->id, 'OP', $date)]);
+            foreach ($items as $i => $item) {
+                $diff = $i === 3 ? -2 : ($i === 7 ? 1 : ($i % 5 === 0 ? -1 : 0));
+                $opname->lines()->create(['item_id' => $item->id, 'counted_qty' => $item->onHand($date) + $diff, 'system_qty' => 0, 'diff' => 0]);
+            }
+            $opname->post();
+        }
+    }
+
+    /** A few corrections by the people who use it, so Riwayat Perubahan has something to show: done signed in, then dated. */
+    private function changes(Company $hl, Company $ws, Company $kt): void
+    {
+        $as = fn (string $email) => Auth::setUser(User::where('email', $email)->firstOrFail());
+        $since = ChangeLog::max('id') ?? 0;
+        $trips = Trip::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'done')->whereNull('slip_id')->orderByDesc('date')->take(2)->get();
+        $as('admin.hauling@armada.test');
+        $trips[0]->update(['do_number' => $trips[0]->do_number.'A']); // a mistyped DO
+        $as('hauling@armada.test');
+        $trips[1]->update(['destination_kg' => $trips[1]->destination_kg - 120]); // the port's ticket, not the driver's note
+        $as('bengkel@armada.test');
+        $part = Item::where('company_id', $ws->id)->where('kind', 'part')->where('sell_price', '>', 0)->orderBy('id')->first();
+        $part?->update(['sell_price' => round($part->sell_price * 1.05, -3)]);
+        $as('kantin@armada.test');
+        $food = Item::where('company_id', $kt->id)->where('sell_price', '>', 0)->orderBy('id')->first();
+        $food?->update(['sell_price' => $food->sell_price + 1000]);
+        $as('owner@armada.test');
+        $route = Route::where('company_id', $hl->id)->orderBy('id')->first();
+        $route?->update(['default_wage' => $route->default_wage + 5000]); // the new upah from the next Surat Tugas on
+        Auth::forgetUser();
+        foreach (ChangeLog::where('id', '>', $since)->orderBy('id')->get() as $n => $log) {
+            $log->forceFill(['created_at' => BusinessTime::at(self::day(-1 - intdiv($n, 2)).sprintf(' %02d:%02d', 9 + $n, 10 * $n % 60))])->saveQuietly();
         }
     }
 

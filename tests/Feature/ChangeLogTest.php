@@ -21,7 +21,11 @@ class ChangeLogTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+        $this->seeded = ChangeLog::pluck('user_id');
+        ChangeLog::query()->delete(); // each test starts from an empty log
     }
+
+    private $seeded;
 
     private function user(string $email): User
     {
@@ -30,7 +34,9 @@ class ChangeLogTest extends TestCase
 
     public function test_imports_and_seeders_without_a_user_write_nothing(): void
     {
-        $this->assertSame(0, ChangeLog::count());
+        // only the five corrections TailSeeder::changes makes signed in, so Riwayat Perubahan has something to show
+        $this->assertCount(5, $this->seeded);
+        $this->assertNotContains(null, $this->seeded->all());
     }
 
     public function test_a_cancelled_kantin_sale_is_logged_with_who_and_what(): void

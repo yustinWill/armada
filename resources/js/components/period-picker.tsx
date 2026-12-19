@@ -169,7 +169,7 @@ export function PeriodPicker({ value, periods, onPick, modes = ['period', 'all',
 }
 
 /** The standard period picker on a list (user, 2026-11-03): it replaces the list's scope (?period, ?view, ?from, ?to) and keeps its other filters. */
-export function PeriodFilter({ scope, periods, filters, modes }: { scope: ScopeValue; periods: PeriodChoice[]; filters: Record<string, unknown>; modes?: ScopeValue['view'][] }) {
+export function PeriodFilter({ scope, periods, filters, modes }: { scope: ScopeValue; periods: PeriodChoice[]; filters: Record<string, unknown>; modes?: Mode[] }) {
   const rest = Object.fromEntries(Object.entries(filters).filter(([k]) => !['view', 'period', 'from', 'to', 'page'].includes(k)))
   return <PeriodPicker value={scope} periods={periods} modes={modes} onPick={q => router.get(location.pathname, { ...rest, ...q } as Record<string, string>, { preserveState: true, replace: true })} />
 }

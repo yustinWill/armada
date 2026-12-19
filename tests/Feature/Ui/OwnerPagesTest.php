@@ -61,9 +61,10 @@ class OwnerPagesTest extends TestCase
         $this->get('/pemilik')->assertRedirect('/masuk');
 
         $this->asOwner();
+        // with no ?periode or ?bulan, the owner pages open on the month of the newest period (user, 2026-12-19)
         foreach (self::PAGES as $path => $page) {
             $this->get("/pemilik/{$path}")->assertOk()->assertInertia(fn (Page $p) => $p->component("owner/{$page}")
-                ->where('company', null)->where('period', '2026-10-P2')->where('nav.0.items.0.href', route('owner.index'))->has('nav', 5));
+                ->where('company', null)->where('period', '2026-10')->where('nav.0.items.0.href', route('owner.index'))->has('nav', 5));
         }
     }
 
