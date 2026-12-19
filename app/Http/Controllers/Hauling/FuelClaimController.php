@@ -46,7 +46,9 @@ class FuelClaimController extends Controller
                 'twins' => $twins[$c->id] ?? [],
             ]),
             'bulk' => $tab === 'pending' ? $this->bulk($from, $to, $s) : null,
-            'counts' => FuelClaim::selectRaw("SUM(status = 'pending') pending, SUM(status = 'approved') approved, SUM(status = 'deducted') deducted")->first(),
+            // within the range on screen, so a tab's badge is what that tab lists
+            'counts' => FuelClaim::selectRaw("SUM(status = 'pending') pending, SUM(status = 'approved') approved, SUM(status = 'deducted') deducted")
+                ->when($from, fn ($q) => $q->whereBetween('date', [$from, $to]))->first(),
             'filters' => $request->only('tab', 'q', 'sort', 'dir', 'over', 'view', 'period', 'from', 'to') + ['tab' => $tab],
             'scope' => Scope::prop($view, $period, $from, $to),
             'periods' => Scope::periods(),

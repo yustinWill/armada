@@ -103,7 +103,7 @@ export default function Trips({ trips, counts, filters, periods, scope, options 
         filters={filters}
         searchPlaceholder="Cari no., DO, truk, sopir…"
         toolbar={<>
-          <Tabs value={filters.tab} onValueChange={v => reload({ tab: String(v) })}>
+          <Tabs value={filters.tab} onValueChange={v => reload({ tab: String(v), view: undefined, period: undefined, from: undefined, to: undefined })}>
             <TabsList>
               <TabsTrigger value="open">Menunggu tiba <Badge variant="secondary" className="ml-1 tabular-nums">{num(counts.open)}</Badge></TabsTrigger>
               <TabsTrigger value="done">Selesai</TabsTrigger>

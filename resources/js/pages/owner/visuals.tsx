@@ -1,6 +1,6 @@
 // The charts of Ringkasan (not a page). Colours: one per company as its badge; jalan / bengkel / nganggur as Status Truk.
 import { Link, router } from '@inertiajs/react'
-import { ArrowRight, Check, ChevronDown, Wrench } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Clock, Scissors, Wrench } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { Change } from '@/components/change'
@@ -458,13 +458,23 @@ export function Receivables({ companies, aging, ages, overdue, companyHref, cont
   return (
     <div className="grid gap-x-8 gap-y-5 lg:grid-cols-5">
       <div className="grid content-start gap-3 lg:col-span-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <div className="flex items-baseline gap-2">
+        {/* the total is not period-bound: a "hari ini" badge says so; what needs attention sits under it as chips */}
+        <div className="grid gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-2xl font-semibold tracking-tight tabular-nums">{jt(open)}</span>
-            <span className="text-xs text-muted-foreground">terbuka hari ini{potong > 0 && <> · potong <span className="tabular-nums">{jt(potong)}</span> belum terpotong</>}</span>
+            <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">terbuka · hari ini</span>
           </div>
-          {late > 0 ? <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700 tabular-nums">{jt(late)} lewat jatuh tempo · {pct(late / Math.max(1, open), 0, false)}</span>
-            : <span className="text-xs text-muted-foreground">{open === 0 ? 'tidak ada piutang' : 'belum ada yang lewat jatuh tempo'}</span>}
+          <div className="flex flex-wrap gap-2">
+            {late > 0 ? <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-700 tabular-nums">
+              <Clock className="size-3.5" /><b className="font-semibold">{jt(late)}</b> lewat jatuh tempo · {pct(late / Math.max(1, open), 0, false)}</span>
+              : <span className="text-xs text-muted-foreground">{open === 0 ? 'tidak ada piutang' : 'belum ada yang lewat jatuh tempo'}</span>}
+            {potong > 0 && (
+              <Link href={route('owner.deductions')} title="Potong gaji yang belum dipotong dari slip, settlement atau komisi; buka Potongan"
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800 tabular-nums transition-colors hover:bg-amber-200">
+                <Scissors className="size-3.5" /><b className="font-semibold">{jt(potong)}</b> potong belum terpotong<ArrowRight className="size-3" />
+              </Link>
+            )}
+          </div>
         </div>
         <div className="flex h-6 gap-0.5">
           {all === 0 && <div className="flex flex-1 items-center rounded-md bg-muted/60 px-3 text-xs text-muted-foreground">tidak ada piutang terbuka</div>}
