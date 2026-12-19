@@ -30,7 +30,7 @@ class HaulingTruckDetailTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        Carbon::setTestNow('2026-11-27 10:00');
+        Carbon::setTestNow('2026-12-19 10:00');
         // a truck of the sample that is in the workshop now
         $code = array_key_first(app(Figures::class)->inWorkshop());
         $this->truck = Truck::withoutGlobalScopes()->where('code', $code)->sole();
@@ -125,7 +125,7 @@ class HaulingTruckDetailTest extends TestCase
     {
         $kepala = User::where('email', 'hauling@armada.test')->first();
         app()->instance(Company::CURRENT, Company::where('code', Company::HAULING)->first());
-        $day = Periods::current()->starts_on->addDays(5)->toDateString();
+        $day = Periods::current()->starts_on->addDays(2)->toDateString(); // on or before today, with trips after it
         $url = "/HL/truk/{$this->truck->id}/cek-tangki";
 
         $this->actingAs(User::where('email', 'admin.hauling@armada.test')->first())->post($url, ['date' => $day, 'liters' => 50, 'note' => 'x'])->assertForbidden();
@@ -167,7 +167,8 @@ class HaulingTruckDetailTest extends TestCase
     public function test_two_claims_of_a_truck_on_one_day_are_marked(): void
     {
         $this->actingAs(User::where('email', 'hauling@armada.test')->first());
-        $first = FuelClaim::where('truck_id', $this->truck->id)->latest('date')->first(); // the latest: an earlier one may be in a settled period (a mitra truck)
+        // an own truck's latest claim: a mitra truck's claims are frozen once its period is settled
+        $first = FuelClaim::whereHas('truck', fn ($q) => $q->whereNull('partner_id'))->latest('date')->first();
         $this->assertSame([], FuelClaim::sameDay([$first]), 'the sample has one claim a day');
         $second = $first->replicate(['number'])->fill(['number' => 'KS-DOBEL', 'status' => 'pending', 'deduction_id' => null]);
         $second->save();

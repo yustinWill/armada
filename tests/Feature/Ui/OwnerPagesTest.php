@@ -10,6 +10,7 @@ use App\Models\Period;
 use App\Models\User;
 use App\Services\Hauling\Productivity;
 use App\Services\Hauling\TruckProfit;
+use App\Services\Payroll;
 use App\Services\Kantin\Report;
 use App\Support\BusinessTime;
 use Database\Seeders\DatabaseSeeder;
@@ -195,6 +196,7 @@ class OwnerPagesTest extends TestCase
         // Bengkel and Kantin are the companies' own pages (user, 2026-11-26): Ringkasan's figures and their Dasbor agree with the sources
         $ws = $this->period(Company::WORKSHOP, '2026-09-P2'); // before a request binds another company
         $hl = TruckProfit::forPeriod($this->period(Company::HAULING, '2026-09-P2'));
+        $salaries = Payroll::cost($this->period(Company::HAULING, '2026-09-P2'))['total'];
         $this->asOwner()->get('/pemilik?periode=2026-09-P2')->assertInertia(fn (Page $page) => $page
             ->where('perCompany.2.sales', self::eq($kantin['amount']))->where('perCompany.2.margin', self::eq($kantin['margin']))
             ->where('perCompany.1.sales', self::eq(55024500))->where('perCompany.1.margin', self::eq(55024500 - 11728884))
@@ -206,9 +208,9 @@ class OwnerPagesTest extends TestCase
 
         $this->get('/pemilik/laba-rugi?periode=2026-09-P2')->assertInertia(fn (Page $page) => $page->where('period', '2026-09-P2')
             ->where('perCompany.0.pnl.pendapatan.0.1', self::eq($hl->sum('income')))
-            // HL keeps its own trucks' profit: income − costs − leasing − the partner trucks' profit
+            // HL keeps its own trucks' profit less its office salaries: income − costs − leasing − the partner trucks' profit − gaji
             ->where('perCompany.0.pnl', fn ($pnl) => abs(collect($pnl['pendapatan'])->sum(1) - collect($pnl['hpp'])->sum(1) - collect($pnl['beban'])->sum(1)
-                - $hl->where('own', true)->sum('profit')) < 0.01)
+                - ($hl->where('own', true)->sum('profit') - $salaries)) < 0.01)
             ->where('perCompany.2.pnl.pendapatan.0.1', self::eq($kantin['amount']))
             ->where('intercompany', self::eq(55024500)));
     }

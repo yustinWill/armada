@@ -5,9 +5,12 @@ namespace Database\Seeders;
 use App\Models\Company;
 use App\Models\Hauling\Expense;
 use App\Models\Hauling\FuelClaim;
+use App\Models\Contact;
 use App\Models\Hauling\Invoice;
 use App\Models\Hauling\InvoicePayment;
+use App\Models\Hauling\Settlement;
 use App\Models\Hauling\Setting;
+use App\Models\Hauling\Slip;
 use App\Models\Hauling\Trip;
 use App\Models\Hauling\Truck;
 use App\Models\Item;
@@ -16,26 +19,37 @@ use App\Models\Kantin\Sale;
 use App\Models\Period;
 use App\Models\Purchase;
 use App\Models\PurchasePayment;
+use App\Models\Shared\Employee;
 use App\Models\Shared\OperatingCost;
+use App\Models\Shared\PaySlip;
+use App\Models\Workshop\Commission;
 use App\Models\User;
 use App\Models\Workshop\Vehicle;
 use App\Models\Workshop\WorkOrder;
 use App\Services\Numbers;
+use App\Services\Payroll;
+use App\Services\Workshop\Commissions;
 use App\Support\BusinessTime;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
- * MOCKED, not Lark's: the rest of Okt periode 2 (the sample's trips stop on 27 Oct), all of Nov periode 1 and Nov periode 2 up to
- * yesterday (27 Nov is the app's "today"; the period is still running), so the dashboards have a current period. Hauling replays each truck's own pattern of 15–27 Okt (active days, rit per day, driver, route, tonnes),
+ * MOCKED, not Lark's: the rest of Okt periode 2 (the sample's trips stop on 27 Oct), all of November and Des periode 1, and
+ * Des periode 2 up to yesterday (19 Des is the app's "today"; the period is still running; user, 2026-12-19: rich December),
+ * so the dashboards have a current period. Okt periode 1 to Des periode 1 are closed as a month really closes (closeAll). Hauling replays each truck's own pattern of 15–27 Okt (active days, rit per day, driver, route, tonnes),
  * Bengkel and Kantin (which the sample has nothing of after September) replay September's work orders and cashier sales
  * from 15 Okt. Deterministic: the same database every time.
  */
 class TailSeeder extends Seeder
 {
-    private const TRIPS = ['2026-10-28', '2026-11-26']; // up to yesterday: today's Surat Tugas are still on the road
+    private const TRIPS = ['2026-10-28', '2026-12-18']; // up to yesterday: today's Surat Tugas are still on the road
 
-    private const SHOP = ['2026-10-15', '2026-11-25'];
+    private const SHOP = ['2026-10-15', '2026-12-17'];
+
+    private const TODAY = '2026-12-19';
+
+    /** The periods closed by now: slips, settlements, commissions, payroll, invoices. Des periode 2 is still running. */
+    private const CLOSED = ['2026-10-P1', '2026-10-P2', '2026-11-P1', '2026-11-P2', '2026-12-P1'];
 
     private int $n = 1000;
 
@@ -52,6 +66,8 @@ class TailSeeder extends Seeder
         $this->hauling($hl, $stays);
         $this->kantin($kt);
         $this->costs($ws, $kt);
+        $this->roster($hl, $ws, $kt);
+        $this->closeAll($hl, $ws, $kt);
         $this->invoices($hl);
     }
 
@@ -67,10 +83,12 @@ class TailSeeder extends Seeder
         // terms by company: the workshop's parts houses give 30 days, the grosir 14; what was paid, when, as a share of the bill, by week
         $workshop = $company->code === Company::WORKSHOP;
         $terms = $workshop ? 30 : 14;
-        $paid = $workshop ? [0 => [27, 1.0], 1 => [29, 0.6]] : [0 => [13, 1.0], 1 => [14, 1.0], 3 => [14, 1.0]];
-        $busy = [1.0, 1.15, 0.95, 1.2, 1.05, 1.1]; // no two weeks buy the same: a busier week, a quiet one, and each part a little different
+        // [days after the purchase, share]: most paid around the due date, one part-paid, the last ones not due yet; the
+        // workshop's week 4 and the kantin's week 6 were forgotten and are late today
+        $paid = $workshop ? [0 => [27, 1.0], 1 => [29, 0.6], 3 => [28, 1.0], 6 => [15, 0.5]] : [0 => [13, 1.0], 1 => [14, 1.0], 3 => [14, 1.0], 4 => [16, 1.0], 7 => [14, 1.0]];
+        $busy = [1.0, 1.15, 0.95, 1.2, 1.05, 1.1, 1.0, 1.15, 0.9]; // no two weeks buy the same: a busier week, a quiet one, and each part a little different
 
-        foreach (['2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05', '2026-11-12', '2026-11-19'] as $w => $date) {
+        foreach (['2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05', '2026-11-12', '2026-11-19', '2026-11-26', '2026-12-03', '2026-12-10'] as $w => $date) {
             $credit = $w % 3 !== 2;
             $purchase = Purchase::create(['company_id' => $company->id, 'number' => Numbers::next(Purchase::class, $company->id, 'PB', $date),
                 'supplier_invoice' => 'INV-'.str_replace('-', '', substr($date, 2)).'-'.$company->id, 'date' => $date,
@@ -175,7 +193,7 @@ class TailSeeder extends Seeder
             $claim->forceFill(['created_at' => $first->date->copy()->setTime(18, 0)->shiftTimezone($zone)->utc(), 'created_by' => $admin])->save();
             $date = $first->date->toDateString();
             $over = $claim->isOver($setting);
-            if ($date >= '2026-11-23' || ($over && $date >= '2026-11-18')) {
+            if ($date >= '2026-12-15' || ($over && $date >= '2026-12-10')) {
                 continue;
             }
             $over ? $claim->deductExcess($setting) : $claim->approve();
@@ -183,7 +201,7 @@ class TailSeeder extends Seeder
         }
 
         // a month on, the sample's own pending claims and its three Surat Tugas of 27 Okt have long been dealt with
-        foreach (FuelClaim::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'pending')->where('date', '<', '2026-11-18')->get() as $claim) {
+        foreach (FuelClaim::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'pending')->where('date', '<', '2026-12-10')->get() as $claim) {
             $claim->isOver($setting) ? $claim->deductExcess($setting) : $claim->approve();
             $claim->update(['decided_at' => $claim->date->copy()->addDays(2)->setTime(9, 0)->shiftTimezone($zone)->utc(), 'decided_by' => $kepala]);
         }
@@ -193,9 +211,9 @@ class TailSeeder extends Seeder
         }
         // today's: the Surat Tugas that left this morning
         foreach ($profile->take(3) as $truckId => $p) {
-            Trip::issue(['date' => '2026-11-27', 'truck_id' => $truckId, 'driver_id' => $p['drivers'][0], 'route_id' => $p['routes'][0]['route'],
+            Trip::issue(['date' => self::TODAY, 'truck_id' => $truckId, 'driver_id' => $p['drivers'][0], 'route_id' => $p['routes'][0]['route'],
                 'customer_id' => $p['routes'][0]['customer'], 'do_number' => (string) (9900 + $truckId), 'departed_by' => $admin])
-                ->forceFill(['created_at' => BusinessTime::at('2026-11-27 06:30')])->saveQuietly();
+                ->forceFill(['created_at' => BusinessTime::at(self::TODAY.' 06:30')])->saveQuietly();
         }
 
         $trucks = Truck::where('company_id', $hl->id)->pluck('id', 'code');
@@ -205,7 +223,10 @@ class TailSeeder extends Seeder
             ['2026-11-07', 'BR 02', 'tire', 80000, 'Tambal ban'], ['2026-11-10', 'AL 03', 'tow', 1200000, 'Mogok, derek ke WSTA'],
             ['2026-11-12', 'AL 81', 'toll', 85000, null],
             ['2026-11-17', 'AL 10', 'parking', 20000, 'Parkir pelabuhan'], ['2026-11-20', 'BR 02', 'tire', 2100000, 'Ganti ban depan'],
-            ['2026-11-24', 'AL 08', 'toll', 85000, null],
+            ['2026-11-24', 'AL 08', 'toll', 85000, null], ['2026-11-28', 'HRN 12', 'parking', 20000, 'Parkir pelabuhan'],
+            ['2026-12-02', 'AL 03', 'tire', 2250000, 'Ganti ban belakang'], ['2026-12-04', 'AL 07', 'toll', 85000, 'Tol Samarinda–Bontang'],
+            ['2026-12-08', 'AL 11', 'fine', 300000, 'Muatan lebih'], ['2026-12-11', 'BR 02', 'tow', 1350000, 'Patah as, derek ke WSTA'],
+            ['2026-12-15', 'AL 10', 'parking', 20000, 'Parkir pelabuhan'], ['2026-12-17', 'AL 81', 'tire', 95000, 'Tambal ban'],
         ] as [$date, $truck, $kind, $amount, $note]) {
             Expense::create([
                 'company_id' => $hl->id, 'number' => Numbers::next(Expense::class, $hl->id, 'BL', $date),
@@ -239,6 +260,7 @@ class TailSeeder extends Seeder
                 $vehicle = $external ? $outside[$k % $outside->count()] : $t->vehicle;
                 $r = $this->rnd();
                 $nights = $long ? 4 + ($k % 3) : ($external ? 0 : ($r < 0.6 ? 0 : ($r < 0.8 ? 1 : ($r < 0.92 ? 2 : 3))));
+                $nights = min($nights, (int) $d->diffInDays(self::TRIPS[1])); // finished by yesterday at the latest, never later today
                 $payment = $external ? ($k % 2 ? 'cash' : 'credit') : 'credit';
                 $wo = WorkOrder::create([
                     'company_id' => $ws->id, 'number' => Numbers::next(WorkOrder::class, $ws->id, 'WO', $date), 'vehicle_id' => $vehicle->id,
@@ -253,6 +275,10 @@ class TailSeeder extends Seeder
                 $wo->post();
                 if ($external && $payment === 'credit' && $date < '2026-11-05') {
                     $wo->receipts()->create(['date' => $wo->out_at->toDateString(), 'amount' => round($wo->total / 2, -3), 'note' => 'Cicilan']);
+                }
+                $out = Carbon::parse(BusinessTime::day($wo->out_at, 'Y-m-d'));
+                if (! $external && $out->lt('2026-12-01')) { // Hauling settles a month's Bengkel bills on the 10th of the next month
+                    $wo->receipts()->create(['date' => $out->copy()->addMonthNoOverflow()->day(10)->toDateString(), 'amount' => $wo->total, 'note' => 'Lunas (transfer Hauling)']);
                 }
                 for ($n = 0; $n <= $nights && $nights > 0 && ! $external; $n++) { // overnight = off the road; a same-day visit still ran
                     $stays[$vehicle->code][$d->copy()->addDays($n)->toDateString()] = true;
@@ -299,25 +325,87 @@ class TailSeeder extends Seeder
             [$ws, '2026-11-05', 'rent', 4500000, 'Sewa lahan bengkel Nov'], [$kt, '2026-10-26', 'electricity', 450000, 'Listrik kantin Okt'],
             [$kt, '2026-11-04', 'supplies', 320000, 'Gas dan kemasan'], [$kt, '2026-11-08', 'water', 90000, null],
             [$ws, '2026-11-20', 'supplies', 520000, 'Oli bekas dan majun'], [$kt, '2026-11-19', 'supplies', 280000, 'Gas dan kemasan'],
+            [$ws, '2026-11-25', 'electricity', 2310000, 'Listrik bengkel Nov'], [$kt, '2026-11-26', 'electricity', 470000, 'Listrik kantin Nov'],
+            [$ws, '2026-12-03', 'supplies', 450000, 'Lap, sarung tangan, kuas'], [$ws, '2026-12-05', 'rent', 4500000, 'Sewa lahan bengkel Des'],
+            [$kt, '2026-12-04', 'supplies', 340000, 'Gas dan kemasan'], [$kt, '2026-12-09', 'water', 95000, null],
+            [$ws, '2026-12-16', 'supplies', 560000, 'Oli bekas dan majun'], [$kt, '2026-12-17', 'supplies', 300000, 'Gas dan kemasan'],
         ] as [$company, $date, $kind, $amount, $note]) {
             OperatingCost::record(['date' => $date, 'kind' => $kind, 'amount' => $amount, 'note' => $note], $company->id);
         }
     }
 
-    /** Okt and Nov periode 1 invoiced at each period's end (due 30 days on): Okt periode 1 is late today, the rest not yet. */
+    /**
+     * Every closed period invoiced at its end (due 30 days on), paid the way the three customers pay, so every state is in view
+     * today: the first customer always late and part-paying, the others paying near the due date; Nov periode 1 just due (one
+     * late), Nov periode 2 not yet due (one paid early), Des periode 1 just sent. Des periode 2 is still running, so not invoiced.
+     */
     private function invoices(Company $hl): void
     {
-        foreach (['2026-10-P1', '2026-10-P2', '2026-11-P1'] as $code) {
+        foreach (self::CLOSED as $code) {
             Invoice::generate(Period::where('company_id', $hl->id)->where('code', $code)->firstOrFail());
         }
-        // every state in view: one Okt periode 1 invoice part-paid and late, one settled; one of Okt periode 2 part-paid and not yet due, the rest unpaid; Nov periode 2 is still running, so not invoiced
-        $first = fn (string $code) => Invoice::where('period_id', Period::where('company_id', $hl->id)->where('code', $code)->value('id'))->orderBy('id')->get();
-        foreach ($first('2026-10-P1') as $i => $invoice) {
-            InvoicePayment::create(['invoice_id' => $invoice->id, 'date' => '2026-11-12', 'method' => 'transfer', 'note' => $i ? 'Lunas' : 'Cicilan ke-1',
-                'amount' => $i ? $invoice->amount : round($invoice->amount * 0.4, -3)]);
+        // period => per invoice (in customer order): [[date, share of the invoice, note], ...]
+        $plan = [
+            '2026-10-P1' => [[['2026-11-12', 0.4, 'Cicilan ke-1'], ['2026-12-05', 0.3, 'Cicilan ke-2']], [['2026-11-12', 1, 'Lunas']], [['2026-11-13', 1, 'Lunas']]],
+            '2026-10-P2' => [[['2026-11-20', 0.25, 'Cicilan ke-1']], [['2026-11-28', 1, 'Lunas']], [['2026-12-01', 0.5, 'Cicilan ke-1'], ['2026-12-10', 0.5, 'Lunas']]],
+            '2026-11-P1' => [[], [['2026-12-12', 1, 'Lunas']], [['2026-12-14', 0.6, 'Cicilan ke-1']]],
+            '2026-11-P2' => [[], [['2026-12-16', 1, 'Lunas']], []],
+        ];
+        foreach ($plan as $code => $invoices) {
+            $list = Invoice::where('period_id', Period::where('company_id', $hl->id)->where('code', $code)->value('id'))->orderBy('id')->get();
+            foreach ($list as $i => $invoice) {
+                $left = $invoice->amount;
+                foreach ($invoices[$i] ?? [] as [$date, $share, $note]) {
+                    $amount = $note === 'Lunas' ? $left : round($invoice->amount * $share, -3);
+                    InvoicePayment::create(['invoice_id' => $invoice->id, 'date' => $date, 'method' => 'transfer', 'note' => $note, 'amount' => $amount]);
+                    $left -= $amount;
+                }
+            }
         }
-        if ($invoice = $first('2026-10-P2')->first()) {
-            InvoicePayment::create(['invoice_id' => $invoice->id, 'date' => '2026-11-20', 'method' => 'transfer', 'note' => 'Cicilan ke-1', 'amount' => round($invoice->amount * 0.25, -3)]);
+    }
+
+    /** The office staff on each company's payroll (monthly pay, posted in the month's last period): sample Karyawan K-01..K-07. */
+    private function roster(Company $hl, Company $ws, Company $kt): void
+    {
+        $staff = Contact::where('is_staff', true)->pluck('id', 'code');
+        foreach ([
+            [$hl, 'K-01', 'Admin operasional', 4500000], [$hl, 'K-02', 'Checker pit', 3800000], [$hl, 'K-03', 'Checker pelabuhan', 3800000],
+            [$ws, 'K-04', 'Admin bengkel', 4200000], [$ws, 'K-05', 'Kepala gudang', 3900000],
+            [$kt, 'K-06', 'Juru masak', 3500000], [$kt, 'K-07', 'Pelayan', 3000000],
+        ] as [$company, $code, $position, $pay]) {
+            Employee::create(['company_id' => $company->id, 'contact_id' => $staff[$code], 'position' => $position, 'base_pay' => $pay]);
+        }
+    }
+
+    /**
+     * Each closed period as a business closes it, a couple of days after its end: driver slips and partner settlements (every
+     * kantin kredit ticked, as the sheet did), mechanic commissions, payroll at a month's end, all marked paid; then the period
+     * is closed in every company. Runs after every trip, job and sale, so each run nets what was open up to the period's end.
+     */
+    private function closeAll(Company $hl, Company $ws, Company $kt): void
+    {
+        $everyone = Contact::pluck('id')->all();
+        $period = fn (Company $c, string $code) => Period::where('company_id', $c->id)->where('code', $code)->firstOrFail();
+        foreach (self::CLOSED as $code) {
+            $p = $period($hl, $code);
+            $end = Carbon::parse($p->ends_on->toDateString());
+            $paid = fn (int $days) => BusinessTime::at($end->copy()->addDays($days)->toDateString().' 10:00');
+            Slip::generate($p, $everyone);
+            Slip::where('period_id', $p->id)->where('net', '>', 0)->update(['paid_at' => $paid(2)]);
+            Settlement::generate($p, $everyone);
+            Settlement::where('period_id', $p->id)->where('net', '>', 0)->update(['paid_at' => $paid(3)]);
+            Commissions::post($period($ws, $code), $everyone);
+            Commission::withoutGlobalScopes()->where('period_id', $period($ws, $code)->id)->where('net', '>', 0)->update(['paid_at' => $paid(2)]);
+            foreach ([$hl, $ws, $kt] as $company) {
+                $cp = $period($company, $code);
+                if ($cp->paysSalary()) {
+                    app()->instance(Company::CURRENT, $company); // Payroll reads the roster through the company scope, as on its page
+                    Payroll::post($cp, [], $everyone);
+                    app()->forgetInstance(Company::CURRENT);
+                    PaySlip::withoutGlobalScopes()->where('period_id', $cp->id)->where('net', '>', 0)->update(['paid_at' => $paid(1)]);
+                }
+                $cp->update(['closed_at' => $paid(3)]);
+            }
         }
     }
 
