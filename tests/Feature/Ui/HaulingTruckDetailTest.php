@@ -30,7 +30,6 @@ class HaulingTruckDetailTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        Carbon::setTestNow('2026-12-19 10:00');
         // a truck of the sample that is in the workshop now
         $code = array_key_first(app(Figures::class)->inWorkshop());
         $this->truck = Truck::withoutGlobalScopes()->where('code', $code)->sole();
@@ -125,7 +124,7 @@ class HaulingTruckDetailTest extends TestCase
     {
         $kepala = User::where('email', 'hauling@armada.test')->first();
         app()->instance(Company::CURRENT, Company::where('code', Company::HAULING)->first());
-        $day = Periods::current()->starts_on->addDays(2)->toDateString(); // on or before today, with trips after it
+        $day = BusinessTime::today()->subDays(5)->toDateString(); // before today, with trips after it, in a period not yet settled
         $url = "/HL/truk/{$this->truck->id}/cek-tangki";
 
         $this->actingAs(User::where('email', 'admin.hauling@armada.test')->first())->post($url, ['date' => $day, 'liters' => 50, 'note' => 'x'])->assertForbidden();
