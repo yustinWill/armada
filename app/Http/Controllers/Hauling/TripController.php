@@ -47,7 +47,7 @@ class TripController extends Controller
                     'advance' => $t->advance, 'income' => $t->income,
                 ]),
             // within the range on screen, so a tab's badge is what that tab lists
-            'counts' => Trip::selectRaw("SUM(status = 'open') open, SUM(status = 'done') done, COUNT(*) total")
+            'counts' => Trip::selectRaw("COALESCE(SUM(status = 'open'), 0) open, COALESCE(SUM(status = 'done'), 0) done, COUNT(*) total")
                 ->when($from, fn ($q) => $q->whereBetween('date', [$from, $to]))->first(),
             'filters' => ['tab' => $tab, 'q' => $request->query('q', ''), 'sort' => $request->query('sort'), 'dir' => $request->query('dir')] + $request->only('view', 'period', 'from', 'to'),
             'scope' => Scope::prop($view, $period, $from, $to),

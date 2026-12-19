@@ -197,6 +197,9 @@ class HaulingTruckDetailTest extends TestCase
             ->where('counts.open', fn ($n) => (int) $n === Trip::where('status', 'open')->whereBetween('date', [$day, $day])->count())
             ->where('counts.done', fn ($n) => (int) $n === Trip::where('status', 'done')->whereBetween('date', [$day, $day])->count())
             ->where('trips.total', Trip::where('status', 'open')->whereBetween('date', [$day, $day])->count()));
+        // a day with no trips at all counts 0, not null (staging, 2026-12-19)
+        $this->get('/HL/surat-tugas?tab=open&view=range&from=2030-01-01&to=2030-01-01')->assertInertia(fn (Page $p) => $p
+            ->where('counts.open', fn ($n) => $n !== null && (int) $n === 0)->where('counts.done', fn ($n) => $n !== null && (int) $n === 0));
     }
 
     public function test_status_truk_lists_the_whole_fleet_and_opens_on_the_status_asked(): void
