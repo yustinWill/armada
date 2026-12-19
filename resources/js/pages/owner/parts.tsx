@@ -15,7 +15,16 @@ import { cn } from '@/lib/utils'
 import type { Option } from '@/types'
 import { LegendHead, type LegendItem } from '@/components/status-legend'
 
-export type OwnerProps = { periods: Option[]; period: string | null; scope: ScopeValue; choices: PeriodChoice[] }
+/** A company as the owner pages list it; `kind` is HL, WS or KT (a second company of a kind has its own code, user 2026-12-11). */
+export type OwnerCompany = { code: string; name: string; short: string; kind: string }
+
+export type OwnerProps = { periods: Option[]; period: string | null; scope: ScopeValue; choices: PeriodChoice[]; companyList: OwnerCompany[] }
+
+/** Every company, kind by kind, and the kind of a code. */
+export function useCompanyList() {
+  const list = usePage<OwnerProps>().props.companyList ?? []
+  return { list, kindOf: (code: string) => list.find(c => c.code === code)?.kind ?? code, first: (kind: string) => list.find(c => c.kind === kind)?.code ?? kind }
+}
 
 /**
  * AppLayout for /pemilik: no company, the owner menu comes in as the page's `nav` prop, plus a period picker
@@ -37,13 +46,17 @@ export function OwnerPeriodPicker() {
   return <PeriodPicker value={scope} periods={choices} modes={['period', 'month']} onPick={q => router.get(window.location.pathname, q.view === 'range' && q.from ? { bulan: q.from.slice(0, 7) } : { periode: q.period }, { preserveScroll: true })} />
 }
 
+/** The chip colour of a kind: a second company of a kind wears its kind's colour, its code tells them apart. */
 export const COMPANY_TONE: Record<string, string> = {
   HL: 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
   WS: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   KT: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
 }
 
-export const Co = ({ code }: { code: string }) => <span className={cn('rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold', COMPANY_TONE[code])}>{code}</span>
+export function Co({ code }: { code: string }) {
+  const { kindOf } = useCompanyList()
+  return <span className={cn('rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold', COMPANY_TONE[kindOf(code)])}>{code}</span>
+}
 
 /** Money that turns red below zero. */
 export const Signed = ({ v }: { v: number }) => <span className={cn('tabular-nums', v < 0 && 'text-red-600 dark:text-red-400')}>{rp(v)}</span>

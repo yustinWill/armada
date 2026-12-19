@@ -39,6 +39,7 @@ class WorkshopSeeder extends Seeder
         $W = $D['workshop'];
         $ws = Company::where('code', Company::WORKSHOP)->first();
         $contacts = Contact::pluck('id', 'code');
+        $ws->belongsToMany(Contact::class, 'workshop_mechanics')->syncWithoutDetaching(Contact::role('mechanic')->pluck('id')); // the sample's mechanics work at WS
         $byName = Contact::where('is_partner', true)->orWhere('is_customer', true)->pluck('id', 'name');
         $partners = collect($D['hauling']['trucks'])->mapWithKeys(fn ($t) => [$t[0] => $t[2]]);
         $drivers = collect($D['hauling']['trips'])->reverse()->mapWithKeys(fn ($t) => [$t[1] => $t[2]]); // first trip's driver wins

@@ -35,7 +35,7 @@ export default {
     ['Belum jatuh tempo … > 90 hari', 'Sisa tagihan menurut berapa hari lewat jatuh tempo per hari ini. Kolom bergeser ke kanan makin lama terlambat.'],
     ['Potong', 'Pekerjaan yang dibayar potong dan belum ditutup di slip, settlement, komisi atau gaji orangnya. Ini bukan tagihan: ditutup saat pembayaran periode dibuat.'],
     ['Umur', 'Hijau Lunas; abu-abu menghitung hari menuju jatuh tempo; merah lewat jatuh tempo dan masih ada sisa.'],
-    ['Antar-perusahaan', 'Tagihan ke Armada Hauling atas pekerjaan truknya.'],
+    ['Antar-perusahaan', 'Tagihan ke Hauling kita yang menjalankan truknya, atas pekerjaan truk itu.'],
     ['n× cicilan', 'Jumlah pembayaran yang sudah dicatat untuk faktur itu.'],
   ],
   notes: [

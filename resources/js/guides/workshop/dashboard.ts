@@ -40,7 +40,7 @@ export default {
     ['Margin barang', '(penjualan barang - harga beli) dibagi penjualan barang. Hanya baris yang harga belinya diketahui; persen di bawahnya menyatakan seberapa banyak penjualan barang yang diketahui. Di bawah 80% ditandai kuning: margin belum bisa dipercaya.'],
     ['Komisi mekanik', 'Beban komisi di Laba Rugi untuk satu periode atau satu bulan penuh. Untuk rentang lain tampil –.'],
     ['Laba bersih', 'Pendapatan dikurangi HPP, komisi, gaji dan biaya operasional, juga hanya untuk satu periode atau satu bulan penuh.'],
-    ['Ke Hauling / Pelanggan luar', 'Penjualan per hari dibagi menurut pemilik kendaraan: truk Armada Hauling (ditagih antar-perusahaan) atau pelanggan luar.'],
+    ['Ke Hauling / Pelanggan luar', 'Penjualan per hari dibagi menurut pemilik kendaraan: truk Hauling kita (ditagih antar-perusahaan) atau pelanggan luar.'],
     ['Terlaris', 'Lima barang atau jasa dengan nilai jual terbesar (qty × harga) di work order selesai periode itu.'],
   ],
   notes: [

@@ -27,7 +27,7 @@ type Data = {
   contact_id: number | null; complaint: string; mechanics: Id[]; parts: Line[]; services: Line[]
 }
 type Options = OwnerOptions & {
-  vehicles: (Option & { code: string; type: string; ownerId: number | null; partner: boolean })[]
+  vehicles: (Option & { code: string; type: string; ownerId: number | null; partner: boolean; hauling: string | null })[]
   drivers: Option[]; billable: Option[]; mechanics: Option[]
   parts: (Option & { price: number; onHand: number; avgCost: number; service: number | null })[]
   services: (Option & { price: number })[]
@@ -127,7 +127,7 @@ export default function WorkOrderForm({ workOrder, options: o }: Props) {
             <Field label="Ditagih ke" required={d.payment === 'potong'} error={errors.contact_id} className="sm:col-span-2"
               hint={d.payment === 'potong' ? 'Yang dipotong di slip / settlement berikut.' : undefined}>
               <Pick options={o.billable} value={d.contact_id} onChange={v => form.setData('contact_id', v as number | null)}
-                placeholder="[HL] Armada Hauling (antar-perusahaan)" invalid={!!errors.contact_id} />
+                placeholder={vehicle?.hauling ? `${vehicle.hauling} (antar-perusahaan)` : "Kosong = pemilik kendaraan"} invalid={!!errors.contact_id} />
             </Field>
             <Field label="Keluhan" error={errors.complaint} className="sm:col-span-2">
               <Textarea rows={2} value={d.complaint} placeholder="Mis. rem bunyi, ban bocor" onChange={e => form.setData('complaint', e.target.value)} />
@@ -136,8 +136,8 @@ export default function WorkOrderForm({ workOrder, options: o }: Props) {
               <div className="flex gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 sm:col-span-2 lg:col-span-4 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
                 <Info className="mt-0.5 size-4 shrink-0" />
                 {vehicle.partner
-                  ? 'Truk mitra hauling. Antar-perusahaan: ditagihkan ke [HL] Armada Hauling sebagai biaya truk ini; mitra menanggungnya lewat laba truk di settlement.'
-                  : 'Truk Armada Hauling. Antar-perusahaan: faktur ini ditagihkan ke [HL] Armada Hauling dan ditandai ke truk ini (masuk P&L truk).'}
+                  ? `Truk mitra hauling. Antar-perusahaan: ditagihkan ke ${vehicle.hauling} sebagai biaya truk ini; mitra menanggungnya lewat laba truk di settlement.`
+                  : `Truk ${vehicle.hauling}. Antar-perusahaan: faktur ini ditagihkan ke ${vehicle.hauling} dan ditandai ke truk ini (masuk P&L truk).`}
               </div>
             )}
           </CardContent>

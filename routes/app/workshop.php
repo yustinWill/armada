@@ -8,10 +8,9 @@ use App\Http\Controllers\Workshop\MechanicController;
 use App\Http\Controllers\Workshop\ReceivableController;
 use App\Http\Controllers\Workshop\VehicleController;
 use App\Http\Controllers\Workshop\WorkOrderController;
-use App\Models\Company;
 use Illuminate\Support\Facades\Route;
 
-Route::where(['company' => Company::WORKSHOP])->name('workshop.')->group(function () {
+Route::name('workshop.')->group(function () {
     Route::prefix('work-order')->name('work-orders.')->controller(WorkOrderController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/baru', 'create')->name('create');

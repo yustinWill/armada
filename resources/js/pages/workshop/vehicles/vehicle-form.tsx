@@ -33,7 +33,7 @@ export function VehicleForm({ vehicle, options: o, onClose, onSaved }: {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{vehicle ? `Ubah ${vehicle.code}` : 'Tambah kendaraan'}</DialogTitle>
-          <DialogDescription>Internal = truk Armada Hauling; WO-nya ditagihkan ke Hauling sebagai biaya truk.</DialogDescription>
+          <DialogDescription>Internal = truk Hauling kita; WO-nya ditagihkan ke Hauling yang menjalankannya sebagai biaya truk.</DialogDescription>
         </DialogHeader>
         <form id="vehicle-form" onSubmit={e => (e.preventDefault(), e.stopPropagation(), submit())} className="grid gap-4 sm:grid-cols-2">
           <Field label="Kode / plat" required error={form.errors.code} hint="Diseragamkan: hrn12 = HRN 12">
@@ -47,9 +47,9 @@ export function VehicleForm({ vehicle, options: o, onClose, onSaved }: {
             </Select>
           </Field>
           <Field label="Pemilik" required={!internal} error={form.errors.contact_id} className="sm:col-span-2"
-            hint={internal ? 'Isi hanya untuk truk mitra; kosong = truk Armada Hauling sendiri.' : undefined}>
+            hint={internal ? 'Isi hanya untuk truk mitra; kosong = truk Hauling kita sendiri.' : undefined}>
             <Pick options={internal ? o.partners : o.customers} value={form.data.contact_id} onChange={v => form.setData('contact_id', v as number | null)}
-              placeholder={internal ? 'Armada Hauling (truk sendiri)' : 'Cari pelanggan…'} invalid={!!form.errors.contact_id} />
+              placeholder={internal ? 'Hauling kita (truk sendiri)' : 'Cari pelanggan…'} invalid={!!form.errors.contact_id} />
           </Field>
           <Field label="Catatan" error={form.errors.note} className="sm:col-span-2">
             <Input value={form.data.note} onChange={e => form.setData('note', e.target.value)} />

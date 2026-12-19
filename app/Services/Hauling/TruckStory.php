@@ -283,7 +283,7 @@ class TruckStory
     private static function jobs(Collection $trucks, string $from, string $to): Collection
     {
         return WorkOrder::withoutGlobalScopes()->with(['vehicle' => fn ($q) => $q->withoutGlobalScopes()])
-            ->whereHas('company', fn ($q) => $q->where('code', Company::WORKSHOP))
+            ->whereHas('company', fn ($q) => $q->where('kind', Company::WORKSHOP))
             ->whereHas('vehicle', fn ($q) => $q->withoutGlobalScopes()->where('type', 'internal')->whereIn('code', $trucks->pluck('code')))
             ->whereNull('source')->where('in_at', '<=', BusinessTime::at("{$to} 23:59:59"))
             ->where(fn ($q) => $q->whereNull('out_at')->orWhere('out_at', '>=', BusinessTime::at("{$from} 00:00:00")))->orderBy('in_at')->get();

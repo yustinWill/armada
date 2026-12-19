@@ -36,7 +36,7 @@ class TruckStatus
         $vehicles = fn ($q) => $q->withoutGlobalScopes();
         $workshop = WorkOrder::withoutGlobalScopes()->with(['vehicle' => $vehicles])->whereNull('out_at')
             ->whereHas('vehicle', fn ($q) => $vehicles($q)->where('type', 'internal')->whereIn('code', $trucks->pluck('code')))
-            ->whereHas('company', fn ($q) => $q->where('code', Company::WORKSHOP))
+            ->whereHas('company', fn ($q) => $q->where('kind', Company::WORKSHOP))
             ->orderBy('in_at')->get()->keyBy(fn (WorkOrder $wo) => $wo->vehicle->code);
 
         return $trucks->map(function (Truck $t) use ($open, $last, $workshop, $period, $profit) {

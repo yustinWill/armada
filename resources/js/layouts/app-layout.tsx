@@ -108,7 +108,7 @@ function NavList({ nav, dasbor, here }: { nav: SharedProps['nav']; dasbor: strin
   const paths = nav.flatMap(g => g.items.map(i => pathOf(i.href)))
   const current = here === (dasbor && pathOf(dasbor)) ? null : paths.filter(p => here === p || here.startsWith(p + '/')).sort((a, b) => b.length - a.length)[0]
   const link = (href: string, label: string, on: boolean) => {
-    const Icon = ICONS[label]
+    const Icon = ICONS[label] ?? ICONS[label.split(' · ')[0]] // "Kinerja Truk · H2": a second company's item
     return (
       <Link key={label} href={href} aria-current={on ? 'page' : undefined}
         className={cn('flex items-center gap-2.5 rounded-md px-2 py-2 text-sm transition-colors hover:bg-muted lg:py-1.5', on ? 'bg-muted font-medium text-foreground' : 'text-foreground/80')}>
@@ -201,7 +201,7 @@ export default function AppLayout({ title, description, hideTitle, facts, action
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                {canManageUsers && <><DropdownMenuItem render={<Link href={route('users.index')} />}><Users /> Pengguna & peran</DropdownMenuItem><DropdownMenuSeparator /></>}
+                {canManageUsers && <><DropdownMenuItem render={<Link href={route('users.index')} />}><Users /> Pengguna & peran</DropdownMenuItem><DropdownMenuItem render={<Link href={route('companies.index')} />}><Building2 /> Perusahaan</DropdownMenuItem><DropdownMenuSeparator /></>}
                 <DropdownMenuItem onClick={() => setChangingPassword(true)}><KeyRound /> Ganti kata sandi</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setTheme('light')}><Sun /> Terang</DropdownMenuItem>
@@ -261,7 +261,7 @@ export default function AppLayout({ title, description, hideTitle, facts, action
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-5 py-3.5 text-sm text-amber-900 print:hidden dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
             <div className="min-w-0 flex-[1_1_20rem]">
               <div className="font-semibold">{overdueClose.periods.join(', ')} sudah berakhir tetapi belum dikunci</div>
-              <div>Kunci sampai {overdueClose.untilLabel} agar data lama tidak berubah{company?.code === 'HL' ? ' dan leasing truk tercatat' : ''}.
+              <div>Kunci sampai {overdueClose.untilLabel} agar data lama tidak berubah{company?.kind === 'HL' ? ' dan leasing truk tercatat' : ''}.
                 {overdueClose.open > 0 ? ` Masih ada ${overdueClose.open} hal yang belum selesai.` : ' Semua dokumen periode sudah dibuat.'}</div>
             </div>
             {!url.startsWith(pathOf(route('shared.periods.index'))) && (

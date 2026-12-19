@@ -6,11 +6,10 @@ use App\Http\Controllers\Kantin\DebtController;
 use App\Http\Controllers\Kantin\KasirController;
 use App\Http\Controllers\Kantin\ProfitController;
 use App\Http\Controllers\Kantin\SaleController;
-use App\Models\Company;
 use Illuminate\Support\Facades\Route;
 
-// only under /KT: another company's /HL/kasir is a 404
-Route::where(['company' => Company::KANTIN])->group(function () {
+// only for kantin companies (Access::AREAS): elsewhere a 404
+Route::group([], function () {
     Route::prefix('kasir')->name('kantin.kasir.')->controller(KasirController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');

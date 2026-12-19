@@ -61,6 +61,9 @@ class WorkshopPagesTest extends TestCase
         Stock::post($this->part, today()->subDays(20), 10, 1000, 'opening');
         $this->m1 = Contact::create(['code' => 'M-01', 'name' => 'Agus', 'is_mechanic' => true]);
         $this->m2 = Contact::create(['code' => 'M-02', 'name' => 'Budi', 'is_mechanic' => true]);
+        foreach ([$this->m1, $this->m2] as $m) {
+            $m->bengkels()->attach($this->ws->id); // they work at WS (Mekanik's Bengkel)
+        }
         $this->customer = Contact::create(['code' => 'C-01', 'name' => 'PT Luar', 'is_customer' => true]);
         $this->truck = Vehicle::updateOrCreate(['company_id' => $this->ws->id, 'code' => 'AL 01'], ['type' => 'internal']);
         $this->outside = Vehicle::create(['company_id' => $this->ws->id, 'code' => 'KT 1 AB', 'type' => 'external', 'contact_id' => $this->customer->id]);
@@ -269,9 +272,9 @@ class WorkshopPagesTest extends TestCase
 
         $this->get('/WS/mekanik')->assertInertia(fn (Page $p) => $p->component('workshop/mechanics/index')->has('mechanics.data', 2)->where('nextCode', 'M-03'));
         $this->post('/WS/mekanik', ['code' => 'M-01', 'name' => 'X'])->assertSessionHasErrors('code');
-        $this->post('/WS/mekanik', ['code' => 'M-03', 'name' => 'Cahyo', 'phone' => '0812'])->assertSessionHas('success');
+        $this->post('/WS/mekanik', ['code' => 'M-03', 'name' => 'Cahyo', 'phone' => '0812', 'bengkels' => [$this->ws->id]])->assertSessionHas('success');
         $this->assertTrue(Contact::where('code', 'M-03')->sole()->is_mechanic);
-        $this->put("/WS/mekanik/{$this->m1->id}", ['code' => 'M-01', 'name' => 'Agus S'])->assertSessionHas('success');
+        $this->put("/WS/mekanik/{$this->m1->id}", ['code' => 'M-01', 'name' => 'Agus S', 'bengkels' => [$this->ws->id]])->assertSessionHas('success');
         $this->put("/WS/mekanik/{$this->customer->id}", ['code' => 'C-01', 'name' => 'Y'])->assertNotFound();
     }
 }

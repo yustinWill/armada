@@ -26,7 +26,7 @@ export type SharedProps = {
   businessTz: string
   /** kind: Hauling / Bengkel / Kantin, for grouping; role: the user's role there */
   companies: { code: string; name: string; short: string; kind: string; role: string }[]
-  company: { code: string; name: string; short: string } | null
+  company: { code: string; name: string; short: string; kind: string } | null
   /** the user's role in this company: Pemilik, Akuntan, Kepala, Admin or Kasir */
   role: string | null
   /** what the role may do here (App\\Support\\Access::ABILITIES) */

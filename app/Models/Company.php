@@ -10,7 +10,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
-/** HL hauling, WS workshop (Bengkel WSTA), KT kantin; the {company} in every page's URL. */
+/**
+ * A company: its code is the {company} in every page's URL, its kind (HL hauling, WS bengkel, KT kantin) decides which pages,
+ * menus and figures it has. The first company of each kind has the kind as its code; a second one (H2, W2…) has its own code.
+ */
 #[Unguarded]
 class Company extends Model
 {
@@ -20,8 +23,20 @@ class Company extends Model
 
     public const KANTIN = 'KT';
 
-    /** The kind each code stands for, for grouping (the company switcher). A second company of a kind needs a kind column instead. */
+    /** The kinds, in the order companies are listed (switcher, owner pages). */
     public const KINDS = [self::HAULING => 'Hauling', self::WORKSHOP => 'Bengkel', self::KANTIN => 'Kantin'];
+
+    /** Every company of a kind, oldest first. */
+    public static function ofKind(string $kind)
+    {
+        return static::where('kind', $kind)->orderBy('id');
+    }
+
+    /** Every company, kind by kind (HL, WS, KT), oldest first within a kind. */
+    public static function listed()
+    {
+        return static::orderByRaw("case kind when 'HL' then 0 when 'WS' then 1 else 2 end")->orderBy('id');
+    }
 
     /** Container key of the company in the URL of the current request (bound by UseCompany). */
     public const CURRENT = 'company.current';
@@ -44,6 +59,8 @@ class Company extends Model
 
     protected static function booted(): void
     {
+        // the first company of a kind is named by it (HL, WS, KT): it needs no kind spelled out
+        static::creating(fn (self $c) => $c->kind ??= array_key_exists($c->code, self::KINDS) ? $c->code : null);
         static::saved(fn () => app()->forgetInstance('companies.cached'));
     }
 

@@ -27,7 +27,7 @@ class MechanicStatus
             ->toBase()->pluck('last', 'contact_id');
         $period = ($p = Commissions::defaultPeriod($companyId)) ? Commissions::forPeriod($p) : collect();
 
-        return Contact::role('mechanic')->orderBy('code')->get()->map(function (Contact $m) use ($open, $last, $period) {
+        return Contact::mechanicsOf($companyId, $open->flatMap(fn (WorkOrder $wo) => $wo->mechanics->pluck('id')))->orderBy('code')->get()->map(function (Contact $m) use ($open, $last, $period) {
             $jobs = $open->filter(fn (WorkOrder $wo) => $wo->mechanics->contains($m))->values();
             if (! $m->active && $jobs->isEmpty()) {
                 return null; // left the workshop

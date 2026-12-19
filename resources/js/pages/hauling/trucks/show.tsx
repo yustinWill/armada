@@ -34,7 +34,7 @@ import { DriverLink, RouteLink } from '../links'
 
 type Sum = { trips: number; tonnes: number; income: number; wages: number }
 type Trip = { id: number; number: string; date: string; status: keyof typeof TRIP_STATUS; route: string; routeId: number; driver: string; driverId: number; tonnes: number; income: number; wage: number; claim: string | null; claimId: number | null }
-type Job = { id: number; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
+type Job = { id: number; company: string; number: string; in: string; out: string | null; complaint: string | null; mechanics: string; total: number; lines: { item: string; qty: number; amount: number }[] }
 type TankRow = { date: string; kind: 'fill' | 'trip' | 'arrival' | 'check'; id: number; number: string; driver: string | null; driverId?: number; liters: number; balance: number; note?: string }
 type Claim = { id: number; twins: Twin[]; number: string; date: string; driver: string | null; driverId: number; liters: number; standard: number; variance: number; over: boolean; amount: number; status: keyof typeof CLAIM_STATUS }
 
@@ -57,13 +57,13 @@ type Props = {
   story: Story | null
 }
 
-const money = { tickFormatter: (v: number) => `${num(v / 1e6)} jt`, width: 52 }
+const money = { tickFormatter: (v: number) => `${num(v / 1e6, 1)} jt`, width: 52 }
 const periodConfig = {
   income: { label: 'Pendapatan', color: '#64748b' },
   wages: { label: 'Upah sopir', color: '#94a3b8' }, fuel: { label: 'Solar', color: '#f59e0b' }, workshop: { label: 'Bengkel', color: '#f97316' },
   other: { label: 'Biaya lain', color: '#a78bfa' }, leasing: { label: 'Leasing', color: '#64748b' }, profit: { label: 'Laba', color: '#2563eb' },
 } satisfies ChartConfig
-const workshopConfig = { wsta: { label: 'Bengkel WSTA', color: '#f97316' }, outside: { label: 'Bengkel luar', color: '#fdba74' } } satisfies ChartConfig
+const workshopConfig = { wsta: { label: 'Bengkel internal', color: '#f97316' }, outside: { label: 'Bengkel luar', color: '#fdba74' } } satisfies ChartConfig
 const workConfig = { tonnes: { label: 'Ton', color: '#93c5fd' }, trips: { label: 'Rit', color: '#2563eb' } } satisfies ChartConfig
 const tankConfig = { balance: { label: 'Estimasi di tangki (L)', color: '#0ea5e9' } } satisfies ChartConfig
 const fuelConfig = { liters: { label: 'Solar diklaim (L)', color: '#f59e0b' }, standard: { label: 'Standar (L)', color: '#94a3b8' } } satisfies ChartConfig
@@ -308,14 +308,14 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       ]} />
 
       <div id="servis" className="scroll-mt-20">
-        <h2 className="flex items-center gap-2 text-lg font-semibold">Servis <InfoTip>Work order Bengkel WSTA (yang masih di bengkel selalu tampil) dan tagihan bengkel luar, {scope.label}.</InfoTip></h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">Servis <InfoTip>Work order Bengkel kita (yang masih di bengkel selalu tampil) dan tagihan bengkel luar, {scope.label}.</InfoTip></h2>
       </div>
       {jobs.length === 0 && outside.length === 0 && <Card><CardContent><Empty>Tidak ada servis.</Empty></CardContent></Card>}
       <div className="grid gap-5 lg:grid-cols-2">
         {jobs.map(j => (
           <Card key={j.id} size="sm">
             <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2"><Ref href={opensCompany('WS') ? route('workshop.work-orders.show', { company: 'WS', workOrder: j.id }) : null}>{j.number}</Ref> {!j.out && <Badge variant="outline" className="border-orange-300 text-orange-700 dark:text-orange-300">masih di bengkel</Badge>}</CardTitle>
+              <CardTitle className="flex flex-wrap items-center gap-2"><Ref href={opensCompany(j.company) ? route('workshop.work-orders.show', { company: j.company, workOrder: j.id }) : null}>{j.number}</Ref> {!j.out && <Badge variant="outline" className="border-orange-300 text-orange-700 dark:text-orange-300">masih di bengkel</Badge>}</CardTitle>
               <CardDescription>Masuk {stamp(j.in)}{j.out ? ` · selesai ${j.out}` : ''}{j.mechanics && ` · ${j.mechanics}`}{j.complaint && <span className="block text-foreground">{j.complaint}</span>}</CardDescription>
             </CardHeader>
             <CardContent className="text-sm">
@@ -366,7 +366,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
       </Chart>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel WSTA dan bengkel luar. Naik terus = truk mulai menua.">
+        <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel kita dan bengkel luar. Naik terus = truk mulai menua.">
           {byMonth.some(m => m.wsta || m.outside) ? (
             <ChartContainer config={workshopConfig} className="h-60 w-full">
               <BarChart data={byMonth} className="cursor-pointer" onClick={e => month(e?.activeLabel)}>

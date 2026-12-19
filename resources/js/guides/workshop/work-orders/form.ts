@@ -40,7 +40,7 @@ export default {
     ['HPP rata²', 'Harga beli rata-rata barang itu. Tulisan **HPP Rp 0** berarti harga belinya belum ada, jadi margin belum bisa dihitung.'],
     ['Bagian per mekanik', 'Fee jasa × 60%, dibagi rata bila jasa dikerjakan beberapa mekanik. Ini yang masuk Komisi Mekanik.'],
     ['Jatuh tempo', 'Muncul untuk Kredit. Kosong = 30 hari dari tanggal keluar.'],
-    ['Ditagih ke', 'Kosong untuk truk Armada Hauling berarti ditagihkan ke Hauling. Kendaraan luar kosong berarti ditagih ke pemiliknya; untuk Kredit kendaraan luar wajib ada penagihnya.'],
+    ['Ditagih ke', 'Kosong untuk truk Hauling kita berarti ditagihkan ke Hauling yang menjalankannya (namanya tampil di kolom). Kendaraan luar kosong berarti ditagih ke pemiliknya; untuk Kredit kendaraan luar wajib ada penagihnya.'],
   ],
   notes: [
     'Kendaraan Internal ditagihkan ke Hauling sebagai biaya truk itu, tidak pernah dipotong. Kotak biru di formulir menjelaskan untuk truk sendiri atau truk mitra.',

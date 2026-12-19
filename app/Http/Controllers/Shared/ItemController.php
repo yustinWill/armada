@@ -82,7 +82,7 @@ class ItemController extends Controller
     private static function options(Company $company): array
     {
         return [
-            'kinds' => Item::KINDS, 'defaultKind' => $company->code === Company::KANTIN ? 'goods' : 'part',
+            'kinds' => Item::KINDS, 'defaultKind' => $company->kind === Company::KANTIN ? 'goods' : 'part',
             'services' => Item::where('kind', 'service')->orderBy('name')->get()->map(fn (Item $i) => ['value' => $i->id, 'label' => $i->label, 'price' => $i->sell_price]),
         ];
     }

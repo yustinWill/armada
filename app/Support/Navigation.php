@@ -43,7 +43,7 @@ class Navigation
      */
     public static function for(Company $company, ?User $user = null): array
     {
-        return collect(self::MENUS[$company->code] ?? [])->map(fn ($items, $group) => [
+        return collect(self::MENUS[$company->kind] ?? [])->map(fn ($items, $group) => [
             'group' => $group,
             'items' => collect($items)->filter(fn ($i) => ! $user || Access::allowsRoute($user, $company, $i[1]))->map(fn ($i) => [
                 'label' => $i[0],

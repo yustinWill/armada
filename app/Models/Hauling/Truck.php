@@ -18,17 +18,19 @@ class Truck extends Model
 {
     use BelongsToCompany;
 
-    /** Every truck is also a Bengkel vehicle, so a work order can be opened for it; WorkshopBilling bills the job back by this code. */
+    /** Every truck is also a vehicle in every Bengkel, so a work order can be opened for it; WorkshopBilling bills the job back by this code. */
     protected static function booted(): void
     {
         static::saved(function (self $truck) {
-            $ws = ($truck->wasRecentlyCreated || $truck->wasChanged(['code', 'partner_id'])) ? Company::where('code', Company::WORKSHOP)->value('id') : null;
-            if (! $ws) {
+            app()->forgetInstance('vehicles.hauling'); // Vehicle::haulingCompany's lookups
+            if (! $truck->wasRecentlyCreated && ! $truck->wasChanged(['code', 'partner_id'])) {
                 return;
             }
-            $vehicle = Vehicle::withoutGlobalScopes()->firstOrNew(['company_id' => $ws, 'code' => $truck->code]);
-            if (! $vehicle->exists || $vehicle->type === 'internal') { // an outside vehicle with this plate is left as Bengkel set it
-                $vehicle->fill(['type' => 'internal', 'contact_id' => $truck->partner_id])->save();
+            foreach (Company::ofKind(Company::WORKSHOP)->pluck('id') as $ws) {
+                $vehicle = Vehicle::withoutGlobalScopes()->firstOrNew(['company_id' => $ws, 'code' => $truck->code]);
+                if (! $vehicle->exists || $vehicle->type === 'internal') { // an outside vehicle with this plate is left as Bengkel set it
+                    $vehicle->fill(['type' => 'internal', 'contact_id' => $truck->partner_id])->save();
+                }
             }
         });
     }

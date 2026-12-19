@@ -185,7 +185,7 @@ class ItemImport
     {
         $text = mb_strtolower(trim((string) $value));
         if ($text === '') {
-            return $item->kind ?? (str_starts_with($code, 'SV-') ? 'service' : ($company->code === Company::WORKSHOP ? 'part' : 'goods'));
+            return $item->kind ?? (str_starts_with($code, 'SV-') ? 'service' : ($company->kind === Company::WORKSHOP ? 'part' : 'goods'));
         }
         foreach (Item::KINDS as $key => $label) {
             if ($text === $key || $text === mb_strtolower($label)) {

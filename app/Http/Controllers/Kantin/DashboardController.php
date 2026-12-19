@@ -115,7 +115,7 @@ class DashboardController extends Controller
     {
         $spent = $from ? (float) OperatingCost::withoutGlobalScopes()->where('company_id', $company->id)->whereBetween('date', [$from, $to])->sum('amount') : 0.0;
         $code = Scope::figuresCode($period, $from, $to);
-        $pnl = $code && Access::allows($request->user(), $company, 'reports') ? app(Figures::class)->pnl(Company::KANTIN, $code) : null;
+        $pnl = $code && Access::allows($request->user(), $company, 'reports') ? app(Figures::class)->pnl($company->code, $code) : null;
         $net = $pnl ? collect($pnl['pendapatan'])->sum(1) - collect($pnl['hpp'])->sum(1) - collect($pnl['beban'])->sum(1) : null;
 
         return ['operating' => $spent, 'net' => $net !== null ? round($net) : null];

@@ -3,14 +3,13 @@ import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { rp } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { Co, type Col, OwnerLayout, ReportTable } from './parts'
+import { Co, type Col, OwnerLayout, ReportTable, useCompanyList } from './parts'
 import { AGE_LEGEND } from '@/components/status-legend'
 
 type Row = { company: string; contact: string; doc: string; date: string; due: string; amount: number; paid: number; open: number; late: number; age: string; ic: boolean; note: string | null }
 type Props = { rows: Row[]; ages: Record<string, string>; today: string }
 
 const day = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
-const NAMES: Record<string, string> = { HL: 'Hauling', WS: 'Bengkel', KT: 'Kantin' }
 
 const cols: Col<Row>[] = [
   { key: 'doc', label: 'Dokumen', cell: r => <><span className="font-mono text-xs">{r.doc}</span>{r.note && <div className="text-xs text-muted-foreground">{r.note}</div>}</> },
@@ -28,7 +27,9 @@ const cols: Col<Row>[] = [
 
 export default function OwnerReceivables({ rows, ages, today }: Props) {
   const keys = Object.keys(ages)
-  const companies = ['HL', 'WS', 'KT']
+  const { list } = useCompanyList()
+  const companies = list.map(c => c.code)
+  const NAMES: Record<string, string> = Object.fromEntries(list.map(c => [c.code, c.name]))
   const cell = (co: string | null, age: string | null) => rows.filter(r => (!co || r.company === co) && (!age || r.age === age)).reduce((s, r) => s + r.open, 0)
   const groups = Object.values(rows.reduce<Record<string, { key: string; label: ReactNode; text: string; rows: Row[]; open: number }>>((g, r) => {
     const key = `${r.company}|${r.contact}`

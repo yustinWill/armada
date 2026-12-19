@@ -122,7 +122,7 @@ class WorkOrder extends Model
 
     public function getBillToAttribute(): string
     {
-        return $this->contact?->label ?? Vehicle::HAULING;
+        return $this->contact?->label ?? Vehicle::haulingOf($this->vehicle->code);
     }
 
     /** Re-post after every save: totals, even mechanic shares, stock out at average HPP, the potong row, and the hauling bill. */

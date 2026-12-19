@@ -58,7 +58,7 @@ class TruckController extends Controller
     private function profitViews(Company $company, $rows, ?string $from, ?string $to): array
     {
         $figures = app(Figures::class);
-        $lifetime = $figures->truckLifetime();
+        $lifetime = $figures->truckLifetime($company->code);
         $label = $figures->periods()->pluck('label', 'value');
         $routes = $from ? Productivity::routesByTruckIn($company->id, $from, $to) : collect();
         $latest = Period::where('starts_on', '<=', BusinessTime::today()->toDateString())->orderByDesc('starts_on')->first();
@@ -93,7 +93,7 @@ class TruckController extends Controller
         // the workshop's own rows (vehicle, items, mechanics): without the company scope, which here is Hauling's
         $vehicles = fn ($q) => $q->withoutGlobalScopes();
         $jobs = WorkOrder::withoutGlobalScopes()->with(['lines.item' => $vehicles, 'mechanics' => $vehicles])
-            ->whereHas('company', fn ($q) => $q->where('code', Company::WORKSHOP))
+            ->whereHas('company', fn ($q) => $q->where('kind', Company::WORKSHOP))
             ->whereHas('vehicle', fn ($q) => $vehicles($q)->where('type', 'internal')->where('code', $truck->code))
             ->whereNull('source')->where(fn ($q) => $q->whereNull('out_at')->orWhere(fn ($q) => $in($q)))
             ->orderByDesc('in_at')->get();
@@ -133,7 +133,7 @@ class TruckController extends Controller
             'drivers' => $done->groupBy('driver_id')->map(fn ($rows) => ['id' => $rows->first()->driver_id, 'name' => $rows->first()->driver->name] + $sum($rows))->sortByDesc('trips')->values(),
             'routes' => $done->groupBy('route_id')->map(fn ($rows) => ['id' => $rows->first()->route_id, 'name' => $routeName($rows->first())] + $sum($rows))->sortByDesc('trips')->values(),
             'jobs' => $jobs->map(fn (WorkOrder $wo) => [
-                'id' => $wo->id, 'number' => $wo->number, 'in' => BusinessTime::iso($wo->in_at), 'out' => $wo->date?->translatedFormat('j M Y'),
+                'id' => $wo->id, 'company' => Company::cached($wo->company_id)->code, 'number' => $wo->number, 'in' => BusinessTime::iso($wo->in_at), 'out' => $wo->date?->translatedFormat('j M Y'),
                 'complaint' => $wo->complaint, 'mechanics' => $wo->mechanics->pluck('name')->join(', '), 'total' => $wo->total,
                 'lines' => $wo->lines->map(fn ($l) => ['item' => $l->item->label, 'qty' => $l->qty, 'amount' => $l->amount])->values(),
             ])->values(),

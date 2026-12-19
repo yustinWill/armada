@@ -25,16 +25,22 @@ class WorkshopBilling
             return;
         }
 
-        $hauling = Company::where('code', Company::HAULING)->firstOrFail();
-        $truck = Truck::withoutGlobalScopes()->where('company_id', $hauling->id)->where('code', $wo->vehicle->code)->first()
+        $truck = self::truck($wo->vehicle->code)
             ?? throw ValidationException::withMessages(['vehicle_id' => "Truk {$wo->vehicle->code} tidak ada di data Hauling; samakan kodenya dulu."]);
+        $shop = Company::cached($wo->company_id);
 
         $values = [
-            'company_id' => $hauling->id, 'truck_id' => $truck->id, 'date' => $wo->date, 'kind' => 'workshop',
-            'amount' => $wo->total, 'note' => "Bengkel WSTA {$wo->number}",
+            'company_id' => $truck->company_id, 'truck_id' => $truck->id, 'date' => $wo->date, 'kind' => 'workshop',
+            'amount' => $wo->total, 'note' => "{$shop->name} {$wo->number}",
         ];
         $expense
             ? $expense->update($values)
-            : Expense::create($values + ['work_order_id' => $wo->id, 'number' => Numbers::next(Expense::class, $hauling->id, 'BL', $wo->date)]);
+            : Expense::create($values + ['work_order_id' => $wo->id, 'number' => Numbers::next(Expense::class, $truck->company_id, 'BL', $wo->date)]);
+    }
+
+    /** The hauling truck with this code, in whichever Hauling company runs it (a code is unique across them, TruckController). */
+    public static function truck(string $code): ?Truck
+    {
+        return Truck::withoutGlobalScopes()->whereIn('company_id', Company::ofKind(Company::HAULING)->select('id'))->where('code', $code)->first();
     }
 }

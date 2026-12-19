@@ -26,12 +26,37 @@ class OwnerController extends Controller implements HasMiddleware
     /** What each logged record is, in Bahasa (ChangeLog::subject_type); anything else shows its class name. */
     private const MENU = [
         'Ikhtisar' => [['Ringkasan', 'owner.index'], ['Laba Rugi', 'owner.profit']],
-        // the same pages Hauling has (user, 2026-11-26: one page per topic): the owner opens them in Hauling's company
-        'Hauling' => [['Kinerja Truk', 'hauling.trucks.status', ['company' => 'HL']], ['Sopir', 'hauling.reports.show', ['company' => 'HL', 'report' => 'sopir']], ['Rute', 'hauling.reports.show', ['company' => 'HL', 'report' => 'rute']]],
-        'Bengkel & Kantin' => [['Bengkel', 'dashboard', ['company' => 'WS']], ['Kantin', 'dashboard', ['company' => 'KT']]],
         'Keuangan' => [['Piutang', 'owner.receivables'], ['Potongan', 'owner.deductions']],
         'Kontrol' => [['Riwayat Perubahan', 'owner.history']],
     ];
+
+    /** The owner menu: the owner pages, and the Hauling pages and Bengkel and Kantin Dasbor of every company (user, 2026-11-26: one page per topic). */
+    private function menu(): array
+    {
+        $all = $this->figures->all();
+        // a second company of a kind is told apart by its code: "Kinerja Truk · H2"
+        $name = fn (string $label, Company $c) => $all->where('kind', $c->kind)->count() > 1 ? "{$label} · {$c->code}" : $label;
+        $hauling = $all->where('kind', Company::HAULING)->flatMap(fn (Company $c) => [
+            [$name('Kinerja Truk', $c), 'hauling.trucks.status', ['company' => $c->code]],
+            [$name('Sopir', $c), 'hauling.reports.show', ['company' => $c->code, 'report' => 'sopir']],
+            [$name('Rute', $c), 'hauling.reports.show', ['company' => $c->code, 'report' => 'rute']],
+        ]);
+        $others = $all->whereIn('kind', [Company::WORKSHOP, Company::KANTIN])
+            ->map(fn (Company $c) => [$name(Company::KINDS[$c->kind], $c), 'dashboard', ['company' => $c->code]]);
+
+        return array_filter(['Ikhtisar' => self::MENU['Ikhtisar'], 'Hauling' => $hauling->values()->all(), 'Bengkel & Kantin' => $others->values()->all()])
+            + array_slice(self::MENU, 1);
+    }
+
+    /** One company's sales and margin in its period of this code, as the chart counts them: laba truk for Hauling, penjualan − HPP otherwise. */
+    private function sales(Company $c, ?string $code): array
+    {
+        return match ($c->kind) {
+            Company::HAULING => (fn ($t) => [$t->sum('income'), $t->sum('profit'), 'laba truk'])($this->figures->trucks($c->code, $code)),
+            Company::WORKSHOP => (fn ($w) => [$w['sales'] ?? 0, $w['margin'] ?? 0, 'penjualan − HPP'])($this->figures->workshop($c->code, $code)),
+            default => (fn ($k) => [$k['amount'] ?? 0, $k['margin'] ?? 0, 'penjualan − HPP'])($this->figures->kantin($c->code, $code)),
+        };
+    }
 
     public function __construct(private Figures $figures) {}
 
@@ -44,12 +69,14 @@ class OwnerController extends Controller implements HasMiddleware
     private function render(string $page, Request $request, array $props): Response
     {
         return Inertia::render("owner/{$page}", [
-            'nav' => collect(self::MENU)->map(fn ($items, $group) => ['group' => $group, 'items' => collect($items)
+            'nav' => collect($this->menu())->map(fn ($items, $group) => ['group' => $group, 'items' => collect($items)
                 ->map(fn ($i) => ['label' => $i[0], 'href' => route($i[1], $i[2] ?? [])])->all()])->values(),
             'periods' => $this->figures->periods(),
             'period' => $this->code($request),
             // what each company's page takes to open the same span (?period=<id>, or for a month ?view=range&from=&to=): the owner's links into them
-            'scopeQuery' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->mapWithKeys(fn ($co) => [$co => (object) $this->figures->query($co, $this->code($request))]),
+            'scopeQuery' => $this->figures->all()->mapWithKeys(fn (Company $c) => [$c->code => (object) $this->figures->query($c->code, $this->code($request))]),
+            // every company, kind by kind: what the owner pages list and colour (`kind` HL, WS or KT)
+            'companyList' => $this->figures->all()->map(fn (Company $c) => $c->only('code', 'name', 'short', 'kind'))->values(),
             ...$this->figures->picker($this->code($request)),
             ...$props,
         ]);
@@ -80,20 +107,10 @@ class OwnerController extends Controller implements HasMiddleware
             $i = $all->search(fn ($o) => $o['value'] === $base['value']);
             $picked = collect([$all[$i + 1] ?? $all[$i - 1]]);
         }
-        $figures = function (array $o) {
-            $trucks = $this->figures->trucks($o['value']);
-            $ws = $this->figures->workshop($o['value']);
-            $kt = $this->figures->kantin($o['value']);
-
-            return [
-                'code' => $o['value'], 'name' => $o['short'],
-                'companies' => [
-                    Company::HAULING => ['sales' => $trucks->sum('income'), 'margin' => $trucks->sum('profit')],
-                    Company::WORKSHOP => ['sales' => $ws['sales'] ?? 0, 'margin' => $ws['margin'] ?? 0],
-                    Company::KANTIN => ['sales' => $kt['amount'] ?? 0, 'margin' => $kt['margin'] ?? 0],
-                ],
-            ];
-        };
+        $figures = fn (array $o) => [
+            'code' => $o['value'], 'name' => $o['short'],
+            'companies' => $this->figures->all()->mapWithKeys(fn (Company $c) => [$c->code => array_combine(['sales', 'margin'], array_slice($this->sales($c, $o['value']), 0, 2))])->all(),
+        ];
 
         return ['choices' => $all, 'base' => $figures($base), 'items' => $picked->map($figures)->values()];
     }
@@ -101,24 +118,27 @@ class OwnerController extends Controller implements HasMiddleware
     public function index(Request $request)
     {
         $code = $this->code($request);
-        $trucks = $this->figures->trucks($code);
-        $ws = $this->figures->workshop($code);
-        $kt = $this->figures->kantin($code);
+        $all = $this->figures->all();
+        $haulers = $all->where('kind', Company::HAULING)->values();
+        // the Hauling panels add up every Hauling company: its trucks' rows and its days, each in its own period of this code
+        $periods = $haulers->mapWithKeys(fn (Company $c) => [$c->code => $this->figures->period($c->code, $code)])->filter();
+        $trucks = $haulers->flatMap(fn (Company $c) => $this->figures->trucks($c->code, $code)->map(fn ($r) => $r + ['company' => $c->code]))->keyBy('truck_id');
         $receivables = $this->figures->receivables();
         $deductions = $this->figures->deductions();
-        $hl = $this->figures->company(Company::HAULING);
         $open = fn (string $co) => $receivables->where('company', $co);
-        $period = $this->figures->period(Company::HAULING, $code);
-        $fleet = Truck::withoutGlobalScopes()->whereIn('id', $trucks->keys())->get();
-        $days = $period ? collect(TruckStory::days($hl->id, $period->starts_on->toDateString(), $period->ends_on->toDateString(), $fleet)) : collect();
+        $period = $periods->first(); // the dates the day panels are drawn on: every company's period of a code has the same dates
+        $byCompany = fn (callable $each) => $periods->map(fn ($p, $co) => $each($this->figures->company($co), $p));
+        $days = collect($byCompany(fn (Company $c, $p) => TruckStory::days($c->id, $p->starts_on->toDateString(), $p->ends_on->toDateString(),
+            Truck::withoutGlobalScopes()->whereIn('id', $trucks->where('company', $c->code)->keys())->get()))->reduce(fn ($carry, $d) => $carry + $d, []));
         $count = fn ($rows) => collect(['trip', 'workshop', 'idle'])->mapWithKeys(fn ($st) => [$st => collect($rows)->where('status', $st)->count()])->all();
 
         // the day with the most rit (today is not over) and the customer most of that day's rit were for (user, 2026-11-30)
         $peakDay = $days->flatten(1)->where('status', '!=', 'future')->where('date', '!=', BusinessTime::today()->toDateString())->groupBy('date')
             ->map(fn ($rows) => (int) collect($rows)->sum(fn ($r) => $r['trips'] ?? 0))->filter()->sortDesc()->take(1);
-        $peak = $peakDay->isEmpty() ? null : (function () use ($peakDay, $hl) {
+        $haulerIds = $haulers->pluck('id');
+        $peak = $peakDay->isEmpty() ? null : (function () use ($peakDay, $haulerIds) {
             $date = $peakDay->keys()->first();
-            $top = \App\Models\Hauling\Trip::withoutGlobalScopes()->with('customer')->where('company_id', $hl->id)->where('status', 'done')->whereDate('date', $date)->get()
+            $top = \App\Models\Hauling\Trip::withoutGlobalScopes()->with('customer')->whereIn('company_id', $haulerIds)->where('status', 'done')->whereDate('date', $date)->get()
                 ->groupBy('customer_id')->map->count()->sortDesc()->take(1);
 
             return ['label' => Carbon::parse($date)->translatedFormat('j M'), 'rit' => $peakDay->first(),
@@ -126,29 +146,27 @@ class OwnerController extends Controller implements HasMiddleware
         })();
 
         // the period's finished trips, for who they were for and where they went
-        $periodTrips = $period ? \App\Models\Hauling\Trip::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'done')->with('customer:id,code,name', 'route.origin', 'route.destination')
-            ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->get() : collect();
+        $periodTrips = collect($byCompany(fn (Company $c, $p) => \App\Models\Hauling\Trip::withoutGlobalScopes()->where('company_id', $c->id)->where('status', 'done')
+            ->with('customer:id,code,name', 'route.origin', 'route.destination')->whereBetween('date', [$p->starts_on->toDateString(), $p->ends_on->toDateString()])->get())->flatten(1));
+        $codeOf = $haulers->pluck('code', 'id');
 
         return $this->render('index', $request, [
             // one row per truck: its laba and what it did with the period's days (user, 2026-11-24)
-            'fleet' => $trucks->sortByDesc('profit')->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit', 'income']) + ['days' => $count($days[$r['truck_id']] ?? [])]),
-            'dayDetail' => $period ? TruckStory::dayDetail($hl->id, $period->starts_on->toDateString(), $period->ends_on->toDateString(), $fleet, $days->all()) : (object) [],
+            'fleet' => $trucks->sortByDesc('profit')->values()->map(fn ($r) => Arr::only($r, ['truck_id', 'truck', 'partner', 'trips', 'profit', 'income', 'company']) + ['days' => $count($days[$r['truck_id']] ?? [])]),
+            'dayDetail' => self::mergeDays($byCompany(fn (Company $c, $p) => TruckStory::dayDetail($c->id, $p->starts_on->toDateString(), $p->ends_on->toDateString(),
+                Truck::withoutGlobalScopes()->whereIn('id', $trucks->where('company', $c->code)->keys())->get(), $days->only($trucks->where('company', $c->code)->keys())->all()))) ?: (object) [],
             'fleetDays' => $days->flatten(1)->where('status', '!=', 'future')->groupBy('date')->sortKeys()
                 ->map(fn ($rows, $date) => ['date' => $date, 'label' => Carbon::parse($date)->translatedFormat('j M'), 'rit' => (int) collect($rows)->sum(fn ($r) => $r['trips'] ?? 0)] + $count($rows))->values(),
-            'aging' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->map(fn ($co) => ['code' => $co]
-                + collect(array_keys(Figures::AGES))->mapWithKeys(fn ($age) => [$age => (float) $open($co)->where('age', $age)->sum('open')])->all()),
+            'aging' => $all->map(fn (Company $c) => ['code' => $c->code]
+                + collect(array_keys(Figures::AGES))->mapWithKeys(fn ($age) => [$age => (float) $open($c->code)->where('age', $age)->sum('open')])->all())->values(),
             'ages' => Figures::AGES,
             // what falls due to collect and to pay, late and week by week from today (Hutang is Bengkel's and Kantin's: Hauling has no purchases)
             // not 'companies': that name is the shared list the top bar's switch reads
-            'perCompany' => collect([
-                [Company::HAULING, $trucks->sum('income'), $trucks->sum('profit'), 'laba truk'],
-                [Company::WORKSHOP, $ws['sales'] ?? 0, $ws['margin'] ?? 0, 'penjualan − HPP'],
-                [Company::KANTIN, $kt['amount'] ?? 0, $kt['margin'] ?? 0, 'penjualan − HPP'],
-            ])->map(fn ($c) => [
-                'code' => $c[0], 'name' => $this->figures->company($c[0])->name, 'sales' => $c[1], 'margin' => $c[2], 'marginNote' => $c[3],
-                'receivable' => $open($c[0])->sum('open'), 'overdue' => $open($c[0])->where('late', '>', 0)->sum('open'),
-                'potong' => $deductions->where('company', $c[0])->sum('amount'),
-            ]),
+            'perCompany' => $all->map(fn (Company $c) => [$c, ...$this->sales($c, $code)])->map(fn ($c) => [
+                'code' => $c[0]->code, 'name' => $c[0]->name, 'kind' => $c[0]->kind, 'sales' => $c[1], 'margin' => $c[2], 'marginNote' => $c[3],
+                'receivable' => $open($c[0]->code)->sum('open'), 'overdue' => $open($c[0]->code)->where('late', '>', 0)->sum('open'),
+                'potong' => $deductions->where('company', $c[0]->code)->sum('amount'),
+            ])->values(),
             // the same sales and laba for the period (or month) just before, to read "am I doing better" (user, 2026-11-29)
             'versus' => $this->versus($request, $code),
             'ritPeak' => $peak,
@@ -156,27 +174,26 @@ class OwnerController extends Controller implements HasMiddleware
             'hauling' => ['trips' => $trucks->sum('trips'), 'tonnes' => $trucks->sum('tonnes'), 'trucks' => $trucks->count(), 'partner' => $trucks->where('own', false)->sum('profit')],
             // where the costs went, as the chart's Biaya counts them (Hauling's truck costs, Bengkel's and Kantin's HPP), biggest first;
             // not gaji, Biaya Operasional or the partners' share: those are in Laba Rugi
-            'costs' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->flatMap(function ($co) use ($code) {
+            'costs' => $all->pluck('code')->flatMap(function ($co) use ($code) {
                 $pnl = $this->figures->pnl($co, $code);
 
                 return collect($pnl['hpp'] ?? [])->concat(collect($pnl['beban'] ?? [])->filter(fn ($l) => str_starts_with($l[0], 'Leasing')))
-                    ->map(fn ($l) => ['label' => $l[0] === 'Bengkel WSTA' ? 'Bengkel WSTA (antarperusahaan)' : $l[0], 'amount' => (float) $l[1], 'company' => $co]);
+                    ->map(fn ($l) => ['label' => $l[0] === 'Bengkel internal' ? 'Bengkel internal (antarperusahaan)' : $l[0], 'amount' => (float) $l[1], 'company' => $co]);
             })->filter(fn ($l) => $l['amount'] > 0)->sortByDesc('amount')->values(),
             // tonnes hauled per day in the span, beside each day's rit (the trend's Ton view)
-            'tonnesByDay' => $period ? \App\Models\Hauling\Trip::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'done')
-                ->whereBetween('date', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])->groupBy('date')
-                ->selectRaw('date, SUM(billed_kg) / 1000.0 t')->toBase()->get()->mapWithKeys(fn ($r) => [substr((string) $r->date, 0, 10) => round((float) $r->t, 1)]) : (object) [],
+            'tonnesByDay' => $periodTrips->isEmpty() ? (object) [] : $periodTrips->groupBy(fn ($t) => $t->date->toDateString())->sortKeys()
+                ->map(fn ($t) => round($t->sum('billed_kg') / 1000, 1)),
             // who the period's income came from (the trucks' income, split by customer), biggest first (user, 2026-12-07: just the share, the rest is on the customer's page)
             'customers' => $periodTrips->groupBy('customer_id')
-                ->map(fn ($t) => ['id' => $t[0]->customer_id, 'name' => $t[0]->customer?->label ?? '–', 'trips' => $t->count(), 'income' => (float) $t->sum('income')])
+                ->map(fn ($t) => ['id' => $t[0]->customer_id, 'company' => $codeOf[$t[0]->company_id], 'name' => $t[0]->customer?->label ?? '–', 'trips' => $t->count(), 'income' => (float) $t->sum('income')])
                 ->sortByDesc('income')->values(),
             // the routes run most in the period (user, 2026-12-07: not a weekday average), with who and what they carried
             'topRoutes' => $periodTrips->groupBy('route_id')->map(fn ($t) => [
-                'id' => $t[0]->route_id, 'code' => $t[0]->route?->code, 'name' => $t[0]->route ? "{$t[0]->route->origin?->name} → {$t[0]->route->destination?->name}" : '–',
+                'id' => $t[0]->route_id, 'company' => $codeOf[$t[0]->company_id], 'code' => $t[0]->route?->code, 'name' => $t[0]->route ? "{$t[0]->route->origin?->name} → {$t[0]->route->destination?->name}" : '–',
                 'rit' => $t->count(), 'tonnes' => round($t->sum('billed_kg') / 1000, 1), 'trucks' => $t->pluck('truck_id')->unique()->count(),
                 'customer' => $t->groupBy('customer_id')->sortByDesc(fn ($g) => $g->count())->first()->first()->customer?->label,
             ])->sortByDesc('rit')->take(3)->values(),
-            'lossTrucks' => $trucks->where('profit', '<', 0)->sortBy('profit')->values()->map(fn ($r) => Arr::only($r, ['truck', 'partner', 'profit'])),
+            'lossTrucks' => $trucks->where('profit', '<', 0)->sortBy('profit')->values()->map(fn ($r) => Arr::only($r, ['truck', 'partner', 'profit', 'company'])),
             'overdue' => $receivables->where('late', '>', 0)->groupBy(fn ($r) => "{$r['company']}|{$r['contact']}")
                 ->map(fn ($rows) => ['company' => $rows[0]['company'], 'contact' => $rows[0]['contact'], 'ic' => $rows[0]['ic'],
                     'docs' => $rows->count(), 'late' => $rows->max('late'), 'open' => $rows->sum('open')])
@@ -199,17 +216,31 @@ class OwnerController extends Controller implements HasMiddleware
         $code = $this->code($request); // one period, chosen in the picker (user, 2026-11-26)
 
         return $this->render('profit', $request, [
-            'tab' => in_array($request->query('co'), [Company::HAULING, Company::WORKSHOP, Company::KANTIN], true) ? $request->query('co') : 'ALL', // a chart's click opens its company
+            'tab' => in_array($request->query('co'), $this->figures->all()->pluck('code')->all(), true) ? $request->query('co') : 'ALL', // a chart's click opens its company
             // not 'companies': that name is the shared list the top bar's switch reads
-            'perCompany' => collect([Company::HAULING, Company::WORKSHOP, Company::KANTIN])->map(fn ($co) => [
-                'code' => $co, 'name' => $this->figures->company($co)->name, 'pnl' => $this->figures->pnl($co, $code),
-                'sources' => $this->figures->sources($co, $code),
-            ]),
+            'perCompany' => $this->figures->all()->map(fn (Company $c) => [
+                'code' => $c->code, 'name' => $c->name, 'kind' => $c->kind, 'pnl' => $this->figures->pnl($c->code, $code),
+                'sources' => $this->figures->sources($c->code, $code),
+            ])->values(),
             'intercompany' => $this->figures->intercompany($code),
         ]);
     }
 
-    /** Riwayat Perubahan: newest first; ?q= a number, name or user, ?aksi= created|updated|deleted, ?co= HL|WS|KT. */
+    /** TruckStory::dayDetail of each Hauling company (keyed by code), as one map by date: the day's lists put together. */
+    private static function mergeDays($perCompany): array
+    {
+        $out = [];
+        foreach ($perCompany as $co => $days) {
+            foreach ($days as $date => $day) {
+                $day = array_map(fn ($list) => array_map(fn ($row) => $row + ['company' => $co], $list), $day); // each row links into its own company
+                $out[$date] = isset($out[$date]) ? array_merge_recursive($out[$date], $day) : $day;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Riwayat Perubahan: newest first; ?q= a number, name or user, ?aksi= created|updated|deleted, ?co= a company code. */
     public function history(Request $request)
     {
         $query = ChangeLog::with('user:id,name', 'company:id,code')

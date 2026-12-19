@@ -16,14 +16,14 @@ import { jt, num, pct, rp, today } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Co } from './parts'
 
-export type CompanyFigure = { code: string; name: string; sales: number; margin: number }
-export type FleetRow = { truck_id: number; truck: string; partner: string | null; trips: number; profit: number; income: number; days: DayCount }
+export type CompanyFigure = { code: string; name: string; kind?: string; sales: number; margin: number }
+export type FleetRow = { truck_id: number; truck: string; partner: string | null; trips: number; profit: number; income: number; days: DayCount; company: string }
 export type DayCount = { trip: number; workshop: number; idle: number }
 export type FleetDay = DayCount & { date: string; label: string; rit: number }
 /** What one date holds: its finished trips, and the trucks with a Bengkel job open (`ran` = it also made a trip that day). */
 export type DayDetail = {
-  trips?: { id: number; number: string; truck_id: number; truck: string | null; driver_id: number | null; driver: string | null; route: string | null; tonnes: number }[]
-  workshop?: { truck_id: number; truck: string | null; job: string; since: string | null; until: string | null; ran: boolean }[]
+  trips?: { id: number; number: string; truck_id: number; truck: string | null; driver_id: number | null; driver: string | null; route: string | null; tonnes: number; company: string }[]
+  workshop?: { truck_id: number; truck: string | null; job: string; since: string | null; until: string | null; ran: boolean; company: string }[]
 }
 export type AgingRow = { code: string } & Record<string, number | string>
 
@@ -106,7 +106,7 @@ export function CompanyChart({ data, href, partnerProfit = 0, costs = [] }: { da
           {/* a slot that is there whatever is ticked, so the card keeps its height */}
           {costs.length > 0 && <li className="h-4 pl-5 text-xs text-muted-foreground">{biggest && cost > 0 && <>Terbesar: <b className="font-semibold text-foreground">{biggest.label}</b> {jt(biggest.amount)} · {pct(biggest.amount / cost, 0, false)} dari biaya</>}</li>}
           {line('profit', dot(loss ? '#dc2626' : '#059669'), loss ? 'Rugi' : 'Laba', jt(margin), sales ? pct(margin / sales, 0, false) : '', loss ? 'text-red-600' : margin > 0 ? 'text-emerald-700' : undefined)}
-          {partnerProfit !== 0 && <li className="h-[2.125rem] pt-1 pl-5">{on.includes('HL') && (() => {
+          {partnerProfit !== 0 && <li className="h-[2.125rem] pt-1 pl-5">{data.some(d => d.kind === 'HL' && on.includes(d.code)) && (() => {
             // the laba is two parts: Armada's own trucks and the partners' trucks (theirs, settled with them): shown as a bar, not a sentence
             const own = margin - partnerProfit, wide = Math.abs(own) + Math.abs(partnerProfit) || 1
             return (
@@ -138,8 +138,8 @@ export const DayBar = ({ days, className }: { days: DayCount; className?: string
 }
 
 
-/** That day's finished trips. */
-const openDay = (date: string) => route('hauling.trips.index', { company: 'HL', tab: 'done', view: 'range', from: date, to: date })
+/** That day's finished trips, in a Hauling company (the first one by default). */
+const openDay = (date: string, company = 'HL') => route('hauling.trips.index', { company, tab: 'done', view: 'range', from: date, to: date })
 
 const ritConfig = { rit: { label: 'Rit', color: '#7dd3fc' }, ton: { label: 'Ton', color: '#0369a1' } } satisfies ChartConfig
 
@@ -196,9 +196,9 @@ const trendConfig = { rit: { label: 'Rit (rata-rata 3 hari)', color: '#38bdf8' }
  * average), each with its main customer, trucks and tonnes, a name opening the route.
  */
 export type RitPeak = { label: string; rit: number; customer: string | null; customerRit: number }
-export type TopRoute = { id: number; code: string | null; name: string; rit: number; tonnes: number; trucks: number; customer: string | null }
+export type TopRoute = { id: number; company: string; code: string | null; name: string; rit: number; tonnes: number; trucks: number; customer: string | null }
 
-export function RitSmoothed({ days: all, peak, routes, routeHref }: { days: FleetDay[]; peak: RitPeak | null; routes: TopRoute[]; routeHref: (id: number) => string }) {
+export function RitSmoothed({ days: all, peak, routes, routeHref }: { days: FleetDay[]; peak: RitPeak | null; routes: TopRoute[]; routeHref: (id: number, company: string) => string }) {
   const days = all.filter(d => d.date !== today()) // today is not over
   if (days.length < 3) return <p className="py-6 text-center text-sm text-muted-foreground">Belum cukup hari di periode ini untuk melihat tren.</p>
   const avg = (list: number[]) => list.reduce((n, v) => n + v, 0) / list.length
@@ -241,7 +241,7 @@ export function RitSmoothed({ days: all, peak, routes, routeHref }: { days: Flee
             {routes.map((r, i) => (
               <li key={r.id} className="grid gap-1">
                 <div className="flex items-baseline justify-between gap-3">
-                  <Link href={routeHref(r.id)} className={cn('min-w-0 truncate text-sm hover:underline', i === 0 && 'font-semibold')}>{r.name}</Link>
+                  <Link href={routeHref(r.id, r.company)} className={cn('min-w-0 truncate text-sm hover:underline', i === 0 && 'font-semibold')}>{r.name}</Link>
                   <span className="shrink-0 tabular-nums"><b className="text-sm font-semibold">{num(r.rit)}</b> <span className="text-xs text-muted-foreground">rit · {pct(r.rit / Math.max(1, totalRit), 0, false)}</span></span>
                 </div>
                 <span className="h-1.5 rounded-full bg-foreground/5"><span className="block h-full rounded-full" style={{ width: `${(r.rit / routes[0].rit) * 100}%`, backgroundColor: trendConfig.rit.color }} /></span>
@@ -379,7 +379,7 @@ function DayDialog({ day, detail, fleet, title, onClose }: { day: FleetDay; deta
                   <li key={w.truck_id} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
                     <span className="flex min-w-0 items-center gap-2">
                       <Wrench className="size-3.5 shrink-0 text-orange-500" />
-                      <Link href={route('hauling.trucks.show', { company: 'HL', truck: w.truck_id })} className="font-semibold hover:underline">{w.truck}</Link>
+                      <Link href={route('hauling.trucks.show', { company: w.company, truck: w.truck_id })} className="font-semibold hover:underline">{w.truck}</Link>
                       <span className="truncate font-mono text-xs text-muted-foreground">{w.job}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
@@ -403,14 +403,14 @@ function DayDialog({ day, detail, fleet, title, onClose }: { day: FleetDay; deta
                   <li key={t.truck_id} className="rounded-lg border px-3 py-2 text-sm">
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="min-w-0 truncate">
-                        <Link href={route('hauling.trucks.show', { company: 'HL', truck: t.truck_id })} className="font-semibold hover:underline">{t.truck}</Link>
-                        <span className="text-muted-foreground"> · {drivers.map(([id, name], i) => <span key={id ?? i}>{i > 0 && ', '}{id ? <Link href={route('hauling.drivers.show', { company: 'HL', contact: id })} className="hover:underline">{name}</Link> : '–'}</span>)}</span>
+                        <Link href={route('hauling.trucks.show', { company: t.company, truck: t.truck_id })} className="font-semibold hover:underline">{t.truck}</Link>
+                        <span className="text-muted-foreground"> · {drivers.map(([id, name], i) => <span key={id ?? i}>{i > 0 && ', '}{id ? <Link href={route('hauling.drivers.show', { company: t.company, contact: id })} className="hover:underline">{name}</Link> : '–'}</span>)}</span>
                       </span>
                       <span className="shrink-0 tabular-nums text-muted-foreground"><b className="font-semibold text-foreground">{list.length} rit</b> · {num(list.reduce((n, x) => n + x.tonnes, 0), 1)} ton</span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                       <span>{routes.join(', ') || '–'}</span>
-                      {list.map(x => <Link key={x.id} href={route('hauling.trips.show', { company: 'HL', trip: x.id })} className="font-mono text-primary hover:underline">{x.number}{drivers.length > 1 && x.driver && <span className="font-sans text-muted-foreground"> ({x.driver.replace(/^\[.*?\]\s*/, '')})</span>}</Link>)}
+                      {list.map(x => <Link key={x.id} href={route('hauling.trips.show', { company: x.company, trip: x.id })} className="font-mono text-primary hover:underline">{x.number}{drivers.length > 1 && x.driver && <span className="font-sans text-muted-foreground"> ({x.driver.replace(/^\[.*?\]\s*/, '')})</span>}</Link>)}
                     </div>
                   </li>
                 )
@@ -419,7 +419,7 @@ function DayDialog({ day, detail, fleet, title, onClose }: { day: FleetDay; deta
           </section>
         </div>
         <DialogFooter>
-          <Button variant="outline" render={<Link href={route('hauling.trips.index', { company: 'HL', tab: 'done', view: 'range', from: day.date, to: day.date })} />}>Semua surat tugas hari ini <ArrowRight /></Button>
+          <Button variant="outline" render={<Link href={openDay(day.date, trips[0]?.company)} />}>Semua surat tugas hari ini <ArrowRight /></Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -507,7 +507,7 @@ export function Receivables({ companies, aging, ages, overdue, companyHref, cont
   )
 }
 
-export type CustomerIncome = { id: number; name: string; trips: number; income: number }
+export type CustomerIncome = { id: number; company: string; name: string; trips: number; income: number }
 
 const MAX_CUSTOMERS = 4
 const REST_COLOR = '#cbd5e1'
@@ -517,14 +517,14 @@ const REST_COLOR = '#cbd5e1'
  * the middle, and beside it one line per customer (its income, share and rit), biggest first. Past four the rest is one "Lainnya" slice.
  * A name opens that customer's page, where its routes, trucks and piutang are.
  */
-export function TopCustomers({ rows, href }: { rows: CustomerIncome[]; href: (id: number) => string }) {
+export function TopCustomers({ rows, href }: { rows: CustomerIncome[]; href: (id: number, company: string) => string }) {
   const all = rows.reduce((n, r) => n + r.income, 0)
   if (all === 0) return <p className="py-6 text-center text-sm text-muted-foreground">belum ada pendapatan di periode ini</p>
   const shown = rows.length > MAX_CUSTOMERS + 1 ? rows.slice(0, MAX_CUSTOMERS) : rows // a single leftover keeps its name
   const rest = rows.slice(shown.length)
   const slices = [
-    ...shown.map((r, i) => ({ key: String(r.id), id: r.id as number | null, name: r.name, income: r.income, trips: r.trips, color: SHADES[i][0] })),
-    ...(rest.length ? [{ key: 'rest', id: null, name: `Lainnya (${rest.length} pelanggan)`, income: rest.reduce((n, r) => n + r.income, 0), trips: rest.reduce((n, r) => n + r.trips, 0), color: REST_COLOR }] : []),
+    ...shown.map((r, i) => ({ key: String(r.id), id: r.id as number | null, company: r.company, name: r.name, income: r.income, trips: r.trips, color: SHADES[i][0] })),
+    ...(rest.length ? [{ key: 'rest', id: null, company: '', name: `Lainnya (${rest.length} pelanggan)`, income: rest.reduce((n, r) => n + r.income, 0), trips: rest.reduce((n, r) => n + r.trips, 0), color: REST_COLOR }] : []),
   ]
   return (
     <div className="grid items-center gap-6 sm:grid-cols-[13rem_minmax(0,1fr)]">
@@ -548,7 +548,7 @@ export function TopCustomers({ rows, href }: { rows: CustomerIncome[]; href: (id
             <div className="flex items-baseline justify-between gap-3">
               <span className="flex min-w-0 items-center gap-2">
                 <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
-                {s.id ? <Link href={href(s.id)} className="truncate text-sm font-medium hover:underline">{s.name}</Link> : <span className="truncate text-sm text-muted-foreground">{s.name}</span>}
+                {s.id ? <Link href={href(s.id, s.company)} className="truncate text-sm font-medium hover:underline">{s.name}</Link> : <span className="truncate text-sm text-muted-foreground">{s.name}</span>}
               </span>
               <span className="shrink-0 tabular-nums"><b className="text-sm font-semibold">{jt(s.income)}</b> <span className="text-xs text-muted-foreground">{pct(s.income / all, 0, false)}</span></span>
             </div>
@@ -689,7 +689,7 @@ export function VersusPrevious({ companies, versus }: { companies: Sales[]; vers
           <BarChart data={data} barCategoryGap="18%" barGap={2}>
             <CartesianGrid vertical={false} />
             <XAxis dataKey="metric" tickLine={false} axisLine={false} fontSize={12} />
-            <YAxis tickLine={false} axisLine={false} width={44} fontSize={11} tickFormatter={v => `${Math.round(v / 1e6)} jt`} />
+            <YAxis tickLine={false} axisLine={false} width={44} fontSize={11} tickFormatter={v => `${num(v / 1e6, 1)} jt`} />
             <ReferenceLine y={0} stroke="var(--color-muted-foreground)" strokeOpacity={0.5} />
             <ChartTooltip cursor={{ fill: 'var(--muted)', opacity: 0.5 }} content={<ChartTooltipContent hideLabel={false} formatter={(v, name) => <>
               <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: config[name as keyof typeof config]?.color }} />

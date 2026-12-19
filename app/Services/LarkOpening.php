@@ -241,7 +241,7 @@ class LarkOpening
             $made[] = $person = self::contact($r['Kode Karyawan'], $r['Nama Karyawan'], $r['No HP'], $prefix === 'D' ? 'driver' : 'staff');
             in_array($prefix, self::MECHANICS) && $person->update(['is_mechanic' => true]);
         }
-        if ($company->code === Company::WORKSHOP) {
+        if ($company->kind === Company::WORKSHOP) {
             $codes = $people->pluck('Kode Karyawan', 'Nama Karyawan');
             foreach (collect($tables['Perhitungan Sales']['rows'])->flatMap(fn ($r) => (array) ($r['Kode Mekanik'] ?? []))->unique() as $m) { // whoever Lark's jobs name, whatever the code says: WR-RDH did the most in October
                 $made[] = self::contact($codes[$m] ?? $m, $m, null, 'mechanic');
@@ -272,7 +272,7 @@ class LarkOpening
                 if (ImportRef::has(self::SOURCE, $base, 'Piutang', $r['record'])) {
                     continue;
                 }
-                if ($company->code === Company::WORKSHOP) {
+                if ($company->kind === Company::WORKSHOP) {
                     $owner = self::owner($r);
                     $vehicle = self::vehicle($company, $r, $owner);
                     $at = BusinessTime::at("{$r['date']} 12:00");

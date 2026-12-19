@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { stamp } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Paginated } from '@/types'
-import { Co, OwnerLayout } from './parts'
+import { Co, OwnerLayout, useCompanyList } from './parts'
 
 type Log = { id: number; at: string; user: string; company: string | null; action: 'created' | 'updated' | 'deleted'; type: string; label: string; changes: Record<string, unknown> }
 type Props = { logs: Paginated<Log>; actions: Record<string, string>; filters: Record<string, string | undefined> }
@@ -31,6 +31,7 @@ function Changes({ log }: { log: Log }) {
 }
 
 export default function OwnerHistory({ logs, actions, filters }: Props) {
+  const companyList = useCompanyList().list
   const reload = (params: Record<string, string | undefined>) => router.get(location.pathname, { ...filters, page: undefined, ...params }, { preserveState: true, preserveScroll: true, replace: true })
   const pick = (key: string, items: [string, string][], all: string) => (
     <Select items={[{ value: '', label: all }, ...items.map(([value, label]) => ({ value, label }))]} value={filters[key] ?? ''} onValueChange={v => reload({ [key]: v ? String(v) : undefined })}>
@@ -50,7 +51,7 @@ export default function OwnerHistory({ logs, actions, filters }: Props) {
   return (
     <OwnerLayout title="Riwayat Perubahan" active="Kontrol" withPeriod={false}>
       <DataTable rows={logs} columns={columns} filters={filters} searchPlaceholder="Cari nomor, nama, pengguna…"
-        toolbar={<>{pick('aksi', Object.entries(actions), 'Semua aksi')}{pick('co', [['HL', 'Hauling'], ['WS', 'Bengkel'], ['KT', 'Kantin']], 'Semua perusahaan')}</>}
+        toolbar={<>{pick('aksi', Object.entries(actions), 'Semua aksi')}{pick('co', companyList.map(c => [c.code, c.name]), 'Semua perusahaan')}</>}
         empty="Belum ada perubahan tercatat." />
     </OwnerLayout>
   )

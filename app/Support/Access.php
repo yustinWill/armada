@@ -86,7 +86,7 @@ class Access
         'shared.periods.*' => 'masters',
     ];
 
-    /** Pages of an area exist only for its kind of company (route-name prefix => company codes); elsewhere 404. */
+    /** Pages of an area exist only for its kind of company (route-name prefix => company kinds); elsewhere 404. */
     private const AREAS = [
         'hauling.' => [Company::HAULING],
         'workshop.' => [Company::WORKSHOP],
@@ -102,7 +102,7 @@ class Access
     {
         foreach (self::AREAS as $prefix => $codes) {
             if (str_starts_with($routeName, $prefix)) {
-                return in_array($company->code, $codes, true);
+                return in_array($company->kind, $codes, true);
             }
         }
 

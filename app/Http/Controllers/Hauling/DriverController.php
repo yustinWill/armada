@@ -30,7 +30,6 @@ class DriverController extends Controller
         $done = $trips->where('status', 'done');
         $claims = $in(FuelClaim::with('truck')->withCount('trips')->where('driver_id', $contact->id))->orderBy('date')->get();
         $setting = Setting::for($company->id);
-        $kantin = Company::where('code', Company::KANTIN)->first();
 
         return Inertia::render('hauling/drivers/show', [
             'driver' => $contact->only('id', 'code', 'name', 'phone', 'active') + ['label' => $contact->label],
@@ -54,7 +53,7 @@ class DriverController extends Controller
             ])->values(),
             'owes' => [
                 'potong' => (float) Deduction::withoutGlobalScopes()->open()->where('contact_id', $contact->id)->sum('amount'),
-                'kantin' => $kantin ? (float) (Report::owing($kantin->id)->where('contacts.id', $contact->id)->first()?->credit ?? 0) : 0.0,
+                'kantin' => (float) Company::ofKind(Company::KANTIN)->pluck('id')->sum(fn ($id) => Report::owing($id)->where('contacts.id', $contact->id)->first()?->credit ?? 0), // every kantin
             ],
             'tolerance' => $setting->fuelToleranceLabel(),
         ]);
