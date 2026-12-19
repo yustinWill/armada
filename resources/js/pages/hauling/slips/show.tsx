@@ -30,7 +30,7 @@ export default function SlipShow({ slip: s }: Props) {
         { label: '− Potongan', value: rp(s.deductions) },
         { label: 'Dibayar ke sopir', value: rp(s.net), strong: true, tone: s.net < 0 ? 'bad' : 'good', note: s.net < 0 ? 'Minus: sisa potongan jadi utang sopir.' : undefined },
       ]} />
-      <div className="grid gap-5 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
         <Card className="xl:col-span-3">
           <CardHeader><CardTitle>Ritase</CardTitle></CardHeader>
           <CardContent className="px-0">

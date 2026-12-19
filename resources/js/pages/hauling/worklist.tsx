@@ -61,7 +61,7 @@ export function Worklist({ todo, trucks, counts }: { todo: Todo; trucks: TruckRo
   const worst = Math.max(0.01, ...todo.claims.map(c => c.variance))
   return (
     <Panel title="Perlu tindakan" explain="Yang harus diputuskan atau ditagih hari ini, terburuk dulu, tiga teratas tiap jenis: klaim solar di atas toleransi (setujui atau potong; batang = seberapa jauh di atas standar), surat tugas yang berangkat lebih dari 24 jam lalu tanpa tiba, tagihan lewat jatuh tempo (batang = lama telatnya, penuh di 30 hari), dan truk yang siap tapi tidak jalan 3 hari atau surat tugasnya belum ditutup 2 hari. Tidak tergantung periode.">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Tile icon={Fuel} title="Klaim solar di atas toleransi" ok="Semua klaim dalam toleransi." count={counts.over} all={route('hauling.fuel-claims.index', { tab: 'pending' })}
           items={todo.claims.map(c => ({ key: c.id, href: route('hauling.fuel-claims.show', c.id), main: who(c.truck, c.driver), sub: c.number, bar: c.variance / worst,
             end: <><span className="font-semibold text-red-600">{pct(c.variance, 0)}</span><div className="text-muted-foreground">{jt(c.excess)} lebih</div></> }))} />

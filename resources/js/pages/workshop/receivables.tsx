@@ -153,7 +153,7 @@ function ReceiveForm({ invoice: r, onClose }: { invoice: Invoice; onClose: () =>
         </DialogHeader>
         <PaymentList items={r.receipts} what={r.number} destroy={id => route('workshop.receivables.receipts.destroy', { workOrder: r.id, receipt: id })} onDone={onClose} />
         {r.left > 0 && <form id="receive-form" onSubmit={e => (e.preventDefault(), form.post(route('workshop.receivables.receive', r.id), { preserveScroll: true, onSuccess: onClose }))}
-          className="grid gap-4 sm:grid-cols-2">
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Tanggal" required error={form.errors.date}><Input type="date" value={form.data.date} onChange={e => form.setData('date', e.target.value)} /></Field>
           <Field label="Jumlah (Rp)" required error={form.errors.amount}><Input type="number" inputMode="numeric" autoFocus value={form.data.amount} onChange={e => form.setData('amount', e.target.value)} /></Field>
           <Field label="Catatan" error={form.errors.note} className="sm:col-span-2"><Input value={form.data.note} placeholder="Mis. transfer BCA" onChange={e => form.setData('note', e.target.value)} /></Field>

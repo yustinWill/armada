@@ -84,7 +84,7 @@ function PeriodForm({ period, next, onClose }: { period: Period | null; next: Ne
           <DialogTitle>{period ? `Ubah ${period.name}` : 'Tambah periode'}</DialogTitle>
           <DialogDescription>Slip sopir, settlement mitra, komisi mekanik dan potong dihitung per periode.</DialogDescription>
         </DialogHeader>
-        <form id="period-form" onSubmit={e => (e.preventDefault(), submit())} className="grid gap-4 sm:grid-cols-2">
+        <form id="period-form" onSubmit={e => (e.preventDefault(), submit())} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Kode" required error={form.errors.code}>
             <Input autoFocus value={form.data.code} placeholder="2026-11-P1" onChange={e => form.setData('code', e.target.value)} />
           </Field>

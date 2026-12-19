@@ -66,7 +66,7 @@ export function RouteForm({ route: r, options, onClose }: { route: Route | null;
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader><DialogTitle>{r ? `Ubah ${r.code}` : 'Tambah rute'}</DialogTitle><DialogDescription>Perubahan berlaku untuk surat tugas baru; yang sudah terbit tetap.</DialogDescription></DialogHeader>
-        <form id="route-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
+        <form id="route-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Kode" required error={err.code}><Input value={d.code} onChange={e => form.setData('code', e.target.value)} /></Field>
           <Field label="Dari (pit)" required error={err.origin_id}><Pick options={options.places.filter(p => p.kind === 'pit')} value={d.origin_id} onChange={v => form.setData('origin_id', v as number | null)} /></Field>
           <Field label="Ke (pelabuhan)" required error={err.destination_id}><Pick options={options.places.filter(p => p.kind === 'port')} value={d.destination_id} onChange={v => form.setData('destination_id', v as number | null)} /></Field>
@@ -124,7 +124,7 @@ function Calibrate({ onClose }: { onClose: () => void }) {
             Standar menentukan batas toleransi, jadi juga jumlah Potong.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Dari" error={form.errors.from}><Input type="date" value={form.data.from} onChange={e => form.setData('from', e.target.value)} /></Field>
           <Field label="Sampai" error={form.errors.to}><Input type="date" value={form.data.to} onChange={e => form.setData('to', e.target.value)} /></Field>
         </div>

@@ -311,7 +311,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         <h2 className="flex items-center gap-2 text-lg font-semibold">Servis <InfoTip>Work order Bengkel kita (yang masih di bengkel selalu tampil) dan tagihan bengkel luar, {scope.label}.</InfoTip></h2>
       </div>
       {jobs.length === 0 && outside.length === 0 && <Card><CardContent><Empty>Tidak ada servis.</Empty></CardContent></Card>}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {jobs.map(j => (
           <Card key={j.id} size="sm">
             <CardHeader>
@@ -365,7 +365,7 @@ export default function TruckShow({ truck: t, status, scope, periods, tolerance,
         ) : <Empty>Belum ada periode.</Empty>}
       </Chart>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Chart title="Biaya bengkel per bulan" note="Semua waktu (bulan yang dipilih tebal): tagihan Bengkel kita dan bengkel luar. Naik terus = truk mulai menua.">
           {byMonth.some(m => m.wsta || m.outside) ? (
             <ChartContainer config={workshopConfig} className="h-60 w-full">
@@ -414,7 +414,7 @@ function TankCheckForm({ truck, capacity, onClose }: { truck: Props['truck']; ca
           <DialogTitle>Cek tangki {truck.code}</DialogTitle>
           <DialogDescription>Isi solar yang benar-benar ada di tangki. Estimasi lanjut dari angka ini; riwayat sebelumnya tetap tampil.</DialogDescription>
         </DialogHeader>
-        <form id="tank-check" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="tank-check" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Tanggal" required error={form.errors.date} hint="Isi di akhir hari itu, setelah ritasenya">
             <Input type="date" max={today()} value={form.data.date} onChange={e => form.setData('date', e.target.value)} />
           </Field>

@@ -61,7 +61,7 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
         {can('entry') && <Button variant="outline" onClick={() => setAssigning('any')} disabled={!open.length}><UserPlus /> Tugaskan mekanik</Button>}
         {can('entry') && <Button render={<Link href={route('workshop.work-orders.create')} />}><Plus /> Kendaraan masuk</Button>}
       </>}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={HardHat} label="Mekanik kerja" value={`${stats.mechanics - stats.idle.length} / ${stats.mechanics}`} note={stats.idle.length ? `Siap: ${stats.idle.join(', ')}` : 'Semua sedang bekerja'} />
         <Kpi icon={Hourglass} label="Kendaraan menunggu" value={num(waiting.length)} note={waiting.length ? `Paling lama sejak ${stamp(waiting[0].inAt, { year: false })}` : 'Tidak ada antrean'} />
         <Kpi icon={Wrench} label="Di bengkel" value={num(stats.open)} note="work order belum keluar" />
@@ -71,7 +71,7 @@ export default function Board({ stats, waiting, board, open, mechanics, log, fil
       {waiting.length > 0 && (
         <Card className="border-amber-300 dark:border-amber-500/40">
           <CardHeader><CardTitle>Kendaraan menunggu mekanik</CardTitle></CardHeader>
-          <CardContent className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <CardContent className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {waiting.map(w => (
               <div key={w.id} className="flex items-start justify-between gap-2 rounded-lg border p-3">
                 <Link href={show(w.id)} className="min-w-0">

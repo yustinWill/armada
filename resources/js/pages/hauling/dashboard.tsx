@@ -73,14 +73,14 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
           ))}
           <div className="ml-auto"><TruckStatusSummary trucks={trucks} query={inPeriod} /></div>
         </div>
-        <div className="grid gap-5 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
           <div className="lg:col-span-3"><Worklist todo={k.todo} trucks={trucks} counts={{ late: k.openLate, over: k.pendingOver, overdue: k.overdueInvoices }} /></div>
           <div className="lg:col-span-2"><ActivityFeed items={activity} rows={6} all={route('hauling.activity')} /></div>
         </div>
       </Section>
 
       <Section title="Periode" action={<PeriodPicker value={scope} periods={periods} onPick={q => router.get(location.pathname, q, { preserveScroll: true, preserveState: true })} />}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat icon={Truck} label="Ritase" value={num(k.trips)} note={`${num(k.tonnes)} ton · ${k.trucks} truk`} href={route('hauling.trips.index', { tab: 'done', ...inPeriod })}
             change={compare && <Change now={k.trips} before={compare.trips} />} />
           <Stat icon={Banknote} label="Pendapatan" value={jt(k.income)} note={`${num(k.income / Math.max(1, k.trips) / 1e6, 1)} jt per rit · per truk di Kinerja Truk`} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })}
@@ -93,7 +93,7 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
           <TruckProblems trucks={trucks} tolerance={tolerance} query={inPeriod} />
           {compare && <span className="text-xs text-muted-foreground">Perubahan dibanding {compare.label}</span>}
         </div>
-      <div className="grid gap-5 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
         <Panel className="xl:col-span-3" title={`Rit dan tonase per ${unit}`} href={route('hauling.trips.index', { tab: 'done', ...inPeriod })}
           explain={`Rit selesai (batang, sumbu kiri) dan tonase yang diangkut (garis, sumbu kanan) tiap ${unit}. Rata-rata ${num(total('t') / Math.max(1, total('trips')), 1)} ton/rit · ${points.filter(d => d.trips === 0).length} ${unit} tanpa rit. Klik sebuah batang untuk melihat surat tugasnya.`}>
           <div className="flex h-full flex-col gap-3">
@@ -129,12 +129,12 @@ export default function Dashboard({ scope, periods, kpis: k, chart, money, route
           explain="Semua truk × semua hari yang sudah lewat di periode ini. Berapa dari armada yang kerja tiap hari: angka di tanggal = berapa truk berbeda yang jalan (makin pekat makin banyak), titik oranye = ada truk di bengkel hari itu; – = tidak ada yang jalan. Arahkan ke tanggal untuk rit dan rinciannya. Jalan = ada ritase selesai hari itu; bengkel = work order masih terbuka; sisanya nganggur."><FleetDays days={fleetDays} detail={dayDetail} /></Panel>
       </div>
       {truckProfit && money && (
-        <div className="grid gap-5 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
           <div className="xl:col-span-3"><TruckProfitChart data={truckProfit} href={id => route('hauling.trucks.show', { truck: id, ...inPeriod })} detail={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} /></div>
           <div className="xl:col-span-2"><MoneyFlow money={money} href={route('hauling.trucks.status', { ...inPeriod, tampil: 'laba' })} /></div>
         </div>
       )}
-      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <RouteChart rows={routes} detail={route('hauling.reports.show', { report: 'rute', ...inPeriod })} href={id => route('hauling.routes.show', id)} />
         <DriverBoard drivers={drivers} query={inPeriod} detail={route('hauling.reports.show', { report: 'sopir', ...inPeriod })} />
         <FuelChart rows={fuelByTruck} tolerance={tolerance} detail={route('hauling.fuel-claims.index', { tab: 'all', ...inPeriod })} href={truck => route('hauling.fuel-claims.index', { tab: 'all', q: truck })} />

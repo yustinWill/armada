@@ -75,7 +75,7 @@ function TruckForm({ truck: t, partners, onClose }: { truck: Truck | null; partn
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader><DialogTitle>{t ? `Ubah ${t.code}` : 'Tambah truk'}</DialogTitle><DialogDescription>Kosongkan mitra untuk truk milik sendiri.</DialogDescription></DialogHeader>
-        <form id="truck-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-4">
+        <form id="truck-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           {text('code', 'Kode lambung', true)}{text('plate', 'No. polisi')}
           <div className="sm:col-span-2">{text('model', 'Tipe')}</div>
           <Field label="Mitra" error={form.errors.partner_id} className="sm:col-span-2" hint="Kosong = milik sendiri">

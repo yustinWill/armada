@@ -39,7 +39,7 @@ export function ItemForm({ item, options: { kinds, defaultKind, services }, onCl
           <DialogTitle>{item ? `Ubah ${item.label}` : 'Tambah barang'}</DialogTitle>
           <DialogDescription>Jasa tidak punya stok. Harga beli dipakai sebagai HPP sampai ada pembelian.</DialogDescription>
         </DialogHeader>
-        <form id="item-form" onSubmit={e => (e.preventDefault(), submit())} className="grid gap-4 sm:grid-cols-4">
+        <form id="item-form" onSubmit={e => (e.preventDefault(), submit())} className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <Field label="Kode" required error={form.errors.code}>
             <Input autoFocus value={form.data.code} onChange={e => form.setData('code', e.target.value)} />
           </Field>

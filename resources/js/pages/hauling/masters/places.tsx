@@ -46,7 +46,7 @@ function PlaceForm({ place: p, kinds, onClose }: { place: Place | null; kinds: O
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>{p ? `Ubah ${p.name}` : 'Tambah lokasi'}</DialogTitle></DialogHeader>
-        <form id="place-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
+        <form id="place-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Kode" required error={form.errors.code}><Input value={form.data.code} onChange={e => form.setData('code', e.target.value)} /></Field>
           <Field label="Nama" required error={form.errors.name}><Input value={form.data.name} onChange={e => form.setData('name', e.target.value)} /></Field>
           <Field label="Jenis" required error={form.errors.kind}>

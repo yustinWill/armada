@@ -56,7 +56,7 @@ export default function ShowWorkOrder({ workOrder: w, mechanicShare }: { workOrd
       </>}
     >
       <Card>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Item label="Masuk">{stamp(w.inAt)}</Item>
           <Item label="Keluar">{w.outAt ? stamp(w.outAt) : 'Masih di bengkel'}</Item>
           <Item label="Sopir">{driver ?? '–'}</Item>

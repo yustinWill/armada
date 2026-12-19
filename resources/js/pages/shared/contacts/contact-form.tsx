@@ -32,7 +32,7 @@ export function ContactForm({ contact, roles, presetRoles = [], onClose, onSaved
           <DialogTitle>{contact ? `Ubah [${contact.code}] ${contact.name}` : 'Tambah kontak'}</DialogTitle>
           <DialogDescription>Satu daftar kontak untuk semua perusahaan; satu kontak bisa punya beberapa peran.</DialogDescription>
         </DialogHeader>
-        <form id="contact-form" onSubmit={e => (e.preventDefault(), e.stopPropagation(), submit())} className="grid gap-4 sm:grid-cols-2">
+        <form id="contact-form" onSubmit={e => (e.preventDefault(), e.stopPropagation(), submit())} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Kode" required error={errors.code}>
             <Input autoFocus value={form.data.code} placeholder="S-12" onChange={e => form.setData('code', e.target.value)} />
           </Field>

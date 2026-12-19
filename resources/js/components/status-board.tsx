@@ -72,7 +72,7 @@ export function StatusBoard({ title, statuses, tiles, idleLabel, idleHint }: {
           )}
         </div>
       </CardHeader>
-      <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {shown.map(t => {
           const s = statuses[t.status]
           const Tile = t.href ? Link : 'div'

@@ -36,7 +36,7 @@ export default function Profit({ period, scope, choices, days, total: t, overpri
     >
       <PriceNotice items={overpriced} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={ShoppingBasket} label="Penjualan" value={rp(t.amount)} note={`${num(t.count)} nota · ${t.days} hari`} />
         <Kpi icon={Package} label="HPP" value={rp(t.hpp)} note="rata-rata bergerak" />
         <Kpi icon={Percent} label="Laba kotor" value={rp(t.margin)} note={`margin ${margin(t)}`} tone={t.margin < 0 ? 'bad' : undefined} />

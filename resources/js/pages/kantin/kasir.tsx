@@ -303,7 +303,7 @@ function BuyerForm({ onClose, onAdded }: { onClose: () => void; onAdded: (code: 
           <DialogTitle>Pembeli baru</DialogTitle>
           <DialogDescription>Masuk ke Kontak, dan langsung dipilih di kasir.</DialogDescription>
         </DialogHeader>
-        <form id="buyer-form" className="grid gap-4 sm:grid-cols-3"
+        <form id="buyer-form" className="grid grid-cols-1 gap-4 sm:grid-cols-3"
           onSubmit={e => (e.preventDefault(), form.post(route('kantin.kasir.buyer'), { preserveScroll: true, preserveState: true, onSuccess: () => onAdded(form.data.code.toUpperCase()) }))}>
           <Field label="Kode" required error={form.errors.code}>
             <Input autoFocus value={form.data.code} onChange={e => form.setData('code', e.target.value)} placeholder="K-31" />

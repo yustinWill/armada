@@ -41,7 +41,7 @@ export default function InvoiceShow({ invoice: i, byRoute, payments, methods }: 
         { label: 'Sisa', value: rp(i.balance), strong: true, tone: i.balance > 0 ? 'bad' : 'good' },
         { label: 'Status', value: i.status, tone: i.overdue ? 'bad' : undefined },
       ]} />
-      <div className="grid gap-5 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
         <Card className="xl:col-span-3">
           <CardHeader><CardTitle>Rincian per rute</CardTitle></CardHeader>
           <CardContent className="px-0">
@@ -93,7 +93,7 @@ function PaymentForm({ invoiceId, balance, methods, onClose }: { invoiceId: numb
           <DialogTitle>Catat pembayaran</DialogTitle>
           <DialogDescription>Sisa tagihan {rp(balance)}. "Potong utang kita" = dibayar dengan utang kita ke pelanggan ini.</DialogDescription>
         </DialogHeader>
-        <form id="pay-form" onSubmit={e => (e.preventDefault(), form.post(route('hauling.invoices.pay', invoiceId), { onSuccess: onClose }))} className="grid gap-4 sm:grid-cols-2">
+        <form id="pay-form" onSubmit={e => (e.preventDefault(), form.post(route('hauling.invoices.pay', invoiceId), { onSuccess: onClose }))} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Tanggal" required error={form.errors.date}><Input type="date" value={form.data.date} onChange={e => form.setData('date', e.target.value)} /></Field>
           <Field label="Cara" required error={form.errors.method}>
             <Select items={methods} value={form.data.method} onValueChange={v => form.setData('method', String(v))}>
