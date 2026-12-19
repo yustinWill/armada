@@ -240,8 +240,10 @@ export default function AppLayout({ title, description, hideTitle, facts, action
         {(!hideTitle || actions) && (
           <div className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:items-end', pin && 'sticky top-14 z-30 -mx-4 -my-2 border-b bg-[color-mix(in_oklch,var(--muted)_40%,var(--background))] px-4 py-2 md:-mx-6 md:px-6')}>
             {!hideTitle && (
-              <div className="min-w-0 flex-[1_1_9rem] sm:flex-[1_1_20rem]">
-                <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
+              // a long title (a document number, an item's code and name) takes the whole row on a phone and its actions go under it,
+              // instead of wrapping into five lines beside them (user, 2026-12-19)
+              <div className={cn('min-w-0 sm:flex-[1_1_20rem]', title.length > 22 ? 'flex-[1_1_100%]' : 'flex-[1_1_9rem]')}>
+                <h1 className="text-xl font-semibold tracking-tight break-words sm:text-2xl">{title}</h1>
                 {description && <div className="text-sm text-muted-foreground">{description}</div>}
               </div>
             )}
