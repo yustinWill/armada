@@ -84,9 +84,10 @@ function Statement({ pnl, onOpen }: { pnl: Record<Section, Line[]>; onOpen?: (co
             {go && onOpen
               ? <button type="button" onClick={() => onOpen(go)} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">{label} <ArrowRight className="size-3.5" /></button>
               : src
-                ? <button type="button" aria-expanded={open} onClick={() => setShown(open ? shown.filter(x => x !== id) : [...shown, id])} className="inline-flex items-center gap-1 text-left hover:underline">
-                    {open ? <ChevronDown className="size-3.5 shrink-0" /> : <ChevronRight className="size-3.5 shrink-0" />}{label}
-                    <span className="text-xs font-normal text-muted-foreground">· {src.length} {open ? 'catatan' : 'catatan, klik untuk membuka'}</span>
+                ? // on a phone the count goes under the label, which kept only a sliver of the row beside it (user, 2026-12-19)
+                  <button type="button" aria-expanded={open} onClick={() => setShown(open ? shown.filter(x => x !== id) : [...shown, id])} className="inline-flex flex-wrap items-center gap-x-1 text-left hover:underline">
+                    {open ? <ChevronDown className="size-3.5 shrink-0" /> : <ChevronRight className="size-3.5 shrink-0" />}<span>{label}</span>
+                    <span className="w-full pl-[1.125rem] text-xs font-normal text-muted-foreground sm:w-auto sm:pl-0">{src.length} {open ? 'catatan' : 'catatan, klik untuk membuka'}</span>
                   </button>
                 : label}
             {how && <span className="block max-w-prose text-xs font-normal text-muted-foreground">{how}</span>}
