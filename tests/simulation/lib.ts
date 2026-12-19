@@ -5,11 +5,39 @@ import { expect, type Locator, type Page, type Response } from '@playwright/test
 export const PASSWORD = 'password'
 
 export async function signIn(page: Page, email = 'owner@armada.test', password = PASSWORD) {
+  if (process.env.SIM_URL) return switchTo(page, email)
   await page.goto('/masuk')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Kata sandi').fill(password)
   await page.getByRole('button', { name: 'Masuk' }).click()
   await page.waitForURL(u => !u.pathname.startsWith('/masuk'))
+}
+
+/**
+ * On a server with dev login on (staging), every visitor is the owner and /masuk never shows: switch to the user with the
+ * account menu's toggle (POST /masuk-sebagai/{id}) instead, finding the id by email on Pengguna & peran as the owner.
+ */
+async function switchTo(page: Page, email: string) {
+  const post = (id: number) => page.evaluate(async id => {
+    const xsrf = decodeURIComponent(document.cookie.split('; ').find(c => c.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '')
+    const r = await fetch(`/masuk-sebagai/${id}`, { method: 'POST', headers: { 'X-XSRF-TOKEN': xsrf }, credentials: 'same-origin' })
+    if (!r.ok) throw new Error(`switch to user ${id}: ${r.status}`)
+  }, id)
+  let now = await props(page, '/')
+  if (now.auth?.user?.email === email) return
+  if (!now.auth?.user?.is_owner) { // back to the owner first: only the owner sees every user's email
+    const owner = (now.devUsers as { id: number; role: string }[] | null)?.find(u => u.role === 'Pemilik')
+    if (!owner) throw new Error('dev login is off on this server: SIM_URL needs it on')
+    await post(owner.id)
+    now = await props(page, '/')
+  }
+  if (now.auth?.user?.email !== email) {
+    const user = (await props<{ users: { id: number; email: string }[] }>(page, '/pengguna')).users.find(u => u.email === email)
+    if (!user) throw new Error(`no user ${email}`)
+    await post(user.id)
+  }
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
 }
 
 /** The Inertia props of a page, read from a full load of it: what the page shows, as numbers (for the checker). */
