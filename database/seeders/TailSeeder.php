@@ -34,22 +34,42 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
- * MOCKED, not Lark's: the rest of Okt periode 2 (the sample's trips stop on 27 Oct), all of November and Des periode 1, and
- * Des periode 2 up to yesterday (19 Des is the app's "today"; the period is still running; user, 2026-12-19: rich December),
- * so the dashboards have a current period. Okt periode 1 to Des periode 1 are closed as a month really closes (closeAll). Hauling replays each truck's own pattern of 15–27 Okt (active days, rit per day, driver, route, tonnes),
+ * MOCKED, not Lark's: the rest of Okt periode 2 (the sample's trips stop on 27 Oct), then every day up to yesterday: TODAY is
+ * 15 Jan 2027, the first day of Jan periode 2 (user, 2026-12-19: the demo is in January, the data runs through Jan periode 1).
+ * Natal and New Year are off and the days around them quieter (pace). Every period that ended 3+ days ago is closed as a
+ * month really closes (closeAll); Jan periode 1 has just ended and waits. Move TODAY to move the whole tail. Hauling replays each truck's own pattern of 15–27 Okt (active days, rit per day, driver, route, tonnes),
  * Bengkel and Kantin (which the sample has nothing of after September) replay September's work orders and cashier sales
  * from 15 Okt. Deterministic: the same database every time.
  */
 class TailSeeder extends Seeder
 {
-    private const TRIPS = ['2026-10-28', '2026-12-18']; // up to yesterday: today's Surat Tugas are still on the road
+    public const TODAY = '2027-01-15'; // tests freeze "today" here too (tests/TestCase.php)
 
-    private const SHOP = ['2026-10-15', '2026-12-17'];
+    private const TRIPS_FROM = '2026-10-28'; // to yesterday: today's Surat Tugas are still on the road
 
-    private const TODAY = '2026-12-19';
+    private const SHOP_FROM = '2026-10-15'; // to the day before yesterday
 
-    /** The periods closed by now: slips, settlements, commissions, payroll, invoices. Des periode 2 is still running. */
-    private const CLOSED = ['2026-10-P1', '2026-10-P2', '2026-11-P1', '2026-11-P2', '2026-12-P1'];
+    /** Nothing runs; and the days people are away (cuti bersama, New Year's Eve), at half pace. */
+    private const OFF = ['2026-12-25', '2027-01-01'];
+
+    private const HALF = ['2026-12-24', '2026-12-26', '2026-12-31'];
+
+    /** TODAY moved by $days, as Y-m-d. */
+    private static function day(int $days): string
+    {
+        return Carbon::parse(self::TODAY)->addDays($days)->toDateString();
+    }
+
+    private static function pace(Carbon $d): float
+    {
+        return in_array($d->toDateString(), self::OFF) ? 0.0 : (in_array($d->toDateString(), self::HALF) ? 0.5 : 1.0);
+    }
+
+    /** The periods closed by today (ended three days ago or more): slips, settlements, commissions, payroll, invoices. */
+    private static function closed(Company $hl): array
+    {
+        return Period::where('company_id', $hl->id)->where('starts_on', '>=', '2026-10-01')->where('ends_on', '<=', self::day(-3))->orderBy('starts_on')->pluck('code')->all();
+    }
 
     private int $n = 1000;
 
@@ -85,10 +105,13 @@ class TailSeeder extends Seeder
         $terms = $workshop ? 30 : 14;
         // [days after the purchase, share]: most paid around the due date, one part-paid, the last ones not due yet; the
         // workshop's week 4 and the kantin's week 6 were forgotten and are late today
-        $paid = $workshop ? [0 => [27, 1.0], 1 => [29, 0.6], 3 => [28, 1.0], 6 => [15, 0.5]] : [0 => [13, 1.0], 1 => [14, 1.0], 3 => [14, 1.0], 4 => [16, 1.0], 7 => [14, 1.0]];
         $busy = [1.0, 1.15, 0.95, 1.2, 1.05, 1.1, 1.0, 1.15, 0.9]; // no two weeks buy the same: a busier week, a quiet one, and each part a little different
+        $weeks = [];
+        for ($d = Carbon::parse(self::SHOP_FROM); $d->lte(self::day(-5)); $d->addWeek()) {
+            $weeks[] = $d->toDateString();
+        }
 
-        foreach (['2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05', '2026-11-12', '2026-11-19', '2026-11-26', '2026-12-03', '2026-12-10'] as $w => $date) {
+        foreach ($weeks as $w => $date) {
             $credit = $w % 3 !== 2;
             $purchase = Purchase::create(['company_id' => $company->id, 'number' => Numbers::next(Purchase::class, $company->id, 'PB', $date),
                 'supplier_invoice' => 'INV-'.str_replace('-', '', substr($date, 2)).'-'.$company->id, 'date' => $date,
@@ -96,11 +119,13 @@ class TailSeeder extends Seeder
                 'due_on' => $credit ? Carbon::parse($date)->addDays($terms)->toDateString() : null]);
             foreach ($week as $itemId => $qty) {
                 $jitter = 1 + ((crc32("{$itemId}-{$w}") % 21) - 10) / 100; // ±10 %, the same every seed
-                $purchase->lines()->create(['item_id' => $itemId, 'qty' => max(1, (int) ceil($qty * $busy[$w] * $jitter)), 'price' => $items[$itemId]->buy_price]);
+                $purchase->lines()->create(['item_id' => $itemId, 'qty' => max(1, (int) ceil($qty * $busy[$w % count($busy)] * $jitter)), 'price' => $items[$itemId]->buy_price]);
             }
             $purchase->post();
-            if ($credit && isset($paid[$w])) {
-                [$after, $share] = $paid[$w];
+            // paid a day or two either side of the due date if that is before today; one week part-paid, one forgotten (late today)
+            [$after, $share] = [$terms - 3 + ($w % 5), $w === 1 ? 0.6 : 1.0];
+            $forgotten = $w === ($workshop ? 4 : 6);
+            if ($credit && ! $forgotten && Carbon::parse($date)->addDays($after)->lt(self::TODAY)) {
                 PurchasePayment::create(['purchase_id' => $purchase->id, 'date' => Carbon::parse($date)->addDays($after)->toDateString(),
                     'amount' => $share < 1 ? round($purchase->fresh()->total * $share, -3) : $purchase->fresh()->total, 'note' => $share < 1 ? 'Cicilan' : 'Lunas']);
             }
@@ -147,10 +172,13 @@ class TailSeeder extends Seeder
         $relief = Trip::withoutGlobalScopes()->distinct()->pluck('driver_id')->all();
 
         $made = [];
-        for ($d = Carbon::parse(self::TRIPS[0]); $d->lte(self::TRIPS[1]); $d->addDay()) {
+        for ($d = Carbon::parse(self::TRIPS_FROM); $d->lte(self::day(-1)); $d->addDay()) {
             $date = $d->toDateString();
+            if (! $pace = self::pace($d)) {
+                continue;
+            }
             foreach ($profile as $truckId => $p) {
-                if (isset($stays[$code[$truckId]][$date]) || $this->rnd() > min(0.95, $p['ratio'] * ($d->isSunday() ? 0.5 : 1.2))) {
+                if (isset($stays[$code[$truckId]][$date]) || $this->rnd() > min(0.95, $p['ratio'] * $pace * ($d->isSunday() ? 0.5 : 1.2))) {
                     continue;
                 }
                 for ($k = 0, $rit = max(1, (int) round($p['per'] + $this->rnd() - 0.5)); $k < $rit; $k++) {
@@ -193,7 +221,7 @@ class TailSeeder extends Seeder
             $claim->forceFill(['created_at' => $first->date->copy()->setTime(18, 0)->shiftTimezone($zone)->utc(), 'created_by' => $admin])->save();
             $date = $first->date->toDateString();
             $over = $claim->isOver($setting);
-            if ($date >= '2026-12-15' || ($over && $date >= '2026-12-10')) {
+            if ($date >= self::day(-4) || ($over && $date >= self::day(-9))) {
                 continue;
             }
             $over ? $claim->deductExcess($setting) : $claim->approve();
@@ -201,7 +229,7 @@ class TailSeeder extends Seeder
         }
 
         // a month on, the sample's own pending claims and its three Surat Tugas of 27 Okt have long been dealt with
-        foreach (FuelClaim::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'pending')->where('date', '<', '2026-12-10')->get() as $claim) {
+        foreach (FuelClaim::withoutGlobalScopes()->where('company_id', $hl->id)->where('status', 'pending')->where('date', '<', self::day(-9))->get() as $claim) {
             $claim->isOver($setting) ? $claim->deductExcess($setting) : $claim->approve();
             $claim->update(['decided_at' => $claim->date->copy()->addDays(2)->setTime(9, 0)->shiftTimezone($zone)->utc(), 'decided_by' => $kepala]);
         }
@@ -227,6 +255,9 @@ class TailSeeder extends Seeder
             ['2026-12-02', 'AL 03', 'tire', 2250000, 'Ganti ban belakang'], ['2026-12-04', 'AL 07', 'toll', 85000, 'Tol Samarinda–Bontang'],
             ['2026-12-08', 'AL 11', 'fine', 300000, 'Muatan lebih'], ['2026-12-11', 'BR 02', 'tow', 1350000, 'Patah as, derek ke WSTA'],
             ['2026-12-15', 'AL 10', 'parking', 20000, 'Parkir pelabuhan'], ['2026-12-17', 'AL 81', 'tire', 95000, 'Tambal ban'],
+            ['2026-12-21', 'HRN 12', 'toll', 85000, null], ['2026-12-29', 'AL 07', 'tire', 2400000, 'Ganti ban depan'],
+            ['2027-01-04', 'AL 08', 'parking', 20000, 'Parkir pelabuhan'], ['2027-01-07', 'AL 03', 'fine', 250000, 'Muatan lebih'],
+            ['2027-01-11', 'AL 11', 'tow', 1100000, 'Mogok, derek ke WSTA'], ['2027-01-13', 'BR 02', 'toll', 85000, null],
         ] as [$date, $truck, $kind, $amount, $note]) {
             Expense::create([
                 'company_id' => $hl->id, 'number' => Numbers::next(Expense::class, $hl->id, 'BL', $date),
@@ -249,8 +280,8 @@ class TailSeeder extends Seeder
         $stays = [];
         $k = 0;
 
-        for ($d = Carbon::parse(self::SHOP[0]); $d->lte(self::SHOP[1]); $d->addDay()) {
-            $orders = $d->isSunday() ? (int) ($this->rnd() < 0.2) : 1 + (int) ($this->rnd() < 0.7);
+        for ($d = Carbon::parse(self::SHOP_FROM); $d->lte(self::day(-2)); $d->addDay()) {
+            $orders = (int) round(($d->isSunday() ? (int) ($this->rnd() < 0.2) : 1 + (int) ($this->rnd() < 0.7)) * self::pace($d));
             for ($j = 0; $j < $orders; $j++) {
                 $k++;
                 $date = $d->toDateString();
@@ -260,7 +291,7 @@ class TailSeeder extends Seeder
                 $vehicle = $external ? $outside[$k % $outside->count()] : $t->vehicle;
                 $r = $this->rnd();
                 $nights = $long ? 4 + ($k % 3) : ($external ? 0 : ($r < 0.6 ? 0 : ($r < 0.8 ? 1 : ($r < 0.92 ? 2 : 3))));
-                $nights = min($nights, (int) $d->diffInDays(self::TRIPS[1])); // finished by yesterday at the latest, never later today
+                $nights = min($nights, (int) $d->diffInDays(self::day(-1))); // finished by yesterday at the latest, never later today
                 $payment = $external ? ($k % 2 ? 'cash' : 'credit') : 'credit';
                 $wo = WorkOrder::create([
                     'company_id' => $ws->id, 'number' => Numbers::next(WorkOrder::class, $ws->id, 'WO', $date), 'vehicle_id' => $vehicle->id,
@@ -273,11 +304,11 @@ class TailSeeder extends Seeder
                     $wo->lines()->create(['item_id' => $l->item_id, 'qty' => $l->qty, 'price' => $l->price])->mechanics()->attach($l->mechanics->pluck('id'));
                 }
                 $wo->post();
-                if ($external && $payment === 'credit' && $date < '2026-11-05') {
+                if ($external && $payment === 'credit' && $date < self::day(-40)) {
                     $wo->receipts()->create(['date' => $wo->out_at->toDateString(), 'amount' => round($wo->total / 2, -3), 'note' => 'Cicilan']);
                 }
                 $out = Carbon::parse(BusinessTime::day($wo->out_at, 'Y-m-d'));
-                if (! $external && $out->lt('2026-12-01')) { // Hauling settles a month's Bengkel bills on the 10th of the next month
+                if (! $external && $out->copy()->addMonthNoOverflow()->day(10)->lt(self::TODAY)) { // Hauling settles a month's Bengkel bills on the 10th of the next month
                     $wo->receipts()->create(['date' => $out->copy()->addMonthNoOverflow()->day(10)->toDateString(), 'amount' => $wo->total, 'note' => 'Lunas (transfer Hauling)']);
                 }
                 for ($n = 0; $n <= $nights && $nights > 0 && ! $external; $n++) { // overnight = off the road; a same-day visit still ran
@@ -297,15 +328,15 @@ class TailSeeder extends Seeder
         $items = Item::where('company_id', $kt->id)->get()->keyBy('id');
         $k = 0;
 
-        for ($d = Carbon::parse(self::SHOP[0]); $d->lte(self::SHOP[1]); $d->addDay()) {
-            if ($d->isSunday()) {
+        for ($d = Carbon::parse(self::SHOP_FROM); $d->lte(self::day(-2)); $d->addDay()) {
+            if ($d->isSunday() || ! $pace = self::pace($d)) {
                 continue;
             }
             $date = $d->toDateString();
-            $f = 0.75 + 0.5 * $this->rnd();
+            $f = (0.75 + 0.5 * $this->rnd()) * $pace;
             DayTotal::create(['company_id' => $kt->id, 'date' => $date, 'sales_count' => (int) round($day->n * $f), 'amount' => round($day->amount * $f, -2),
                 'hpp' => round($day->hpp * $f, -2), 'note' => 'Rekap harian (contoh)']);
-            for ($i = 0, $notes = 2 + (int) ($this->rnd() * 2); $i < $notes; $i++) {
+            for ($i = 0, $notes = max(1, (int) round((2 + (int) ($this->rnd() * 2)) * $pace)); $i < $notes; $i++) {
                 $t = $templates[$k++ % $templates->count()];
                 $sale = Sale::create(['company_id' => $kt->id, 'number' => Numbers::next(Sale::class, $kt->id, 'KS', $date), 'date' => $date,
                     'contact_id' => $t->contact_id, 'payment' => $t->payment]);
@@ -329,6 +360,9 @@ class TailSeeder extends Seeder
             [$ws, '2026-12-03', 'supplies', 450000, 'Lap, sarung tangan, kuas'], [$ws, '2026-12-05', 'rent', 4500000, 'Sewa lahan bengkel Des'],
             [$kt, '2026-12-04', 'supplies', 340000, 'Gas dan kemasan'], [$kt, '2026-12-09', 'water', 95000, null],
             [$ws, '2026-12-16', 'supplies', 560000, 'Oli bekas dan majun'], [$kt, '2026-12-17', 'supplies', 300000, 'Gas dan kemasan'],
+            [$ws, '2026-12-28', 'electricity', 2240000, 'Listrik bengkel Des'], [$kt, '2026-12-28', 'electricity', 430000, 'Listrik kantin Des'],
+            [$ws, '2027-01-05', 'rent', 4500000, 'Sewa lahan bengkel Jan'], [$kt, '2027-01-06', 'supplies', 330000, 'Gas dan kemasan'],
+            [$ws, '2027-01-08', 'supplies', 470000, 'Lap, sarung tangan, kuas'], [$kt, '2027-01-12', 'water', 95000, null],
         ] as [$company, $date, $kind, $amount, $note]) {
             OperatingCost::record(['date' => $date, 'kind' => $kind, 'amount' => $amount, 'note' => $note], $company->id);
         }
@@ -336,20 +370,22 @@ class TailSeeder extends Seeder
 
     /**
      * Every closed period invoiced at its end (due 30 days on), paid the way the three customers pay, so every state is in view
-     * today: the first customer always late and part-paying, the others paying near the due date; Nov periode 1 just due (one
-     * late), Nov periode 2 not yet due (one paid early), Des periode 1 just sent. Des periode 2 is still running, so not invoiced.
+     * today: the first customer always late and part-paying, the others paying near the due date; Des periode 1 just due (one
+     * late), Des periode 2 not yet due (one paid early). Jan periode 1 is not closed yet, so not invoiced.
      */
     private function invoices(Company $hl): void
     {
-        foreach (self::CLOSED as $code) {
+        foreach (self::closed($hl) as $code) {
             Invoice::generate(Period::where('company_id', $hl->id)->where('code', $code)->firstOrFail());
         }
         // period => per invoice (in customer order): [[date, share of the invoice, note], ...]
         $plan = [
             '2026-10-P1' => [[['2026-11-12', 0.4, 'Cicilan ke-1'], ['2026-12-05', 0.3, 'Cicilan ke-2']], [['2026-11-12', 1, 'Lunas']], [['2026-11-13', 1, 'Lunas']]],
             '2026-10-P2' => [[['2026-11-20', 0.25, 'Cicilan ke-1']], [['2026-11-28', 1, 'Lunas']], [['2026-12-01', 0.5, 'Cicilan ke-1'], ['2026-12-10', 0.5, 'Lunas']]],
-            '2026-11-P1' => [[], [['2026-12-12', 1, 'Lunas']], [['2026-12-14', 0.6, 'Cicilan ke-1']]],
-            '2026-11-P2' => [[], [['2026-12-16', 1, 'Lunas']], []],
+            '2026-11-P1' => [[['2027-01-05', 0.5, 'Cicilan ke-1']], [['2026-12-12', 1, 'Lunas']], [['2026-12-14', 0.6, 'Cicilan ke-1'], ['2027-01-08', 0.4, 'Lunas']]],
+            '2026-11-P2' => [[['2027-01-08', 0.3, 'Cicilan ke-1']], [['2026-12-16', 1, 'Lunas']], [['2026-12-30', 1, 'Lunas']]],
+            '2026-12-P1' => [[], [['2027-01-12', 1, 'Lunas']], [['2027-01-13', 1, 'Lunas']]],
+            '2026-12-P2' => [[], [['2027-01-14', 1, 'Lunas']], []],
         ];
         foreach ($plan as $code => $invoices) {
             $list = Invoice::where('period_id', Period::where('company_id', $hl->id)->where('code', $code)->value('id'))->orderBy('id')->get();
@@ -386,7 +422,7 @@ class TailSeeder extends Seeder
     {
         $everyone = Contact::pluck('id')->all();
         $period = fn (Company $c, string $code) => Period::where('company_id', $c->id)->where('code', $code)->firstOrFail();
-        foreach (self::CLOSED as $code) {
+        foreach (self::closed($hl) as $code) {
             $p = $period($hl, $code);
             $end = Carbon::parse($p->ends_on->toDateString());
             $paid = fn (int $days) => BusinessTime::at($end->copy()->addDays($days)->toDateString().' 10:00');
@@ -402,7 +438,7 @@ class TailSeeder extends Seeder
                     app()->instance(Company::CURRENT, $company); // Payroll reads the roster through the company scope, as on its page
                     Payroll::post($cp, [], $everyone);
                     app()->forgetInstance(Company::CURRENT);
-                    PaySlip::withoutGlobalScopes()->where('period_id', $cp->id)->where('net', '>', 0)->update(['paid_at' => $paid(1)]);
+                    PaySlip::withoutGlobalScopes()->where('period_id', $cp->id)->where('net', '>', 0)->update(['paid_at' => $paid(2)]); // the 1st is New Year
                 }
                 $cp->update(['closed_at' => $paid(3)]);
             }
