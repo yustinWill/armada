@@ -1,17 +1,34 @@
 import * as React from "react"
 import { cn } from "cn"
 
+/**
+ * A table wider than its card scrolls sideways; while columns are still hidden on the right, that edge fades out
+ * (user, 2026-12-19: on a phone it wasn't clear there was more). Gone at the end of the scroll, and on a table that fits.
+ */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
+  const box = React.useRef<HTMLDivElement>(null)
+  const [more, setMore] = React.useState(false)
+  React.useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const check = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    check()
+    const seen = new ResizeObserver(check)
+    seen.observe(el)
+    if (el.firstElementChild) seen.observe(el.firstElementChild)
+    el.addEventListener("scroll", check, { passive: true })
+    return () => { seen.disconnect(); el.removeEventListener("scroll", check) }
+  }, [])
   return (
-    <div
-      data-slot="table-container"
-      className="relative w-full overflow-x-auto"
-    >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+    <div className="relative w-full">
+      <div ref={box} data-slot="table-container" className="relative w-full overflow-x-auto">
+        <table
+          data-slot="table"
+          className={cn("w-full caption-bottom text-sm", className)}
+          {...props}
+        />
+      </div>
+      {more && <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-card to-transparent" />}
     </div>
   )
 }
